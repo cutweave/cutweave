@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // F15 An agent edits while the UI is open (docs/user-flows.md): the `cutweave` CLI attaches to
 // the engine the app runs (through its run-file, as the actor `agent:cli`), adds a clip and trims
-// it. The UI shows each change live, and Ctrl+Z in the UI undoes it.
+// it. The UI shows each change live, and Ctrl+Z in the UI undoes it. An agent opening another
+// project switches the window to it, each project keeping its own view: a zoom the person made
+// comes back with the project (issue #253 is the last half second before the switch).
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -25,6 +27,8 @@ import {
   sequence,
   shortcut,
   snapshot,
+  timelineGeometry,
+  timelineTools,
   toolbar,
   workspace,
 } from "./helpers.ts";
@@ -132,6 +136,16 @@ test.describe("F15 an agent edits while the UI is open", () => {
       await createProject(app, page, "Second", work.dir);
       await expect(mediaCards(page)).toHaveCount(0);
 
+      // The person zooms the second project's timeline out, and an agent takes the window away
+      // from under them: the zoom is the project's, and is still there when it comes back. A
+      // change made in the last half second before an agent's open is still lost, because the
+      // engine swaps without the editor's `leave()` and nothing flushes first (issue #253):
+      // this covers the path, not that window.
+      const wide = (await timelineGeometry(page)).pxPerSec;
+      await timelineTools(page).getByRole("button", { name: "Zoom out", exact: true }).click();
+      await expect.poll(async () => (await timelineGeometry(page)).pxPerSec).toBeLessThan(wide);
+      const zoomed = (await timelineGeometry(page)).pxPerSec;
+
       // The agent opens the first one: the window follows, title, bin and inspector.
       await agent(app, home, {
         cmd: "project.open",
@@ -142,7 +156,18 @@ test.describe("F15 an agent edits while the UI is open", () => {
       await editorCaughtUp(page);
       await expect(page.getByTestId("sequence-inspector")).toBeVisible();
       await expect(dirtyDot(page)).toBeHidden();
+      // The opened project's own view, not the one left behind.
+      await expect.poll(async () => (await timelineGeometry(page)).pxPerSec).toBeCloseTo(wide, 3);
       await snapshot(page, info, "agent opened a project");
+
+      // Back to the second: the zoom made the moment before it was left.
+      await agent(app, home, {
+        cmd: "project.open",
+        args: { path: path.join(work.dir, "Second") },
+      });
+      await expect(page).toHaveTitle("Second — Cutweave");
+      await editorCaughtUp(page);
+      await expect.poll(async () => (await timelineGeometry(page)).pxPerSec).toBeCloseTo(zoomed, 3);
     } finally {
       await close();
       work.remove();
