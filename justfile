@@ -25,7 +25,6 @@ check:
     cargo xtask check-wasm
     cargo xtask check-deps
     cargo xtask license-headers --check
-    cargo xtask check-fonts
     cargo deny check
     cargo xtask tokens --check
     just wbs-lint

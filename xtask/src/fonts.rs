@@ -6,8 +6,8 @@
 //! `assets/fonts/LICENSES.json` (one SPDX `OFL-1.1` entry per family). Files land in the
 //! git-ignored `assets/fonts/<file>`. Downloads go through `curl`, like the test-media corpus.
 //!
-//! `check-fonts` is part of `just check` and of `check-affected` (when `assets/fonts/` or xtask
-//! changes). It fails when a family has no OFL-1.1 entry, when an entry is incomplete or
+//! `check-fonts` is run by `license-headers --check` (so by `just check`, `check-affected` and
+//! `cargo xtask ci`). It fails when a family has no OFL-1.1 entry, when an entry is incomplete or
 //! unused, when a URL is not from an allowed source, when a hash is not pinned, when the
 //! bundled payload is over the budget, and when a font file sits in `assets/fonts/` that the
 //! manifest does not list. Fetched files are hash-checked too (missing ones are not an error).

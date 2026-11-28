@@ -21,7 +21,7 @@ The committed files are the manifest, `LICENSES.json` (one SPDX `OFL-1.1` entry 
 
 Families: Inter, Roboto, Montserrat, Poppins, Oswald, Bebas Neue, Anton, Playfair Display, Lora, Merriweather, Caveat, Pacifico, Lobster, Bangers, Space Grotesk, JetBrains Mono and Noto Sans (Latin, Cyrillic, Greek). Variable fonts are used where the family has one; Poppins is a few static weights. The installer payload (the `bundled` tier) is 15.5 MB against a budget of 25 MB.
 
-**Licence check.** `cargo xtask check-fonts` (part of `just check`, of `just check-affected` when `assets/fonts/` or the checker changes, and of `cargo xtask ci`) fails when a family in the manifest has no `OFL-1.1` entry in `LICENSES.json` (or the entry has no copyright line or source URL), when a licence entry is for a family the manifest does not list, when a font file sits in `assets/fonts/` that the manifest does not list, when a URL is not from `github.com/google/fonts` or `github.com/notofonts`, when a hash is not pinned or does not match a fetched file, and when the bundled payload is over the budget.
+**Licence check.** `cargo xtask check-fonts` (also run by `cargo xtask license-headers --check`, so by `just check`, by `just check-affected` whenever sources change, and by `cargo xtask ci`) fails when a family in the manifest has no `OFL-1.1` entry in `LICENSES.json` (or the entry has no copyright line or source URL), when a licence entry is for a family the manifest does not list, when a font file sits in `assets/fonts/` that the manifest does not list, when a URL is not from `github.com/google/fonts` or `github.com/notofonts`, when a hash is not pinned or does not match a fetched file, and when the bundled payload is over the budget.
 
 ## How a request resolves
 
