@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement as h, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -173,5 +173,41 @@ describe("Dialog", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("leaves the focus where the person put it while it was closing (#266)", () => {
+    function Closing() {
+      const [isOpen, setIsOpen] = useState(false);
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", onClick: () => setIsOpen(true) }, "Open it"),
+        h("button", { type: "button" }, "Elsewhere"),
+        h(Dialog, {
+          open: isOpen,
+          onOpenChange: setIsOpen,
+          title: "Easing",
+          children: h("input", { "aria-label": "Name" }),
+        }),
+      );
+    }
+    vi.useFakeTimers();
+    try {
+      render(h(Closing));
+      const opener = screen.getByRole("button", { name: "Open it" });
+      opener.focus();
+      fireEvent.click(opener);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // The focus is handed back a task after the dialog is off the screen. By then the person
+      // has right-clicked what was underneath and is in the menu that opened: the dialog must
+      // not pull the focus out of it, because a menu closes when it loses the focus.
+      const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+      elsewhere.focus();
+      vi.advanceTimersByTime(100);
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
