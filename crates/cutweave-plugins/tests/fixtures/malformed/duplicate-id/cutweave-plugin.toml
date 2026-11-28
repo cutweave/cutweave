@@ -1,0 +1,14 @@
+schema = 1
+id = "com.example.duplicate"
+name = "Duplicate ids"
+version = "1.0.0"
+license = "MIT"
+host_api = "^0.1"
+
+[[contributes.filters]]
+id = "com.example.duplicate.warm"
+path = "warm.toml"
+
+[[contributes.filters]]
+id = "com.example.duplicate.warm"
+path = "warm.toml"

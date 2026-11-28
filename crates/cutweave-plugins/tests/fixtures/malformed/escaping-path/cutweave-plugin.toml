@@ -1,0 +1,10 @@
+schema = 1
+id = "com.example.escape"
+name = "Escaping path"
+version = "1.0.0"
+license = "MIT"
+host_api = "^0.1"
+
+[[contributes.packs]]
+id = "com.example.escape.pack"
+path = "../outside/pack.toml"

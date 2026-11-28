@@ -1,0 +1,15 @@
+schema = 1
+id = "com.example.glitch"
+name = "Glitch pack"
+version = "1.2.0"
+license = "MIT OR Apache-2.0"
+host_api = "^0.1"
+repository = "https://example.com/glitch"
+
+[[contributes.effects]]
+id = "com.example.glitch.rgb-split"
+path = "rgb-split/effect.toml"
+
+[[contributes.effects]]
+id = "cutweave.fx.gaussian-blur"
+path = "blur/effect.toml"

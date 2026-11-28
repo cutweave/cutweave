@@ -1,0 +1,18 @@
+schema = 1
+id = "cutweave.partial"
+name = "Partly broken"
+version = "1.0.0"
+license = "MIT"
+host_api = "^0.1"
+
+[[contributes.effects]]
+id = "cutweave.partial.ok"
+path = "effects/ok/effect.toml"
+
+[[contributes.effects]]
+id = "cutweave.partial.gone"
+path = "effects/gone/effect.toml"
+
+[[contributes.effects]]
+id = "cutweave.partial.renamed"
+path = "effects/renamed/effect.toml"

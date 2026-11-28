@@ -1,0 +1,9 @@
+schema = 1
+id = "com.example.future"
+name = "From the future"
+version = "3.0.0"
+license = "MIT"
+host_api = "^9"
+
+[[contributes.panels]]
+id = "com.example.future.panel"
