@@ -1,0 +1,60 @@
+{
+  "description": "The mix in the document (WP-2E.02b, ADR-0034): a track's pan and static gain (track.set), its gain keyed in sequence time (keyframe.set, keyframe.move and keyframe.set_interp with `track`), the fader keying a keyframed gain at the playhead (track.set_gain), the master gain and limiter (audio.set_master, back to the defaults too), undone and redone; then the failing cases (a keyframed gain without `at`, a video track's gain, a clip property on a track, a ceiling out of range) change nothing, and keyframe.eval, track.list and timeline.get read the result.",
+  "steps": [
+    { "cmd": "project.new", "args": { "name": "Mix" } },
+    { "cmd": "track.set", "args": { "track": { "$ref": "steps[0].output.audio_track" }, "pan": -0.5, "gain": -3 } },
+    {
+      "cmd": "keyframe.set",
+      "args": {
+        "track": { "$ref": "steps[0].output.audio_track" },
+        "prop": "audio_gain",
+        "keys": [{ "at": "1s", "value": 0 }, { "at": "2s", "value": -12, "easing": "ease_out" }]
+      }
+    },
+    { "cmd": "track.set_gain", "args": { "track": { "$ref": "steps[0].output.audio_track" }, "db": -6, "at": "1.5s" } },
+    {
+      "cmd": "keyframe.move",
+      "args": {
+        "track": { "$ref": "steps[0].output.audio_track" },
+        "keys": [{ "prop": "audio_gain", "t": 1411200000 }],
+        "delta": "0.5s"
+      }
+    },
+    {
+      "cmd": "keyframe.set_interp",
+      "args": {
+        "track": { "$ref": "steps[0].output.audio_track" },
+        "keys": [{ "prop": "audio_gain", "t": 705600000 }],
+        "easing": "hold"
+      }
+    },
+    { "cmd": "audio.set_master", "args": { "gain": -2, "limiter": { "ceiling": -2 } } },
+    { "cmd": "audio.set_master", "args": { "sequence": { "$ref": "steps[0].output.sequence" }, "limiter": { "enabled": false } } },
+    { "cmd": "edit.undo" },
+    { "cmd": "edit.redo" },
+    { "cmd": "audio.set_master", "args": { "gain": 0, "limiter": { "enabled": true, "ceiling": -1 } } },
+    { "cmd": "audio.set_master", "args": { "gain": -1.5 } },
+    {
+      "cmd": "track.set_gain",
+      "args": { "track": { "$ref": "steps[0].output.audio_track" }, "db": -6 },
+      "expect": { "error": "invalid" }
+    },
+    {
+      "cmd": "keyframe.set",
+      "args": { "track": { "$ref": "steps[0].output.video_track" }, "prop": "audio_gain", "keys": [{ "at": "1s", "value": 0 }] },
+      "expect": { "error": "invalid" }
+    },
+    {
+      "cmd": "keyframe.set",
+      "args": { "track": { "$ref": "steps[0].output.audio_track" }, "prop": "opacity", "keys": [{ "at": "1s", "value": 0.5 }] },
+      "expect": { "error": "invalid" }
+    },
+    { "cmd": "audio.set_master", "args": { "limiter": { "ceiling": 3 } }, "expect": { "error": "invalid" } },
+    {
+      "cmd": "keyframe.eval",
+      "args": { "track": { "$ref": "steps[0].output.audio_track" }, "prop": "audio_gain", "from": 0, "to": "3s", "samples": 7 }
+    },
+    { "cmd": "track.list", "args": { "sequence": { "$ref": "steps[0].output.sequence" } } },
+    { "cmd": "timeline.get", "args": { "sequence": { "$ref": "steps[0].output.sequence" } } }
+  ]
+}

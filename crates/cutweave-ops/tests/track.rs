@@ -298,7 +298,7 @@ fn set_changes_only_the_given_fields() {
     let doc = h.doc();
     let t = &doc.sequences[&p.sequence].tracks[&p.audio];
     assert!(t.muted && !t.hidden && !t.locked && !t.solo);
-    assert!((t.gain + 6.5).abs() < f64::EPSILON);
+    assert!((*t.gain.value() + 6.5).abs() < f64::EPSILON);
     h.ok(
         "track.set",
         json!({"track": p.video, "hidden": true, "solo": true}),

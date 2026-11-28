@@ -105,7 +105,9 @@ pub use project::{
 pub use rate::{FrameRate, Rounding, SampleRate};
 pub use sequence::{
     BackgroundFill, BackgroundFit, BlurSource, Color, ColorError, ColorSpace,
-    MAX_BACKGROUND_BLUR_RADIUS, Sequence, SequenceFormat, Track, TrackItems, TrackKind,
+    DEFAULT_LIMITER_CEILING_DBTP, LimiterSettings, MAX_BACKGROUND_BLUR_RADIUS,
+    MAX_LIMITER_CEILING_DBTP, MAX_MASTER_GAIN_DB, MIN_LIMITER_CEILING_DBTP, MIN_MASTER_GAIN_DB,
+    MixSettings, Sequence, SequenceFormat, Track, TrackItems, TrackKind,
 };
 pub use settings_patch::{SettingsInEffect, SettingsPatch, SettingsPatchError};
 pub use snap::{SnapError, SnapIndex, SnapKind, SnapKinds, SnapOptions, SnapTarget, Snapped, snap};

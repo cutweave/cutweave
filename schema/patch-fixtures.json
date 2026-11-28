@@ -4426,6 +4426,7 @@
         "locked": false,
         "muted": true,
         "name": "B-roll",
+        "pan": 0.0,
         "solo": false,
         "track": "trk_0000000000057d3189891744bd0efe34"
       }

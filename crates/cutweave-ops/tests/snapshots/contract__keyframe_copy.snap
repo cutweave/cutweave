@@ -23,9 +23,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "additionalProperties": false,
       "properties": {
         "item": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^itm_[0-9a-f]{32}$",
-          "description": "The item."
+          "description": "The item (or `track`).",
+          "default": null
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "An audio track: keys of its gain.",
+          "default": null
         },
         "keys": {
           "type": "array",
@@ -77,10 +90,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         }
       },
       "required": [
-        "item",
         "keys"
       ],
-      "description": "Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.",
+      "description": "Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.\n`track` instead of `item`: keys of the track's gain.",
       "title": "KeyframeCopy"
     },
     "output_schema": {
@@ -332,9 +344,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "additionalProperties": false,
     "properties": {
       "item": {
-        "type": "string",
+        "type": [
+          "string",
+          "null"
+        ],
         "pattern": "^itm_[0-9a-f]{32}$",
-        "description": "The item."
+        "description": "The item (or `track`).",
+        "default": null
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "An audio track: keys of its gain.",
+        "default": null
       },
       "keys": {
         "type": "array",
@@ -386,10 +411,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       }
     },
     "required": [
-      "item",
       "keys"
     ],
-    "description": "Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.",
+    "description": "Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.\n`track` instead of `item`: keys of the track's gain.",
     "title": "KeyframeCopy"
   },
   "output": {

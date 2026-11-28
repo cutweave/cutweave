@@ -11,7 +11,9 @@
 
 use std::sync::Arc;
 
-use cutweave_model::{Duration, ItemId, MediaId, Rounding, SampleRate, Speed, Time, TrackId};
+use cutweave_model::{
+    Animatable, Duration, ItemId, MediaId, Rounding, SampleRate, Speed, Time, TrackId,
+};
 use cutweave_render::AudioSegment;
 
 use crate::automation::Envelope;
@@ -54,6 +56,9 @@ pub(crate) struct BusPlan {
     pub gains: [f32; CHANNELS],
     /// Clips sorted by `start`. Shared with the lane renderers.
     pub clips: Arc<[ClipPlan]>,
+    /// The track's keyframed gain (dB over sequence time), applied by the lane; part of the
+    /// lane's content.
+    pub envelope: Option<Animatable<f64>>,
 }
 
 impl BusPlan {
@@ -128,6 +133,7 @@ pub(crate) fn plan_buses(
                 track,
                 gains,
                 clips: clips.into(),
+                envelope: graph.gain_envelope(track).cloned(),
             }
         })
         .collect())

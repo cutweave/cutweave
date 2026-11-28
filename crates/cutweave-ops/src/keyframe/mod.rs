@@ -17,6 +17,10 @@
 //! * **Gestures.** `keyframe.set`, `keyframe.move` and `item.set_props` are idempotent at one
 //!   key time, so repeating them under a gesture transaction collapses into one undo step.
 //! * **Linked partners** are not affected: keyframing a video clip leaves its audio alone.
+//! * **Track gain** (ADR-0034). Every command takes `track` instead of `item`: the audio
+//!   track's gain, property `audio_gain`, keyed in **sequence** time (a track has no start, so
+//!   `t` and `at` are the same time). Its keys follow the same rules; locking the track does not
+//!   stop them (the gain is the track's own field, like `track.set{gain}`).
 
 mod clipboard;
 mod commands;
@@ -25,10 +29,11 @@ pub(crate) mod retime;
 
 use std::collections::BTreeSet;
 
-use cutweave_commands::{CmdError, Registry, RegistryError, ResourceKind, wire};
+use cutweave_commands::{CmdError, Registry, RegistryError, ResourceKind, Tx, wire};
 use cutweave_model::{
-    AnimValue, Animatable, Easing, EntityKind, FrameRate, Interp, Item, ItemId, KeyframeError,
-    Project, PropId, PropSpec, Rounding, SampleRate, Time, TimeInput, ValueType, Vec2,
+    AnimValue, Animatable, Clip, Easing, EntityKind, FrameRate, Interp, Item, ItemId,
+    KeyframeError, Project, PropId, PropMut, PropRef, PropSpec, Rounding, SampleRate, Time,
+    TimeInput, Track, TrackId, TrackKind, ValueType, Vec2,
 };
 
 pub use clipboard::{
@@ -220,10 +225,54 @@ impl Wire for bool {
     }
 }
 
-/// Runs `$body` with `$a` bound to the mutable animatable of property `$id` of `$clip`, once
-/// per value type (so `$body` is generic code over [`Wire`]).
+// ----- what holds keys --------------------------------------------------------------------------
+
+/// What holds animatable properties: an item (a clip or a text item, each with its own
+/// properties of the registry) or a track (its gain, `audio_gain`, ADR-0034). `None` for a
+/// property it does not have.
+pub(crate) trait Keyed {
+    /// The property `id`, mutably.
+    fn anim_mut(&mut self, id: PropId) -> Option<PropMut<'_>>;
+    /// The property `id`.
+    fn anim(&self, id: PropId) -> Option<PropRef<'_>>;
+}
+
+impl Keyed for Item {
+    fn anim_mut(&mut self, id: PropId) -> Option<PropMut<'_>> {
+        self.prop_mut(id)
+    }
+
+    fn anim(&self, id: PropId) -> Option<PropRef<'_>> {
+        self.prop(id)
+    }
+}
+
+impl Keyed for Clip {
+    fn anim_mut(&mut self, id: PropId) -> Option<PropMut<'_>> {
+        self.prop_mut(id)
+    }
+
+    fn anim(&self, id: PropId) -> Option<PropRef<'_>> {
+        self.prop(id)
+    }
+}
+
+/// A track has one animatable property, its gain (commands check `prop` first with
+/// [`check_track_prop`]).
+impl Keyed for Track {
+    fn anim_mut(&mut self, id: PropId) -> Option<PropMut<'_>> {
+        (id == PropId::AudioGain).then_some(PropMut::Scalar(&mut self.gain))
+    }
+
+    fn anim(&self, id: PropId) -> Option<PropRef<'_>> {
+        (id == PropId::AudioGain).then_some(PropRef::Scalar(&self.gain))
+    }
+}
+
+/// Runs `$body` with `$a` bound to the mutable animatable of property `$id` of `$clip` (a
+/// [`Keyed`]), once per value type (so `$body` is generic code over [`Wire`]).
 ///
-/// An item without the property (an audio property of a text item, a text property of a clip)
+/// An owner without the property (an audio property of a text item, a text property of a clip)
 /// makes the enclosing function return `Unsupported`; with `else $none` the whole expression is
 /// `$none` instead.
 macro_rules! on_prop_mut {
@@ -231,7 +280,7 @@ macro_rules! on_prop_mut {
         $crate::keyframe::on_prop_mut!($clip, $id, $a => $body, else return Err($crate::keyframe::no_prop($id)))
     };
     ($clip:expr, $id:expr, $a:ident => $body:expr, else $none:expr) => {
-        match $clip.prop_mut($id) {
+        match $crate::keyframe::Keyed::anim_mut($clip, $id) {
             Some(cutweave_model::PropMut::Scalar($a)) => $body,
             Some(cutweave_model::PropMut::Vec2($a)) => $body,
             Some(cutweave_model::PropMut::Bool($a)) => $body,
@@ -246,7 +295,7 @@ macro_rules! on_prop {
         $crate::keyframe::on_prop!($clip, $id, $a => $body, else return Err($crate::keyframe::no_prop($id)))
     };
     ($clip:expr, $id:expr, $a:ident => $body:expr, else $none:expr) => {
-        match $clip.prop($id) {
+        match $crate::keyframe::Keyed::anim($clip, $id) {
             Some(cutweave_model::PropRef::Scalar($a)) => $body,
             Some(cutweave_model::PropRef::Vec2($a)) => $body,
             Some(cutweave_model::PropRef::Bool($a)) => $body,
@@ -260,14 +309,19 @@ pub(crate) use on_prop_mut;
 /// The error for a property the item does not have.
 pub(crate) fn no_prop(id: PropId) -> CmdError {
     CmdError::unsupported(format!(
-        "this item has no `{id}` property (text properties belong to text items, audio          properties to clips)"
+        "this item has no `{id}` property (text properties belong to text items, audio \
+         properties to clips)"
     ))
 }
 
 /// Sets a property to a static value (dropping any keys), returning whether its value
 /// changed. A static property that already has the value is untouched; the value must have the
 /// property's type and fit its range (callers validate).
-pub(crate) fn set_static(clip: &mut Item, id: PropId, value: &KeyValue) -> Result<bool, CmdError> {
+pub(crate) fn set_static(
+    clip: &mut dyn Keyed,
+    id: PropId,
+    value: &KeyValue,
+) -> Result<bool, CmdError> {
     fn one<T: Wire>(a: &mut Animatable<T>, value: &KeyValue) -> bool {
         match T::pick(value) {
             Some(v) if *a != Animatable::Static(v.clone()) => {
@@ -281,7 +335,7 @@ pub(crate) fn set_static(clip: &mut Item, id: PropId, value: &KeyValue) -> Resul
 }
 
 /// Whether the property is animated.
-pub(crate) fn is_animated(clip: &Item, id: PropId) -> bool {
+pub(crate) fn is_animated(clip: &dyn Keyed, id: PropId) -> bool {
     on_prop!(clip, id, a => a.is_animated(), else false)
 }
 
@@ -316,6 +370,231 @@ pub(crate) struct Target {
     pub(crate) duration: i64,
     pub(crate) rate: FrameRate,
     pub(crate) samples: SampleRate,
+}
+
+/// The time frame of an owner's keys: where its key time 0 is in the sequence, how long it
+/// is, and the sequence's grids. A track's keys are in sequence time from 0 and never end.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Span {
+    pub(crate) start: Time,
+    pub(crate) duration: i64,
+    pub(crate) rate: FrameRate,
+    pub(crate) samples: SampleRate,
+}
+
+/// What has a [`Span`].
+pub(crate) trait Spanned {
+    /// The time frame of its keys.
+    fn span(&self) -> Span;
+}
+
+impl Spanned for Span {
+    fn span(&self) -> Span {
+        *self
+    }
+}
+
+impl Spanned for Target {
+    fn span(&self) -> Span {
+        Span {
+            start: self.start,
+            duration: self.duration,
+            rate: self.rate,
+            samples: self.samples,
+        }
+    }
+}
+
+impl Spanned for KeyTarget {
+    fn span(&self) -> Span {
+        self.span
+    }
+}
+
+/// Who holds the keys a command addresses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Owner {
+    /// A clip.
+    Item(ItemId),
+    /// An audio track's gain.
+    Track(TrackId),
+}
+
+impl Owner {
+    /// The clip, if it is one.
+    pub(crate) fn item(self) -> Option<ItemId> {
+        match self {
+            Owner::Item(id) => Some(id),
+            Owner::Track(_) => None,
+        }
+    }
+
+    /// The track, if it is one.
+    pub(crate) fn track(self) -> Option<TrackId> {
+        match self {
+            Owner::Item(_) => None,
+            Owner::Track(id) => Some(id),
+        }
+    }
+}
+
+/// A clip or a track a keyframe command addresses, with its time frame.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct KeyTarget {
+    pub(crate) owner: Owner,
+    pub(crate) span: Span,
+}
+
+impl From<Target> for KeyTarget {
+    fn from(t: Target) -> KeyTarget {
+        KeyTarget {
+            owner: Owner::Item(t.id),
+            span: t.span(),
+        }
+    }
+}
+
+/// `Invalid` unless `prop` is the one property a track has.
+pub(crate) fn check_track_prop(pointer: &str, prop: PropId) -> Result<(), CmdError> {
+    if prop == PropId::AudioGain {
+        Ok(())
+    } else {
+        Err(CmdError::invalid(
+            pointer,
+            format!("a track has one animatable property, `audio_gain`; `{prop}` is a clip's"),
+        ))
+    }
+}
+
+/// The track `id` and its sequence, or `NotFound`.
+pub(crate) fn find_track(
+    doc: &Project,
+    id: TrackId,
+) -> Result<(&cutweave_model::Sequence, &Track), CmdError> {
+    doc.sequences
+        .values()
+        .find_map(|s| s.track(&id).map(|t| (s, t)))
+        .ok_or_else(|| CmdError::not_found(EntityKind::Track, id))
+}
+
+/// The audio track `id` as a key target (its gain, in sequence time).
+pub(crate) fn track_target(doc: &Project, id: TrackId) -> Result<KeyTarget, CmdError> {
+    let (sequence, track) = find_track(doc, id)?;
+    if track.kind != TrackKind::Audio {
+        return Err(CmdError::invalid(
+            "/track",
+            format!(
+                "only audio tracks have a gain to animate; this is a {} track",
+                track.kind
+            ),
+        ));
+    }
+    Ok(KeyTarget {
+        owner: Owner::Track(id),
+        span: Span {
+            start: Time::ZERO,
+            duration: i64::MAX,
+            rate: sequence.format.frame_rate,
+            samples: sequence.format.sample_rate,
+        },
+    })
+}
+
+/// Exactly one of `item`, `items` and `track`, resolved: unlocked clips (deduplicated, in
+/// order) or the audio track (`props` must then be `audio_gain`).
+pub(crate) fn key_targets(
+    doc: &Project,
+    item: Option<ItemId>,
+    items: Option<&[ItemId]>,
+    track: Option<TrackId>,
+    props: &[PropId],
+) -> Result<Vec<KeyTarget>, CmdError> {
+    match track {
+        None => Ok(targets(doc, item, items)?
+            .into_iter()
+            .map(KeyTarget::from)
+            .collect()),
+        Some(_) if item.is_some() || items.is_some() => Err(CmdError::invalid(
+            "",
+            "give exactly one of `item`, `items` or `track`",
+        )),
+        Some(id) => {
+            for prop in props {
+                check_track_prop("/prop", *prop)?;
+            }
+            Ok(vec![track_target(doc, id)?])
+        }
+    }
+}
+
+/// Exactly one of `item` and `track`, resolved (see [`key_targets`]).
+pub(crate) fn one_key_target(
+    doc: &Project,
+    item: Option<ItemId>,
+    track: Option<TrackId>,
+    props: &[PropId],
+) -> Result<KeyTarget, CmdError> {
+    if item.is_none() && track.is_none() {
+        return Err(CmdError::invalid(
+            "",
+            "give exactly one of `item` or `track`",
+        ));
+    }
+    key_targets(doc, item, None, track, props).map(|mut t| t.remove(0))
+}
+
+/// A copy of an owner, to try a change on (`validate`).
+pub(crate) enum Owned {
+    /// An item (a text item with its own copy of its style, see [`update_owner`]).
+    Item(Box<Item>),
+    /// A track (its items are shared, so the copy is cheap).
+    Track(Track),
+}
+
+impl Owned {
+    /// A copy of `owner` in `doc`.
+    pub(crate) fn of(doc: &Project, owner: Owner) -> Result<Owned, CmdError> {
+        match owner {
+            Owner::Item(id) => {
+                let mut item = doc
+                    .find_item(&id)
+                    .map(|at| at.item.clone())
+                    .ok_or_else(|| CmdError::not_found(EntityKind::Item, id))?;
+                if let Some(text) = item.as_text_mut() {
+                    text.detach_style();
+                }
+                Ok(Owned::Item(Box::new(item)))
+            }
+            Owner::Track(id) => find_track(doc, id).map(|(_, t)| Owned::Track(t.clone())),
+        }
+    }
+
+    /// The copy as a [`Keyed`].
+    pub(crate) fn keyed(&mut self) -> &mut dyn Keyed {
+        match self {
+            Owned::Item(c) => &mut **c,
+            Owned::Track(t) => t,
+        }
+    }
+}
+
+/// Runs `f` on the owner through `tx` (an item through `update_item`, a track through
+/// `update_track`). A text item with a built-in style gets its own copy first, so its style
+/// properties can be keyed.
+pub(crate) fn update_owner<R>(
+    tx: &mut Tx<'_>,
+    owner: Owner,
+    f: impl FnOnce(&mut dyn Keyed) -> Result<R, CmdError>,
+) -> Result<R, CmdError> {
+    match owner {
+        Owner::Item(id) => tx.update_item(id, |item| {
+            if let Some(text) = item.as_text_mut() {
+                text.detach_style();
+            }
+            f(item)
+        }),
+        Owner::Track(id) => tx.update_track(id, |t| f(t)),
+    }
 }
 
 /// Exactly one of `item` and `items`, resolved to unlocked clips (deduplicated, in order).
@@ -353,11 +632,6 @@ pub(crate) fn targets(
         });
     }
     Ok(out)
-}
-
-/// `Invalid` unless a single item was addressed (commands that take `item` only).
-pub(crate) fn one_target(doc: &Project, item: ItemId) -> Result<Target, CmdError> {
-    targets(doc, Some(item), None).map(|mut t| t.remove(0))
 }
 
 /// Whether the property belongs to audio (the sample grid applies with `fine`).
@@ -401,7 +675,7 @@ fn resolve(pointer: &str, input: TimeInput, rate: FrameRate) -> Result<i64, CmdE
 }
 
 /// A sequence time snapped to the frame grid (or the sample grid, `fine`), in flicks.
-fn snap(pointer: &str, abs: i64, target: &Target, fine: bool) -> Result<i64, CmdError> {
+fn snap(pointer: &str, abs: i64, target: &Span, fine: bool) -> Result<i64, CmdError> {
     let time = Time::from_flicks(abs).map_err(|e| CmdError::invalid(pointer, e.to_string()))?;
     let snapped = if fine {
         let n = target.samples.time_to_samples(time, Rounding::Nearest);
@@ -418,11 +692,12 @@ impl TimeArg<'_> {
     /// The item time of the key, snapped in sequence time (keyframes §3.2, §9.1).
     pub(crate) fn item_time(
         self,
-        target: &Target,
+        target: &impl Spanned,
         prop: Option<PropId>,
         fine: bool,
     ) -> Result<Time, CmdError> {
         let _ = prop;
+        let target = target.span();
         let start = target.start.flicks();
         let (pointer, abs) = match (self.t, self.at) {
             (Some(t), None) => {
@@ -443,7 +718,7 @@ impl TimeArg<'_> {
                 ));
             }
         };
-        snap_to_item_time(&pointer, abs, target, fine)
+        snap_to_item_time(&pointer, abs, &target, fine)
     }
 }
 
@@ -452,10 +727,11 @@ impl TimeArg<'_> {
 pub(crate) fn snap_to_item_time(
     pointer: &str,
     abs: i64,
-    target: &Target,
+    target: &impl Spanned,
     fine: bool,
 ) -> Result<Time, CmdError> {
-    let snapped = snap(pointer, abs, target, fine)?;
+    let target = target.span();
+    let snapped = snap(pointer, abs, &target, fine)?;
     let rel = flicks(
         pointer,
         i128::from(snapped) - i128::from(target.start.flicks()),
@@ -464,14 +740,14 @@ pub(crate) fn snap_to_item_time(
 }
 
 /// `t` as a sequence time (`start + t`), saturating at the ends of the time range.
-pub(crate) fn sequence_time(target: &Target, t: Time) -> Time {
-    let flicks = target.start.flicks().saturating_add(t.flicks());
+pub(crate) fn sequence_time(target: &impl Spanned, t: Time) -> Time {
+    let flicks = target.span().start.flicks().saturating_add(t.flicks());
     Time::from_flicks(flicks.clamp(Time::MIN.flicks(), Time::MAX.flicks())).unwrap_or(Time::ZERO)
 }
 
-/// Whether item time `t` lies outside the item's `[0, duration)`.
-pub(crate) fn outside(target: &Target, t: Time) -> bool {
-    t.flicks() < 0 || t.flicks() >= target.duration
+/// Whether item time `t` lies outside the item's `[0, duration)` (for a track: before 0).
+pub(crate) fn outside(target: &impl Spanned, t: Time) -> bool {
+    t.flicks() < 0 || t.flicks() >= target.span().duration
 }
 
 // ----- interpolation inputs --------------------------------------------------------------------
@@ -534,7 +810,7 @@ pub(crate) struct KeySet {
 /// [`Animatable::set_key`]. `pointer(i)` is where key `i` sits in the request params. Returns
 /// what happened to each key, in order, and whether the property changed.
 pub(crate) fn set_keys(
-    clip: &mut Item,
+    clip: &mut dyn Keyed,
     id: PropId,
     keys: &[KeyReq],
     replace: bool,

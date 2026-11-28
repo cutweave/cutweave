@@ -11,8 +11,8 @@ use serde::Serialize;
 use crate::{
     CURRENT_SCHEMA_VERSION, Clip, CollectionId, CollectionKind, Custom, Duration, EntityKind,
     FolderId, GroupId, Item, ItemId, MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_FOLDER_DEPTH,
-    MAX_FONT_ASSETS, MAX_SAFE_FLICKS, MediaId, MediaKind, Project, PropId, PropRef, RATINGS,
-    Sequence, SequenceFormat, SequenceId, Time, TrackId, TrackKind, collection_name_key,
+    MAX_FONT_ASSETS, MAX_SAFE_FLICKS, MediaId, MediaKind, MixSettings, Project, PropId, PropRef,
+    RATINGS, Sequence, SequenceFormat, SequenceId, Time, TrackId, TrackKind, collection_name_key,
     collection_name_problem, folder_name_key, folder_name_problem, media_name_problem,
     note_problem, tags_problem,
 };
@@ -335,6 +335,7 @@ impl Project {
                         .into(),
                 });
             }
+            check_mix(&path, sequence, &mut out);
             check_magnetic(*key, sequence, &mut out);
             check_attachments(sequence, &mut out);
             for (track_key, track) in &sequence.tracks {
@@ -346,7 +347,7 @@ impl Project {
                         id: track.id.to_string(),
                     });
                 }
-                check_finite(&format!("{track_path}/gain"), track.gain, &mut out);
+                check_track_mix(&track_path, track, &mut out);
                 if let Some(height) = track.height
                     && !TRACK_HEIGHTS.contains(&height)
                 {
@@ -980,6 +981,40 @@ fn check_custom(path: &str, custom: &Custom, out: &mut Vec<Invariant>) {
         out.push(Invariant::CustomNamespace {
             path: format!("{path}/custom"),
             key: key.clone(),
+        });
+    }
+}
+
+/// A sequence's master settings (ADR-0034): the master gain and the limiter ceiling in range.
+fn check_mix(path: &str, sequence: &Sequence, out: &mut Vec<Invariant>) {
+    if let Some((field, reason)) = sequence.mix.as_ref().and_then(MixSettings::problem) {
+        out.push(Invariant::InvalidValue {
+            path: format!("{path}/mix{field}"),
+            reason: reason.into(),
+        });
+    }
+}
+
+/// A track's gain and pan (ADR-0034): a static gain is a finite number (as before keys were
+/// allowed); each key of a keyframed gain fits `audio_gain`'s range (KF-4); the pan is
+/// `-1..=1`.
+fn check_track_mix(track_path: &str, track: &crate::Track, out: &mut Vec<Invariant>) {
+    let gain_path = format!("{track_path}/gain");
+    match track.gain.keyframes() {
+        None => check_finite(&gain_path, *track.gain.value(), out),
+        Some(_) => {
+            if let Err(e) = track.gain.check_range(PropId::AudioGain.spec().stored) {
+                out.push(Invariant::InvalidValue {
+                    path: gain_path,
+                    reason: e.to_string(),
+                });
+            }
+        }
+    }
+    if !(-1.0..=1.0).contains(&track.pan) {
+        out.push(Invariant::InvalidValue {
+            path: format!("{track_path}/pan"),
+            reason: format!("the pan must be between -1 and 1, got {}", track.pan),
         });
     }
 }

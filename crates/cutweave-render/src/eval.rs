@@ -236,7 +236,7 @@ struct Entry {
 #[derive(Clone, Debug)]
 struct IndexedTrack {
     id: TrackId,
-    gain: f64,
+    gain: Animatable<f64>,
     entries: Vec<Entry>,
 }
 
@@ -256,7 +256,7 @@ impl IndexedTrack {
             .collect();
         IndexedTrack {
             id: track.id,
-            gain: track.gain,
+            gain: track.gain.clone(),
             entries,
         }
     }
@@ -371,7 +371,8 @@ impl TimelineIndex {
                 clip: Some((clip, media)),
                 ..
             }) = track.at(t)
-                && let Some(a) = activation_on(media.as_ref(), (track.id, track.gain), clip, t)
+                && let Some(a) =
+                    activation_on(media.as_ref(), (track.id, track.gain.eval(t)), clip, t)
             {
                 scene.audio.push(a);
             }
@@ -543,7 +544,7 @@ fn activation_at(
     clip: &Clip,
     t: Time,
 ) -> Option<AudioActivation> {
-    activation_on(media, (track.id, track.gain), clip, t)
+    activation_on(media, (track.id, track.gain.eval(t)), clip, t)
 }
 
 /// The sound `clip` (on the track `(id, gain)`, playing `media`: [`media_of`]) makes at `t`.
@@ -605,7 +606,9 @@ fn segment_in(
         pan: clip.audio.pan.clone(),
         fade_in: clip.audio.fade_in,
         fade_out: clip.audio.fade_out,
-        track_gain_db: finite(track.gain, 0.0),
+        // A keyframed track gain is applied by the mixer from the track; this is its value at
+        // the segment's start.
+        track_gain_db: finite(track.gain.eval(dst_start), 0.0),
         reverse: clip.reverse,
         speed: speed_of(clip),
         sample_rate: sequence.format.sample_rate,

@@ -1568,6 +1568,23 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
       ],
       "type": "object"
     },
+    "LimiterSettings": {
+      "description": "The master limiter of a sequence: a true-peak look-ahead limiter (arch §9). Its look-ahead\nand release are engine constants.",
+      "properties": {
+        "ceiling_dbtp": {
+          "default": -1.0,
+          "description": "The true-peak ceiling in dBTP (`-24..=0`, default −1).",
+          "format": "double",
+          "type": "number"
+        },
+        "enabled": {
+          "default": true,
+          "description": "On (the default). Off, the mix passes unchanged; its timing is the same either way.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "Marker": {
       "description": "A marker on a sequence (sequence time) or an item (item-relative time).",
       "properties": {
@@ -1962,6 +1979,26 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         }
       ]
     },
+    "MixSettings": {
+      "description": "The master bus of a sequence (ADR-0034): its gain before the limiter, and the limiter. Both\nare exported, unlike the monitoring volume (`view.set{master_gain}`), which only changes what\nplayback sounds like. A sequence without one (`Sequence::mix` absent) has the defaults.",
+      "properties": {
+        "limiter": {
+          "$ref": "#/$defs/LimiterSettings",
+          "default": {
+            "ceiling_dbtp": -1.0,
+            "enabled": true
+          },
+          "description": "The master limiter."
+        },
+        "master_gain_db": {
+          "default": 0.0,
+          "description": "Gain of the summed tracks before the limiter, in dB (`-144..=24`, 0 = unchanged).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "PluginPin": {
       "description": "A plugin a project was made with (`Project::plugins`, keyed by plugin id): the version that\nwas installed when a command first used one of its contributions (arch §15, \"pinned\nversions recorded in the project\").\n\nOpening a project whose pinned plugin is not installed, or only in an incompatible version\n(not `^version`), still opens it: the plugin shows as a placeholder (`plugin.list`, status\n`missing`) and the engine sends `plugin.missing`.",
       "properties": {
@@ -2343,6 +2380,17 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
             }
           },
           "type": "object"
+        },
+        "mix": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MixSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The master bus: its gain before the limiter, and the limiter (ADR-0034). Absent: the\ndefaults ([`MixSettings::default`]); left out of the file while absent, so documents\nwritten before the field read the same. Commands store `None` for the defaults."
         },
         "name": {
           "description": "Display name.",
@@ -3060,9 +3108,8 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           "type": "object"
         },
         "gain": {
-          "description": "Track gain in decibels (0.0 = unchanged).",
-          "format": "double",
-          "type": "number"
+          "$ref": "#/$defs/Animatable_double",
+          "description": "Track gain in decibels (0.0 = unchanged): a bare number, or keys over **sequence** time\n(`{\"keyframes\": [...]}`; a track has no start, keyframes §3.1, ADR-0034). The mixer\napplies keys with control points every 64 samples, like a clip's gain."
         },
         "height": {
           "description": "Row height in the timeline, in pixels: a persisted UI hint (`None` = the default).\nChanging it never touches items.",
@@ -3111,6 +3158,11 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         "name": {
           "description": "Display name.",
           "type": "string"
+        },
+        "pan": {
+          "description": "Stereo balance of the track bus, `-1` (left) to `1` (right), `0` centre (ADR-0034). Left\nout of the file while centred, so documents written before the field read the same.",
+          "format": "double",
+          "type": "number"
         },
         "solo": {
           "description": "Solo (audio): when any track is solo, only solo tracks are heard.",

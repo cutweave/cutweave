@@ -1517,7 +1517,7 @@ expression: catalog.tools_json()
               "null"
             ],
             "pattern": "^itm_[0-9a-f]{32}$",
-            "description": "The item (or `items`)."
+            "description": "The item (or `items`, or `track`)."
           },
           "items": {
             "type": [
@@ -1530,6 +1530,14 @@ expression: catalog.tools_json()
               "pattern": "^itm_[0-9a-f]{32}$"
             },
             "description": "Items to give the same keys."
+          },
+          "track": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "description": "An audio track: keys its gain (`audio_gain`) in sequence time."
           },
           "prop": {
             "description": "The property.",

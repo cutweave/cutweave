@@ -9,7 +9,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Measures the audio of a sequence over a range, mixed as an export would be (track gain,\nmute and solo, the master limiter at −1 dBTP unless `limiter` is false): sample peak, true\npeak (dBTP), RMS (dBFS, AES17: a sine reads its peak level), integrated loudness (LUFS),\nthe loudest momentary and short-term loudness and the loudness range of the master, and\nthe same levels (without momentary, short-term and range) for every audio track\n(post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before\nit answers, so a long range takes a while.",
+        "description": "Measures the audio of a sequence over a range, mixed as an export would be (track gain, pan,\nmute and solo, the sequence's master gain and limiter from `audio.set_master`; `limiter`\nswitches the limiter for this measurement): sample peak, true peak (dBTP), RMS (dBFS,\nAES17: a sine reads its peak level), integrated loudness (LUFS),\nthe loudest momentary and short-term loudness and the loudness range of the master, and\nthe same levels (without momentary, short-term and range) for every audio track\n(post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before\nit answers, so a long range takes a while.",
         "properties": {
           "in": {
             "anyOf": [
@@ -36,7 +36,7 @@
           },
           "limiter": {
             "default": null,
-            "description": "Measure after the master limiter, as an export does (default true).",
+            "description": "Measure after the master limiter (default: as the sequence's limiter is set, as an\nexport does).",
             "type": [
               "boolean",
               "null"
@@ -1203,6 +1203,124 @@
       "scope": "any",
       "secret_fields": [],
       "summary": "Give a clip one flat gain in dB, removing its volume keys",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Sets a sequence's master bus, saved with the project and exported: `gain`, the level of the\nsummed tracks before the limiter in dB (`-144..=24`), and `limiter`, the true-peak limiter\n(`enabled`, on by default; `ceiling` in dBTP, `-24..=0`, default −1). Absent fields keep\ntheir value. An export's `advanced.audio.limiter` overrides `enabled` for that export. The\nplayback volume (`view.set{master_gain}`) is separate and never exported. `sequence` is\noptional when the project has one. Example: `{gain: -3, limiter: {ceiling: -2}}`.",
+        "properties": {
+          "gain": {
+            "default": null,
+            "description": "The master gain before the limiter, in dB (`-144..=24`, 0 = unchanged).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "limiter": {
+            "additionalProperties": false,
+            "default": null,
+            "description": "The limiter: `enabled`, `ceiling` (dBTP).",
+            "properties": {
+              "ceiling": {
+                "description": "The true-peak ceiling in dBTP, `-24..=0` (default −1).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "enabled": {
+                "description": "Switch the limiter on or off. Off, the mix passes unchanged (its timing does not move).",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "sequence": {
+            "default": null,
+            "description": "Sequence; optional when the project has one.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "AudioSetMaster",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "audio_set_master",
+      "name": "audio.set_master",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.set_master`: the sequence's master bus now.",
+        "properties": {
+          "changed": {
+            "description": "Whether anything changed.",
+            "type": "boolean"
+          },
+          "gain": {
+            "description": "The master gain before the limiter, in dB.",
+            "format": "double",
+            "type": "number"
+          },
+          "limiter": {
+            "additionalProperties": false,
+            "description": "The master limiter.",
+            "properties": {
+              "ceiling": {
+                "description": "The true-peak ceiling in dBTP.",
+                "format": "double",
+                "type": "number"
+              },
+              "enabled": {
+                "description": "On.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "ceiling"
+            ],
+            "type": "object"
+          },
+          "sequence": {
+            "description": "The sequence.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "gain",
+          "limiter",
+          "changed"
+        ],
+        "title": "AudioSetMasterOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Set a sequence's master gain and limiter (saved and exported)",
       "undoable": true,
       "view": false
     },
@@ -17486,7 +17604,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Makes an animated property static: at its value at the given time (`t` item time, `at`\nsequence time), or at its first key's value without one. Does nothing to a property that is\nalready static. `Locked` if an item's track is locked.",
+        "description": "Makes an animated property static: at its value at the given time (`t` item time, `at`\nsequence time), or at its first key's value without one. Does nothing to a property that is\nalready static. `Locked` if an item's track is locked. `track` instead of `item`: the\ntrack's gain.",
         "properties": {
           "at": {
             "anyOf": [
@@ -17513,7 +17631,7 @@
           },
           "item": {
             "default": null,
-            "description": "The item (or `items`).",
+            "description": "The item (or `items`, or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
             "type": [
               "string",
@@ -17574,6 +17692,15 @@
             ],
             "default": null,
             "description": "Keep the value at this item time."
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: its gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -17592,13 +17719,21 @@
         "description": "Result of `keyframe.clear`.",
         "properties": {
           "items": {
-            "description": "The items processed.",
+            "description": "The items processed (empty for a track's gain).",
             "items": {
               "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
               "pattern": "^itm_[0-9a-f]{32}$",
               "type": "string"
             },
             "type": "array"
+          },
+          "track": {
+            "description": "The track, for a track's gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "value": {
             "anyOf": [
@@ -17658,12 +17793,16 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Removes the keys at the exact item times given. Deleting every key of a property makes it\nstatic at its first key's value. `NotFound` if a key does not exist; `Locked` if the item's\ntrack is locked.",
+        "description": "Removes the keys at the exact item times given. Deleting every key of a property makes it\nstatic at its first key's value. `NotFound` if a key does not exist; `Locked` if the item's\ntrack is locked. `track` instead of `item`: keys of the track's gain (sequence times).",
         "properties": {
           "item": {
-            "description": "The item.",
+            "default": null,
+            "description": "The item (or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "keys": {
             "description": "The keys to delete, by property and exact item time.",
@@ -17712,10 +17851,18 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: keys of its gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "item",
           "keys"
         ],
         "title": "KeyframeDelete",
@@ -17816,7 +17963,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Moves keys in time, by `delta`, or to `to_t` (item time) or `to_at` (sequence time) for a\nsingle key; give exactly one. Keys keep their value and interpolation, may pass their\nneighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames\n(`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.\n`NotFound` if a key does not exist; `Locked` if the item's track is locked.",
+        "description": "Moves keys in time, by `delta`, or to `to_t` (item time) or `to_at` (sequence time) for a\nsingle key; give exactly one. Keys keep their value and interpolation, may pass their\nneighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames\n(`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.\n`NotFound` if a key does not exist; `Locked` if the item's track is locked. `track` instead\nof `item`: keys of the track's gain (sequence times).",
         "properties": {
           "delta": {
             "anyOf": [
@@ -17850,9 +17997,13 @@
             ]
           },
           "item": {
-            "description": "The item.",
+            "default": null,
+            "description": "The item (or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "keys": {
             "description": "The keys to move, by property and exact item time.",
@@ -17947,10 +18098,18 @@
             ],
             "default": null,
             "description": "The new item time of the single key."
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: keys of its gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "item",
           "keys"
         ],
         "title": "KeyframeMove",
@@ -18046,7 +18205,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Pastes copied keys onto an item (or each of `items`): the earliest key goes to `t` (item\ntime) or `at` (sequence time), the others keep their distance (`dt`), each snapped to\nframes; a key already at a time is replaced. `as_prop` pastes a single-property payload onto\nanother property of the same type (crop left keys onto crop right). Values must fit the\nproperty; `Locked` if an item's track is locked.",
+        "description": "Pastes copied keys onto an item (or each of `items`): the earliest key goes to `t` (item\ntime) or `at` (sequence time), the others keep their distance (`dt`), each snapped to\nframes; a key already at a time is replaced. `as_prop` pastes a single-property payload onto\nanother property of the same type (crop left keys onto crop right). Values must fit the\nproperty; `Locked` if an item's track is locked. `track` instead of `item`: onto the\ntrack's gain (an `audio_gain` payload, or `as_prop: \"audio_gain\"`).",
         "properties": {
           "as_prop": {
             "default": null,
@@ -18105,7 +18264,7 @@
           },
           "item": {
             "default": null,
-            "description": "The item (or `items`).",
+            "description": "The item (or `items`, or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
             "type": [
               "string",
@@ -18387,6 +18546,15 @@
             ],
             "default": null,
             "description": "Item time of the earliest key."
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: pastes onto its gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -18421,9 +18589,12 @@
                   "type": "boolean"
                 },
                 "item": {
-                  "description": "The item.",
+                  "description": "The item (absent for a track's gain).",
                   "pattern": "^itm_[0-9a-f]{32}$",
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "outside": {
                   "description": "The key lies outside the item's `[0, duration)`.",
@@ -18453,6 +18624,14 @@
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
+                },
+                "track": {
+                  "description": "The track, for a track's gain.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "value": {
                   "anyOf": [
@@ -18491,7 +18670,6 @@
                 }
               },
               "required": [
-                "item",
                 "prop",
                 "t",
                 "at",
@@ -18525,7 +18703,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.",
+        "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
         "properties": {
           "fine": {
             "default": null,
@@ -18537,7 +18715,7 @@
           },
           "item": {
             "default": null,
-            "description": "The item (or `items`).",
+            "description": "The item (or `items`, or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
             "type": [
               "string",
@@ -18856,6 +19034,15 @@
               "boolean",
               "null"
             ]
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: keys its gain (`audio_gain`) in sequence time.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -18891,9 +19078,12 @@
                   "type": "boolean"
                 },
                 "item": {
-                  "description": "The item.",
+                  "description": "The item (absent for a track's gain).",
                   "pattern": "^itm_[0-9a-f]{32}$",
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "outside": {
                   "description": "The key lies outside the item's `[0, duration)`.",
@@ -18923,6 +19113,14 @@
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
+                },
+                "track": {
+                  "description": "The track, for a track's gain.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "value": {
                   "anyOf": [
@@ -18961,7 +19159,6 @@
                 }
               },
               "required": [
-                "item",
                 "prop",
                 "t",
                 "at",
@@ -18995,7 +19192,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Sets how the segments that start at the given keys move to the next key: `interp` (stored\nform) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`\ncarries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does\nnot exist; `Locked` if the item's track is locked.",
+        "description": "Sets how the segments that start at the given keys move to the next key: `interp` (stored\nform) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`\ncarries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does\nnot exist; `Locked` if the item's track is locked. `track` instead of `item`: keys of the\ntrack's gain (sequence times).",
         "properties": {
           "easing": {
             "default": null,
@@ -19168,9 +19365,13 @@
             "description": "The interpolation (stored form)."
           },
           "item": {
-            "description": "The item.",
+            "default": null,
+            "description": "The item (or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "keys": {
             "description": "The keys, by property and exact item time.",
@@ -19219,10 +19420,18 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: keys of its gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "item",
           "keys"
         ],
         "title": "KeyframeSetInterp",
@@ -46123,11 +46332,11 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Changes track properties; absent fields keep their value. Works on locked tracks (that is\nhow a track is unlocked).",
+        "description": "Changes track properties; absent fields keep their value. Works on locked tracks (that is\nhow a track is unlocked). `gain` sets one static gain, removing any gain keys (use\n`track.set_gain` to key a keyframed gain at the playhead); `pan` is the bus balance.",
         "properties": {
           "gain": {
             "default": null,
-            "description": "Track gain in dB, `-144..=48`.",
+            "description": "Track gain in dB, `-144..=48` (static: removes any gain keys).",
             "format": "double",
             "type": [
               "number",
@@ -46166,6 +46375,15 @@
               "null"
             ]
           },
+          "pan": {
+            "default": null,
+            "description": "Bus balance, `-1` (left) to `1` (right), `0` centre.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "solo": {
             "default": null,
             "description": "Solo the track.",
@@ -46196,9 +46414,186 @@
         "description": "Result of `track.set`: the track's properties now in effect.",
         "properties": {
           "gain": {
-            "description": "Gain in dB.",
-            "format": "double",
-            "type": "number"
+            "description": "Gain in dB: a number, or its keys over sequence time (`{\"keyframes\": [...]}`).",
+            "oneOf": [
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "description": "A keyed (animated) value: keys sorted by strictly increasing t (keyframes §3).",
+                "properties": {
+                  "keyframes": {
+                    "items": {
+                      "description": "A key: a value at an item-relative time (flicks), and the easing of the segment to the next key (keyframes §3.1).",
+                      "properties": {
+                        "interp": {
+                          "description": "How the segment that starts at a key moves to the next key (keyframes §4). It is a closed\nset: a new kind is a schema change.\n\nEvery kind except `hold` is an easing `p(u)` with `p(0) = 0` and `p(u) → 1` as `u → 1`,\nfed into one lerp per value type (§5). On the wire it is an object tagged by `kind`\n(`{\"kind\": \"bezier\", \"x1\": 0.42, \"y1\": 0, \"x2\": 0.58, \"y2\": 1, \"preset\": \"ease_in_out\"}`)\nwith exactly its fields; construction checks their ranges (KF-5) and the hint (KF-7).",
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "description": "The key's value until the next key, then a jump (§4.2).",
+                              "properties": {
+                                "kind": {
+                                  "const": "hold",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "description": "`p = u` (§4.3).",
+                              "properties": {
+                                "kind": {
+                                  "const": "linear",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "description": "A CSS-style cubic Bézier from (0, 0) to (1, 1), normalized to the segment (§4.4).\n(`x1`, `y1`) shapes the speed leaving the key, (`x2`, `y2`) the speed arriving at the\nnext one.",
+                              "properties": {
+                                "kind": {
+                                  "const": "bezier",
+                                  "type": "string"
+                                },
+                                "preset": {
+                                  "description": "The preset these numbers came from, a hint for the UI and agents (§4.6). Never read\nby evaluation.",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "x1": {
+                                  "description": "First control point, time axis, in `[0, 1]`.",
+                                  "format": "double",
+                                  "maximum": 1.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "x2": {
+                                  "description": "Second control point, time axis, in `[0, 1]`.",
+                                  "format": "double",
+                                  "maximum": 1.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "y1": {
+                                  "description": "First control point, progress axis, in `[−10, 10]` (beyond `[0, 1]` overshoots).",
+                                  "format": "double",
+                                  "maximum": 10.0,
+                                  "minimum": -10.0,
+                                  "type": "number"
+                                },
+                                "y2": {
+                                  "description": "Second control point, progress axis, in `[−10, 10]`.",
+                                  "format": "double",
+                                  "maximum": 10.0,
+                                  "minimum": -10.0,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "x1",
+                                "y1",
+                                "x2",
+                                "y2"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "description": "A damped spring in real seconds, released from rest, plus a residual that lands it\nexactly on the next key (§4.5).",
+                              "properties": {
+                                "bounce": {
+                                  "description": "A hard stop at the target: the motion reflects instead of passing it.",
+                                  "type": "boolean"
+                                },
+                                "damping": {
+                                  "description": "Damping, N·s/m, in `[0, 1000]` (0 never settles).",
+                                  "format": "double",
+                                  "maximum": 1000.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "kind": {
+                                  "const": "spring",
+                                  "type": "string"
+                                },
+                                "mass": {
+                                  "description": "Mass, kg, in `[0.1, 100]`.",
+                                  "format": "double",
+                                  "maximum": 100.0,
+                                  "minimum": 0.1,
+                                  "type": "number"
+                                },
+                                "preset": {
+                                  "description": "The preset these numbers came from (§4.6). Never read by evaluation.",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "stiffness": {
+                                  "description": "Stiffness, N/m, in `[1, 10000]`.",
+                                  "format": "double",
+                                  "maximum": 10000.0,
+                                  "minimum": 1.0,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "stiffness",
+                                "damping",
+                                "mass",
+                                "bounce"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "t": {
+                          "description": "Item-relative time in flicks (1/705600000 s); 0 is the item's first frame.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "value": {
+                          "format": "double",
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "t",
+                        "value",
+                        "interp"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "keyframes"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "hidden": {
             "description": "Not rendered.",
@@ -46215,6 +46610,11 @@
           "name": {
             "description": "Display name.",
             "type": "string"
+          },
+          "pan": {
+            "description": "Bus balance, `-1` (left) to `1` (right).",
+            "format": "double",
+            "type": "number"
           },
           "solo": {
             "description": "Solo.",
@@ -46233,14 +46633,291 @@
           "hidden",
           "locked",
           "solo",
-          "gain"
+          "gain",
+          "pan"
         ],
         "title": "TrackSetOutput",
         "type": "object"
       },
       "scope": "any",
       "secret_fields": [],
-      "summary": "Set a track's name, mute, hide, lock, solo or gain",
+      "summary": "Set a track's name, mute, hide, lock, solo, gain or pan",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "The track fader: sets the gain of an audio track in dB (`-144..=48`). A static gain is set;\na keyframed one (keys from `keyframe.set{track}`) is keyed at `at`, the sequence time (the\nplayhead), snapped to frames, like `audio.set_volume` on a clip. Works on a locked track.\n`track.set{gain}` sets a static gain instead, removing the keys.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Sequence time (the playhead) to key a keyframed gain at."
+          },
+          "db": {
+            "description": "The gain in dB, `-144..=48`.",
+            "format": "double",
+            "type": "number"
+          },
+          "track": {
+            "description": "The audio track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "db"
+        ],
+        "title": "TrackSetGain",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "track_set_gain",
+      "name": "track.set_gain",
+      "namespace": "track",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `track.set_gain`.",
+        "properties": {
+          "changed": {
+            "description": "Whether the gain changed.",
+            "type": "boolean"
+          },
+          "gain": {
+            "description": "The gain now: a number, or its keys over sequence time.",
+            "oneOf": [
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "description": "A keyed (animated) value: keys sorted by strictly increasing t (keyframes §3).",
+                "properties": {
+                  "keyframes": {
+                    "items": {
+                      "description": "A key: a value at an item-relative time (flicks), and the easing of the segment to the next key (keyframes §3.1).",
+                      "properties": {
+                        "interp": {
+                          "description": "How the segment that starts at a key moves to the next key (keyframes §4). It is a closed\nset: a new kind is a schema change.\n\nEvery kind except `hold` is an easing `p(u)` with `p(0) = 0` and `p(u) → 1` as `u → 1`,\nfed into one lerp per value type (§5). On the wire it is an object tagged by `kind`\n(`{\"kind\": \"bezier\", \"x1\": 0.42, \"y1\": 0, \"x2\": 0.58, \"y2\": 1, \"preset\": \"ease_in_out\"}`)\nwith exactly its fields; construction checks their ranges (KF-5) and the hint (KF-7).",
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "description": "The key's value until the next key, then a jump (§4.2).",
+                              "properties": {
+                                "kind": {
+                                  "const": "hold",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "description": "`p = u` (§4.3).",
+                              "properties": {
+                                "kind": {
+                                  "const": "linear",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "description": "A CSS-style cubic Bézier from (0, 0) to (1, 1), normalized to the segment (§4.4).\n(`x1`, `y1`) shapes the speed leaving the key, (`x2`, `y2`) the speed arriving at the\nnext one.",
+                              "properties": {
+                                "kind": {
+                                  "const": "bezier",
+                                  "type": "string"
+                                },
+                                "preset": {
+                                  "description": "The preset these numbers came from, a hint for the UI and agents (§4.6). Never read\nby evaluation.",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "x1": {
+                                  "description": "First control point, time axis, in `[0, 1]`.",
+                                  "format": "double",
+                                  "maximum": 1.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "x2": {
+                                  "description": "Second control point, time axis, in `[0, 1]`.",
+                                  "format": "double",
+                                  "maximum": 1.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "y1": {
+                                  "description": "First control point, progress axis, in `[−10, 10]` (beyond `[0, 1]` overshoots).",
+                                  "format": "double",
+                                  "maximum": 10.0,
+                                  "minimum": -10.0,
+                                  "type": "number"
+                                },
+                                "y2": {
+                                  "description": "Second control point, progress axis, in `[−10, 10]`.",
+                                  "format": "double",
+                                  "maximum": 10.0,
+                                  "minimum": -10.0,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "x1",
+                                "y1",
+                                "x2",
+                                "y2"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "description": "A damped spring in real seconds, released from rest, plus a residual that lands it\nexactly on the next key (§4.5).",
+                              "properties": {
+                                "bounce": {
+                                  "description": "A hard stop at the target: the motion reflects instead of passing it.",
+                                  "type": "boolean"
+                                },
+                                "damping": {
+                                  "description": "Damping, N·s/m, in `[0, 1000]` (0 never settles).",
+                                  "format": "double",
+                                  "maximum": 1000.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "kind": {
+                                  "const": "spring",
+                                  "type": "string"
+                                },
+                                "mass": {
+                                  "description": "Mass, kg, in `[0.1, 100]`.",
+                                  "format": "double",
+                                  "maximum": 100.0,
+                                  "minimum": 0.1,
+                                  "type": "number"
+                                },
+                                "preset": {
+                                  "description": "The preset these numbers came from (§4.6). Never read by evaluation.",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "stiffness": {
+                                  "description": "Stiffness, N/m, in `[1, 10000]`.",
+                                  "format": "double",
+                                  "maximum": 10000.0,
+                                  "minimum": 1.0,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "stiffness",
+                                "damping",
+                                "mass",
+                                "bounce"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "t": {
+                          "description": "Item-relative time in flicks (1/705600000 s); 0 is the item's first frame.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "value": {
+                          "format": "double",
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "t",
+                        "value",
+                        "interp"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "keyframes"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "keyed_at": {
+            "description": "The sequence time of the key written, when the gain is keyframed.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "track": {
+            "description": "The track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "gain",
+          "changed"
+        ],
+        "title": "TrackSetGainOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Set an audio track's gain in dB (keyed at the playhead when keyframed)",
       "undoable": true,
       "view": false
     },

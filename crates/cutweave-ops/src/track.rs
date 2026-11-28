@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The `track` namespace (WP-1B.05, WP-2A.02; arch §4.2, §5.1): `track.add`, `track.remove`,
-//! `track.set`, `track.reorder`, `track.set_height`, `track.set_magnetic` and the `track.list`
-//! query.
+//! `track.set`, `track.set_gain`, `track.reorder`, `track.set_height`, `track.set_magnetic` and
+//! the `track.list` query.
+//!
+//! **Track mix (ADR-0034, WP-2E.02b).** `track.set{gain, pan}` sets a static gain (removing any
+//! gain keys) and the bus balance; `track.set_gain{track, db, at?}` is the fader: a static gain
+//! is set, a keyframed one is keyed at `at` (sequence time), like `audio.set_volume` on a clip.
+//! The `keyframe.*` commands take `track` to add, move and remove the keys themselves. The pan
+//! is a `track.set` field rather than a command of its own: it is a static property of the
+//! track like its gain, mute and solo, so a mixer strip changes several of them in one undo
+//! step and the result reports them together.
 //!
 //! Schema v2 edits video and audio tracks only; text, caption and adjustment tracks answer
 //! `Unsupported`. Track counts are unlimited: above [`SOFT_TRACK_LIMIT`] tracks `track.add`
@@ -18,13 +26,17 @@ use cutweave_commands::{
     CmdError, Command, Query, QueryCtx, Registry, RegistryError, Tx, command, query, wire,
 };
 use cutweave_model::{
-    EntityKind, Item, ItemId, Project, Sequence, SequenceId, TRACK_HEIGHTS, Track, TrackId,
-    TrackKind,
+    Animatable, EntityKind, Item, ItemId, Project, PropId, Sequence, SequenceId, TRACK_HEIGHTS,
+    Time, TimeInput, Track, TrackId, TrackKind,
 };
 
 pub use magnetic::{TrackSetMagnetic, TrackSetMagneticOutput};
 
-use crate::{item::unlink_orphans, util::check_name};
+use crate::{
+    item::unlink_orphans,
+    keyframe::{self, KeyReq, KeyValue, TimeArg},
+    util::check_name,
+};
 
 /// Above this many tracks in a sequence `track.add` adds a warning to its output (the UI
 /// and the renderer slow down long before any hard limit; there is none).
@@ -41,6 +53,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<TrackAdd>()?
         .register::<TrackRemove>()?
         .register::<TrackSet>()?
+        .register::<TrackSetGain>()?
         .register::<TrackReorder>()?
         .register::<TrackSetHeight>()?
         .register::<TrackSetMagnetic>()?
@@ -263,15 +276,35 @@ pub struct TrackSetOutput {
     pub locked: bool,
     /// Solo.
     pub solo: bool,
-    /// Gain in dB.
-    pub gain: f64,
+    /// Gain in dB: a number, or its keys over sequence time (`{"keyframes": [...]}`).
+    #[specta(type = Animatable<specta_typescript::Number>)]
+    pub gain: Animatable<f64>,
+    /// Bus balance, `-1` (left) to `1` (right).
+    #[specta(type = specta_typescript::Number)]
+    pub pan: f64,
+}
+
+impl TrackSetOutput {
+    fn of(t: &Track) -> TrackSetOutput {
+        TrackSetOutput {
+            track: t.id,
+            name: t.name.clone(),
+            muted: t.muted,
+            hidden: t.hidden,
+            locked: t.locked,
+            solo: t.solo,
+            gain: t.gain.clone(),
+            pan: t.pan,
+        }
+    }
 }
 
 /// Changes track properties; absent fields keep their value. Works on locked tracks (that is
-/// how a track is unlocked).
+/// how a track is unlocked). `gain` sets one static gain, removing any gain keys (use
+/// `track.set_gain` to key a keyframed gain at the playhead); `pan` is the bus balance.
 #[command(
     name = "track.set",
-    summary = "Set a track's name, mute, hide, lock, solo or gain",
+    summary = "Set a track's name, mute, hide, lock, solo, gain or pan",
     undoable,
     mcp = "catalog",
     annotations(destructive = false, idempotent = true)
@@ -289,8 +322,34 @@ pub struct TrackSet {
     pub locked: Option<bool>,
     /// Solo the track.
     pub solo: Option<bool>,
-    /// Track gain in dB, `-144..=48`.
+    /// Track gain in dB, `-144..=48` (static: removes any gain keys).
     pub gain: Option<f64>,
+    /// Bus balance, `-1` (left) to `1` (right), `0` centre.
+    pub pan: Option<f64>,
+}
+
+/// `Invalid` at `pointer` unless `db` is a track gain.
+fn check_gain(pointer: &str, db: f64) -> Result<f64, CmdError> {
+    if (MIN_TRACK_GAIN_DB..=MAX_TRACK_GAIN_DB).contains(&db) {
+        Ok(db)
+    } else {
+        Err(CmdError::invalid(
+            pointer,
+            format!("the gain must be between {MIN_TRACK_GAIN_DB} and {MAX_TRACK_GAIN_DB} dB"),
+        ))
+    }
+}
+
+/// `Invalid` at `pointer` unless `pan` is a balance.
+fn check_pan(pointer: &str, pan: f64) -> Result<f64, CmdError> {
+    if (-1.0..=1.0).contains(&pan) {
+        Ok(pan)
+    } else {
+        Err(CmdError::invalid(
+            pointer,
+            "the pan must be between -1 (left) and 1 (right)",
+        ))
+    }
 }
 
 impl Command for TrackSet {
@@ -304,22 +363,21 @@ impl Command for TrackSet {
             && self.locked.is_none()
             && self.solo.is_none()
             && self.gain.is_none()
+            && self.pan.is_none()
         {
             return Err(CmdError::invalid(
                 "",
-                "give at least one of name, muted, hidden, locked, solo, gain",
+                "give at least one of name, muted, hidden, locked, solo, gain, pan",
             ));
         }
         if let Some(name) = &self.name {
             check_name("/name", name)?;
         }
-        if let Some(g) = self.gain
-            && !(MIN_TRACK_GAIN_DB..=MAX_TRACK_GAIN_DB).contains(&g)
-        {
-            return Err(CmdError::invalid(
-                "/gain",
-                format!("the gain must be between {MIN_TRACK_GAIN_DB} and {MAX_TRACK_GAIN_DB} dB"),
-            ));
+        if let Some(g) = self.gain {
+            check_gain("/gain", g)?;
+        }
+        if let Some(p) = self.pan {
+            check_pan("/pan", p)?;
         }
         Ok(())
     }
@@ -339,17 +397,119 @@ impl Command for TrackSet {
             t.hidden = self.hidden.unwrap_or(t.hidden);
             t.locked = self.locked.unwrap_or(t.locked);
             t.solo = self.solo.unwrap_or(t.solo);
-            t.gain = self.gain.unwrap_or(t.gain);
-            Ok(TrackSetOutput {
-                track: t.id,
-                name: t.name.clone(),
-                muted: t.muted,
-                hidden: t.hidden,
-                locked: t.locked,
-                solo: t.solo,
-                gain: t.gain,
-            })
+            if let Some(g) = self.gain {
+                t.gain = Animatable::Static(g);
+            }
+            t.pan = self.pan.unwrap_or(t.pan);
+            Ok(TrackSetOutput::of(t))
         })
+    }
+}
+
+// ----- track.set_gain ------------------------------------------------------------------------
+
+/// Result of `track.set_gain`.
+#[wire]
+pub struct TrackSetGainOutput {
+    /// The track.
+    pub track: TrackId,
+    /// The gain now: a number, or its keys over sequence time.
+    #[specta(type = Animatable<specta_typescript::Number>)]
+    pub gain: Animatable<f64>,
+    /// The sequence time of the key written, when the gain is keyframed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyed_at: Option<Time>,
+    /// Whether the gain changed.
+    pub changed: bool,
+}
+
+/// The track fader: sets the gain of an audio track in dB (`-144..=48`). A static gain is set;
+/// a keyframed one (keys from `keyframe.set{track}`) is keyed at `at`, the sequence time (the
+/// playhead), snapped to frames, like `audio.set_volume` on a clip. Works on a locked track.
+/// `track.set{gain}` sets a static gain instead, removing the keys.
+#[command(
+    name = "track.set_gain",
+    summary = "Set an audio track's gain in dB (keyed at the playhead when keyframed)",
+    undoable,
+    mcp = "catalog",
+    annotations(destructive = false, idempotent = true)
+)]
+pub struct TrackSetGain {
+    /// The audio track.
+    pub track: TrackId,
+    /// The gain in dB, `-144..=48`.
+    pub db: f64,
+    /// Sequence time (the playhead) to key a keyframed gain at.
+    pub at: Option<TimeInput>,
+}
+
+impl TrackSetGain {
+    /// The key to write when the track's gain is keyframed (`None` when static).
+    fn key(&self, doc: &Project) -> Result<Option<KeyReq>, CmdError> {
+        let db = check_gain("/db", self.db)?;
+        let target = keyframe::track_target(doc, self.track)?;
+        let (_, track) = keyframe::find_track(doc, self.track)?;
+        if !track.gain.is_animated() {
+            return Ok(None);
+        }
+        let Some(at) = self.at else {
+            return Err(CmdError::invalid(
+                "/at",
+                "the track's gain is keyframed: give at (sequence time) to key it, or set a \
+                 static gain with track.set",
+            ));
+        };
+        let t = TimeArg {
+            t: None,
+            at: Some(at),
+            pointer: "",
+        }
+        .item_time(&target, Some(PropId::AudioGain), false)?;
+        Ok(Some(KeyReq {
+            t,
+            value: Some(KeyValue::Number(db)),
+            interp: None,
+        }))
+    }
+
+    fn run(&self, t: &mut Track, key: Option<&KeyReq>) -> Result<TrackSetGainOutput, CmdError> {
+        let (changed, keyed_at) = match key {
+            None => (
+                keyframe::set_static(t, PropId::AudioGain, &KeyValue::Number(self.db))?,
+                None,
+            ),
+            Some(req) => {
+                let (_, changed) = keyframe::set_keys(
+                    t,
+                    PropId::AudioGain,
+                    std::slice::from_ref(req),
+                    false,
+                    &|_| "/db".to_owned(),
+                )?;
+                (changed, Some(req.t))
+            }
+        };
+        Ok(TrackSetGainOutput {
+            track: t.id,
+            gain: t.gain.clone(),
+            keyed_at,
+            changed,
+        })
+    }
+}
+
+impl Command for TrackSetGain {
+    type Output = TrackSetGainOutput;
+
+    fn validate(&self, ctx: &QueryCtx<'_>) -> Result<(), CmdError> {
+        let key = self.key(ctx.doc())?;
+        let (_, track) = ctx.track(self.track)?;
+        self.run(&mut track.clone(), key.as_ref()).map(drop)
+    }
+
+    fn apply(&self, tx: &mut Tx<'_>) -> Result<TrackSetGainOutput, CmdError> {
+        let key = self.key(tx.doc())?;
+        tx.update_track(self.track, |t| self.run(t, key.as_ref()))
     }
 }
 
@@ -512,8 +672,12 @@ pub struct TrackInfo {
     pub solo: bool,
     /// The magnetic main track.
     pub magnetic: bool,
-    /// Gain in dB.
-    pub gain: f64,
+    /// Gain in dB: a number, or its keys over sequence time.
+    #[specta(type = Animatable<specta_typescript::Number>)]
+    pub gain: Animatable<f64>,
+    /// Bus balance, `-1` (left) to `1` (right).
+    #[specta(type = specta_typescript::Number)]
+    pub pan: f64,
     /// Row height in pixels; `None` is the default.
     pub height: Option<u32>,
     /// Number of items.
@@ -529,10 +693,11 @@ pub struct TrackListOutput {
     pub tracks: Vec<TrackInfo>,
 }
 
-/// Lists a sequence's tracks in display order with their flags, height and item counts.
+/// Lists a sequence's tracks in display order with their flags, gain, pan, height and item
+/// counts.
 #[query(
     name = "track.list",
-    summary = "List a sequence's tracks (flags, height, item counts) top to bottom",
+    summary = "List a sequence's tracks (flags, gain, pan, height, item counts) top to bottom",
     mcp = "catalog"
 )]
 pub struct TrackList {
@@ -558,7 +723,8 @@ impl Query for TrackList {
                 locked: t.locked,
                 solo: t.solo,
                 magnetic: t.magnetic,
-                gain: t.gain,
+                gain: t.gain.clone(),
+                pan: t.pan,
                 height: t.height,
                 item_count: u32::try_from(t.items.len()).unwrap_or(u32::MAX),
             })

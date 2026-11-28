@@ -13,6 +13,10 @@
 //! follows). After a seek both are the target; the first render after priming feeds the
 //! limiter `D` frames (the pre-roll, discarded) and from then on the output position is the
 //! timeline position of what is heard, exactly like the offline mixdown.
+//!
+//! **The document's master** (ADR-0034) rides in every plan: its gain ramps to the new value and
+//! the limiter crossfades on or off over the ramp length, and moves its ceiling, while playing;
+//! the first plan and a seek set them at once. The latency never changes.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
@@ -20,7 +24,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
 use cutweave_model::{SampleRate, TrackId};
 use rtrb::{Consumer, Producer};
 
-use crate::bus::{BusLevel, LevelAccumulator, MasterBus, StereoRamp, mix_bus};
+use crate::bus::{BusLevel, LevelAccumulator, MasterBus, MasterParams, StereoRamp, mix_bus};
 use crate::dsp::{CHANNELS, Ramp};
 use crate::limiter::{Limiter, LimiterConfig};
 
@@ -221,6 +225,8 @@ pub(crate) struct RtPlan {
     pub buses: Vec<RtBus>,
     /// New readers referenced by `buses`.
     pub deliver: Vec<Option<LaneReader>>,
+    /// The document's master bus.
+    pub master: MasterParams,
 }
 
 impl RtPlan {
@@ -230,6 +236,7 @@ impl RtPlan {
             seek: None,
             buses: Vec::new(),
             deliver: Vec::new(),
+            master: MasterParams::UNITY,
         }
     }
 }
@@ -278,6 +285,8 @@ pub struct Mixer {
     seeks: u64,
     master: MasterBus,
     master_bits: u32,
+    /// The limiter as configured; a plan's master overrides its switch and ceiling.
+    limiter_base: LimiterConfig,
     lane: Vec<f32>,
     /// Scratch for the pre-roll (its output is discarded).
     preroll_buf: Vec<f32>,
@@ -304,6 +313,7 @@ impl Mixer {
         shared: Arc<Shared>,
     ) -> Mixer {
         let master_bits = shared.master_gain.load(Ordering::Relaxed);
+        let limiter_base = limiter.config();
         Mixer {
             lane: vec![0.0; cfg.max_frames * CHANNELS],
             preroll_buf: vec![0.0; cfg.max_frames * CHANNELS],
@@ -317,10 +327,12 @@ impl Mixer {
             priming: None,
             seeks: 0,
             master: MasterBus {
-                gain: Ramp::at(f32::from_bits(master_bits)),
+                mix_gain: Ramp::at(1.0),
                 limiter,
+                gain: Ramp::at(f32::from_bits(master_bits)),
             },
             master_bits,
+            limiter_base,
             shared,
         }
     }
@@ -565,6 +577,24 @@ impl Mixer {
 
     fn apply(&mut self, mut plan: Box<RtPlan>) {
         let ramp_frames = self.cfg.ramp_frames;
+        // The first plan and a seek set the master at once; later plans glide to it.
+        let master_frames = if plan.seek.is_some() || self.live.seq == 0 {
+            0
+        } else {
+            ramp_frames
+        };
+        let limiter = plan.master.limiter_config(self.limiter_base);
+        if master_frames == 0 {
+            self.master.mix_gain = Ramp::at(plan.master.gain());
+        } else {
+            self.master
+                .mix_gain
+                .set_target(plan.master.gain(), master_frames);
+        }
+        self.master
+            .limiter
+            .set_enabled(limiter.enabled, master_frames);
+        self.master.limiter.set_ceiling(limiter.ceiling_dbtp);
         if let Some(target) = plan.seek {
             self.pos = target;
             self.delay = 0;

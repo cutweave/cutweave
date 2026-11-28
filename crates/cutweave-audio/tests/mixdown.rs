@@ -244,7 +244,7 @@ fn project_mixes_through_evaluate_audio() {
         );
         clip.audio.gain = cutweave_model::Animatable::Static(-6.0);
         let tr = sequence.track_mut(track).unwrap();
-        tr.gain = -6.0 * i as f64;
+        tr.gain = cutweave_model::Animatable::Static(-6.0 * i as f64);
         tr.items.insert(clip.into());
     }
     sequence.track_mut(&tracks[2]).unwrap().muted = true;

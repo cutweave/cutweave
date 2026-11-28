@@ -64,7 +64,7 @@ use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration as StdDuration, Instant};
 
-use cutweave_audio::{BusGraph, LimiterConfig, Mixdown, mixdown_with};
+use cutweave_audio::{BusGraph, LimiterConfig, MasterParams, Mixdown, mixdown_with};
 use cutweave_jobs::{CancelToken, JobError, JobProgress, error_code};
 use cutweave_media::{
     AudioChunk, AudioEncodeSpec, CancelCheck, EncodeSpec, EncodeSummary, Encoder, HwEncode,
@@ -501,6 +501,27 @@ impl RenderInputs<'_> {
     }
 }
 
+/// The buses of an export: the sequence's track buses and master (`Sequence.mix`, ADR-0034),
+/// with `limiter` (`advanced.audio.limiter`) switching the master limiter for this export only.
+fn export_buses(
+    doc: &Project,
+    sequence: SequenceId,
+    segments: &[cutweave_render::AudioSegment],
+    limiter: Option<bool>,
+) -> BusGraph {
+    let mut buses = doc
+        .sequences
+        .get(&sequence)
+        .map_or_else(|| BusGraph::from_segments(segments), BusGraph::of_sequence);
+    if let Some(on) = limiter {
+        buses.set_master(MasterParams {
+            limiter: Some(on),
+            ..buses.master()
+        });
+    }
+    buses
+}
+
 /// Feeds the mixdown to the encoder in step with the pictures.
 struct AudioFeed {
     mix: Mixdown,
@@ -524,24 +545,24 @@ impl AudioFeed {
             .start
             .checked_add(plan.duration)
             .map_err(|e| failed(format!("the export range: {e}")))?;
-        // The audible tracks only (nothing to decode for a muted track), with their buses.
+        // The audible tracks only (nothing to decode for a muted track), with their buses and
+        // the sequence's master (`Sequence.mix`, ADR-0034); `advanced.audio.limiter` switches
+        // the limiter for this export only.
         let segments = evaluate_audio(doc, plan.sequence, plan.start, end)
             .map_err(|e| failed(format!("cannot evaluate the audio: {e}")))?;
-        let buses = doc
-            .sequences
-            .get(&plan.sequence)
-            .map_or_else(|| BusGraph::from_segments(&segments), BusGraph::of_sequence);
-        let limiter = LimiterConfig {
-            enabled: plan.output.advanced.audio_limiter.unwrap_or(true),
-            ..LimiterConfig::default()
-        };
+        let buses = export_buses(
+            doc,
+            plan.sequence,
+            &segments,
+            plan.output.advanced.audio_limiter,
+        );
         let mix = mixdown_with(
             &services.sources.audio(doc),
             &segments,
             &buses,
             plan.start..end,
             rate,
-            limiter,
+            LimiterConfig::default(),
         )
         .map_err(|e| failed(format!("cannot mix the audio down: {e}")))?;
         Ok(AudioFeed {
@@ -1101,4 +1122,51 @@ pub fn run_export(
         "export finished"
     );
     Ok(summary)
+}
+
+#[cfg(test)]
+mod mix_tests {
+    #![allow(clippy::unwrap_used, clippy::float_cmp)]
+
+    use cutweave_model::{
+        FrameRate, LimiterSettings, MixSettings, Sequence, SequenceFormat, Track, TrackId,
+        TrackKind,
+    };
+
+    use super::*;
+
+    /// WP-2E.02b: an export mixes with the sequence's master; `advanced.audio.limiter` switches
+    /// only the limiter, for that export.
+    #[test]
+    fn an_export_reads_the_sequences_master_and_the_limiter_override() {
+        let id = SequenceId::from_u128(1);
+        let format = SequenceFormat::new(640, 360, FrameRate::FPS_30, SampleRate::HZ_48_000);
+        let mut seq = Sequence::new(id, "S", format);
+        let mut a1 = Track::new(TrackId::from_u128(2), TrackKind::Audio, "A1");
+        a1.pan = 0.5;
+        seq.insert_track(0, a1);
+        seq.mix = Some(MixSettings {
+            master_gain_db: -4.0,
+            limiter: LimiterSettings {
+                enabled: false,
+                ceiling_dbtp: -2.0,
+                ..LimiterSettings::default()
+            },
+            ..MixSettings::default()
+        });
+        let mut doc = Project::new("Export");
+        doc.sequences.insert(id, seq);
+        let buses = export_buses(&doc, id, &[], None);
+        let master = buses.master();
+        assert_eq!(master.gain_db, -4.0);
+        assert_eq!(master.limiter, Some(false));
+        assert_eq!(master.ceiling_dbtp, Some(-2.0));
+        assert_eq!(buses.get(TrackId::from_u128(2)).unwrap().pan, 0.5);
+        let forced = export_buses(&doc, id, &[], Some(true)).master();
+        assert_eq!(forced.limiter, Some(true));
+        assert_eq!((forced.gain_db, forced.ceiling_dbtp), (-4.0, Some(-2.0)));
+        let limiter = forced.limiter_config(LimiterConfig::default());
+        assert!(limiter.enabled);
+        assert_eq!(limiter.ceiling_dbtp, -2.0);
+    }
 }

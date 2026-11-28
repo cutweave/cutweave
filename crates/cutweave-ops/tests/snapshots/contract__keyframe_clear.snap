@@ -28,7 +28,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "null"
           ],
           "pattern": "^itm_[0-9a-f]{32}$",
-          "description": "The item (or `items`).",
+          "description": "The item (or `items`, or `track`).",
           "default": null
         },
         "items": {
@@ -42,6 +42,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "pattern": "^itm_[0-9a-f]{32}$"
           },
           "description": "Items to clear the same property of.",
+          "default": null
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "An audio track: its gain.",
           "default": null
         },
         "prop": {
@@ -113,7 +122,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "required": [
         "prop"
       ],
-      "description": "Makes an animated property static: at its value at the given time (`t` item time, `at`\nsequence time), or at its first key's value without one. Does nothing to a property that is\nalready static. `Locked` if an item's track is locked.",
+      "description": "Makes an animated property static: at its value at the given time (`t` item time, `at`\nsequence time), or at its first key's value without one. Does nothing to a property that is\nalready static. `Locked` if an item's track is locked. `track` instead of `item`: the\ntrack's gain.",
       "title": "KeyframeClear"
     },
     "output_schema": {
@@ -162,7 +171,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "type": "string",
             "pattern": "^itm_[0-9a-f]{32}$"
           },
-          "description": "The items processed."
+          "description": "The items processed (empty for a track's gain)."
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "The track, for a track's gain."
         }
       },
       "required": [
@@ -183,7 +200,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "null"
         ],
         "pattern": "^itm_[0-9a-f]{32}$",
-        "description": "The item (or `items`).",
+        "description": "The item (or `items`, or `track`).",
         "default": null
       },
       "items": {
@@ -197,6 +214,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "pattern": "^itm_[0-9a-f]{32}$"
         },
         "description": "Items to clear the same property of.",
+        "default": null
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "An audio track: its gain.",
         "default": null
       },
       "prop": {
@@ -268,7 +294,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "required": [
       "prop"
     ],
-    "description": "Makes an animated property static: at its value at the given time (`t` item time, `at`\nsequence time), or at its first key's value without one. Does nothing to a property that is\nalready static. `Locked` if an item's track is locked.",
+    "description": "Makes an animated property static: at its value at the given time (`t` item time, `at`\nsequence time), or at its first key's value without one. Does nothing to a property that is\nalready static. `Locked` if an item's track is locked. `track` instead of `item`: the\ntrack's gain.",
     "title": "KeyframeClear"
   },
   "output": {
@@ -317,7 +343,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "type": "string",
           "pattern": "^itm_[0-9a-f]{32}$"
         },
-        "description": "The items processed."
+        "description": "The items processed (empty for a track's gain)."
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "The track, for a track's gain."
       }
     },
     "required": [

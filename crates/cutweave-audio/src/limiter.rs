@@ -32,6 +32,12 @@
 //! when the limiter is disabled (a bypass is a plain delay), so the mixer's latency compensation
 //! (the lanes run `D` frames ahead) never changes while it plays.
 //!
+//! **Switching during playback** (WP-2E.02b). [`set_enabled`](Limiter::set_enabled) crossfades
+//! between the limited and the bypassed signal over a given number of frames (the gain computer
+//! keeps running while bypassed, so switching on limits at once), and
+//! [`set_ceiling`](Limiter::set_ceiling) moves the ceiling, which the gain then follows through
+//! its attack and release. Neither allocates or changes the latency.
+//!
 //! Real-time safe: [`Limiter::new`] allocates everything; [`process`](Limiter::process) and
 //! [`reset`](Limiter::reset) never allocate, lock or block. The arithmetic is per frame, in a
 //! fixed order, so the output does not depend on how the stream is cut into blocks.
@@ -345,6 +351,11 @@ pub struct Limiter {
     delay_pos: usize,
     /// The smallest gain applied since [`take_min_gain`](Self::take_min_gain).
     min_gain: f32,
+    /// How much of the limiter gain is applied: 1 on, 0 bypassed, between them while switching.
+    wet: f64,
+    /// Per-frame change of `wet` while switching, and frames left.
+    wet_step: f64,
+    wet_left: u32,
 }
 
 impl std::fmt::Debug for Limiter {
@@ -377,7 +388,56 @@ impl Limiter {
             delay: vec![[0.0; CHANNELS]; latency].into_boxed_slice(),
             delay_pos: 0,
             min_gain: 1.0,
+            wet: if config.enabled { 1.0 } else { 0.0 },
+            wet_step: 0.0,
+            wet_left: 0,
         })
+    }
+
+    /// Switches the limiter on or off, crossfading over `frames` frames (at once when 0). The
+    /// latency does not change. Allocation-free.
+    pub fn set_enabled(&mut self, enabled: bool, frames: u32) {
+        if enabled == self.config.enabled {
+            return;
+        }
+        self.config.enabled = enabled;
+        let target = if enabled { 1.0 } else { 0.0 };
+        if frames == 0 {
+            self.wet = target;
+            self.wet_left = 0;
+        } else {
+            self.wet_step = (target - self.wet) / f64::from(frames);
+            self.wet_left = frames;
+        }
+    }
+
+    /// Moves the ceiling to `dbtp` (clamped to `-24..=0`); the gain follows through its attack
+    /// and release. Allocation-free.
+    pub fn set_ceiling(&mut self, dbtp: f64) {
+        let dbtp = if dbtp.is_nan() {
+            DEFAULT_CEILING_DBTP
+        } else {
+            dbtp.clamp(MIN_CEILING_DBTP, MAX_CEILING_DBTP)
+        };
+        if dbtp.to_bits() == self.config.ceiling_dbtp.to_bits() {
+            return;
+        }
+        self.config.ceiling_dbtp = dbtp;
+        self.ceiling = 10f64.powf(dbtp / 20.0);
+    }
+
+    /// The share of the limiter gain for the next frame.
+    #[inline]
+    fn next_wet(&mut self) -> f64 {
+        if self.wet_left > 0 {
+            self.wet_left -= 1;
+            if self.wet_left == 0 {
+                self.wet = if self.config.enabled { 1.0 } else { 0.0 };
+            } else {
+                self.wet += self.wet_step;
+            }
+        }
+        self.wet
     }
 
     /// Its configuration.
@@ -406,6 +466,8 @@ impl Limiter {
         self.env = 1.0;
         self.delay.fill([0.0; CHANNELS]);
         self.delay_pos = 0;
+        self.wet = if self.config.enabled { 1.0 } else { 0.0 };
+        self.wet_left = 0;
     }
 
     /// The smallest gain applied since the last call (1.0: no limiting), and restarts the
@@ -421,10 +483,15 @@ impl Limiter {
         let (frames, _) = buf.as_chunks_mut::<CHANNELS>();
         for f in frames {
             let x = [finite(f[0]), finite(f[1])];
-            let gain = if self.config.enabled {
-                self.gain_for(x)
-            } else {
+            // The gain computer runs while bypassed too, so switching on limits at once.
+            let limited = self.gain_for(x);
+            let wet = self.next_wet();
+            let gain = if wet >= 1.0 {
+                limited
+            } else if wet <= 0.0 {
                 1.0
+            } else {
+                1.0 + (limited - 1.0) * wet
             };
             let y = self.delayed(x);
             if gain < 1.0 {
@@ -510,6 +577,44 @@ mod tests {
         m.add_frames_f32(buf).unwrap();
         let tp = m.true_peak(0).unwrap().max(m.true_peak(1).unwrap());
         20.0 * tp.log10()
+    }
+
+    #[test]
+    fn switching_and_moving_the_ceiling_keep_the_latency_and_glide() {
+        let hot = sine(997.0, 1.0, 48_000);
+        let mut on = Limiter::new(LimiterConfig::default(), RATE).unwrap();
+        let mut off = Limiter::new(LimiterConfig::disabled(), RATE).unwrap();
+        assert_eq!(on.latency(), off.latency());
+        // Switched on at frame 12,000 over 480 frames: the latency stays, nothing steps.
+        let mut buf = hot.clone();
+        off.process(&mut buf[..24_000]);
+        off.set_enabled(true, 480);
+        assert_eq!(off.latency(), on.latency());
+        assert!(off.config().enabled);
+        off.process(&mut buf[24_000..]);
+        let mut want = hot.clone();
+        on.process(&mut want);
+        // Long after the switch both limit alike (the gain computer kept running while off).
+        assert_eq!(buf[80_000..], want[80_000..]);
+        assert!(true_peak_db(&buf[30_000..]) <= -0.9);
+        // Off again at once: the signal is the input, delayed.
+        let mut bypass = Limiter::new(LimiterConfig::default(), RATE).unwrap();
+        bypass.set_enabled(false, 0);
+        let mut b = hot.clone();
+        bypass.process(&mut b);
+        let d = 2 * bypass.latency();
+        assert_eq!(b[d..], hot[..hot.len() - d]);
+        // A lower ceiling: the output follows it.
+        let mut low = Limiter::new(LimiterConfig::default(), RATE).unwrap();
+        low.set_ceiling(-6.0);
+        assert_eq!(low.config().ceiling_dbtp, -6.0);
+        let mut c = hot.clone();
+        low.process(&mut c);
+        assert!(true_peak_db(&c[4_000..]) <= -5.9);
+        low.set_ceiling(f64::NAN);
+        assert_eq!(low.config().ceiling_dbtp, DEFAULT_CEILING_DBTP);
+        low.set_ceiling(-100.0);
+        assert_eq!(low.config().ceiling_dbtp, MIN_CEILING_DBTP);
     }
 
     #[test]

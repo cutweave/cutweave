@@ -18,8 +18,8 @@ use std::sync::Arc;
 
 use common::{RATE, Seg, factory, max_diff, render_ready, sample_of, secs, segments, sine};
 use cutweave_audio::{
-    BusGraph, BusLevel, BusParams, LimiterConfig, Mixer, MixerConfig, PcmFormat, SourceFactory,
-    Tone, ToneSpec, analyze_levels, mixdown_with, to_db,
+    BusGraph, BusLevel, BusParams, LimiterConfig, MasterParams, Mixer, MixerConfig, PcmFormat,
+    SourceFactory, Tone, ToneSpec, analyze_levels, mixdown_with, to_db,
 };
 use cutweave_model::{Time, TrackId};
 use cutweave_render::AudioSegment;
@@ -424,4 +424,110 @@ fn get_levels_follows_mute_solo_and_the_limiter() {
     .unwrap();
     assert_eq!(open.limiter_gain, 1.0);
     assert!(to_db(f64::from(open.master.peak[0])) > 5.9);
+}
+
+// ----- the document's mix (WP-2E.02b, ADR-0034) -------------------------------------------------
+
+/// A track gain with keys over sequence time: a hold jump, a ramp down and a ramp up.
+fn gain_keys() -> cutweave_model::Animatable<f64> {
+    use cutweave_model::{Animatable, Interp, Keyframe, Keyframes};
+    Animatable::Keyframes(
+        Keyframes::new(vec![
+            Keyframe::new(secs(0.2), 0.0, Interp::Hold),
+            Keyframe::new(secs(0.4), -18.0, Interp::Linear),
+            Keyframe::new(secs(0.9), -6.0, Interp::Linear),
+            Keyframe::new(secs(1.3), 4.0, Interp::Linear),
+        ])
+        .unwrap(),
+    )
+}
+
+/// ADR-0034's null test: a mix with a keyframed track gain, a panned track, a master gain and a
+/// lower limiter ceiling plays in real time (odd buffer sizes) exactly as it mixes down: the
+/// difference is 0, far under −120 dBFS.
+#[test]
+fn the_documents_mix_plays_as_it_exports() {
+    let sources = factory(&[
+        sine(997.0, 0.9, 0.0, RATE, 2),
+        sine(220.0, 0.8, 0.3, cutweave_model::SampleRate::HZ_44_100, 1),
+    ]);
+    let segs = segments(&[
+        Seg::new(1, 1, 1, secs(0.0), secs(2.0)).gains(3.0, 0.0),
+        Seg::new(2, 2, 2, secs(0.3), secs(1.7)),
+    ]);
+    let buses = BusGraph::from_segments(&segs)
+        .with(BusParams {
+            pan: -0.6,
+            ..BusParams::new(track(2))
+        })
+        .with_gain_envelope(track(1), gain_keys())
+        .with_master(MasterParams {
+            gain_db: -2.0,
+            limiter: Some(true),
+            ceiling_dbtp: Some(-3.0),
+        });
+    let want = mix(&sources, &segs, &buses, secs(1.5), LimiterConfig::default());
+    // The keys shape the mix: the same mix without them differs once they move the gain
+    // (from the hold jump at 0.4 s), not before.
+    let mut flat_buses = buses.clone();
+    flat_buses.set_gain_envelope(track(1), None);
+    let flat = mix(
+        &sources,
+        &segs,
+        &flat_buses,
+        secs(1.5),
+        LimiterConfig::default(),
+    );
+    let span = |a: f64, b: f64| sample_of(secs(a)) as usize * 2..sample_of(secs(b)) as usize * 2;
+    assert_eq!(
+        max_diff(&want[span(0.0, 0.35)], &flat[span(0.0, 0.35)]).0,
+        0.0
+    );
+    assert!(max_diff(&want[span(0.45, 0.6)], &flat[span(0.45, 0.6)]).0 > 0.1);
+    assert!(true_peak_db(&want) <= -2.9, "the lower ceiling holds");
+    for buffer in [256usize, 333, 1024] {
+        let (mut mixer, handle) = Mixer::new(MixerConfig::new(RATE), sources.clone()).unwrap();
+        handle.set_mix(&segs, &buses).unwrap();
+        handle.seek(Time::ZERO);
+        let got = render_ready(&mut mixer, want.len() / 2, buffer);
+        let (diff, at) = max_diff(&got[..want.len()], &want);
+        assert_eq!(diff, 0.0, "buffer {buffer}: diff {diff} at {at}");
+        assert!(mixer.take_limiter_gain() < 0.9, "the limiter worked");
+        assert_eq!(handle.stats().underrun_frames, 0);
+    }
+}
+
+/// Switching the master limiter off during playback does not move the timeline: the position
+/// and the latency stay, and once the crossfade is over the output is the unlimited mixdown
+/// sample for sample.
+#[test]
+fn switching_the_limiter_during_playback_keeps_the_timeline() {
+    let sources = factory(&[sine(997.0, 1.0, 0.0, RATE, 2)]);
+    let segs = segments(&[Seg::new(1, 1, 1, secs(0.0), secs(3.0)).gains(6.0206, 0.0)]);
+    let on = BusGraph::from_segments(&segs).with_master(MasterParams {
+        limiter: Some(true),
+        ..MasterParams::UNITY
+    });
+    let off = on.clone().with_master(MasterParams {
+        limiter: Some(false),
+        ..MasterParams::UNITY
+    });
+    let unlimited = mix(&sources, &segs, &off, secs(2.0), LimiterConfig::default());
+    let (mut mixer, handle) = Mixer::new(MixerConfig::new(RATE), sources).unwrap();
+    handle.set_mix(&segs, &on).unwrap();
+    handle.seek(Time::ZERO);
+    let first = render_ready(&mut mixer, 48_000, 480);
+    assert_eq!(mixer.position(), 48_000);
+    assert!(true_peak_db(&first) <= -0.9, "limited");
+    let latency = mixer.latency();
+    handle.set_buses(&off).unwrap();
+    let rest = render_ready(&mut mixer, 48_000, 480);
+    assert_eq!(mixer.position(), 96_000, "the timeline did not move");
+    assert_eq!(mixer.latency(), latency);
+    assert!(!mixer.limiter().enabled);
+    // 10 ms of crossfade, then the unlimited mix exactly.
+    let settle = 2 * 960;
+    let (diff, at) = max_diff(&rest[settle..], &unlimited[2 * 48_000 + settle..2 * 96_000]);
+    assert_eq!(diff, 0.0, "diff {diff} at {at}");
+    assert!(true_peak_db(&rest[settle..]) > 5.9, "no longer limited");
 }

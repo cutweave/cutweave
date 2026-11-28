@@ -3,12 +3,13 @@
 //! commands that fill and read it.
 
 use cutweave_commands::{CmdError, Command, Query, QueryCtx, Tx, command, query, wire};
-use cutweave_model::{Interp, Item, ItemId, Project, PropId, Time, TimeInput};
+use cutweave_model::{Interp, ItemId, PropId, Time, TimeInput, TrackId};
 
 use super::{KeyRef, KeySet};
 use super::{
-    KeyReq, KeyValue, MAX_KEYS_PER_CALL, Target, TimeArg, Wire, check_fine, check_value_type,
-    on_prop, outside, sequence_time, set_keys, snap_to_item_time, targets,
+    KeyReq, KeyTarget, KeyValue, Keyed, MAX_KEYS_PER_CALL, Owned, Owner, TimeArg, Wire, check_fine,
+    check_value_type, key_targets, on_prop, one_key_target, outside, sequence_time, set_keys,
+    snap_to_item_time, update_owner,
 };
 
 /// One copied key.
@@ -41,14 +42,17 @@ pub struct KeyframeCopyOutput {
 }
 
 /// Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.
+/// `track` instead of `item`: keys of the track's gain.
 #[query(
     name = "keyframe.copy",
     summary = "Copy keys of an item into a clipboard payload",
     mcp = "catalog"
 )]
 pub struct KeyframeCopy {
-    /// The item.
-    pub item: ItemId,
+    /// The item (or `track`).
+    pub item: Option<ItemId>,
+    /// An audio track: keys of its gain.
+    pub track: Option<TrackId>,
     /// The keys, by property and exact item time.
     pub keys: Vec<KeyRef>,
 }
@@ -63,12 +67,17 @@ impl Query for KeyframeCopy {
                 format!("give 1 to {MAX_KEYS_PER_CALL} keys"),
             ));
         }
-        let at = ctx.item(self.item)?;
-        let mut detached = at.item.clone();
-        if let Some(text) = detached.as_text_mut() {
-            text.detach_style();
-        }
-        let clip = &detached;
+        let props: Vec<PropId> = self.keys.iter().map(|k| k.prop).collect();
+        let target = one_key_target(ctx.doc(), self.item, self.track, &props)?;
+        let owned = Owned::of(ctx.doc(), target.owner)?;
+        let clip: &dyn Keyed = match &owned {
+            Owned::Item(c) => &**c,
+            Owned::Track(t) => t,
+        };
+        let who = match target.owner {
+            Owner::Item(id) => id.to_string(),
+            Owner::Track(id) => id.to_string(),
+        };
         let mut keys = Vec::with_capacity(self.keys.len());
         for k in &self.keys {
             let found = on_prop!(clip, k.prop, a => a.keyframes().and_then(|ks| {
@@ -80,7 +89,7 @@ impl Query for KeyframeCopy {
             let (value, interp) = found.ok_or_else(|| {
                 CmdError::not_found(
                     cutweave_commands::ResourceKind::Keyframe,
-                    format!("{} {} at t = {}", self.item, k.prop, k.t.flicks()),
+                    format!("{who} {} at t = {}", k.prop, k.t.flicks()),
                 )
             })?;
             keys.push((k.prop, k.t, value, interp));
@@ -113,8 +122,12 @@ impl Query for KeyframeCopy {
 /// Where `keyframe.paste` put a key.
 #[wire]
 pub struct PastedKey {
-    /// The item.
-    pub item: ItemId,
+    /// The item (absent for a track's gain).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<ItemId>,
+    /// The track, for a track's gain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<TrackId>,
     /// The property.
     pub prop: PropId,
     /// Item time after snapping.
@@ -140,7 +153,8 @@ pub struct KeyframePasteOutput {
 /// time) or `at` (sequence time), the others keep their distance (`dt`), each snapped to
 /// frames; a key already at a time is replaced. `as_prop` pastes a single-property payload onto
 /// another property of the same type (crop left keys onto crop right). Values must fit the
-/// property; `Locked` if an item's track is locked.
+/// property; `Locked` if an item's track is locked. `track` instead of `item`: onto the
+/// track's gain (an `audio_gain` payload, or `as_prop: "audio_gain"`).
 #[command(
     name = "keyframe.paste",
     summary = "Paste copied keys onto an item at a time",
@@ -149,10 +163,12 @@ pub struct KeyframePasteOutput {
     annotations(destructive = false, idempotent = true)
 )]
 pub struct KeyframePaste {
-    /// The item (or `items`).
+    /// The item (or `items`, or `track`).
     pub item: Option<ItemId>,
     /// Items to paste onto.
     pub items: Option<Vec<ItemId>>,
+    /// An audio track: pastes onto its gain.
+    pub track: Option<TrackId>,
     /// What `keyframe.copy` returned.
     pub payload: KeyframeClipboard,
     /// Item time of the earliest key.
@@ -169,7 +185,7 @@ type Grouped = Vec<(PropId, Vec<(KeyReq, usize)>)>;
 
 impl KeyframePaste {
     /// The keys per property for one item: time resolved and snapped, values checked.
-    fn plan_item(&self, target: &Target) -> Result<Grouped, CmdError> {
+    fn plan_item(&self, target: &KeyTarget) -> Result<Grouped, CmdError> {
         let payload = &self.payload;
         if payload.version != 1 {
             return Err(CmdError::invalid(
@@ -218,6 +234,7 @@ impl KeyframePaste {
             let prop = as_prop.unwrap_or(k.prop);
             check_value_type(&format!("/payload/keys/{i}/value"), prop, &k.value)?;
             let want = target
+                .span
                 .start
                 .flicks()
                 .checked_add(base.flicks())
@@ -237,7 +254,7 @@ impl KeyframePaste {
         Ok(grouped)
     }
 
-    fn run(&self, clip: &mut Item, target: &Target) -> Result<Vec<PastedKey>, CmdError> {
+    fn run(&self, clip: &mut dyn Keyed, target: &KeyTarget) -> Result<Vec<PastedKey>, CmdError> {
         let mut out = Vec::new();
         for (prop, reqs) in self.plan_item(target)? {
             let (list, idx): (Vec<KeyReq>, Vec<usize>) = reqs.into_iter().unzip();
@@ -247,7 +264,8 @@ impl KeyframePaste {
             out.extend(
                 set.into_iter()
                     .map(|KeySet { t, value, created }| PastedKey {
-                        item: target.id,
+                        item: target.owner.item(),
+                        track: target.owner.track(),
                         prop,
                         t,
                         at: sequence_time(target, t),
@@ -261,41 +279,33 @@ impl KeyframePaste {
     }
 }
 
-fn clip_of(doc: &Project, id: ItemId) -> Result<Item, CmdError> {
-    let mut item = doc
-        .find_item(&id)
-        .map(|at| at.item.clone())
-        .ok_or_else(|| CmdError::not_found(cutweave_model::EntityKind::Item, id))?;
-    if let Some(text) = item.as_text_mut() {
-        text.detach_style();
+impl KeyframePaste {
+    /// The targets: with `track`, the props pasted must be the track's gain.
+    fn all(&self, doc: &cutweave_model::Project) -> Result<Vec<KeyTarget>, CmdError> {
+        let props: Vec<PropId> = match self.as_prop {
+            Some(p) => vec![p],
+            None => self.payload.keys.iter().map(|k| k.prop).collect(),
+        };
+        key_targets(doc, self.item, self.items.as_deref(), self.track, &props)
     }
-    Ok(item)
 }
 
 impl Command for KeyframePaste {
     type Output = KeyframePasteOutput;
 
     fn validate(&self, ctx: &QueryCtx<'_>) -> Result<(), CmdError> {
-        for target in targets(ctx.doc(), self.item, self.items.as_deref())? {
-            let mut clip = clip_of(ctx.doc(), target.id)?;
-            self.run(&mut clip, &target)?;
+        for target in self.all(ctx.doc())? {
+            let mut owned = Owned::of(ctx.doc(), target.owner)?;
+            self.run(owned.keyed(), &target)?;
         }
         Ok(())
     }
 
     fn apply(&self, tx: &mut Tx<'_>) -> Result<KeyframePasteOutput, CmdError> {
-        let all = targets(tx.doc(), self.item, self.items.as_deref())?;
+        let all = self.all(tx.doc())?;
         let mut keys = Vec::new();
         for target in all {
-            let mut done = Vec::new();
-            tx.update_item(target.id, |item| {
-                if let Some(text) = item.as_text_mut() {
-                    text.detach_style();
-                }
-                done = self.run(item, &target)?;
-                Ok(())
-            })?;
-            keys.extend(done);
+            keys.extend(update_owner(tx, target.owner, |k| self.run(k, &target))?);
         }
         Ok(KeyframePasteOutput { keys })
     }

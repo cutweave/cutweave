@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use cutweave_audio::{BusGraph, LevelReport, Levels, LimiterConfig, analyze_levels};
+use cutweave_audio::{BusGraph, LevelReport, Levels, LimiterConfig, MasterParams, analyze_levels};
 use cutweave_commands::CmdError;
 use cutweave_model::{Project, SequenceId, Time, TrackKind};
 use cutweave_ops::audio::levels::{finite, level_db};
@@ -117,19 +117,20 @@ impl LevelsAnalyzer for EngineLevels {
             .get(&request.sequence)
             .ok_or_else(|| CmdError::invalid("/sequence", "the sequence is gone"))?;
         let rate = sequence.format.sample_rate;
-        let (segments, buses) = mix_of(doc, request.sequence, request.start, request.end)
+        let (segments, mut buses) = mix_of(doc, request.sequence, request.start, request.end)
             .map_err(|e| CmdError::internal(format!("cannot evaluate the audio: {e}")))?;
-        let limiter = LimiterConfig {
-            enabled: request.limiter,
-            ..LimiterConfig::default()
-        };
+        // The sequence's master gain and ceiling; the request says whether the limiter is on.
+        buses.set_master(MasterParams {
+            limiter: Some(request.limiter),
+            ..buses.master()
+        });
         let report = analyze_levels(
             &self.sources.audio(doc),
             &segments,
             &buses,
             request.start..request.end,
             rate,
-            limiter,
+            LimiterConfig::default(),
         )
         .map_err(|e| CmdError::internal(format!("cannot mix the audio: {e}")))?;
         Ok(measured(&report))

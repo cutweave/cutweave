@@ -1185,6 +1185,13 @@ expression: catalog.tools_json()
               "type": "string"
             }
           },
+          "track": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^trk_[0-9a-f]{32}$"
+          },
           "prop": {
             "enum": [
               "transform.position",

@@ -12,6 +12,7 @@ use cutweave_model::{GroupId, ItemId, MarkerId, Markers, Sequence, SequenceId, T
 pub(super) fn deep_copy(tx: &mut Tx<'_>, source: &Sequence, name: String) -> Sequence {
     let mut copy = Sequence::new(tx.new_id::<SequenceId>(), name, source.format.clone());
     copy.in_out.clone_from(&source.in_out);
+    copy.mix.clone_from(&source.mix);
     copy.custom.clone_from(&source.custom);
     copy.extra.clone_from(&source.extra);
     copy.markers = remark(tx, &source.markers);
@@ -35,7 +36,8 @@ pub(super) fn deep_copy(tx: &mut Tx<'_>, source: &Sequence, name: String) -> Seq
         t.solo = track.solo;
         t.magnetic = track.magnetic;
         t.height = track.height;
-        t.gain = track.gain;
+        t.gain = track.gain.clone();
+        t.pan = track.pan;
         t.custom.clone_from(&track.custom);
         t.extra.clone_from(&track.extra);
         for item in track.items.iter() {

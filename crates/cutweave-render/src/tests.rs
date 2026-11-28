@@ -511,7 +511,7 @@ fn audio_comes_from_unmuted_audio_tracks_only() {
         c.source_in = sec(3);
         c.audio.gain.set(-6.0);
     });
-    f.edit_track(at, |tr| tr.gain = -3.0);
+    f.edit_track(at, |tr| tr.gain = cutweave_model::Animatable::Static(-3.0));
     let scene = f.at(sec(1));
     assert_eq!(scene.audio.len(), 1);
     let act = &scene.audio[0];

@@ -16,6 +16,10 @@
 //!
 //! Nothing here blocks or locks. [`Automation::new`] allocates nothing either (cloning the
 //! shared key list is O(1)), and [`Automation::mix`] only reads the evaluators' cursors.
+//!
+//! **Track gain** ([`TrackGain`], WP-2E.02b): a keyframed track gain (dB over sequence time)
+//! is smoothed the same way, with its control points every [`GRID`] samples of the sequence
+//! (sample `j · GRID`), so a lane gives the same samples whatever its blocks and its start.
 
 #![allow(clippy::many_single_char_names)]
 
@@ -241,6 +245,71 @@ impl Automation {
     }
 }
 
+/// A keyframed track gain on the output grid (see the module docs): linear gains interpolated
+/// between control points every [`GRID`] samples of the sequence.
+pub(crate) struct TrackGain {
+    rate: SampleRate,
+    gain: Evaluator<f64>,
+    /// Index of the control point `p0` (sequence sample `cell · GRID`).
+    cell: i64,
+    p0: f32,
+    p1: f32,
+}
+
+impl TrackGain {
+    /// The gain envelope `gain` (dB over sequence time) at the output rate `rate`.
+    pub fn new(gain: &Animatable<f64>, rate: SampleRate) -> TrackGain {
+        TrackGain {
+            rate,
+            gain: gain.evaluator(),
+            cell: i64::MIN,
+            p0: 1.0,
+            p1: 1.0,
+        }
+    }
+
+    /// The linear gain at control point `j`.
+    fn point(&mut self, j: i64) -> f32 {
+        let t = self
+            .rate
+            .samples_to_time(j.saturating_mul(GRID))
+            .unwrap_or(Time::ZERO);
+        db_to_gain(PropId::AudioGain.spec().clamp.clamp(self.gain.eval(t)))
+    }
+
+    fn seek_cell(&mut self, j: i64) {
+        if self.cell != i64::MIN && j == self.cell + 1 {
+            self.p0 = self.p1;
+        } else {
+            self.p0 = self.point(j);
+        }
+        self.p1 = self.point(j + 1);
+        self.cell = j;
+    }
+
+    /// `buf *= gain`, for the interleaved stereo frames starting at output sample `pos`.
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_wrap)]
+    pub fn apply(&mut self, pos: i64, buf: &mut [f32]) {
+        let (frames, _) = buf.as_chunks_mut::<CHANNELS>();
+        for (i, f) in frames.iter_mut().enumerate() {
+            let k = pos + i as i64;
+            let j = k.div_euclid(GRID);
+            if j != self.cell {
+                self.seek_cell(j);
+            }
+            let a = j * GRID;
+            let g = if k == a {
+                self.p0
+            } else {
+                let x = (k - a) as f32 / GRID as f32;
+                self.p0 + (self.p1 - self.p0) * x
+            };
+            f[0] *= g;
+            f[1] *= g;
+        }
+    }
+}
+
 /// The per-channel gains of `pan` (`-1` left … `1` right), see the module docs.
 #[must_use]
 pub(crate) fn pan_gains(pan: f64, mono: bool) -> [f64; 2] {
@@ -386,6 +455,48 @@ mod tests {
             let [l, r] = pan_gains(f64::from(i) / 10.0, true);
             assert!((l * l + r * r - 1.0).abs() < 1e-12);
         }
+    }
+
+    #[test]
+    fn a_track_gain_hold_ramps_over_one_grid_cell_and_ignores_block_cuts() {
+        let t = |s: i64| RATE.samples_to_time(s).unwrap();
+        let keys = Keyframes::new(vec![
+            Keyframe::new(t(1000), 0.0, Interp::Hold),
+            Keyframe::new(t(1001), -20.0, Interp::Linear),
+            Keyframe::new(t(3000), -6.0, Interp::Linear),
+        ])
+        .unwrap();
+        let gain = Animatable::Keyframes(keys);
+        let run = |start: i64, block: usize| {
+            let mut g = TrackGain::new(&gain, RATE);
+            let mut out = Vec::new();
+            let mut k = start;
+            while k < 4000 {
+                let n = block.min(usize::try_from(4000 - k).unwrap());
+                let mut buf = ones(n);
+                g.apply(k, &mut buf);
+                out.extend(buf.iter().step_by(CHANNELS).copied());
+                k += n as i64;
+            }
+            out
+        };
+        let whole = run(0, 4000);
+        for block in [1, 7, 64, 333] {
+            assert_eq!(run(0, block), whole, "block {block}");
+        }
+        // A lane that starts later reads the same samples (the grid is the sequence's).
+        assert_eq!(run(1500, 100), whole[1500..]);
+        assert_eq!(whole[500], 1.0);
+        // The hold's drop to −20 dB at 1001 ramps over the one cell around it, [960, 1024).
+        assert_eq!(whole[960], 1.0);
+        assert!(whole[1024] < 0.11, "{}", whole[1024]);
+        assert!(whole[1100..3000].windows(2).all(|w| w[1] >= w[0]), "rising");
+        assert_eq!(whole[3500], db_to_gain(-6.0));
+        let worst = whole
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0, f32::max);
+        assert!(worst < 0.02, "largest step {worst}: no zipper");
     }
 
     #[test]

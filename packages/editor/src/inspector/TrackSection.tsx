@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Track section: the track the selected clips sit on (name, hide, mute, lock, gain). Edits are
-// `track.set`. Clips of several tracks show a note instead, because one name cannot cover them.
+// `track.set`, and the gain `track.set_gain` (a keyframed gain is keyed at the playhead). Clips of
+// several tracks show a note instead, because one name cannot cover them.
 import type { Project, Track } from "@cutweave/protocol";
 import {
   IconButton,
@@ -12,8 +13,9 @@ import {
 } from "@cutweave/ui";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useViewStore } from "../state/viewStore.ts";
 import type { InspectorEditor } from "./editor.ts";
-import type { SelectedClip } from "./fields.ts";
+import { type SelectedClip, staticValue } from "./fields.ts";
 import { TRACK_FLAGS } from "./labels.ts";
 import { Section } from "./Section.tsx";
 
@@ -52,6 +54,7 @@ function TrackRows({ track, editor }: { readonly track: Track; readonly editor: 
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [gain, setGain] = useState<number | null>(null);
+  const playhead = useViewStore((s) => s.playhead);
   const commitName = (): void => {
     const next = draft?.trim();
     setDraft(null);
@@ -102,7 +105,7 @@ function TrackRows({ track, editor }: { readonly track: Track; readonly editor: 
       <InspectorRow label={t("inspector.track.gain")}>
         <NumberScrubber
           aria-label={t("inspector.track.gain")}
-          value={gain ?? track.gain}
+          value={gain ?? staticValue(track.gain)}
           min={-144}
           max={48}
           step={0.5}
@@ -112,7 +115,7 @@ function TrackRows({ track, editor }: { readonly track: Track; readonly editor: 
           onCommit={(next) => {
             setGain(next);
             void editor
-              .setTrack(track.id, { gain: next }, t("inspector.track.gain").toLowerCase())
+              .setTrackGain(track.id, next, playhead, t("inspector.track.gain").toLowerCase())
               .finally(() => setGain(null));
           }}
         />

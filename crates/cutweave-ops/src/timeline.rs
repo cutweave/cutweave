@@ -11,8 +11,8 @@
 
 use cutweave_commands::{CmdError, Query, QueryCtx, Registry, RegistryError, query, wire};
 use cutweave_model::{
-    Color, Duration, GroupId, Item, ItemId, MediaId, Sequence, SequenceFormat, SequenceId, Time,
-    TimeInput, TrackId, TrackKind,
+    Animatable, Color, Duration, GroupId, Item, ItemId, MediaId, Sequence, SequenceFormat,
+    SequenceId, Time, TimeInput, TrackId, TrackKind,
 };
 
 use crate::detail::{Detail, present};
@@ -197,10 +197,15 @@ pub struct TrackSummary {
     #[schemars(with = "Option<u32>")]
     #[specta(type = Option<u32>)]
     pub height: Option<Option<u32>>,
-    /// Gain in dB. Concise leaves out `0`.
+    /// Gain in dB: a number, or its keys over sequence time. Concise leaves out `0`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub gain: Option<Animatable<f64>>,
+    /// Bus balance, `-1` (left) to `1` (right); left out while centred.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "f64")]
-    pub gain: Option<f64>,
+    pub pan: Option<f64>,
     /// Number of items.
     pub item_count: u32,
     /// End of its last item.
@@ -507,7 +512,8 @@ impl Query for TimelineGet {
                     solo: detail.unless_default(t.solo, &false),
                     magnetic: detail.unless_default(t.magnetic, &false),
                     height: detail.unless_default(t.height, &None),
-                    gain: detail.unless_default(t.gain, &0.0),
+                    gain: detail.unless_default(t.gain.clone(), &Animatable::Static(0.0)),
+                    pan: (t.pan != 0.0).then_some(t.pan),
                     item_count: count(t.items.len()),
                     end: t.items.end(),
                     items: (depth >= 2).then(|| listed.next().unwrap_or_default()),

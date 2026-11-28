@@ -32,7 +32,8 @@
 //!   HDR transfers (PQ, HLG) are `Unsupported` in P2.
 //! - **Audio.** `codec`, `bitrate_kbps` (lossy codecs), `sample_rate` (44100, 48000, 96000;
 //!   the mix is made at that rate), `channels` (a stereo mix is averaged to mono) and `limiter`
-//!   (WP-2E.02: the master's true-peak limiter at −1 dBTP, on unless `false`).
+//!   (WP-2E.02: the master's true-peak limiter on or off for this export; absent, as the
+//!   sequence's master is set, `audio.set_master`, on at −1 dBTP by default).
 
 use cutweave_commands::__private::schemars::{Schema, SchemaGenerator, json_schema};
 use cutweave_commands::{
@@ -249,7 +250,8 @@ pub struct AdvancedAudio {
     /// "mono" or "stereo".
     #[serde(default)]
     pub channels: Option<AudioChannels>,
-    /// The master's true-peak limiter (−1 dBTP): on unless false (WP-2E.02).
+    /// The master's true-peak limiter on or off for this export (WP-2E.02); absent, as the
+    /// sequence's master is set (`audio.set_master`; on by default).
     #[serde(default)]
     pub limiter: Option<bool>,
 }
@@ -1550,7 +1552,7 @@ pub fn options_schema(caps: &Caps, container: Container) -> Value {
                             "description": "opus 48000 only; mp3 not 96000"},
                     "channels": {"enum": ["mono", "stereo"]},
                     "limiter": {"type": "boolean",
-                            "description": "the master's true-peak limiter at -1 dBTP; default true"}
+                            "description": "the master's true-peak limiter; default: as the sequence's master is set (on)"}
                 }
             }
         }

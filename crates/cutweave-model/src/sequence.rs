@@ -9,8 +9,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 use crate::{
-    Custom, Duration, Extra, FrameRate, InOut, Item, ItemId, MarkerId, Markers, MediaId, MediaKind,
-    SampleRate, SequenceId, Time, TrackId,
+    Animatable, Custom, Duration, Extra, FrameRate, InOut, Item, ItemId, MarkerId, Markers,
+    MediaId, MediaKind, SampleRate, SequenceId, Time, TrackId,
 };
 
 /// The working color space of a sequence. Schema v1 has only Rec.709 SDR.
@@ -582,9 +582,16 @@ pub struct Track {
     /// Row height in the timeline, in pixels: a persisted UI hint (`None` = the default).
     /// Changing it never touches items.
     pub height: Option<u32>,
-    /// Track gain in decibels (0.0 = unchanged).
+    /// Track gain in decibels (0.0 = unchanged): a bare number, or keys over **sequence** time
+    /// (`{"keyframes": [...]}`; a track has no start, keyframes §3.1, ADR-0034). The mixer
+    /// applies keys with control points every 64 samples, like a clip's gain.
+    #[specta(type = Animatable<specta_typescript::Number>)]
+    pub gain: Animatable<f64>,
+    /// Stereo balance of the track bus, `-1` (left) to `1` (right), `0` centre (ADR-0034). Left
+    /// out of the file while centred, so documents written before the field read the same.
+    #[serde(default, skip_serializing_if = "is_centre")]
     #[specta(type = specta_typescript::Number)]
-    pub gain: f64,
+    pub pan: f64,
     /// Plugin data (arch §4.3).
     pub custom: Custom,
     /// Fields unknown to this version.
@@ -608,8 +615,120 @@ impl Track {
             solo: false,
             magnetic: false,
             height: None,
-            gain: 0.0,
+            gain: Animatable::Static(0.0),
+            pan: 0.0,
             custom: Custom::new(),
+            extra: Extra::new(),
+        }
+    }
+}
+
+/// Whether a pan is the centre (left out of the file).
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's `skip_serializing_if` passes a reference
+fn is_centre(pan: &f64) -> bool {
+    *pan == 0.0
+}
+
+/// The quietest master gain a sequence stores, in dB (at or below it the mix is silent).
+pub const MIN_MASTER_GAIN_DB: f64 = -144.0;
+/// The loudest master gain a sequence stores, in dB (the mixer's largest gain).
+pub const MAX_MASTER_GAIN_DB: f64 = 24.0;
+/// The default master limiter ceiling: −1 dBTP (EBU R 128 delivery, most streaming platforms).
+pub const DEFAULT_LIMITER_CEILING_DBTP: f64 = -1.0;
+/// The lowest master limiter ceiling a sequence stores, in dBTP.
+pub const MIN_LIMITER_CEILING_DBTP: f64 = -24.0;
+/// The highest master limiter ceiling a sequence stores (full scale), in dBTP.
+pub const MAX_LIMITER_CEILING_DBTP: f64 = 0.0;
+
+/// The master bus of a sequence (ADR-0034): its gain before the limiter, and the limiter. Both
+/// are exported, unlike the monitoring volume (`view.set{master_gain}`), which only changes what
+/// playback sounds like. A sequence without one (`Sequence::mix` absent) has the defaults.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
+pub struct MixSettings {
+    /// Gain of the summed tracks before the limiter, in dB (`-144..=24`, 0 = unchanged).
+    #[serde(default)]
+    #[specta(type = specta_typescript::Number)]
+    pub master_gain_db: f64,
+    /// The master limiter.
+    #[serde(default)]
+    pub limiter: LimiterSettings,
+    /// Fields unknown to this version.
+    #[serde(flatten)]
+    #[schemars(skip)]
+    pub extra: Extra,
+}
+
+impl Default for MixSettings {
+    /// 0 dB into the limiter, on at −1 dBTP.
+    fn default() -> MixSettings {
+        MixSettings {
+            master_gain_db: 0.0,
+            limiter: LimiterSettings::default(),
+            extra: Extra::new(),
+        }
+    }
+}
+
+impl MixSettings {
+    /// Whether these are the defaults (a sequence then stores no `mix`).
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == MixSettings::default()
+    }
+
+    /// What is wrong with the numbers, if anything: the field (a JSON Pointer below `mix`) and
+    /// why.
+    #[must_use]
+    pub fn problem(&self) -> Option<(&'static str, &'static str)> {
+        if !(MIN_MASTER_GAIN_DB..=MAX_MASTER_GAIN_DB).contains(&self.master_gain_db) {
+            return Some((
+                "/master_gain_db",
+                "the master gain must be between -144 and 24 dB",
+            ));
+        }
+        if !(MIN_LIMITER_CEILING_DBTP..=MAX_LIMITER_CEILING_DBTP)
+            .contains(&self.limiter.ceiling_dbtp)
+        {
+            return Some((
+                "/limiter/ceiling_dbtp",
+                "the limiter ceiling must be between -24 and 0 dBTP",
+            ));
+        }
+        None
+    }
+}
+
+/// The master limiter of a sequence: a true-peak look-ahead limiter (arch §9). Its look-ahead
+/// and release are engine constants.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
+pub struct LimiterSettings {
+    /// On (the default). Off, the mix passes unchanged; its timing is the same either way.
+    #[serde(default = "limiter_on")]
+    pub enabled: bool,
+    /// The true-peak ceiling in dBTP (`-24..=0`, default −1).
+    #[serde(default = "default_ceiling")]
+    #[specta(type = specta_typescript::Number)]
+    pub ceiling_dbtp: f64,
+    /// Fields unknown to this version.
+    #[serde(flatten)]
+    #[schemars(skip)]
+    pub extra: Extra,
+}
+
+const fn limiter_on() -> bool {
+    true
+}
+
+const fn default_ceiling() -> f64 {
+    DEFAULT_LIMITER_CEILING_DBTP
+}
+
+impl Default for LimiterSettings {
+    /// On, −1 dBTP.
+    fn default() -> LimiterSettings {
+        LimiterSettings {
+            enabled: true,
+            ceiling_dbtp: DEFAULT_LIMITER_CEILING_DBTP,
             extra: Extra::new(),
         }
     }
@@ -640,6 +759,11 @@ pub struct Sequence {
     pub markers: Markers,
     /// The in and out points; both ends or neither.
     pub in_out: Option<InOut>,
+    /// The master bus: its gain before the limiter, and the limiter (ADR-0034). Absent: the
+    /// defaults ([`MixSettings::default`]); left out of the file while absent, so documents
+    /// written before the field read the same. Commands store `None` for the defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mix: Option<MixSettings>,
     /// Plugin data (arch §4.3).
     pub custom: Custom,
     /// Fields unknown to this version.
@@ -660,9 +784,18 @@ impl Sequence {
             track_order: Vector::new(),
             markers: Markers::new(),
             in_out: None,
+            mix: None,
             custom: Custom::new(),
             extra: Extra::new(),
         }
+    }
+
+    /// The master bus settings in effect: the stored ones, or the defaults.
+    #[must_use]
+    pub fn mix(&self) -> Cow<'_, MixSettings> {
+        self.mix
+            .as_ref()
+            .map_or_else(|| Cow::Owned(MixSettings::default()), Cow::Borrowed)
     }
 
     /// The track with this ID.

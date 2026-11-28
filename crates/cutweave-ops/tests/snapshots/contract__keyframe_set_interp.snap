@@ -23,9 +23,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "additionalProperties": false,
       "properties": {
         "item": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^itm_[0-9a-f]{32}$",
-          "description": "The item."
+          "description": "The item (or `track`).",
+          "default": null
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "An audio track: keys of its gain.",
+          "default": null
         },
         "keys": {
           "type": "array",
@@ -247,10 +260,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         }
       },
       "required": [
-        "item",
         "keys"
       ],
-      "description": "Sets how the segments that start at the given keys move to the next key: `interp` (stored\nform) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`\ncarries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does\nnot exist; `Locked` if the item's track is locked.",
+      "description": "Sets how the segments that start at the given keys move to the next key: `interp` (stored\nform) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`\ncarries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does\nnot exist; `Locked` if the item's track is locked. `track` instead of `item`: keys of the\ntrack's gain (sequence times).",
       "title": "KeyframeSetInterp"
     },
     "output_schema": {
@@ -310,9 +322,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "additionalProperties": false,
     "properties": {
       "item": {
-        "type": "string",
+        "type": [
+          "string",
+          "null"
+        ],
         "pattern": "^itm_[0-9a-f]{32}$",
-        "description": "The item."
+        "description": "The item (or `track`).",
+        "default": null
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "An audio track: keys of its gain.",
+        "default": null
       },
       "keys": {
         "type": "array",
@@ -534,10 +559,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       }
     },
     "required": [
-      "item",
       "keys"
     ],
-    "description": "Sets how the segments that start at the given keys move to the next key: `interp` (stored\nform) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`\ncarries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does\nnot exist; `Locked` if the item's track is locked.",
+    "description": "Sets how the segments that start at the given keys move to the next key: `interp` (stored\nform) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`\ncarries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does\nnot exist; `Locked` if the item's track is locked. `track` instead of `item`: keys of the\ntrack's gain (sequence times).",
     "title": "KeyframeSetInterp"
   },
   "output": {

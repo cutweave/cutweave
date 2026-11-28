@@ -5,39 +5,20 @@
 use std::collections::BTreeMap;
 
 use cutweave_commands::{CmdError, Command, QueryCtx, Tx, command, wire};
-use cutweave_model::{Easing, Item, ItemId, Project, PropId, Rounding, Time, TimeInput};
+use cutweave_model::{Easing, ItemId, Project, PropId, Rounding, Time, TimeInput, TrackId};
 
 use super::{
-    InterpInput, KeyRef, KeyReq, KeyValue, MAX_KEYS_PER_CALL, Target, TimeArg, Wire, check_fine,
-    check_value_type, map_error, on_prop, on_prop_mut, one_target, outside, resolve_interp,
-    sequence_time, set_keys, targets,
+    InterpInput, KeyRef, KeyReq, KeyTarget, KeyValue, Keyed, MAX_KEYS_PER_CALL, Owned, Owner, Span,
+    Spanned, TimeArg, Wire, check_fine, check_value_type, key_targets, map_error, on_prop,
+    on_prop_mut, one_key_target, outside, resolve_interp, sequence_time, set_keys, update_owner,
 };
 
-/// Runs `f` on the item. A text item with a built-in style gets its own copy first, so its
-/// style properties can be keyed.
-fn update(
-    tx: &mut Tx<'_>,
-    id: ItemId,
-    f: impl FnOnce(&mut Item) -> Result<(), CmdError>,
-) -> Result<(), CmdError> {
-    tx.update_item(id, |item| {
-        if let Some(text) = item.as_text_mut() {
-            text.detach_style();
-        }
-        f(item)
-    })
-}
-
-/// A copy of the item to try an edit on (a text item with its own style, see [`update`]).
-fn item_of(doc: &Project, id: ItemId) -> Result<Item, CmdError> {
-    let mut item = doc
-        .find_item(&id)
-        .map(|at| at.item.clone())
-        .ok_or_else(|| CmdError::not_found(cutweave_model::EntityKind::Item, id))?;
-    if let Some(text) = item.as_text_mut() {
-        text.detach_style();
-    }
-    Ok(item)
+/// The properties a list of key references names, each once.
+fn props_of(keys: &[KeyRef]) -> Vec<PropId> {
+    let mut props: Vec<PropId> = keys.iter().map(|k| k.prop).collect();
+    props.sort_unstable();
+    props.dedup();
+    props
 }
 
 // ----- keyframe.set ----------------------------------------------------------------------------
@@ -62,8 +43,12 @@ pub struct KeyInput {
 /// One key `keyframe.set` wrote.
 #[wire]
 pub struct SetKey {
-    /// The item.
-    pub item: ItemId,
+    /// The item (absent for a track's gain).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<ItemId>,
+    /// The track, for a track's gain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<TrackId>,
     /// The property.
     pub prop: PropId,
     /// Item time after snapping.
@@ -92,6 +77,9 @@ pub struct KeyframeSetOutput {
 /// A static property becomes animated with exactly these keys; a key at an occupied time is
 /// replaced; a new key inherits the previous key's easing; `replace` makes the result exactly
 /// these keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.
+///
+/// `track` instead of `item` keys an audio track's gain (`prop: "audio_gain"`) in sequence
+/// time: `{track, prop:"audio_gain", keys:[{at:"4s", value:0}, {at:"5s", value:-12}]}`.
 #[command(
     name = "keyframe.set",
     summary = "Add or replace keys on one property of an item",
@@ -100,10 +88,12 @@ pub struct KeyframeSetOutput {
     annotations(destructive = false, idempotent = true)
 )]
 pub struct KeyframeSet {
-    /// The item (or `items`).
+    /// The item (or `items`, or `track`).
     pub item: Option<ItemId>,
     /// Items to give the same keys.
     pub items: Option<Vec<ItemId>>,
+    /// An audio track: keys its gain (`audio_gain`) in sequence time.
+    pub track: Option<TrackId>,
     /// The property.
     pub prop: PropId,
     /// The keys, 1 to 10,000.
@@ -115,7 +105,7 @@ pub struct KeyframeSet {
 }
 
 struct SetPlan {
-    per_item: Vec<(Target, Vec<KeyReq>)>,
+    per_item: Vec<(KeyTarget, Vec<KeyReq>)>,
 }
 
 impl KeyframeSet {
@@ -129,7 +119,14 @@ impl KeyframeSet {
         let fine = self.fine.unwrap_or(false);
         check_fine(self.prop, fine)?;
         let mut per_item = Vec::new();
-        for target in targets(doc, self.item, self.items.as_deref())? {
+        let all = key_targets(
+            doc,
+            self.item,
+            self.items.as_deref(),
+            self.track,
+            &[self.prop],
+        )?;
+        for target in all {
             let mut reqs = Vec::with_capacity(self.keys.len());
             for (i, k) in self.keys.iter().enumerate() {
                 let pointer = format!("/keys/{i}");
@@ -162,9 +159,9 @@ impl Command for KeyframeSet {
     fn validate(&self, ctx: &QueryCtx<'_>) -> Result<(), CmdError> {
         let plan = self.plan(ctx.doc())?;
         for (target, reqs) in &plan.per_item {
-            let mut clip = item_of(ctx.doc(), target.id)?.clone();
+            let mut owned = Owned::of(ctx.doc(), target.owner)?;
             set_keys(
-                &mut clip,
+                owned.keyed(),
                 self.prop,
                 reqs,
                 self.replace.unwrap_or(false),
@@ -178,20 +175,19 @@ impl Command for KeyframeSet {
         let plan = self.plan(tx.doc())?;
         let mut keys = Vec::new();
         for (target, reqs) in plan.per_item {
-            let mut done = Vec::new();
-            update(tx, target.id, |clip| {
-                let (set, _) = set_keys(
-                    clip,
+            let done = update_owner(tx, target.owner, |owner| {
+                set_keys(
+                    owner,
                     self.prop,
                     &reqs,
                     self.replace.unwrap_or(false),
                     &|i| format!("/keys/{i}"),
-                )?;
-                done = set;
-                Ok(())
+                )
+                .map(|(set, _)| set)
             })?;
             keys.extend(done.into_iter().map(|k| SetKey {
-                item: target.id,
+                item: target.owner.item(),
+                track: target.owner.track(),
                 prop: self.prop,
                 t: k.t,
                 at: sequence_time(&target, k.t),
@@ -217,7 +213,7 @@ pub struct KeyframeDeleteOutput {
 
 /// Removes the keys at the exact item times given. Deleting every key of a property makes it
 /// static at its first key's value. `NotFound` if a key does not exist; `Locked` if the item's
-/// track is locked.
+/// track is locked. `track` instead of `item`: keys of the track's gain (sequence times).
 #[command(
     name = "keyframe.delete",
     summary = "Delete keys of an item's properties",
@@ -226,8 +222,10 @@ pub struct KeyframeDeleteOutput {
     annotations(destructive = true, idempotent = false)
 )]
 pub struct KeyframeDelete {
-    /// The item.
-    pub item: ItemId,
+    /// The item (or `track`).
+    pub item: Option<ItemId>,
+    /// An audio track: keys of its gain.
+    pub track: Option<TrackId>,
     /// The keys to delete, by property and exact item time.
     pub keys: Vec<KeyRef>,
 }
@@ -251,30 +249,48 @@ fn check_keys(keys: &[KeyRef]) -> Result<(), CmdError> {
     Ok(())
 }
 
-fn missing(item: ItemId, prop: PropId, t: Time) -> CmdError {
+fn missing(owner: Owner, prop: PropId, t: Time) -> CmdError {
+    let who = match owner {
+        Owner::Item(id) => id.to_string(),
+        Owner::Track(id) => id.to_string(),
+    };
     CmdError::not_found(
         cutweave_commands::ResourceKind::Keyframe,
-        format!("{item} {prop} at t = {}", t.flicks()),
+        format!("{who} {prop} at t = {}", t.flicks()),
     )
 }
 
-/// `NotFound` for the first addressed key that does not exist on the clip.
-fn check_exist(clip: &Item, item: ItemId, keys: &[KeyRef]) -> Result<(), CmdError> {
+/// `NotFound` for the first addressed key that does not exist on the owner.
+fn check_exist(clip: &dyn Keyed, owner: Owner, keys: &[KeyRef]) -> Result<(), CmdError> {
     for k in keys {
         let found = on_prop!(clip, k.prop, a => a
             .keyframes()
             .is_some_and(|ks| ks.index_of(k.t).is_some()));
         if !found {
-            return Err(missing(item, k.prop, k.t));
+            return Err(missing(owner, k.prop, k.t));
         }
     }
     Ok(())
 }
 
+/// Runs `run` on a copy of the owner (`validate`).
+fn try_on<R>(
+    ctx: &QueryCtx<'_>,
+    target: &KeyTarget,
+    run: impl FnOnce(&mut dyn Keyed) -> Result<R, CmdError>,
+) -> Result<(), CmdError> {
+    let mut owned = Owned::of(ctx.doc(), target.owner)?;
+    run(owned.keyed()).map(drop)
+}
+
 impl KeyframeDelete {
-    fn run(&self, clip: &mut Item) -> Result<KeyframeDeleteOutput, CmdError> {
+    fn target(&self, doc: &Project) -> Result<KeyTarget, CmdError> {
+        one_key_target(doc, self.item, self.track, &props_of(&self.keys))
+    }
+
+    fn run(&self, clip: &mut dyn Keyed, owner: Owner) -> Result<KeyframeDeleteOutput, CmdError> {
         check_keys(&self.keys)?;
-        check_exist(clip, self.item, &self.keys)?;
+        check_exist(clip, owner, &self.keys)?;
         let mut now_static = Vec::new();
         for (prop, ts) in by_prop(&self.keys) {
             let was_static = on_prop_mut!(clip, prop, a => {
@@ -303,19 +319,13 @@ impl Command for KeyframeDelete {
     type Output = KeyframeDeleteOutput;
 
     fn validate(&self, ctx: &QueryCtx<'_>) -> Result<(), CmdError> {
-        one_target(ctx.doc(), self.item)?;
-        let mut clip = item_of(ctx.doc(), self.item)?.clone();
-        self.run(&mut clip).map(drop)
+        let target = self.target(ctx.doc())?;
+        try_on(ctx, &target, |k| self.run(k, target.owner))
     }
 
     fn apply(&self, tx: &mut Tx<'_>) -> Result<KeyframeDeleteOutput, CmdError> {
-        one_target(tx.doc(), self.item)?;
-        let mut out = None;
-        update(tx, self.item, |clip| {
-            out = Some(self.run(clip)?);
-            Ok(())
-        })?;
-        out.ok_or_else(|| CmdError::internal("keyframe.delete produced nothing"))
+        let target = self.target(tx.doc())?;
+        update_owner(tx, target.owner, |k| self.run(k, target.owner))
     }
 }
 
@@ -347,7 +357,8 @@ pub struct KeyframeMoveOutput {
 /// single key; give exactly one. Keys keep their value and interpolation, may pass their
 /// neighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames
 /// (`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.
-/// `NotFound` if a key does not exist; `Locked` if the item's track is locked.
+/// `NotFound` if a key does not exist; `Locked` if the item's track is locked. `track` instead
+/// of `item`: keys of the track's gain (sequence times).
 #[command(
     name = "keyframe.move",
     summary = "Move keys of an item's properties in time",
@@ -356,8 +367,10 @@ pub struct KeyframeMoveOutput {
     annotations(destructive = false, idempotent = false)
 )]
 pub struct KeyframeMove {
-    /// The item.
-    pub item: ItemId,
+    /// The item (or `track`).
+    pub item: Option<ItemId>,
+    /// An audio track: keys of its gain.
+    pub track: Option<TrackId>,
     /// The keys to move, by property and exact item time.
     pub keys: Vec<KeyRef>,
     /// How far to move them (negative: earlier). Use seconds or flicks for negative values.
@@ -372,7 +385,7 @@ pub struct KeyframeMove {
 
 impl KeyframeMove {
     /// The shared delta per property, in flicks.
-    fn deltas(&self, target: &Target) -> Result<BTreeMap<PropId, Time>, CmdError> {
+    fn deltas(&self, target: &Span) -> Result<BTreeMap<PropId, Time>, CmdError> {
         check_keys(&self.keys)?;
         let fine = self.fine.unwrap_or(false);
         let given = [
@@ -425,9 +438,13 @@ impl KeyframeMove {
         Ok(out)
     }
 
-    fn run(&self, clip: &mut Item, target: &Target) -> Result<KeyframeMoveOutput, CmdError> {
-        let deltas = self.deltas(target)?;
-        check_exist(clip, self.item, &self.keys)?;
+    fn run(
+        &self,
+        clip: &mut dyn Keyed,
+        target: &KeyTarget,
+    ) -> Result<KeyframeMoveOutput, CmdError> {
+        let deltas = self.deltas(&target.span)?;
+        check_exist(clip, target.owner, &self.keys)?;
         let mut moved = Vec::new();
         for (prop, ts) in by_prop(&self.keys) {
             let delta = deltas[&prop];
@@ -459,7 +476,7 @@ impl KeyframeMove {
 }
 
 /// A delta rounded to whole frames (or samples, `fine`), ties away from zero.
-fn round_delta(delta: i64, target: &Target, fine: bool, pointer: &str) -> Result<i64, CmdError> {
+fn round_delta(delta: i64, target: &Span, fine: bool, pointer: &str) -> Result<i64, CmdError> {
     let sign = delta.signum();
     let mag = Time::from_flicks(delta.saturating_abs())
         .map_err(|e| CmdError::invalid(pointer, e.to_string()))?;
@@ -477,19 +494,13 @@ impl Command for KeyframeMove {
     type Output = KeyframeMoveOutput;
 
     fn validate(&self, ctx: &QueryCtx<'_>) -> Result<(), CmdError> {
-        let target = one_target(ctx.doc(), self.item)?;
-        let mut clip = item_of(ctx.doc(), self.item)?.clone();
-        self.run(&mut clip, &target).map(drop)
+        let target = one_key_target(ctx.doc(), self.item, self.track, &props_of(&self.keys))?;
+        try_on(ctx, &target, |k| self.run(k, &target))
     }
 
     fn apply(&self, tx: &mut Tx<'_>) -> Result<KeyframeMoveOutput, CmdError> {
-        let target = one_target(tx.doc(), self.item)?;
-        let mut out = None;
-        update(tx, self.item, |clip| {
-            out = Some(self.run(clip, &target)?);
-            Ok(())
-        })?;
-        out.ok_or_else(|| CmdError::internal("keyframe.move produced nothing"))
+        let target = one_key_target(tx.doc(), self.item, self.track, &props_of(&self.keys))?;
+        update_owner(tx, target.owner, |k| self.run(k, &target))
     }
 }
 
@@ -505,7 +516,8 @@ pub struct KeyframeSetInterpOutput {
 /// Sets how the segments that start at the given keys move to the next key: `interp` (stored
 /// form) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`
 /// carries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does
-/// not exist; `Locked` if the item's track is locked.
+/// not exist; `Locked` if the item's track is locked. `track` instead of `item`: keys of the
+/// track's gain (sequence times).
 #[command(
     name = "keyframe.set_interp",
     summary = "Set the easing of the segments starting at keys",
@@ -514,8 +526,10 @@ pub struct KeyframeSetInterpOutput {
     annotations(destructive = false, idempotent = true)
 )]
 pub struct KeyframeSetInterp {
-    /// The item.
-    pub item: ItemId,
+    /// The item (or `track`).
+    pub item: Option<ItemId>,
+    /// An audio track: keys of its gain.
+    pub track: Option<TrackId>,
     /// The keys, by property and exact item time.
     pub keys: Vec<KeyRef>,
     /// The interpolation (stored form).
@@ -525,11 +539,11 @@ pub struct KeyframeSetInterp {
 }
 
 impl KeyframeSetInterp {
-    fn run(&self, clip: &mut Item) -> Result<KeyframeSetInterpOutput, CmdError> {
+    fn run(&self, clip: &mut dyn Keyed, owner: Owner) -> Result<KeyframeSetInterpOutput, CmdError> {
         check_keys(&self.keys)?;
         let interp = resolve_interp("", self.interp.as_ref(), self.easing, None)?
             .ok_or_else(|| CmdError::invalid("", "give `interp` or `easing`"))?;
-        check_exist(clip, self.item, &self.keys)?;
+        check_exist(clip, owner, &self.keys)?;
         for (prop, ts) in by_prop(&self.keys) {
             on_prop_mut!(clip, prop, a => {
                 let next = a
@@ -549,19 +563,13 @@ impl Command for KeyframeSetInterp {
     type Output = KeyframeSetInterpOutput;
 
     fn validate(&self, ctx: &QueryCtx<'_>) -> Result<(), CmdError> {
-        one_target(ctx.doc(), self.item)?;
-        let mut clip = item_of(ctx.doc(), self.item)?.clone();
-        self.run(&mut clip).map(drop)
+        let target = one_key_target(ctx.doc(), self.item, self.track, &props_of(&self.keys))?;
+        try_on(ctx, &target, |k| self.run(k, target.owner))
     }
 
     fn apply(&self, tx: &mut Tx<'_>) -> Result<KeyframeSetInterpOutput, CmdError> {
-        one_target(tx.doc(), self.item)?;
-        let mut out = None;
-        update(tx, self.item, |clip| {
-            out = Some(self.run(clip)?);
-            Ok(())
-        })?;
-        out.ok_or_else(|| CmdError::internal("keyframe.set_interp produced nothing"))
+        let target = one_key_target(tx.doc(), self.item, self.track, &props_of(&self.keys))?;
+        update_owner(tx, target.owner, |k| self.run(k, target.owner))
     }
 }
 
@@ -572,13 +580,17 @@ impl Command for KeyframeSetInterp {
 pub struct KeyframeClearOutput {
     /// The static value the (first) item's property has now.
     pub value: KeyValue,
-    /// The items processed.
+    /// The items processed (empty for a track's gain).
     pub items: Vec<ItemId>,
+    /// The track, for a track's gain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<TrackId>,
 }
 
 /// Makes an animated property static: at its value at the given time (`t` item time, `at`
 /// sequence time), or at its first key's value without one. Does nothing to a property that is
-/// already static. `Locked` if an item's track is locked.
+/// already static. `Locked` if an item's track is locked. `track` instead of `item`: the
+/// track's gain.
 #[command(
     name = "keyframe.clear",
     summary = "Remove all keys of a property, keeping one value",
@@ -587,10 +599,12 @@ pub struct KeyframeClearOutput {
     annotations(destructive = true, idempotent = true)
 )]
 pub struct KeyframeClear {
-    /// The item (or `items`).
+    /// The item (or `items`, or `track`).
     pub item: Option<ItemId>,
     /// Items to clear the same property of.
     pub items: Option<Vec<ItemId>>,
+    /// An audio track: its gain.
+    pub track: Option<TrackId>,
     /// The property.
     pub prop: PropId,
     /// Keep the value at this item time.
@@ -600,7 +614,7 @@ pub struct KeyframeClear {
 }
 
 impl KeyframeClear {
-    fn time(&self, target: &Target) -> Result<Option<Time>, CmdError> {
+    fn time(&self, target: &impl Spanned) -> Result<Option<Time>, CmdError> {
         match (self.t, self.at) {
             (None, None) => Ok(None),
             (t, at) => TimeArg { t, at, pointer: "" }
@@ -609,7 +623,17 @@ impl KeyframeClear {
         }
     }
 
-    fn run(&self, clip: &mut Item, t: Option<Time>) -> Result<KeyValue, CmdError> {
+    fn all(&self, doc: &Project) -> Result<Vec<KeyTarget>, CmdError> {
+        key_targets(
+            doc,
+            self.item,
+            self.items.as_deref(),
+            self.track,
+            &[self.prop],
+        )
+    }
+
+    fn run(&self, clip: &mut dyn Keyed, t: Option<Time>) -> Result<KeyValue, CmdError> {
         let spec = self.prop.spec();
         Ok(on_prop_mut!(clip, self.prop, a => {
             let next = a.cleared(t, spec.clamp);
@@ -624,27 +648,27 @@ impl Command for KeyframeClear {
     type Output = KeyframeClearOutput;
 
     fn validate(&self, ctx: &QueryCtx<'_>) -> Result<(), CmdError> {
-        for target in targets(ctx.doc(), self.item, self.items.as_deref())? {
+        for target in self.all(ctx.doc())? {
             self.time(&target)?;
         }
         Ok(())
     }
 
     fn apply(&self, tx: &mut Tx<'_>) -> Result<KeyframeClearOutput, CmdError> {
-        let all = targets(tx.doc(), self.item, self.items.as_deref())?;
+        let all = self.all(tx.doc())?;
         let mut value = None;
         let mut items = Vec::new();
-        for target in all {
-            let t = self.time(&target)?;
-            let mut v = None;
-            update(tx, target.id, |clip| {
-                v = Some(self.run(clip, t)?);
-                Ok(())
-            })?;
-            value = value.or(v);
-            items.push(target.id);
+        for target in &all {
+            let t = self.time(target)?;
+            let v = update_owner(tx, target.owner, |k| self.run(k, t))?;
+            value = value.or(Some(v));
+            items.extend(target.owner.item());
         }
         let value = value.ok_or_else(|| CmdError::internal("keyframe.clear cleared nothing"))?;
-        Ok(KeyframeClearOutput { value, items })
+        Ok(KeyframeClearOutput {
+            value,
+            items,
+            track: self.track,
+        })
     }
 }

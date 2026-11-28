@@ -53,6 +53,11 @@
 //! * Meters: [`MeterFrame`]s at [`METER_HZ`] carry the bus levels ([`BusLevel`]) and the master
 //!   peak, RMS, true peak, loudness ([`Loudness`], via [`LoudnessMeter`]) and limiter gain.
 //!   [`analyze_levels`] measures a range offline (`audio.get_levels`).
+//!
+//! WP-2E.02b (ADR-0034) reads the document's mix: [`BusGraph::of_sequence`] takes each track's
+//! pan and gain (a keyframed gain is applied by the lane, with control points every 64
+//! samples) and the sequence's [`MasterParams`] (the master gain before the limiter, the
+//! limiter's switch and ceiling), in playback and in every mixdown alike.
 
 mod automation;
 mod bus;
@@ -76,7 +81,7 @@ mod tone;
 mod voice;
 mod worker;
 
-pub use bus::{BusGraph, BusLevel, BusParams};
+pub use bus::{BusGraph, BusLevel, BusParams, MasterParams};
 pub use clock::{AudioClock, ClockReading, ClockState, ManualClock};
 pub use control::{MIN_PREFETCH_MS, MixerConfig, MixerHandle, MixerStats};
 pub use dsp::{CHANNELS, db_to_gain};

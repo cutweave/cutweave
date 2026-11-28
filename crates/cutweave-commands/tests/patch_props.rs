@@ -328,7 +328,7 @@ fn edit(txn: &mut Transaction, ids: &mut SeededGen, s: &Seed) -> Result<(), Stri
                 match b % 4 {
                     0 => t.locked = flag,
                     1 => t.muted = flag,
-                    2 => t.gain = x,
+                    2 => t.gain = cutweave_model::Animatable::Static(x),
                     _ => t.name = text,
                 }
                 Ok(())

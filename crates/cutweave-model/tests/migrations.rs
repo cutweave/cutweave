@@ -286,7 +286,7 @@ fn expected_edge_cases() -> Project {
     let mut sound = Track::new(ids.mint(), TrackKind::Audio, "Dialog");
     sound.muted = true;
     sound.solo = true;
-    sound.gain = -3.5;
+    sound.gain = cutweave_model::Animatable::Static(-3.5);
     sound.extra.insert("x_future_track", json!({"bus": 2}));
     let mut linked = Clip::new(ids.mint(), phone.id, Time::ZERO, len(300));
     linked.linked_group = Some(group);

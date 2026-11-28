@@ -3,8 +3,8 @@
 //! mix over a range, by offline analysis, for agents (and the mixer panel's numbers).
 //!
 //! The engine mixes the range as an export would (the same lanes, track buses with their gain,
-//! mute and solo, and the master limiter unless `limiter: false`) and measures the master and
-//! every track bus. This crate checks the request and shapes the answer; the mixing and
+//! pan, mute and solo, and the sequence's master gain and limiter unless `limiter` says
+//! otherwise) and measures the master and every track bus. This crate checks the request and shapes the answer; the mixing and
 //! measuring belong to the engine ([`LevelsAnalyzer`]), which has the media decoders. A core
 //! engine without them answers `Unsupported`.
 //!
@@ -101,9 +101,10 @@ pub struct GetLevelsOutput {
     pub source_errors: u32,
 }
 
-/// Measures the audio of a sequence over a range, mixed as an export would be (track gain,
-/// mute and solo, the master limiter at −1 dBTP unless `limiter` is false): sample peak, true
-/// peak (dBTP), RMS (dBFS, AES17: a sine reads its peak level), integrated loudness (LUFS),
+/// Measures the audio of a sequence over a range, mixed as an export would be (track gain, pan,
+/// mute and solo, the sequence's master gain and limiter from `audio.set_master`; `limiter`
+/// switches the limiter for this measurement): sample peak, true peak (dBTP), RMS (dBFS,
+/// AES17: a sine reads its peak level), integrated loudness (LUFS),
 /// the loudest momentary and short-term loudness and the loudness range of the master, and
 /// the same levels (without momentary, short-term and range) for every audio track
 /// (post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before
@@ -119,7 +120,8 @@ pub struct GetLevels {
     /// End, exclusive, at most the sequence end (default: the sequence end).
     #[serde(default, rename = "out", alias = "end")]
     pub end: Option<TimeInput>,
-    /// Measure after the master limiter, as an export does (default true).
+    /// Measure after the master limiter (default: as the sequence's limiter is set, as an
+    /// export does).
     #[serde(default)]
     pub limiter: Option<bool>,
 }
@@ -241,7 +243,7 @@ impl GetLevels {
             sequence: sequence.id,
             start,
             end,
-            limiter: self.limiter.unwrap_or(true),
+            limiter: self.limiter.unwrap_or(sequence.mix().limiter.enabled),
         })
     }
 }

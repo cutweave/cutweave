@@ -5,6 +5,8 @@
 //!   reads −20 dB peak and RMS; muting the track silences it; the limiter switch is echoed.
 //! - `playback.meters` arrives while playing, with the master and the track bus, and follows
 //!   a mute within the ramp.
+//! - WP-2E.02b: the sequence's master gain and limiter and a keyframed track gain change what
+//!   `audio.get_levels` measures, as they change an export.
 //! - A core engine without media decoding answers `audio.get_levels` with `Unsupported` (and
 //!   an empty sequence with `Invalid`).
 
@@ -131,6 +133,79 @@ fn get_levels_measures_the_mix_and_follows_mute() {
     // Out of range.
     let e = call(&conn, "audio.get_levels", json!({ "out": "5s" })).unwrap_err();
     assert_eq!(e.code(), "invalid");
+    drop(conn);
+    engine.shutdown();
+}
+
+/// WP-2E.02b (ADR-0034): the document's mix reaches the engine's mixdowns. The sequence's
+/// master gain and limiter (`audio.set_master`) and a keyframed track gain (`keyframe.set` on
+/// the track) change what `audio.get_levels` measures, as they change an export; `limiter`
+/// still switches the limiter for one measurement.
+#[test]
+fn get_levels_reads_the_documents_mix() {
+    let t = TempDir::new("levels-mix");
+    let (fake, clip) = tone_clip(t.path(), 0.1);
+    let config = full_config(t.path(), AudioMode::FromEngine).with_media(Arc::new(fake));
+    let (spy, _handle, _early) = Spy::new(config);
+    let engine =
+        Engine::start(engine_config(t.path(), EngineMode::Headless, Box::new(spy))).unwrap();
+    let conn = agent(&engine);
+    let project = timeline(&conn, &clip);
+    let peak = |out: &Value| db(&out["master"]["peak_db"]);
+
+    // The master gain comes before the limiter: −20 dBFS − 6 dB.
+    call(&conn, "audio.set_master", json!({ "gain": -6.0 })).unwrap();
+    let out = call(&conn, "audio.get_levels", json!({})).unwrap();
+    assert!((peak(&out) + 26.0).abs() < 0.05, "{out}");
+    assert_eq!(out["limiter"], json!(true));
+
+    // A hot master into a −24 dBTP ceiling is limited; switched off in the sequence, it is not,
+    // and `limiter` turns it back on for one measurement.
+    call(
+        &conn,
+        "audio.set_master",
+        json!({ "gain": 10.0, "limiter": { "ceiling": -24.0 } }),
+    )
+    .unwrap();
+    let hot = call(&conn, "audio.get_levels", json!({})).unwrap();
+    assert!(peak(&hot) < -23.5, "{hot}");
+    assert!(db(&hot["limiter_reduction_db"]) > 5.0, "{hot}");
+    call(
+        &conn,
+        "audio.set_master",
+        json!({ "limiter": { "enabled": false } }),
+    )
+    .unwrap();
+    let off = call(&conn, "audio.get_levels", json!({})).unwrap();
+    assert_eq!(off["limiter"], json!(false));
+    assert!((peak(&off) + 10.0).abs() < 0.05, "{off}");
+    let on = call(&conn, "audio.get_levels", json!({ "limiter": true })).unwrap();
+    assert!(peak(&on) < -23.5, "{on}");
+
+    // Back to the defaults, then the track's gain keyed: −10 dB held from 0.5 s.
+    call(
+        &conn,
+        "audio.set_master",
+        json!({ "gain": 0.0, "limiter": { "enabled": true, "ceiling": -1.0 } }),
+    )
+    .unwrap();
+    call(
+        &conn,
+        "keyframe.set",
+        json!({ "track": project["audio_track"], "prop": "audio_gain",
+                "keys": [{ "at": 0, "value": 0.0, "easing": "hold" },
+                         { "at": "0.5s", "value": -10.0, "easing": "hold" }] }),
+    )
+    .unwrap();
+    let late = call(
+        &conn,
+        "audio.get_levels",
+        json!({ "in": "1s", "out": "2s" }),
+    )
+    .unwrap();
+    assert!((peak(&late) + 30.0).abs() < 0.05, "{late}");
+    let early = call(&conn, "audio.get_levels", json!({ "in": 0, "out": "0.4s" })).unwrap();
+    assert!((peak(&early) + 20.0).abs() < 0.05, "{early}");
     drop(conn);
     engine.shutdown();
 }

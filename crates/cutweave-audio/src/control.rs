@@ -40,11 +40,11 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{JoinHandle, Thread};
 
-use cutweave_model::{FLICKS_PER_SECOND, Rounding, SampleRate, Time, TrackId};
+use cutweave_model::{Animatable, FLICKS_PER_SECOND, Rounding, SampleRate, Time, TrackId};
 use cutweave_render::AudioSegment;
 use rtrb::{Producer, RingBuffer};
 
-use crate::bus::BusGraph;
+use crate::bus::{BusGraph, MasterParams};
 use crate::dsp::{CHANNELS, db_to_gain};
 use crate::error::MixError;
 use crate::lane::LaneRenderer;
@@ -154,6 +154,8 @@ struct LaneModel {
     from: i64,
     /// The lane's content; `None` for "no track" (a removed track fading to silence).
     clips: Option<Arc<[ClipPlan]>>,
+    /// The track's keyframed gain, also the lane's content.
+    envelope: Option<Animatable<f64>>,
 }
 
 impl LaneModel {
@@ -162,6 +164,7 @@ impl LaneModel {
             id: SILENT,
             from,
             clips: None,
+            envelope: None,
         }
     }
 
@@ -169,6 +172,7 @@ impl LaneModel {
         self.clips
             .as_ref()
             .is_some_and(|c| Arc::ptr_eq(c, &bus.clips) || **c == *bus.clips)
+            && self.envelope == bus.envelope
     }
 }
 
@@ -200,6 +204,8 @@ pub(crate) struct Control {
     segments: Vec<AudioSegment>,
     graph: BusGraph,
     desired: Vec<BusPlan>,
+    /// The master bus of the last `set_mix`.
+    master: MasterParams,
     desired_seek: Option<i64>,
     dirty: bool,
     model: Vec<BusModel>,
@@ -211,6 +217,15 @@ pub(crate) struct Control {
 }
 
 impl Control {
+    /// The buses and master the next plan should have; marks the state dirty when they differ.
+    fn set_desired(&mut self, plan: Vec<BusPlan>, master: MasterParams) {
+        if self.desired != plan || self.master != master {
+            self.desired = plan;
+            self.master = master;
+            self.dirty = true;
+        }
+    }
+
     /// Builds and queues a plan for the desired state if it changed and the queue has room;
     /// otherwise leaves `flush_pending` set so worker 0 retries.
     pub(crate) fn flush(&mut self) {
@@ -342,6 +357,7 @@ impl Control {
             seek,
             buses,
             deliver,
+            master: self.master,
         })
     }
 
@@ -355,11 +371,13 @@ impl Control {
         deliver: &mut Vec<Option<LaneReader>>,
     ) -> LaneModel {
         let clips = Some(bus.clips.clone());
+        let envelope = bus.envelope.clone();
         let Some((first, end)) = bus.span() else {
             return LaneModel {
                 id: SILENT,
                 from,
                 clips,
+                envelope,
             };
         };
         let data_start = first.max(from);
@@ -368,6 +386,7 @@ impl Control {
                 id: SILENT,
                 from,
                 clips,
+                envelope,
             };
         }
         self.next_reader += 1;
@@ -379,7 +398,8 @@ impl Control {
             self.rate,
             data_start,
             self.shared.source_errors_counter(),
-        );
+        )
+        .with_track_gain(bus.envelope.as_ref());
         let job = LaneJob {
             track: bus.track,
             start: from,
@@ -406,7 +426,12 @@ impl Control {
             next: data_start,
             ring: Some(consumer),
         }));
-        LaneModel { id, from, clips }
+        LaneModel {
+            id,
+            from,
+            clips,
+            envelope,
+        }
     }
 }
 
@@ -483,6 +508,7 @@ impl Mixer {
             segments: Vec::new(),
             graph: BusGraph::new(),
             desired: Vec::new(),
+            master: MasterParams::UNITY,
             desired_seek: None,
             dirty: false,
             model: Vec::new(),
@@ -580,7 +606,9 @@ impl MixerHandle {
         self.set_mix(segments, &BusGraph::from_segments(segments))
     }
 
-    /// Replaces the mixed segments and the track buses' settings (gain, pan, mute, solo).
+    /// Replaces the mixed segments and the mix's settings: the track buses (gain, pan, mute,
+    /// solo, a keyframed gain) and the master bus (its gain, the limiter's switch and ceiling,
+    /// which glide in while playing).
     ///
     /// Tracks whose clips did not change keep their prefetched audio; bus changes (gain, pan,
     /// mute, solo) ramp in at the next callback; changed tracks switch to their new content
@@ -592,24 +620,19 @@ impl MixerHandle {
         let mut c = self.control();
         c.segments = segments.to_vec();
         c.graph = buses.clone();
-        if c.desired != plan {
-            c.desired = plan;
-            c.dirty = true;
-        }
+        c.set_desired(plan, buses.master());
         c.flush();
         Ok(())
     }
 
-    /// Replaces only the bus settings (gain, pan, mute, solo) of the current segments: ramps in
-    /// at the next callback, no lane is re-rendered.
+    /// Replaces only the bus settings (gain, pan, mute, solo, the master) of the current
+    /// segments: ramps in at the next callback, no lane is re-rendered (unless a track's
+    /// keyframed gain changed: it is the lane's content).
     pub fn set_buses(&self, buses: &BusGraph) -> Result<(), MixError> {
         let mut c = self.control();
         let plan = plan_buses(&c.segments, self.rate, buses)?;
         c.graph = buses.clone();
-        if c.desired != plan {
-            c.desired = plan;
-            c.dirty = true;
-        }
+        c.set_desired(plan, buses.master());
         c.flush();
         Ok(())
     }

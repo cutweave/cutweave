@@ -1061,9 +1061,12 @@ fn optional_params_are_not_required_in_the_input_schema() {
     assert_eq!(required("item.group_select"), ["items"]);
     assert_eq!(required("item.set_props"), ["props"]);
     assert_eq!(required("keyframe.set"), ["prop", "keys"]);
-    assert_eq!(required("keyframe.delete"), ["item", "keys"]);
-    assert_eq!(required("keyframe.move"), ["item", "keys"]);
-    assert_eq!(required("keyframe.eval"), ["item", "prop"]);
+    // `item` or `track` (ADR-0034), so neither is required by the schema.
+    assert_eq!(required("keyframe.delete"), ["keys"]);
+    assert_eq!(required("keyframe.move"), ["keys"]);
+    assert_eq!(required("keyframe.eval"), ["prop"]);
+    assert_eq!(required("track.set_gain"), ["track", "db"]);
+    assert_eq!(required("audio.set_master"), Vec::<String>::new());
     assert_eq!(required("item.reset_props"), Vec::<String>::new());
     assert_eq!(required("item.set_label_color"), ["items"]);
     assert_eq!(required("timeline.update_marker"), ["id"]);

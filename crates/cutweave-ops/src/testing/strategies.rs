@@ -555,6 +555,7 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "track.add" => (2, track_add(p)),
         "track.remove" => (1, track_remove(p)),
         "track.set" => (2, track_set(p)),
+        "track.set_gain" => (2, track_set_gain(p)),
         "track.reorder" => (1, track_reorder(p)),
         "track.set_height" => (1, track_set_height(p)),
         "track.set_magnetic" => (2, track_set_magnetic(p)),
@@ -605,6 +606,7 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "audio.set_volume" => (edits.div_ceil(2), audio_set_volume(p)),
         "audio.set_pan" => (edits.div_ceil(2), audio_set_pan(p)),
         "audio.set_gain" => (edits.div_ceil(3), audio_set_gain(p)),
+        "audio.set_master" => (2, audio_set_master(p)),
         "audio.get_levels" => (1, audio_get_levels(p)),
         "audio.waveform" => (1, audio_waveform(p)),
         "media.filmstrip" => (1, media_filmstrip(p)),
@@ -2059,10 +2061,11 @@ fn track_set(p: &Pools) -> BoxedStrategy<Value> {
         option::weighted(0.4, locked),
         option::weighted(0.2, any::<bool>()),
         option::weighted(0.3, gain()),
+        option::weighted(0.3, pan()),
     )
-        .prop_map(|(track, name, muted, hidden, locked, solo, gain)| {
+        .prop_map(|(track, name, muted, hidden, locked, solo, gain, pan)| {
             json!({"track": track, "name": name, "muted": muted, "hidden": hidden,
-                   "locked": locked, "solo": solo, "gain": gain})
+                   "locked": locked, "solo": solo, "gain": gain, "pan": pan})
         })
         .boxed();
     let invalid = (
@@ -2071,6 +2074,7 @@ fn track_set(p: &Pools) -> BoxedStrategy<Value> {
             Just(json!({})),
             Just(json!({"gain": 100.0})),
             Just(json!({"gain": -200.0})),
+            Just(json!({"pan": 1.5})),
             bad_name().prop_map(|name| json!({"name": name})),
         ],
     )
@@ -2078,6 +2082,43 @@ fn track_set(p: &Pools) -> BoxedStrategy<Value> {
             v["track"] = track;
             v
         })
+        .boxed();
+    mix(valid, invalid)
+}
+
+fn pan() -> BoxedStrategy<f64> {
+    prop_oneof![Just(0.0), Just(-1.0), Just(1.0), -1.0..=1.0_f64].boxed()
+}
+
+/// The audio tracks of the pools.
+fn audio_tracks(p: &Pools) -> Vec<TrackId> {
+    p.tracks
+        .iter()
+        .filter(|t| t.kind == TrackKind::Audio)
+        .map(|t| t.id)
+        .collect()
+}
+
+/// A sequence time near the start of the timeline (a track's gain keys).
+fn track_time() -> BoxedStrategy<Value> {
+    (-5..120_i64, any::<u8>())
+        .prop_map(|(f, form)| time_json(FPF_30, f, form, 0))
+        .boxed()
+}
+
+fn track_set_gain(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(audio_tracks(p)),
+        gain(),
+        option::weighted(0.7, track_time()),
+    )
+        .prop_map(|(track, db, at)| json!({"track": track, "db": db, "at": at}))
+        .boxed();
+    let invalid = (
+        one_of(p.track_ids()),
+        prop_oneof![Just(100.0), Just(-200.0), Just(0.0)],
+    )
+        .prop_map(|(track, db)| json!({"track": track, "db": db}))
         .boxed();
     mix(valid, invalid)
 }
@@ -3875,7 +3916,21 @@ fn keyframe_set(p: &Pools) -> BoxedStrategy<Value> {
         Just(json!({"item": ItemId::from_u128(99), "prop": "opacity", "keys": [{"at": "1s"}]})),
     ]
     .boxed();
-    mix(valid, invalid)
+    let tracks = audio_tracks(p);
+    if tracks.is_empty() {
+        return mix(valid, invalid);
+    }
+    // A track's gain (ADR-0034): keys in sequence time, sometimes another property (invalid).
+    let key = (track_time(), option::weighted(0.8, -60.0..=6.0_f64))
+        .prop_map(|(at, value)| json!({"at": at, "value": value}));
+    let track = (
+        select(tracks),
+        prop_oneof![9 => Just("audio_gain"), 1 => Just("opacity")],
+        vec(key, 1..4),
+    )
+        .prop_map(|(track, prop, keys)| json!({"track": track, "prop": prop, "keys": keys}))
+        .boxed();
+    prop_oneof![3 => mix(valid, invalid), 1 => track].boxed()
 }
 
 /// A key of `it` (the key list is empty for an item without keys: then a random time).
@@ -4196,6 +4251,35 @@ fn audio_set_gain(p: &Pools) -> BoxedStrategy<Value> {
         .prop_map(|(item, db)| json!({"item": item, "db": db}))
         .boxed();
     mix(valid, unknown_item("db"))
+}
+
+fn audio_set_master(p: &Pools) -> BoxedStrategy<Value> {
+    let limiter = (
+        option::of(any::<bool>()),
+        option::of(prop_oneof![Just(-1.0), Just(0.0), -24.0..=0.0_f64]),
+    );
+    let valid = (
+        option::weighted(0.5, one_of(p.seqs.clone())),
+        option::weighted(0.6, prop_oneof![Just(0.0), Just(-6.0), -144.0..=24.0_f64]),
+        option::weighted(0.6, limiter),
+    )
+        .prop_map(|(sequence, gain, limiter)| {
+            let mut v = json!({"sequence": sequence, "gain": gain});
+            if let Some((enabled, ceiling)) = limiter {
+                v["limiter"] = json!({"enabled": enabled, "ceiling": ceiling});
+            }
+            v
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({})),
+        Just(json!({"gain": 30.0})),
+        Just(json!({"limiter": {"ceiling": 1.0}})),
+        Just(json!({"limiter": {}})),
+        Just(json!({"sequence": SequenceId::from_u128(99), "gain": 0.0})),
+    ]
+    .boxed();
+    mix(valid, invalid)
 }
 
 fn audio_set(p: &Pools) -> BoxedStrategy<Value> {

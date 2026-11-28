@@ -60,6 +60,11 @@ struct OfflineBus {
     lane: LaneRenderer,
 }
 
+/// The limiter of a mix: `limiter` with the switch and ceiling of `buses`' master.
+fn mix_limiter(buses: &BusGraph, limiter: LimiterConfig) -> LimiterConfig {
+    buses.master().limiter_config(limiter)
+}
+
 /// The lanes, buses and master of an offline mix, and where the lanes are.
 pub(crate) struct OfflineGraph {
     buses: Vec<OfflineBus>,
@@ -71,8 +76,8 @@ pub(crate) struct OfflineGraph {
 }
 
 impl OfflineGraph {
-    /// The graph of `segments` with the bus settings of `buses`, its lanes starting at output
-    /// sample `start`.
+    /// The graph of `segments` with the bus settings of `buses` (its master included), its lanes
+    /// starting at output sample `start`.
     pub fn new(
         sources: &Arc<dyn SourceFactory>,
         segments: &[AudioSegment],
@@ -82,19 +87,22 @@ impl OfflineGraph {
         limiter: LimiterConfig,
         errors: &Arc<AtomicU64>,
     ) -> Result<OfflineGraph, MixError> {
+        let (graph_buses, buses_master_gain) = (buses, buses.master().gain());
         let buses = plan_buses(segments, rate, buses)?
             .into_iter()
             .map(|bus| OfflineBus {
                 track: bus.track,
                 gains: StereoRamp::at(bus.gains),
-                lane: LaneRenderer::new(bus.clips, sources.clone(), rate, start, errors.clone()),
+                lane: LaneRenderer::new(bus.clips, sources.clone(), rate, start, errors.clone())
+                    .with_track_gain(bus.envelope.as_ref()),
             })
             .collect();
         Ok(OfflineGraph {
             buses,
             master: MasterBus {
+                mix_gain: Ramp::at(buses_master_gain),
+                limiter: Limiter::new(mix_limiter(graph_buses, limiter), rate)?,
                 gain: Ramp::at(1.0),
-                limiter: Limiter::new(limiter, rate)?,
             },
             lane_pos: start,
             primed: false,
@@ -206,7 +214,7 @@ pub(crate) fn sample_range(range: &Range<Time>, rate: SampleRate) -> (i64, i64) 
 
 /// Mixes `segments` (the output of `evaluate_audio`) over the timeline `range` at `rate`,
 /// lazily, chunk by chunk, with every track at its segments' track gain and the default master
-/// limiter (on, −1 dBTP). Master gain is unity (the master volume is a monitoring setting).
+/// limiter (on, −1 dBTP). Master gain is unity (the monitoring volume is never in a mixdown).
 /// `range` maps to output samples `[time_to_samples(start), time_to_samples(end))`, nearest
 /// sample. [`mixdown_with`] takes the bus settings and the limiter.
 pub fn mixdown(
@@ -225,8 +233,10 @@ pub fn mixdown(
     )
 }
 
-/// [`mixdown`] with the track buses of `buses` (gain, pan, mute and solo; tracks it does not
-/// know play at their segments' track gain) and the master limiter `limiter`.
+/// [`mixdown`] with the track buses of `buses` (gain, pan, mute and solo, keyframed gains;
+/// tracks it does not know play at their segments' track gain), its master gain, and the master
+/// limiter `limiter` with the switch and ceiling `buses`' master gives
+/// ([`MasterParams::limiter_config`](crate::MasterParams::limiter_config)).
 pub fn mixdown_with(
     sources: &Arc<dyn SourceFactory>,
     segments: &[AudioSegment],

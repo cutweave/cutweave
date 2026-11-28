@@ -349,7 +349,7 @@ pub struct AudioActivation {
     pub source_time: Time,
     /// Clip gain in dB at the evaluated time.
     pub clip_gain_db: f64,
-    /// Track gain in dB.
+    /// Track gain in dB at the evaluated time.
     pub track_gain_db: f64,
     /// Whether the source plays backwards.
     pub reverse: bool,
@@ -390,7 +390,8 @@ pub struct AudioSegment {
     pub fade_in: Fade,
     /// Fade out at the clip's end.
     pub fade_out: Fade,
-    /// Track gain in dB.
+    /// Track gain in dB at `dst_start` (a keyframed track gain is the mixer's to apply, from
+    /// the track's bus).
     pub track_gain_db: f64,
     /// Whether the source plays backwards (source time then decreases along the segment).
     pub reverse: bool,

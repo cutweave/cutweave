@@ -3821,12 +3821,16 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.",
+        "description": "Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.\n`track` instead of `item`: keys of the track's gain.",
         "properties": {
           "item": {
-            "description": "The item.",
+            "default": null,
+            "description": "The item (or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "keys": {
             "description": "The keys, by property and exact item time.",
@@ -3875,10 +3879,18 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: keys of its gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "item",
           "keys"
         ],
         "title": "KeyframeCopy",
@@ -4147,7 +4159,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Evaluates one property at a sequence time `at`, or at `samples` times from `from` to `to`\n(both included; 2 to 1,000 samples, `to >= from`). Times are sequence times and are not\nsnapped. Read-only.",
+        "description": "Evaluates one property at a sequence time `at`, or at `samples` times from `from` to `to`\n(both included; 2 to 1,000 samples, `to >= from`). Times are sequence times and are not\nsnapped. Read-only. `track` instead of `item`: the track's gain.",
         "properties": {
           "at": {
             "anyOf": [
@@ -4196,9 +4208,13 @@
             "description": "The first sample's sequence time."
           },
           "item": {
-            "description": "The item.",
+            "default": null,
+            "description": "The item (or `track`).",
             "pattern": "^itm_[0-9a-f]{32}$",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "prop": {
             "description": "The property.",
@@ -4251,10 +4267,18 @@
             ],
             "default": null,
             "description": "The last sample's sequence time."
+          },
+          "track": {
+            "default": null,
+            "description": "An audio track: its gain.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "item",
           "prop"
         ],
         "title": "KeyframeEval",
@@ -4301,7 +4325,7 @@
                   "type": "integer"
                 },
                 "in_item": {
-                  "description": "`t` lies inside the item's `[0, duration)`.",
+                  "description": "`t` lies inside the item's `[0, duration)` (a track's gain: `t` is not negative).",
                   "type": "boolean"
                 },
                 "t": {
@@ -20760,9 +20784,186 @@
                   "type": "integer"
                 },
                 "gain": {
-                  "description": "Gain in dB. Concise leaves out `0`.",
-                  "format": "double",
-                  "type": "number"
+                  "description": "Gain in dB: a number, or its keys over sequence time. Concise leaves out `0`.",
+                  "oneOf": [
+                    {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    {
+                      "description": "A keyed (animated) value: keys sorted by strictly increasing t (keyframes §3).",
+                      "properties": {
+                        "keyframes": {
+                          "items": {
+                            "description": "A key: a value at an item-relative time (flicks), and the easing of the segment to the next key (keyframes §3.1).",
+                            "properties": {
+                              "interp": {
+                                "description": "How the segment that starts at a key moves to the next key (keyframes §4). It is a closed\nset: a new kind is a schema change.\n\nEvery kind except `hold` is an easing `p(u)` with `p(0) = 0` and `p(u) → 1` as `u → 1`,\nfed into one lerp per value type (§5). On the wire it is an object tagged by `kind`\n(`{\"kind\": \"bezier\", \"x1\": 0.42, \"y1\": 0, \"x2\": 0.58, \"y2\": 1, \"preset\": \"ease_in_out\"}`)\nwith exactly its fields; construction checks their ranges (KF-5) and the hint (KF-7).",
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "The key's value until the next key, then a jump (§4.2).",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "hold",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "`p = u` (§4.3).",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "linear",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "A CSS-style cubic Bézier from (0, 0) to (1, 1), normalized to the segment (§4.4).\n(`x1`, `y1`) shapes the speed leaving the key, (`x2`, `y2`) the speed arriving at the\nnext one.",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "bezier",
+                                        "type": "string"
+                                      },
+                                      "preset": {
+                                        "description": "The preset these numbers came from, a hint for the UI and agents (§4.6). Never read\nby evaluation.",
+                                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "x1": {
+                                        "description": "First control point, time axis, in `[0, 1]`.",
+                                        "format": "double",
+                                        "maximum": 1.0,
+                                        "minimum": 0.0,
+                                        "type": "number"
+                                      },
+                                      "x2": {
+                                        "description": "Second control point, time axis, in `[0, 1]`.",
+                                        "format": "double",
+                                        "maximum": 1.0,
+                                        "minimum": 0.0,
+                                        "type": "number"
+                                      },
+                                      "y1": {
+                                        "description": "First control point, progress axis, in `[−10, 10]` (beyond `[0, 1]` overshoots).",
+                                        "format": "double",
+                                        "maximum": 10.0,
+                                        "minimum": -10.0,
+                                        "type": "number"
+                                      },
+                                      "y2": {
+                                        "description": "Second control point, progress axis, in `[−10, 10]`.",
+                                        "format": "double",
+                                        "maximum": 10.0,
+                                        "minimum": -10.0,
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "x1",
+                                      "y1",
+                                      "x2",
+                                      "y2"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "A damped spring in real seconds, released from rest, plus a residual that lands it\nexactly on the next key (§4.5).",
+                                    "properties": {
+                                      "bounce": {
+                                        "description": "A hard stop at the target: the motion reflects instead of passing it.",
+                                        "type": "boolean"
+                                      },
+                                      "damping": {
+                                        "description": "Damping, N·s/m, in `[0, 1000]` (0 never settles).",
+                                        "format": "double",
+                                        "maximum": 1000.0,
+                                        "minimum": 0.0,
+                                        "type": "number"
+                                      },
+                                      "kind": {
+                                        "const": "spring",
+                                        "type": "string"
+                                      },
+                                      "mass": {
+                                        "description": "Mass, kg, in `[0.1, 100]`.",
+                                        "format": "double",
+                                        "maximum": 100.0,
+                                        "minimum": 0.1,
+                                        "type": "number"
+                                      },
+                                      "preset": {
+                                        "description": "The preset these numbers came from (§4.6). Never read by evaluation.",
+                                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "stiffness": {
+                                        "description": "Stiffness, N/m, in `[1, 10000]`.",
+                                        "format": "double",
+                                        "maximum": 10000.0,
+                                        "minimum": 1.0,
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "stiffness",
+                                      "damping",
+                                      "mass",
+                                      "bounce"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "t": {
+                                "description": "Item-relative time in flicks (1/705600000 s); 0 is the item's first frame.",
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              "value": {
+                                "format": "double",
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "t",
+                              "value",
+                              "interp"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 100000,
+                          "minItems": 1,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "keyframes"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 },
                 "height": {
                   "description": "Row height in pixels; `None` is the default. Concise leaves out `null`.",
@@ -20908,6 +21109,11 @@
                 "name": {
                   "description": "Display name.",
                   "type": "string"
+                },
+                "pan": {
+                  "description": "Bus balance, `-1` (left) to `1` (right); left out while centred.",
+                  "format": "double",
+                  "type": "number"
                 },
                 "solo": {
                   "description": "Solo. Concise leaves out `false`.",
@@ -21112,7 +21318,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Lists a sequence's tracks in display order with their flags, height and item counts.",
+        "description": "Lists a sequence's tracks in display order with their flags, gain, pan, height and item\ncounts.",
         "properties": {
           "sequence": {
             "description": "The sequence.",
@@ -21147,9 +21353,186 @@
               "description": "One track of `track.list`.",
               "properties": {
                 "gain": {
-                  "description": "Gain in dB.",
-                  "format": "double",
-                  "type": "number"
+                  "description": "Gain in dB: a number, or its keys over sequence time.",
+                  "oneOf": [
+                    {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    {
+                      "description": "A keyed (animated) value: keys sorted by strictly increasing t (keyframes §3).",
+                      "properties": {
+                        "keyframes": {
+                          "items": {
+                            "description": "A key: a value at an item-relative time (flicks), and the easing of the segment to the next key (keyframes §3.1).",
+                            "properties": {
+                              "interp": {
+                                "description": "How the segment that starts at a key moves to the next key (keyframes §4). It is a closed\nset: a new kind is a schema change.\n\nEvery kind except `hold` is an easing `p(u)` with `p(0) = 0` and `p(u) → 1` as `u → 1`,\nfed into one lerp per value type (§5). On the wire it is an object tagged by `kind`\n(`{\"kind\": \"bezier\", \"x1\": 0.42, \"y1\": 0, \"x2\": 0.58, \"y2\": 1, \"preset\": \"ease_in_out\"}`)\nwith exactly its fields; construction checks their ranges (KF-5) and the hint (KF-7).",
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "The key's value until the next key, then a jump (§4.2).",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "hold",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "`p = u` (§4.3).",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "linear",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "A CSS-style cubic Bézier from (0, 0) to (1, 1), normalized to the segment (§4.4).\n(`x1`, `y1`) shapes the speed leaving the key, (`x2`, `y2`) the speed arriving at the\nnext one.",
+                                    "properties": {
+                                      "kind": {
+                                        "const": "bezier",
+                                        "type": "string"
+                                      },
+                                      "preset": {
+                                        "description": "The preset these numbers came from, a hint for the UI and agents (§4.6). Never read\nby evaluation.",
+                                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "x1": {
+                                        "description": "First control point, time axis, in `[0, 1]`.",
+                                        "format": "double",
+                                        "maximum": 1.0,
+                                        "minimum": 0.0,
+                                        "type": "number"
+                                      },
+                                      "x2": {
+                                        "description": "Second control point, time axis, in `[0, 1]`.",
+                                        "format": "double",
+                                        "maximum": 1.0,
+                                        "minimum": 0.0,
+                                        "type": "number"
+                                      },
+                                      "y1": {
+                                        "description": "First control point, progress axis, in `[−10, 10]` (beyond `[0, 1]` overshoots).",
+                                        "format": "double",
+                                        "maximum": 10.0,
+                                        "minimum": -10.0,
+                                        "type": "number"
+                                      },
+                                      "y2": {
+                                        "description": "Second control point, progress axis, in `[−10, 10]`.",
+                                        "format": "double",
+                                        "maximum": 10.0,
+                                        "minimum": -10.0,
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "x1",
+                                      "y1",
+                                      "x2",
+                                      "y2"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "description": "A damped spring in real seconds, released from rest, plus a residual that lands it\nexactly on the next key (§4.5).",
+                                    "properties": {
+                                      "bounce": {
+                                        "description": "A hard stop at the target: the motion reflects instead of passing it.",
+                                        "type": "boolean"
+                                      },
+                                      "damping": {
+                                        "description": "Damping, N·s/m, in `[0, 1000]` (0 never settles).",
+                                        "format": "double",
+                                        "maximum": 1000.0,
+                                        "minimum": 0.0,
+                                        "type": "number"
+                                      },
+                                      "kind": {
+                                        "const": "spring",
+                                        "type": "string"
+                                      },
+                                      "mass": {
+                                        "description": "Mass, kg, in `[0.1, 100]`.",
+                                        "format": "double",
+                                        "maximum": 100.0,
+                                        "minimum": 0.1,
+                                        "type": "number"
+                                      },
+                                      "preset": {
+                                        "description": "The preset these numbers came from (§4.6). Never read by evaluation.",
+                                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "stiffness": {
+                                        "description": "Stiffness, N/m, in `[1, 10000]`.",
+                                        "format": "double",
+                                        "maximum": 10000.0,
+                                        "minimum": 1.0,
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "stiffness",
+                                      "damping",
+                                      "mass",
+                                      "bounce"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "t": {
+                                "description": "Item-relative time in flicks (1/705600000 s); 0 is the item's first frame.",
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              "value": {
+                                "format": "double",
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "t",
+                              "value",
+                              "interp"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 100000,
+                          "minItems": 1,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "keyframes"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 },
                 "height": {
                   "description": "Row height in pixels; `None` is the default.",
@@ -21227,6 +21610,11 @@
                   "description": "Display name.",
                   "type": "string"
                 },
+                "pan": {
+                  "description": "Bus balance, `-1` (left) to `1` (right).",
+                  "format": "double",
+                  "type": "number"
+                },
                 "solo": {
                   "description": "Solo.",
                   "type": "boolean"
@@ -21243,6 +21631,7 @@
                 "solo",
                 "magnetic",
                 "gain",
+                "pan",
                 "height",
                 "item_count"
               ],
@@ -21260,7 +21649,7 @@
       },
       "scope": "any",
       "secret_fields": [],
-      "summary": "List a sequence's tracks (flags, height, item counts) top to bottom",
+      "summary": "List a sequence's tracks (flags, gain, pan, height, item counts) top to bottom",
       "undoable": false,
       "view": false
     }

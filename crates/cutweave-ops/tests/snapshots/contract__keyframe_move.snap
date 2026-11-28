@@ -23,9 +23,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "additionalProperties": false,
       "properties": {
         "item": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^itm_[0-9a-f]{32}$",
-          "description": "The item."
+          "description": "The item (or `track`).",
+          "default": null
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "An audio track: keys of its gain.",
+          "default": null
         },
         "keys": {
           "type": "array",
@@ -154,10 +167,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         }
       },
       "required": [
-        "item",
         "keys"
       ],
-      "description": "Moves keys in time, by `delta`, or to `to_t` (item time) or `to_at` (sequence time) for a\nsingle key; give exactly one. Keys keep their value and interpolation, may pass their\nneighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames\n(`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.\n`NotFound` if a key does not exist; `Locked` if the item's track is locked.",
+      "description": "Moves keys in time, by `delta`, or to `to_t` (item time) or `to_at` (sequence time) for a\nsingle key; give exactly one. Keys keep their value and interpolation, may pass their\nneighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames\n(`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.\n`NotFound` if a key does not exist; `Locked` if the item's track is locked. `track` instead\nof `item`: keys of the track's gain (sequence times).",
       "title": "KeyframeMove"
     },
     "output_schema": {
@@ -236,9 +248,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "additionalProperties": false,
     "properties": {
       "item": {
-        "type": "string",
+        "type": [
+          "string",
+          "null"
+        ],
         "pattern": "^itm_[0-9a-f]{32}$",
-        "description": "The item."
+        "description": "The item (or `track`).",
+        "default": null
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "An audio track: keys of its gain.",
+        "default": null
       },
       "keys": {
         "type": "array",
@@ -367,10 +392,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       }
     },
     "required": [
-      "item",
       "keys"
     ],
-    "description": "Moves keys in time, by `delta`, or to `to_t` (item time) or `to_at` (sequence time) for a\nsingle key; give exactly one. Keys keep their value and interpolation, may pass their\nneighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames\n(`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.\n`NotFound` if a key does not exist; `Locked` if the item's track is locked.",
+    "description": "Moves keys in time, by `delta`, or to `to_t` (item time) or `to_at` (sequence time) for a\nsingle key; give exactly one. Keys keep their value and interpolation, may pass their\nneighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames\n(`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.\n`NotFound` if a key does not exist; `Locked` if the item's track is locked. `track` instead\nof `item`: keys of the track's gain (sequence times).",
     "title": "KeyframeMove"
   },
   "output": {

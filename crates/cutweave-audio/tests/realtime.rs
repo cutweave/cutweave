@@ -25,8 +25,8 @@ use common::{
 };
 use cutweave_audio::rt_alloc::{CountingAlloc, RtSection};
 use cutweave_audio::{
-    BusGraph, BusLevel, BusParams, LoudnessMeter, MAX_METER_BUSES, METER_HZ, Mixer, MixerConfig,
-    MixerHandle, PcmFormat, SourceFactory, Tone, ToneSpec, db_to_gain,
+    BusGraph, BusLevel, BusParams, LoudnessMeter, MAX_METER_BUSES, METER_HZ, MasterParams, Mixer,
+    MixerConfig, MixerHandle, PcmFormat, SourceFactory, Tone, ToneSpec, db_to_gain,
 };
 use cutweave_model::{FrameRate, SampleRate, Time};
 use proptest::prelude::*;
@@ -182,7 +182,8 @@ fn realtime_soak_10_minutes() {
     soak(seconds, true);
 }
 
-/// Plan application (seek, new lanes, hand-offs) inside `render` does not allocate either.
+/// Plan application (seek, new lanes, hand-offs, the document's master gain, limiter switch and
+/// ceiling, a keyframed track gain) inside `render` does not allocate either.
 #[test]
 fn applying_plans_in_the_callback_does_not_allocate() {
     let (sources, segs) = eight_sources(2.0);
@@ -204,8 +205,33 @@ fn applying_plans_in_the_callback_does_not_allocate() {
         if round == 20 {
             handle.seek(secs(1.0));
         }
+        if round == 25 {
+            let master = MasterParams {
+                gain_db: -3.0,
+                limiter: Some(false),
+                ceiling_dbtp: Some(-2.0),
+            };
+            handle
+                .set_buses(&BusGraph::from_segments(&segs_b).with_master(master))
+                .unwrap();
+        }
         if round == 30 {
             handle.set_master_gain(-6.0);
+        }
+        if round == 35 {
+            use cutweave_model::{Animatable, Interp, Keyframe, Keyframes, TrackId};
+            let keys = Keyframes::new(vec![
+                Keyframe::new(secs(1.0), 0.0, Interp::Linear),
+                Keyframe::new(secs(1.5), -12.0, Interp::Linear),
+            ])
+            .unwrap();
+            let graph = BusGraph::from_segments(&segs_b)
+                .with_gain_envelope(TrackId::from_u128(1), Animatable::Keyframes(keys))
+                .with_master(MasterParams {
+                    limiter: Some(true),
+                    ..MasterParams::UNITY
+                });
+            handle.set_buses(&graph).unwrap();
         }
         // `ready` applies queued plans too: measure it as well.
         loop {

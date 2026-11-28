@@ -134,7 +134,7 @@ fn every_tx_mutator_records_invertible_ops() {
     tx.insert_track(ids.sequence, 0, &v2).unwrap();
     tx.update_track(ids.audio, |t| {
         t.muted = true;
-        t.gain = -6.0;
+        t.gain = cutweave_model::Animatable::Static(-6.0);
         Ok(())
     })
     .unwrap();

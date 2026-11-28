@@ -32,7 +32,10 @@ export type AdvancedAudio = {
 	sample_rate?: number | null,
 	/**  "mono" or "stereo". */
 	channels?: AudioChannels | null,
-	/**  The master's true-peak limiter (−1 dBTP): on unless false (WP-2E.02). */
+	/**
+	 *  The master's true-peak limiter on or off for this export (WP-2E.02); absent, as the
+	 *  sequence's master is set (`audio.set_master`; on by default).
+	 */
 	limiter?: boolean | null,
 };
 
@@ -305,6 +308,35 @@ export type AudioSetGain = {
 	items?: ItemId[] | null,
 	/**  The gain, `-144..=12` dB. */
 	db: number | null,
+};
+
+/**
+ *  Sets a sequence's master bus, saved with the project and exported: `gain`, the level of the
+ *  summed tracks before the limiter in dB (`-144..=24`), and `limiter`, the true-peak limiter
+ *  (`enabled`, on by default; `ceiling` in dBTP, `-24..=0`, default −1). Absent fields keep
+ *  their value. An export's `advanced.audio.limiter` overrides `enabled` for that export. The
+ *  playback volume (`view.set{master_gain}`) is separate and never exported. `sequence` is
+ *  optional when the project has one. Example: `{gain: -3, limiter: {ceiling: -2}}`.
+ */
+export type AudioSetMaster = {
+	/**  Sequence; optional when the project has one. */
+	sequence?: SequenceId | null,
+	/**  The master gain before the limiter, in dB (`-144..=24`, 0 = unchanged). */
+	gain?: number | null,
+	/**  The limiter: `enabled`, `ceiling` (dBTP). */
+	limiter?: LimiterChange | null,
+};
+
+/**  Result of `audio.set_master`: the sequence's master bus now. */
+export type AudioSetMasterOutput = {
+	/**  The sequence. */
+	sequence: SequenceId,
+	/**  The master gain before the limiter, in dB. */
+	gain: number,
+	/**  The master limiter. */
+	limiter: MasterLimiter,
+	/**  Whether anything changed. */
+	changed: boolean,
 };
 
 /**  Result of the audio commands. */
@@ -1937,7 +1969,7 @@ export type EvalSample = {
 	t: Time,
 	/**  The value there: property-clamped, in the evaluated form. */
 	value: KeyValue,
-	/**  `t` lies inside the item's `[0, duration)`. */
+	/**  `t` lies inside the item's `[0, duration)` (a track's gain: `t` is not negative). */
 	in_item: boolean,
 };
 
@@ -2841,9 +2873,10 @@ export type GetHistory = {
 };
 
 /**
- *  Measures the audio of a sequence over a range, mixed as an export would be (track gain,
- *  mute and solo, the master limiter at −1 dBTP unless `limiter` is false): sample peak, true
- *  peak (dBTP), RMS (dBFS, AES17: a sine reads its peak level), integrated loudness (LUFS),
+ *  Measures the audio of a sequence over a range, mixed as an export would be (track gain, pan,
+ *  mute and solo, the sequence's master gain and limiter from `audio.set_master`; `limiter`
+ *  switches the limiter for this measurement): sample peak, true peak (dBTP), RMS (dBFS,
+ *  AES17: a sine reads its peak level), integrated loudness (LUFS),
  *  the loudest momentary and short-term loudness and the loudness range of the master, and
  *  the same levels (without momentary, short-term and range) for every audio track
  *  (post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before
@@ -2852,7 +2885,10 @@ export type GetHistory = {
 export type GetLevels = {
 	/**  Sequence; optional when the project has one. */
 	sequence?: SequenceId | null,
-	/**  Measure after the master limiter, as an export does (default true). */
+	/**
+	 *  Measure after the master limiter (default: as the sequence's limiter is set, as an
+	 *  export does).
+	 */
 	limiter?: boolean | null,
 } & ({
 	/**  Start: flicks, "2.5s", "f:60" or a timecode (default: 0). */
@@ -4103,13 +4139,16 @@ export type Keyframe<T> = {
 /**
  *  Makes an animated property static: at its value at the given time (`t` item time, `at`
  *  sequence time), or at its first key's value without one. Does nothing to a property that is
- *  already static. `Locked` if an item's track is locked.
+ *  already static. `Locked` if an item's track is locked. `track` instead of `item`: the
+ *  track's gain.
  */
 export type KeyframeClear = {
-	/**  The item (or `items`). */
+	/**  The item (or `items`, or `track`). */
 	item?: ItemId | null,
 	/**  Items to clear the same property of. */
 	items?: ItemId[] | null,
+	/**  An audio track: its gain. */
+	track?: TrackId | null,
 	/**  The property. */
 	prop: PropId,
 	/**  Keep the value at this item time. */
@@ -4122,8 +4161,10 @@ export type KeyframeClear = {
 export type KeyframeClearOutput = {
 	/**  The static value the (first) item's property has now. */
 	value: KeyValue,
-	/**  The items processed. */
+	/**  The items processed (empty for a track's gain). */
 	items: ItemId[],
+	/**  The track, for a track's gain. */
+	track?: TrackId | null,
 };
 
 /**  Copied keys, as `application/x-cutweave-keyframes+json` on the system clipboard. */
@@ -4134,10 +4175,15 @@ export type KeyframeClipboard = {
 	keys: ClipboardKey[],
 };
 
-/**  Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist. */
+/**
+ *  Reads keys into a clipboard payload (nothing changes). `NotFound` if a key does not exist.
+ *  `track` instead of `item`: keys of the track's gain.
+ */
 export type KeyframeCopy = {
-	/**  The item. */
-	item: ItemId,
+	/**  The item (or `track`). */
+	item?: ItemId | null,
+	/**  An audio track: keys of its gain. */
+	track?: TrackId | null,
 	/**  The keys, by property and exact item time. */
 	keys: KeyRef[],
 };
@@ -4151,11 +4197,13 @@ export type KeyframeCopyOutput = {
 /**
  *  Removes the keys at the exact item times given. Deleting every key of a property makes it
  *  static at its first key's value. `NotFound` if a key does not exist; `Locked` if the item's
- *  track is locked.
+ *  track is locked. `track` instead of `item`: keys of the track's gain (sequence times).
  */
 export type KeyframeDelete = {
-	/**  The item. */
-	item: ItemId,
+	/**  The item (or `track`). */
+	item?: ItemId | null,
+	/**  An audio track: keys of its gain. */
+	track?: TrackId | null,
 	/**  The keys to delete, by property and exact item time. */
 	keys: KeyRef[],
 };
@@ -4171,11 +4219,13 @@ export type KeyframeDeleteOutput = {
 /**
  *  Evaluates one property at a sequence time `at`, or at `samples` times from `from` to `to`
  *  (both included; 2 to 1,000 samples, `to >= from`). Times are sequence times and are not
- *  snapped. Read-only.
+ *  snapped. Read-only. `track` instead of `item`: the track's gain.
  */
 export type KeyframeEval = {
-	/**  The item. */
-	item: ItemId,
+	/**  The item (or `track`). */
+	item?: ItemId | null,
+	/**  An audio track: its gain. */
+	track?: TrackId | null,
 	/**  The property. */
 	prop: PropId,
 	/**  One sample at this sequence time. */
@@ -4201,11 +4251,14 @@ export type KeyframeEvalOutput = {
  *  single key; give exactly one. Keys keep their value and interpolation, may pass their
  *  neighbours (the list re-sorts), and land on frames: a `delta` is rounded to whole frames
  *  (`fine`: samples). Landing on a key that stays, or two keys on one time, is `Invalid`.
- *  `NotFound` if a key does not exist; `Locked` if the item's track is locked.
+ *  `NotFound` if a key does not exist; `Locked` if the item's track is locked. `track` instead
+ *  of `item`: keys of the track's gain (sequence times).
  */
 export type KeyframeMove = {
-	/**  The item. */
-	item: ItemId,
+	/**  The item (or `track`). */
+	item?: ItemId | null,
+	/**  An audio track: keys of its gain. */
+	track?: TrackId | null,
 	/**  The keys to move, by property and exact item time. */
 	keys: KeyRef[],
 	/**  How far to move them (negative: earlier). Use seconds or flicks for negative values. */
@@ -4229,13 +4282,16 @@ export type KeyframeMoveOutput = {
  *  time) or `at` (sequence time), the others keep their distance (`dt`), each snapped to
  *  frames; a key already at a time is replaced. `as_prop` pastes a single-property payload onto
  *  another property of the same type (crop left keys onto crop right). Values must fit the
- *  property; `Locked` if an item's track is locked.
+ *  property; `Locked` if an item's track is locked. `track` instead of `item`: onto the
+ *  track's gain (an `audio_gain` payload, or `as_prop: "audio_gain"`).
  */
 export type KeyframePaste = {
-	/**  The item (or `items`). */
+	/**  The item (or `items`, or `track`). */
 	item?: ItemId | null,
 	/**  Items to paste onto. */
 	items?: ItemId[] | null,
+	/**  An audio track: pastes onto its gain. */
+	track?: TrackId | null,
 	/**  What `keyframe.copy` returned. */
 	payload: KeyframeClipboard,
 	/**  Item time of the earliest key. */
@@ -4262,12 +4318,17 @@ export type KeyframePasteOutput = {
  *  A static property becomes animated with exactly these keys; a key at an occupied time is
  *  replaced; a new key inherits the previous key's easing; `replace` makes the result exactly
  *  these keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.
+ * 
+ *  `track` instead of `item` keys an audio track's gain (`prop: "audio_gain"`) in sequence
+ *  time: `{track, prop:"audio_gain", keys:[{at:"4s", value:0}, {at:"5s", value:-12}]}`.
  */
 export type KeyframeSet = {
-	/**  The item (or `items`). */
+	/**  The item (or `items`, or `track`). */
 	item?: ItemId | null,
 	/**  Items to give the same keys. */
 	items?: ItemId[] | null,
+	/**  An audio track: keys its gain (`audio_gain`) in sequence time. */
+	track?: TrackId | null,
 	/**  The property. */
 	prop: PropId,
 	/**  The keys, 1 to 10,000. */
@@ -4282,11 +4343,14 @@ export type KeyframeSet = {
  *  Sets how the segments that start at the given keys move to the next key: `interp` (stored
  *  form) or `easing` (a preset name, `linear` or `hold`), not both. An explicit `interp`
  *  carries no preset hint unless it gives one. Flips accept only hold. `NotFound` if a key does
- *  not exist; `Locked` if the item's track is locked.
+ *  not exist; `Locked` if the item's track is locked. `track` instead of `item`: keys of the
+ *  track's gain (sequence times).
  */
 export type KeyframeSetInterp = {
-	/**  The item. */
-	item: ItemId,
+	/**  The item (or `track`). */
+	item?: ItemId | null,
+	/**  An audio track: keys of its gain. */
+	track?: TrackId | null,
 	/**  The keys, by property and exact item time. */
 	keys: KeyRef[],
 	/**  The interpolation (stored form). */
@@ -4381,6 +4445,25 @@ export type LevelReading = {
 	/**  Loudness range in LU (master only). */
 	loudness_range_lu?: number | null,
 };
+
+/**  A change of the master limiter: absent fields keep their value. */
+export type LimiterChange = {
+	/**  Switch the limiter on or off. Off, the mix passes unchanged (its timing does not move). */
+	enabled: boolean | null,
+	/**  The true-peak ceiling in dBTP, `-24..=0` (default −1). */
+	ceiling: number | null,
+};
+
+/**
+ *  The master limiter of a sequence: a true-peak look-ahead limiter (arch §9). Its look-ahead
+ *  and release are engine constants.
+ */
+export type LimiterSettings = {
+	/**  On (the default). Off, the mix passes unchanged; its timing is the same either way. */
+	enabled?: boolean,
+	/**  The true-peak ceiling in dBTP (`-24..=0`, default −1). */
+	ceiling_dbtp?: number,
+} & { [key in string]: unknown };
 
 /**  Every checkpoint, oldest first. */
 export type ListCheckpoints = Record<string, never>;
@@ -4478,6 +4561,14 @@ export type MarkerKind =
 "beat" | 
 /**  A chapter start (exported to chaptered formats). */
 "chapter";
+
+/**  The master limiter in a result. */
+export type MasterLimiter = {
+	/**  On. */
+	enabled: boolean,
+	/**  The true-peak ceiling in dBTP. */
+	ceiling: number,
+};
 
 /**
  *  YUV matrix coefficients (H.273).
@@ -5707,6 +5798,18 @@ export type MissingReason =
 /**  The pin itself is not a valid plugin id and version. */
 "invalid_pin";
 
+/**
+ *  The master bus of a sequence (ADR-0034): its gain before the limiter, and the limiter. Both
+ *  are exported, unlike the monitoring volume (`view.set{master_gain}`), which only changes what
+ *  playback sounds like. A sequence without one (`Sequence::mix` absent) has the defaults.
+ */
+export type MixSettings = {
+	/**  Gain of the summed tracks before the limiter, in dB (`-144..=24`, 0 = unchanged). */
+	master_gain_db?: number,
+	/**  The master limiter. */
+	limiter?: LimiterSettings,
+} & { [key in string]: unknown };
+
 /**  Where one item ended up. */
 export type MovedItem = {
 	/**  The item. */
@@ -5775,8 +5878,10 @@ export type PairMode =
 
 /**  Where `keyframe.paste` put a key. */
 export type PastedKey = {
-	/**  The item. */
-	item: ItemId,
+	/**  The item (absent for a track's gain). */
+	item?: ItemId | null,
+	/**  The track, for a track's gain. */
+	track?: TrackId | null,
 	/**  The property. */
 	prop: PropId,
 	/**  Item time after snapping. */
@@ -7263,6 +7368,12 @@ export type Sequence = {
 	markers: { [key in MarkerId]: Marker },
 	/**  The in and out points; both ends or neither. */
 	in_out: InOut | null,
+	/**
+	 *  The master bus: its gain before the limiter, and the limiter (ADR-0034). Absent: the
+	 *  defaults ([`MixSettings::default`]); left out of the file while absent, so documents
+	 *  written before the field read the same. Commands store `None` for the defaults.
+	 */
+	mix?: MixSettings | null,
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };
@@ -7522,8 +7633,10 @@ export type SetHistoryLimit = {
 
 /**  One key `keyframe.set` wrote. */
 export type SetKey = {
-	/**  The item. */
-	item: ItemId,
+	/**  The item (absent for a track's gain). */
+	item?: ItemId | null,
+	/**  The track, for a track's gain. */
+	track?: TrackId | null,
 	/**  The property. */
 	prop: PropId,
 	/**  Item time after snapping. */
@@ -8579,8 +8692,17 @@ export type Track = {
 	 *  Changing it never touches items.
 	 */
 	height: number | null,
-	/**  Track gain in decibels (0.0 = unchanged). */
-	gain: number,
+	/**
+	 *  Track gain in decibels (0.0 = unchanged): a bare number, or keys over **sequence** time
+	 *  (`{"keyframes": [...]}`; a track has no start, keyframes §3.1, ADR-0034). The mixer
+	 *  applies keys with control points every 64 samples, like a clip's gain.
+	 */
+	gain: Animatable<number>,
+	/**
+	 *  Stereo balance of the track bus, `-1` (left) to `1` (right), `0` centre (ADR-0034). Left
+	 *  out of the file while centred, so documents written before the field read the same.
+	 */
+	pan?: number,
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };
@@ -8639,8 +8761,10 @@ export type TrackInfo = {
 	solo: boolean,
 	/**  The magnetic main track. */
 	magnetic: boolean,
-	/**  Gain in dB. */
-	gain: number | null,
+	/**  Gain in dB: a number, or its keys over sequence time. */
+	gain: Animatable<number>,
+	/**  Bus balance, `-1` (left) to `1` (right). */
+	pan: number,
 	/**  Row height in pixels; `None` is the default. */
 	height: number | null,
 	/**  Number of items. */
@@ -8671,7 +8795,10 @@ export type TrackLevels = {
 	levels: LevelReading,
 };
 
-/**  Lists a sequence's tracks in display order with their flags, height and item counts. */
+/**
+ *  Lists a sequence's tracks in display order with their flags, gain, pan, height and item
+ *  counts.
+ */
 export type TrackList = {
 	/**  The sequence. */
 	sequence: SequenceId,
@@ -8727,7 +8854,8 @@ export type TrackReorderOutput = {
 
 /**
  *  Changes track properties; absent fields keep their value. Works on locked tracks (that is
- *  how a track is unlocked).
+ *  how a track is unlocked). `gain` sets one static gain, removing any gain keys (use
+ *  `track.set_gain` to key a keyframed gain at the playhead); `pan` is the bus balance.
  */
 export type TrackSet = {
 	/**  The track. */
@@ -8742,8 +8870,37 @@ export type TrackSet = {
 	locked?: boolean | null,
 	/**  Solo the track. */
 	solo?: boolean | null,
-	/**  Track gain in dB, `-144..=48`. */
+	/**  Track gain in dB, `-144..=48` (static: removes any gain keys). */
 	gain?: number | null,
+	/**  Bus balance, `-1` (left) to `1` (right), `0` centre. */
+	pan?: number | null,
+};
+
+/**
+ *  The track fader: sets the gain of an audio track in dB (`-144..=48`). A static gain is set;
+ *  a keyframed one (keys from `keyframe.set{track}`) is keyed at `at`, the sequence time (the
+ *  playhead), snapped to frames, like `audio.set_volume` on a clip. Works on a locked track.
+ *  `track.set{gain}` sets a static gain instead, removing the keys.
+ */
+export type TrackSetGain = {
+	/**  The audio track. */
+	track: TrackId,
+	/**  The gain in dB, `-144..=48`. */
+	db: number | null,
+	/**  Sequence time (the playhead) to key a keyframed gain at. */
+	at?: TimeInput | null,
+};
+
+/**  Result of `track.set_gain`. */
+export type TrackSetGainOutput = {
+	/**  The track. */
+	track: TrackId,
+	/**  The gain now: a number, or its keys over sequence time. */
+	gain: Animatable<number>,
+	/**  The sequence time of the key written, when the gain is keyframed. */
+	keyed_at?: Time | null,
+	/**  Whether the gain changed. */
+	changed: boolean,
 };
 
 /**
@@ -8812,8 +8969,10 @@ export type TrackSetOutput = {
 	locked: boolean,
 	/**  Solo. */
 	solo: boolean,
-	/**  Gain in dB. */
-	gain: number | null,
+	/**  Gain in dB: a number, or its keys over sequence time (`{"keyframes": [...]}`). */
+	gain: Animatable<number>,
+	/**  Bus balance, `-1` (left) to `1` (right). */
+	pan: number,
 };
 
 /**
@@ -8839,8 +8998,10 @@ export type TrackSummary = {
 	magnetic?: boolean | null,
 	/**  Row height in pixels; `None` is the default. Concise leaves out `null`. */
 	height?: number | null,
-	/**  Gain in dB. Concise leaves out `0`. */
-	gain?: number | null,
+	/**  Gain in dB: a number, or its keys over sequence time. Concise leaves out `0`. */
+	gain?: Animatable<number> | null,
+	/**  Bus balance, `-1` (left) to `1` (right); left out while centred. */
+	pan?: number | null,
 	/**  Number of items. */
 	item_count: number,
 	/**  End of its last item. */

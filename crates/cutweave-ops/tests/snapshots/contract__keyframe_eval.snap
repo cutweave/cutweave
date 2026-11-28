@@ -23,9 +23,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "additionalProperties": false,
       "properties": {
         "item": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^itm_[0-9a-f]{32}$",
-          "description": "The item."
+          "description": "The item (or `track`).",
+          "default": null
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "An audio track: its gain.",
+          "default": null
         },
         "prop": {
           "description": "The property.",
@@ -127,10 +140,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         }
       },
       "required": [
-        "item",
         "prop"
       ],
-      "description": "Evaluates one property at a sequence time `at`, or at `samples` times from `from` to `to`\n(both included; 2 to 1,000 samples, `to >= from`). Times are sequence times and are not\nsnapped. Read-only.",
+      "description": "Evaluates one property at a sequence time `at`, or at `samples` times from `from` to `to`\n(both included; 2 to 1,000 samples, `to >= from`). Times are sequence times and are not\nsnapped. Read-only. `track` instead of `item`: the track's gain.",
       "title": "KeyframeEval"
     },
     "output_schema": {
@@ -210,7 +222,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                 ]
               },
               "in_item": {
-                "description": "`t` lies inside the item's `[0, duration)`.",
+                "description": "`t` lies inside the item's `[0, duration)` (a track's gain: `t` is not negative).",
                 "type": "boolean"
               }
             },
@@ -238,9 +250,22 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "additionalProperties": false,
     "properties": {
       "item": {
-        "type": "string",
+        "type": [
+          "string",
+          "null"
+        ],
         "pattern": "^itm_[0-9a-f]{32}$",
-        "description": "The item."
+        "description": "The item (or `track`).",
+        "default": null
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "An audio track: its gain.",
+        "default": null
       },
       "prop": {
         "description": "The property.",
@@ -342,10 +367,9 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       }
     },
     "required": [
-      "item",
       "prop"
     ],
-    "description": "Evaluates one property at a sequence time `at`, or at `samples` times from `from` to `to`\n(both included; 2 to 1,000 samples, `to >= from`). Times are sequence times and are not\nsnapped. Read-only.",
+    "description": "Evaluates one property at a sequence time `at`, or at `samples` times from `from` to `to`\n(both included; 2 to 1,000 samples, `to >= from`). Times are sequence times and are not\nsnapped. Read-only. `track` instead of `item`: the track's gain.",
     "title": "KeyframeEval"
   },
   "output": {
@@ -425,7 +449,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
               ]
             },
             "in_item": {
-              "description": "`t` lies inside the item's `[0, duration)`.",
+              "description": "`t` lies inside the item's `[0, duration)` (a track's gain: `t` is not negative).",
               "type": "boolean"
             }
           },

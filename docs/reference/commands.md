@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (181 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (183 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -12,6 +12,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | audio | `audio.set` | Set a clip's fades, volume (dB) or pan | command, undoable, idempotent | core |
 | audio | `audio.set_fade` | Set a clip's fade in and fade out (length and curve) | command, undoable, idempotent | catalog |
 | audio | `audio.set_gain` | Give a clip one flat gain in dB, removing its volume keys | command, undoable, idempotent | catalog |
+| audio | `audio.set_master` | Set a sequence's master gain and limiter (saved and exported) | command, undoable, idempotent | catalog |
 | audio | `audio.set_pan` | Set a clip's stereo pan (-1 left, 1 right; keyed at the playhead when animated) | command, undoable, idempotent | catalog |
 | audio | `audio.set_volume` | Set a clip's volume in dB (keyed at the playhead when animated) | command, undoable, idempotent | catalog |
 | audio | `audio.waveform` | Draw the sound of a media file, a clip or a mix as a waveform image, with levels and silences | engine, read-only, idempotent | catalog |
@@ -177,10 +178,11 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | timeline | `timeline.set_in_out` | Set the sequence's in and out points | command, undoable, idempotent | catalog |
 | timeline | `timeline.update_marker` | Change a marker's label, color, length or kind | command, undoable, idempotent | catalog |
 | track | `track.add` | Add an empty video or audio track to a sequence | command, undoable | core |
-| track | `track.list` | List a sequence's tracks (flags, height, item counts) top to bottom | query | catalog |
+| track | `track.list` | List a sequence's tracks (flags, gain, pan, height, item counts) top to bottom | query | catalog |
 | track | `track.remove` | Remove a track and the items on it (fails if the track is locked) | command, undoable, destructive | catalog |
 | track | `track.reorder` | Move a track to another position in the track stack | command, undoable, idempotent | catalog |
-| track | `track.set` | Set a track's name, mute, hide, lock, solo or gain | command, undoable, idempotent | catalog |
+| track | `track.set` | Set a track's name, mute, hide, lock, solo, gain or pan | command, undoable, idempotent | catalog |
+| track | `track.set_gain` | Set an audio track's gain in dB (keyed at the playhead when keyframed) | command, undoable, idempotent | catalog |
 | track | `track.set_height` | Set a track's row height in the timeline (a saved UI hint) | command, undoable, idempotent | catalog |
 | track | `track.set_magnetic` | Make a video track the magnetic main track (gap-free from 0), or turn the magnet off | command, undoable, idempotent | catalog |
 | view | `view.get` | Get the UI view state (playhead, zoom, selection, ...) | engine, view, idempotent | core |

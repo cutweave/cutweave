@@ -338,7 +338,8 @@ pub struct PlanAdvanced {
     pub audio_channels: Option<u16>,
     /// The PCM sample size, 16 or 24 (24 when absent).
     pub pcm_bits: Option<u8>,
-    /// The master's true-peak limiter (WP-2E.02; on when absent).
+    /// The master's true-peak limiter for this export (WP-2E.02); absent, as the sequence's
+    /// master is set (`Sequence.mix`, on by default).
     #[serde(default)]
     pub audio_limiter: Option<bool>,
 }

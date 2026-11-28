@@ -406,6 +406,16 @@ export class InspectorEditor {
     });
   }
 
+  /**
+   * A track's gain in dB (`track.set_gain`): a static gain is set, a keyframed one is keyed at
+   * `at` (sequence time, the playhead). One undo entry.
+   */
+  setTrackGain(track: TrackId, db: number, at: number, name: string): Promise<void> {
+    return this.#batch(this.#deps.t("inspector.history.track", { name }), name, async (rpc, tx) => {
+      await rpc.call("track.set_gain", { track, db, at }, { tx });
+    });
+  }
+
   /** Fade lengths (seconds) and shape of the clips' fades (`audio.set_fade`): one undo entry. */
   setFades(
     clips: readonly SelectedClip[],

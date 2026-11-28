@@ -28,7 +28,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "null"
           ],
           "pattern": "^itm_[0-9a-f]{32}$",
-          "description": "The item (or `items`).",
+          "description": "The item (or `items`, or `track`).",
           "default": null
         },
         "items": {
@@ -42,6 +42,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "pattern": "^itm_[0-9a-f]{32}$"
           },
           "description": "Items to paste onto.",
+          "default": null
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "An audio track: pastes onto its gain.",
           "default": null
         },
         "payload": {
@@ -366,7 +375,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "required": [
         "payload"
       ],
-      "description": "Pastes copied keys onto an item (or each of `items`): the earliest key goes to `t` (item\ntime) or `at` (sequence time), the others keep their distance (`dt`), each snapped to\nframes; a key already at a time is replaced. `as_prop` pastes a single-property payload onto\nanother property of the same type (crop left keys onto crop right). Values must fit the\nproperty; `Locked` if an item's track is locked.",
+      "description": "Pastes copied keys onto an item (or each of `items`): the earliest key goes to `t` (item\ntime) or `at` (sequence time), the others keep their distance (`dt`), each snapped to\nframes; a key already at a time is replaced. `as_prop` pastes a single-property payload onto\nanother property of the same type (crop left keys onto crop right). Values must fit the\nproperty; `Locked` if an item's track is locked. `track` instead of `item`: onto the\ntrack's gain (an `audio_gain` payload, or `as_prop: \"audio_gain\"`).",
       "title": "KeyframePaste"
     },
     "output_schema": {
@@ -380,9 +389,20 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "type": "object",
             "properties": {
               "item": {
-                "description": "The item.",
-                "type": "string",
+                "description": "The item (absent for a track's gain).",
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "pattern": "^itm_[0-9a-f]{32}$"
+              },
+              "track": {
+                "description": "The track, for a track's gain.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^trk_[0-9a-f]{32}$"
               },
               "prop": {
                 "description": "The property.",
@@ -461,7 +481,6 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             },
             "additionalProperties": false,
             "required": [
-              "item",
               "prop",
               "t",
               "at",
@@ -490,7 +509,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "null"
         ],
         "pattern": "^itm_[0-9a-f]{32}$",
-        "description": "The item (or `items`).",
+        "description": "The item (or `items`, or `track`).",
         "default": null
       },
       "items": {
@@ -504,6 +523,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "pattern": "^itm_[0-9a-f]{32}$"
         },
         "description": "Items to paste onto.",
+        "default": null
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "An audio track: pastes onto its gain.",
         "default": null
       },
       "payload": {
@@ -828,7 +856,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "required": [
       "payload"
     ],
-    "description": "Pastes copied keys onto an item (or each of `items`): the earliest key goes to `t` (item\ntime) or `at` (sequence time), the others keep their distance (`dt`), each snapped to\nframes; a key already at a time is replaced. `as_prop` pastes a single-property payload onto\nanother property of the same type (crop left keys onto crop right). Values must fit the\nproperty; `Locked` if an item's track is locked.",
+    "description": "Pastes copied keys onto an item (or each of `items`): the earliest key goes to `t` (item\ntime) or `at` (sequence time), the others keep their distance (`dt`), each snapped to\nframes; a key already at a time is replaced. `as_prop` pastes a single-property payload onto\nanother property of the same type (crop left keys onto crop right). Values must fit the\nproperty; `Locked` if an item's track is locked. `track` instead of `item`: onto the\ntrack's gain (an `audio_gain` payload, or `as_prop: \"audio_gain\"`).",
     "title": "KeyframePaste"
   },
   "output": {
@@ -842,9 +870,20 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "type": "object",
           "properties": {
             "item": {
-              "description": "The item.",
-              "type": "string",
+              "description": "The item (absent for a track's gain).",
+              "type": [
+                "string",
+                "null"
+              ],
               "pattern": "^itm_[0-9a-f]{32}$"
+            },
+            "track": {
+              "description": "The track, for a track's gain.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^trk_[0-9a-f]{32}$"
             },
             "prop": {
               "description": "The property.",
@@ -923,7 +962,6 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           },
           "additionalProperties": false,
           "required": [
-            "item",
             "prop",
             "t",
             "at",

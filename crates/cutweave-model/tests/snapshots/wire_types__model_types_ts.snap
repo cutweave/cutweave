@@ -839,6 +839,17 @@ export type Keyframes<T> = {
 	keyframes: Keyframe<T>[],
 };
 
+/**
+ *  The master limiter of a sequence: a true-peak look-ahead limiter (arch §9). Its look-ahead
+ *  and release are engine constants.
+ */
+export type LimiterSettings = {
+	/**  On (the default). Off, the mix passes unchanged; its timing is the same either way. */
+	enabled?: boolean,
+	/**  The true-peak ceiling in dBTP (`-24..=0`, default −1). */
+	ceiling_dbtp?: number,
+} & { [key in string]: unknown };
+
 /**  A marker on a sequence (sequence time) or an item (item-relative time). */
 export type Marker = {
 	/**  The marker ID (also its key in the owner's `markers`). */
@@ -1000,6 +1011,18 @@ export type MediaKind =
 "image_sequence" | 
 /**  Another sequence of this project, used as a compound clip (arch §4.3). */
 "sequence_ref";
+
+/**
+ *  The master bus of a sequence (ADR-0034): its gain before the limiter, and the limiter. Both
+ *  are exported, unlike the monitoring volume (`view.set{master_gain}`), which only changes what
+ *  playback sounds like. A sequence without one (`Sequence::mix` absent) has the defaults.
+ */
+export type MixSettings = {
+	/**  Gain of the summed tracks before the limiter, in dB (`-144..=24`, 0 = unchanged). */
+	master_gain_db?: number,
+	/**  The master limiter. */
+	limiter?: LimiterSettings,
+} & { [key in string]: unknown };
 
 /**
  *  A plugin a project was made with (`Project::plugins`, keyed by plugin id): the version that
@@ -1211,6 +1234,12 @@ export type Sequence = {
 	markers: { [key in MarkerId]: Marker },
 	/**  The in and out points; both ends or neither. */
 	in_out: InOut | null,
+	/**
+	 *  The master bus: its gain before the limiter, and the limiter (ADR-0034). Absent: the
+	 *  defaults ([`MixSettings::default`]); left out of the file while absent, so documents
+	 *  written before the field read the same. Commands store `None` for the defaults.
+	 */
+	mix?: MixSettings | null,
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };
@@ -1495,8 +1524,17 @@ export type Track = {
 	 *  Changing it never touches items.
 	 */
 	height: number | null,
-	/**  Track gain in decibels (0.0 = unchanged). */
-	gain: number,
+	/**
+	 *  Track gain in decibels (0.0 = unchanged): a bare number, or keys over **sequence** time
+	 *  (`{"keyframes": [...]}`; a track has no start, keyframes §3.1, ADR-0034). The mixer
+	 *  applies keys with control points every 64 samples, like a clip's gain.
+	 */
+	gain: Animatable<number>,
+	/**
+	 *  Stereo balance of the track bus, `-1` (left) to `1` (right), `0` centre (ADR-0034). Left
+	 *  out of the file while centred, so documents written before the field read the same.
+	 */
+	pan?: number,
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };

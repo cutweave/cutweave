@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The per-track lane (worker side): renders a bus's input, the sum of its clips at their clip
-//! gains on the output grid, block after block. The same renderer feeds the real-time rings and
-//! the offline mixdown, which is what makes their output identical.
+//! gains on the output grid times the track's keyframed gain (if it has one, ADR-0034), block
+//! after block. The same renderer feeds the real-time rings and the offline mixdown, which is
+//! what makes their output identical.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use cutweave_model::SampleRate;
+use cutweave_model::{Animatable, SampleRate};
 
+use crate::automation::TrackGain;
 use crate::dsp::CHANNELS;
 use crate::plan::ClipPlan;
 use crate::source::SourceFactory;
@@ -30,6 +32,8 @@ pub(crate) struct LaneRenderer {
     cursor: usize,
     active: Vec<Active>,
     errors: Arc<AtomicU64>,
+    /// The track's keyframed gain.
+    track_gain: Option<TrackGain>,
 }
 
 impl LaneRenderer {
@@ -50,7 +54,16 @@ impl LaneRenderer {
             cursor: 0,
             active: Vec::new(),
             errors,
+            track_gain: None,
         }
+    }
+
+    /// The renderer with the track's keyframed gain `gain` (dB over sequence time) applied to
+    /// the sum of its clips.
+    #[must_use]
+    pub fn with_track_gain(mut self, gain: Option<&Animatable<f64>>) -> LaneRenderer {
+        self.track_gain = gain.map(|g| TrackGain::new(g, self.rate));
+        self
     }
 
     /// The output sample the next [`render`](Self::render) starts at.
@@ -100,6 +113,9 @@ impl LaneRenderer {
         }
         let clips = &self.clips;
         self.active.retain(|v| clips[v.clip].end > to);
+        if let Some(gain) = self.track_gain.as_mut() {
+            gain.apply(from, out);
+        }
         self.pos = to;
     }
 }

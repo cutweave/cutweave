@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The bus graph (WP-2E.02, arch §9): one bus per audio track with gain, pan, mute and solo, and
-//! the master bus (the true-peak [`Limiter`], then the monitoring volume).
+//! the master bus (the document's master gain, the true-peak [`Limiter`], then the monitoring
+//! volume).
 //!
 //! ```text
-//! lane (Σ clips) ─▶ track bus: × gain × pan, mute/solo (ramped) ─▶ Σ ─▶ master: limiter ─▶ × volume ─▶ out
-//!                   └ meters: peak, RMS (post-fader)                         └ meters: peak, RMS, LUFS, gain reduction
+//! lane (Σ clips × track gain keys) ─▶ track bus: × gain × pan, mute/solo (ramped) ─▶ Σ ─▶ master: × gain ─▶ limiter ─▶ × volume ─▶ out
+//!                                     └ meters: peak, RMS (post-fader)                                       └ meters: peak, RMS, LUFS, gain reduction
 //! ```
+//!
+//! **The document's mix (WP-2E.02b, ADR-0034).** [`BusGraph::of_sequence`] reads a track's pan
+//! and gain and the sequence's master settings (`Sequence.mix`: the master gain before the
+//! limiter, the limiter on or off and its ceiling, [`MasterParams`]). A static track gain is a
+//! bus gain; a keyframed one is a gain envelope the lane applies (control points every 64
+//! samples of the sequence, like a clip's gain), so it is in the lane's content and plays the
+//! same in every mix.
 //!
 //! The master volume (`view.set{master_gain}`) is a monitoring setting, so it comes after the
 //! limiter: turning playback up or down never changes how the mix is limited, and what plays is
-//! the export's audio times the volume.
+//! the export's audio times the volume. The document's master gain comes before it and is
+//! exported.
 //!
 //! **Solo is exclusive solo-in-place.** When any audio track is soloed, every audio track that
 //! is not soloed is silent; video tracks are not affected (they have no buses). Mute wins over
@@ -18,20 +27,73 @@
 //!
 //! **Pan** is a balance (the bus carries the lane's stereo mix): unity at the centre, the far
 //! side attenuated with the constant-power curve (the stereo law of the clip pan, WP-2E.01).
-//! The model has no track pan yet (ADR-0034, Proposed): buses read `0` from the document and
-//! [`BusParams::pan`] is set only in code.
+//! It is the track's `pan` (ADR-0034).
 //!
 //! **Changes ramp.** The real-time mixer moves a bus's gains to new values over the mixer's ramp
 //! length (10 ms), so muting, soloing and gain changes during playback never click, and the
 //! lane keeps its prefetched audio (a muted track keeps rendering, so unmuting is immediate).
 //! The offline mixdown starts at the final values: in a steady state both are bit-identical.
 
-use cutweave_model::{Sequence, TrackId, TrackKind};
+use cutweave_model::{Animatable, MixSettings, Sequence, TrackId, TrackKind};
 use cutweave_render::AudioSegment;
 
 use crate::automation::pan_gains;
 use crate::dsp::{CHANNELS, Ramp, db_to_gain};
-use crate::limiter::Limiter;
+use crate::limiter::{Limiter, LimiterConfig};
+
+/// The master bus settings of a mix (ADR-0034): the document's master gain before the limiter,
+/// and the limiter's switch and ceiling. Its look-ahead and release are the mixer's (or the
+/// mixdown's) configuration.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MasterParams {
+    /// Gain of the summed buses before the limiter, in dB (exported; NaN is unity).
+    pub gain_db: f64,
+    /// The limiter on or off; `None` keeps the configured setting.
+    pub limiter: Option<bool>,
+    /// The limiter's ceiling in dBTP; `None` keeps the configured one.
+    pub ceiling_dbtp: Option<f64>,
+}
+
+impl MasterParams {
+    /// Unity gain, the configured limiter.
+    pub const UNITY: MasterParams = MasterParams {
+        gain_db: 0.0,
+        limiter: None,
+        ceiling_dbtp: None,
+    };
+
+    /// The master bus a sequence's `mix` describes.
+    #[must_use]
+    pub fn of_mix(mix: &MixSettings) -> MasterParams {
+        MasterParams {
+            gain_db: mix.master_gain_db,
+            limiter: Some(mix.limiter.enabled),
+            ceiling_dbtp: Some(mix.limiter.ceiling_dbtp),
+        }
+    }
+
+    /// `base` with this switch and ceiling applied.
+    #[must_use]
+    pub fn limiter_config(&self, base: LimiterConfig) -> LimiterConfig {
+        LimiterConfig {
+            enabled: self.limiter.unwrap_or(base.enabled),
+            ceiling_dbtp: self.ceiling_dbtp.unwrap_or(base.ceiling_dbtp),
+            ..base
+        }
+    }
+
+    /// The linear master gain.
+    #[must_use]
+    pub fn gain(&self) -> f32 {
+        db_to_gain(self.gain_db)
+    }
+}
+
+impl Default for MasterParams {
+    fn default() -> MasterParams {
+        MasterParams::UNITY
+    }
+}
 
 /// One track bus's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -71,10 +133,14 @@ impl BusParams {
     }
 }
 
-/// The settings of every track bus of a mix, in track order (see the module docs).
+/// The settings of every track bus of a mix, in track order, the keyframed track gains, and the
+/// master bus (see the module docs).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BusGraph {
     buses: Vec<BusParams>,
+    /// Keyframed track gains (dB over sequence time), applied by the lanes.
+    envelopes: Vec<(TrackId, Animatable<f64>)>,
+    master: MasterParams,
 }
 
 impl BusGraph {
@@ -84,23 +150,78 @@ impl BusGraph {
         BusGraph::default()
     }
 
-    /// The buses of `sequence`'s audio tracks, top to bottom: the track's gain, mute and solo
-    /// (pan 0 until the model has a track pan).
+    /// The buses of `sequence`'s audio tracks, top to bottom: the track's gain, pan, mute and
+    /// solo (a keyframed gain becomes the track's envelope, the bus at 0 dB), and the master bus
+    /// of `Sequence.mix`.
     #[must_use]
     pub fn of_sequence(sequence: &Sequence) -> BusGraph {
-        BusGraph {
-            buses: sequence
-                .tracks_in_order()
-                .filter(|t| t.kind == TrackKind::Audio)
-                .map(|t| BusParams {
-                    track: t.id,
-                    gain_db: t.gain,
-                    pan: 0.0,
-                    muted: t.muted,
-                    solo: t.solo,
-                })
-                .collect(),
+        let mut graph = BusGraph {
+            buses: Vec::new(),
+            envelopes: Vec::new(),
+            master: MasterParams::of_mix(&sequence.mix()),
+        };
+        for t in sequence
+            .tracks_in_order()
+            .filter(|t| t.kind == TrackKind::Audio)
+        {
+            let gain_db = if t.gain.is_animated() {
+                graph.envelopes.push((t.id, t.gain.clone()));
+                0.0
+            } else {
+                *t.gain.value()
+            };
+            graph.buses.push(BusParams {
+                track: t.id,
+                gain_db,
+                pan: t.pan,
+                muted: t.muted,
+                solo: t.solo,
+            });
         }
+        graph
+    }
+
+    /// The master bus.
+    #[must_use]
+    pub fn master(&self) -> MasterParams {
+        self.master
+    }
+
+    /// Sets the master bus.
+    pub fn set_master(&mut self, master: MasterParams) {
+        self.master = master;
+    }
+
+    /// [`set_master`](Self::set_master), by value.
+    #[must_use]
+    pub fn with_master(mut self, master: MasterParams) -> BusGraph {
+        self.master = master;
+        self
+    }
+
+    /// The keyframed gain of `track` (dB over sequence time), if it has one.
+    #[must_use]
+    pub fn gain_envelope(&self, track: TrackId) -> Option<&Animatable<f64>> {
+        self.envelopes
+            .iter()
+            .find(|(t, _)| *t == track)
+            .map(|(_, e)| e)
+    }
+
+    /// Gives `track` a keyframed gain (dB over sequence time, applied on top of its bus gain),
+    /// or removes it (`None`, or a static value).
+    pub fn set_gain_envelope(&mut self, track: TrackId, gain: Option<Animatable<f64>>) {
+        self.envelopes.retain(|(t, _)| *t != track);
+        if let Some(gain) = gain.filter(Animatable::is_animated) {
+            self.envelopes.push((track, gain));
+        }
+    }
+
+    /// [`set_gain_envelope`](Self::set_gain_envelope), by value.
+    #[must_use]
+    pub fn with_gain_envelope(mut self, track: TrackId, gain: Animatable<f64>) -> BusGraph {
+        self.set_gain_envelope(track, Some(gain));
+        self
     }
 
     /// One unmuted, unsoloed bus per track of `segments`, at the track gain the segments carry
@@ -338,16 +459,19 @@ impl BusLevel {
     };
 }
 
-/// The master bus: the limiter, then the gain (the monitoring volume in playback, unity
-/// offline).
+/// The master bus: the document's master gain, the limiter, then the gain (the monitoring
+/// volume in playback, unity offline).
 pub(crate) struct MasterBus {
-    pub gain: Ramp,
+    /// The document's master gain (ADR-0034), before the limiter.
+    pub mix_gain: Ramp,
     pub limiter: Limiter,
+    pub gain: Ramp,
 }
 
 impl MasterBus {
     /// Applies the master stage to `buf` in place (delayed by the limiter's latency).
     pub fn process(&mut self, buf: &mut [f32]) {
+        self.mix_gain.scale(buf);
         self.limiter.process(buf);
         self.gain.scale(buf);
     }
@@ -454,6 +578,67 @@ mod tests {
         assert!(r < 1.0 && r > 0.5);
         p.pan = f64::NAN;
         assert_eq!(p.fader_gains(), [1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_sequence_gives_its_pan_gain_keys_and_master() {
+        use cutweave_model::{
+            FrameRate, Interp, Keyframe, Keyframes, LimiterSettings, SampleRate, SequenceFormat,
+            SequenceId, Time, Track,
+        };
+        let format = SequenceFormat::new(640, 360, FrameRate::FPS_30, SampleRate::HZ_48_000);
+        let mut seq = Sequence::new(SequenceId::from_u128(1), "S", format);
+        let mut a1 = Track::new(t(1), TrackKind::Audio, "A1");
+        a1.gain = Animatable::Static(-6.0);
+        a1.pan = -0.5;
+        let mut a2 = Track::new(t(2), TrackKind::Audio, "A2");
+        let keys = Keyframes::new(vec![
+            Keyframe::new(Time::ZERO, 0.0, Interp::Linear),
+            Keyframe::new(
+                Time::from_flicks(705_600_000).unwrap(),
+                -12.0,
+                Interp::Linear,
+            ),
+        ])
+        .unwrap();
+        a2.gain = Animatable::Keyframes(keys.clone());
+        seq.insert_track(0, a1);
+        seq.insert_track(1, a2);
+        seq.insert_track(0, Track::new(t(3), TrackKind::Video, "V1"));
+        let g = BusGraph::of_sequence(&seq);
+        assert_eq!(g.buses().len(), 2, "video tracks have no bus");
+        assert_eq!(g.get(t(1)).unwrap().gain_db, -6.0);
+        assert_eq!(g.get(t(1)).unwrap().pan, -0.5);
+        assert_eq!(g.get(t(2)).unwrap().gain_db, 0.0, "keys go to the lane");
+        assert_eq!(g.gain_envelope(t(2)), Some(&Animatable::Keyframes(keys)));
+        assert_eq!(g.gain_envelope(t(1)), None);
+        assert_eq!(
+            g.master(),
+            MasterParams {
+                gain_db: 0.0,
+                limiter: Some(true),
+                ceiling_dbtp: Some(-1.0)
+            }
+        );
+        seq.mix = Some(MixSettings {
+            master_gain_db: -3.0,
+            limiter: LimiterSettings {
+                enabled: false,
+                ceiling_dbtp: -2.0,
+                ..LimiterSettings::default()
+            },
+            ..MixSettings::default()
+        });
+        let master = BusGraph::of_sequence(&seq).master();
+        assert_eq!(master.gain_db, -3.0);
+        let config = master.limiter_config(LimiterConfig::DEFAULT);
+        assert!(!config.enabled);
+        assert_eq!(config.ceiling_dbtp, -2.0);
+        assert_eq!(config.lookahead_ms, LimiterConfig::DEFAULT.lookahead_ms);
+        assert_eq!(
+            MasterParams::UNITY.limiter_config(LimiterConfig::disabled()),
+            LimiterConfig::disabled()
+        );
     }
 
     #[test]

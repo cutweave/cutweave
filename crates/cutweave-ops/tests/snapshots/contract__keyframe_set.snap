@@ -28,7 +28,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "null"
           ],
           "pattern": "^itm_[0-9a-f]{32}$",
-          "description": "The item (or `items`).",
+          "description": "The item (or `items`, or `track`).",
           "default": null
         },
         "items": {
@@ -42,6 +42,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "pattern": "^itm_[0-9a-f]{32}$"
           },
           "description": "Items to give the same keys.",
+          "default": null
+        },
+        "track": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^trk_[0-9a-f]{32}$",
+          "description": "An audio track: keys its gain (`audio_gain`) in sequence time.",
           "default": null
         },
         "prop": {
@@ -357,7 +366,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         "prop",
         "keys"
       ],
-      "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.",
+      "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
       "title": "KeyframeSet"
     },
     "output_schema": {
@@ -371,9 +380,20 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "type": "object",
             "properties": {
               "item": {
-                "description": "The item.",
-                "type": "string",
+                "description": "The item (absent for a track's gain).",
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "pattern": "^itm_[0-9a-f]{32}$"
+              },
+              "track": {
+                "description": "The track, for a track's gain.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^trk_[0-9a-f]{32}$"
               },
               "prop": {
                 "description": "The property.",
@@ -452,7 +472,6 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             },
             "additionalProperties": false,
             "required": [
-              "item",
               "prop",
               "t",
               "at",
@@ -481,7 +500,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "null"
         ],
         "pattern": "^itm_[0-9a-f]{32}$",
-        "description": "The item (or `items`).",
+        "description": "The item (or `items`, or `track`).",
         "default": null
       },
       "items": {
@@ -495,6 +514,15 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "pattern": "^itm_[0-9a-f]{32}$"
         },
         "description": "Items to give the same keys.",
+        "default": null
+      },
+      "track": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^trk_[0-9a-f]{32}$",
+        "description": "An audio track: keys its gain (`audio_gain`) in sequence time.",
         "default": null
       },
       "prop": {
@@ -810,7 +838,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "prop",
       "keys"
     ],
-    "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.",
+    "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
     "title": "KeyframeSet"
   },
   "output": {
@@ -824,9 +852,20 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "type": "object",
           "properties": {
             "item": {
-              "description": "The item.",
-              "type": "string",
+              "description": "The item (absent for a track's gain).",
+              "type": [
+                "string",
+                "null"
+              ],
               "pattern": "^itm_[0-9a-f]{32}$"
+            },
+            "track": {
+              "description": "The track, for a track's gain.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^trk_[0-9a-f]{32}$"
             },
             "prop": {
               "description": "The property.",
@@ -905,7 +944,6 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           },
           "additionalProperties": false,
           "required": [
-            "item",
             "prop",
             "t",
             "at",
