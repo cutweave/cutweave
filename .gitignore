@@ -46,3 +46,8 @@ __pycache__/
 # Benchmark fixtures and results (WP-2J.01): generated on each machine, never committed.
 /testdata/bench-projects/
 /bench-results/
+
+# Bundled fonts are fetched, never committed (WP-3A.02: `cargo xtask fetch-fonts`); only the manifest and licences are.
+/assets/fonts/*
+!/assets/fonts/manifest.toml
+!/assets/fonts/LICENSES.json

@@ -222,6 +222,9 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         steps.append(("just lint-literals", "UI sources changed"))
     if md:
         steps.append(("python scripts/check-md-links.py", "Markdown changed"))
+    # The bundled font set's licence check (WP-3A.02): every font needs an OFL-1.1 entry.
+    if any(f.startswith(("assets/fonts/", "xtask/src/fonts")) for f in files):
+        steps.append(("cargo xtask check-fonts", "bundled fonts, their licences or the checker changed"))
     # The executable specs (WP-2A.01, WP-2C.01): their checkers run whenever a spec, its fixtures
     # or vectors change (`just check` runs them through the xtask tests and `just spec-check`).
     if any(f.startswith("docs/spec/") or f.startswith("xtask/src/fixtures") for f in files):

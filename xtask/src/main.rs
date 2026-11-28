@@ -6,6 +6,7 @@ mod corpus;
 mod corpus_probe;
 mod deps;
 mod fixtures;
+mod fonts;
 mod golden;
 mod headers;
 mod mcp_gen;
@@ -61,6 +62,8 @@ COMMANDS:
                   with testdata/golden/expected/<adapter>/ (needs . scripts/ffmpeg/env.sh)
     golden --check-refs [--base REV] [--pr-labels A,B]
                   the reference-update guard alone (testdata/golden/README.md)
+    fetch-fonts   [--packs]: fetch the bundled font set into assets/fonts/ (fixed URLs and sha256; fonts are never committed)
+    check-fonts   every font in assets/fonts/manifest.toml has an OFL-1.1 entry in LICENSES.json; payload within budget
     check-fixtures
                   validate docs/spec/fixtures against the edit-semantics spec and its schema
     help          print this message";
@@ -165,7 +168,7 @@ fn ci() -> bool {
             return false;
         }
     }
-    check_wasm() && check_deps() && headers::run(&workspace_root(), false)
+    check_wasm() && check_deps() && headers::run(&workspace_root(), false) && fonts::check(&workspace_root())
 }
 
 fn main() -> ExitCode {
@@ -203,6 +206,8 @@ fn main() -> ExitCode {
         }
         Some("golden") => golden::golden(&workspace_root(), &args[1..]),
         Some("golden-projects") => golden::golden_projects(&workspace_root(), &args[1..]),
+        Some("fetch-fonts") => fonts::fetch(&workspace_root(), &args[1..]),
+        Some("check-fonts") => fonts::check(&workspace_root()),
         Some("check-fixtures") => fixtures::run(&workspace_root(), &args[1..]),
         Some("help" | "--help" | "-h") | None => {
             println!("{HELP}");
