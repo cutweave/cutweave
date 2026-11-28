@@ -35,6 +35,8 @@ export const READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "media.list_folders",
   "media.list_tags",
   "media.proxy_status",
+  "plugin.describe",
+  "plugin.list",
   "project.collect_estimate",
   "project.connections",
   "project.info",
