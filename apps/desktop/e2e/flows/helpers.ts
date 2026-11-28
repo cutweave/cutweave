@@ -682,13 +682,16 @@ export async function stopFrameProbe(page: Page): Promise<number[]> {
  * these do not wait (the timer paces the input, it does not wait for the app). The frame
  * intervals are read in the page from the press to the release (`startFrameProbe`) and the round
  * trips from the app's probe (the gesture's own User Timing entries). `moves` is how many moves
- * to send (a multiple of 60 ends where it began); the UI benchmarks drag for longer.
+ * to send (a multiple of 60 ends where it began); the UI benchmarks drag for longer. With `lane`
+ * (a page y) the clip is carried out and back in that lane, not the one it was pressed in: a drag
+ * onto another track. It is still let go where it was pressed.
  */
 export async function handPacedDrag(
   page: Page,
   from: { x: number; y: number },
   reach: number,
   moves = HAND_MOVES,
+  lane: number = from.y,
 ): Promise<PacedDrag> {
   await page.mouse.move(from.x, from.y);
   await startFrameProbe(page);
@@ -696,9 +699,10 @@ export async function handPacedDrag(
   const sent: Promise<void>[] = [];
   for (let i = 1; i <= moves; i += 1) {
     const dx = Math.round((reach * (1 - Math.cos((2 * Math.PI * i) / HAND_CYCLE_MOVES))) / 2);
-    sent.push(page.mouse.move(from.x + dx, from.y));
+    sent.push(page.mouse.move(from.x + dx, lane));
     await new Promise((resolve) => setTimeout(resolve, HAND_MOVE_MS));
   }
+  if (lane !== from.y) sent.push(page.mouse.move(from.x, from.y));
   await Promise.all(sent);
   await page.mouse.up();
   const frames = await stopFrameProbe(page);

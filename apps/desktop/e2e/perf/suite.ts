@@ -14,6 +14,8 @@
 //   main-thread script and layout time per update (Chromium's counters, `Performance.getMetrics`)
 //   and how long the engine took to answer each update (the editor's WebSocket frames, as the
 //   DevTools protocol's Network domain reports them).
+// - the same for a clip dragged along the magnetic main track, and for a clip of another track
+//   dragged onto it (issue #231: every update is a ripple of the clips after it).
 // - the timeline panned with the wheel and zoomed with Ctrl+wheel, events sent at a steady pace
 //   whether or not the page keeps up: frame intervals from an animation-frame loop in the page.
 //
@@ -48,6 +50,7 @@ import {
   pickFiles,
   profileDir,
   removeDir,
+  type SequenceView,
   sequence,
   startFrameProbe,
   stopFrameProbe,
@@ -195,6 +198,12 @@ export const REQUIRED_IDS = [
   "ui_main_drag_received_kb_per_update",
   "ui_main_drag_frame_p95_ms",
   "ui_main_drag_script_ms_per_update",
+  "ui_main_insert_drag_rtt_p50_ms",
+  "ui_main_insert_drag_rtt_p95_ms",
+  "ui_main_insert_drag_answer_p95_ms",
+  "ui_main_insert_drag_received_kb_per_update",
+  "ui_main_insert_drag_frame_p95_ms",
+  "ui_main_insert_drag_script_ms_per_update",
   "timeline_panzoom_5000_fps",
   "timeline_panzoom_5000_frame_p95_ms",
   "timeline_pan_fps",
@@ -593,6 +602,63 @@ function mainDragTarget(
   return null;
 }
 
+/** Where a clip of another track is pressed and carried onto the main track. */
+interface InsertTarget extends DragTarget {
+  /** Page y of the main track's lane. */
+  lane: number;
+  /** The main track. */
+  main: string;
+  /** Clips of the main track that start at or after the press: they make room on every update. */
+  after: number;
+}
+
+/**
+ * A clip to drag onto the magnetic main track (issue #231, the insert): on another video track,
+ * in a lane that shows, wide enough to grab, with the main track's lane showing too and room to
+ * its right for the drag, which ends short of where a drag scrolls. The clip is taken from the
+ * document as it is now (not from the fixture), so what the probe presses is where it is.
+ */
+function insertDragTarget(
+  g: TimelineGeometry,
+  live: SequenceView,
+  mainId: string,
+): InsertTarget | null {
+  const mainTrack = live.tracks.find((t) => t.id === mainId);
+  const mainName = g.tracks.find((t) => t.id === mainId)?.name;
+  if (mainTrack === undefined || mainName === undefined) return null;
+  const lane = laneY(g, mainName);
+  if (!laneShows(g, lane)) return null;
+  const left = g.box.x + g.headerWidth;
+  const right = g.box.x + g.box.width - SCROLL_ZONE_PX;
+  for (const track of live.tracks) {
+    if (track.kind !== "video" || track.id === mainId) continue;
+    const name = g.tracks.find((t) => t.id === track.id)?.name;
+    if (name === undefined) continue;
+    const y = laneY(g, name);
+    if (!laneShows(g, y)) continue;
+    for (const item of track.items) {
+      const x = xAt(g, item.start);
+      if (x > right) break;
+      const clipPx = (item.duration * g.pxPerSec) / FLICKS;
+      const grab = x + Math.min(clipPx / 2, 20);
+      const reach = Math.min(240, right - grab);
+      if (clipPx >= GRAB_MIN_PX && grab >= left && reach >= 60) {
+        const after = mainTrack.items.filter((i) => xAt(g, i.start) >= grab).length;
+        return {
+          from: { x: grab, y },
+          reach,
+          item: item.id,
+          track: track.id,
+          lane,
+          main: mainId,
+          after,
+        };
+      }
+    }
+  }
+  return null;
+}
+
 /** What a run of hand-paced drags of one clip measured. */
 interface DragRun {
   drags: number;
@@ -632,7 +698,7 @@ async function checkCostOf(
  * `scale.dragMoves` moves, until `scale.dragUpdates` updates came back (`scale.maxDrags` drags at
  * most). Each drag lets go where it pressed, and a clip let go where it was pressed stays where
  * it was whatever is within the snap distance (issue #263), so the next drag presses the same
- * clip at the same point.
+ * clip at the same point. With `lane` the clip is carried in that lane (onto another track).
  */
 async function dragRun(
   page: Page,
@@ -640,6 +706,7 @@ async function dragRun(
   scale: Scale,
   from: { x: number; y: number },
   reach: number,
+  lane: number = from.y,
 ): Promise<DragRun> {
   const checkCost = await checkCostOf(page, cdp);
   const rtt: number[] = [];
@@ -648,7 +715,7 @@ async function dragRun(
   let drags = 0;
   const c0 = await pageCounters(cdp);
   while (drags < scale.maxDrags && rtt.length < scale.dragUpdates) {
-    const paced = await handPacedDrag(page, from, reach, scale.dragMoves);
+    const paced = await handPacedDrag(page, from, reach, scale.dragMoves, lane);
     rtt.push(...paced.rtt);
     frames.push(...paced.frames);
     drags += 1;
@@ -687,6 +754,84 @@ function describeDragRun(what: string, run: DragRun): string {
     `p95 ${round(quantile(run.answers, 0.95))} ms (${run.answers.length}), ` +
     `${round(run.receivedKb)} KB received per update`
   );
+}
+
+/** A drag run's numbers under `prefix` (`ui_main_drag`, `ui_main_insert_drag`). */
+function dragMetrics(prefix: string, run: DragRun): Metric[] {
+  const frames = frameStats(run.frames);
+  return [
+    metric(`${prefix}_rtt_p95_ms`, quantile(run.rtt, 0.95), "ms", run.rtt.length),
+    metric(`${prefix}_rtt_p50_ms`, quantile(run.rtt, 0.5), "ms", run.rtt.length),
+    metric(`${prefix}_rtt_max_ms`, Math.max(...run.rtt), "ms", run.rtt.length),
+    metric(`${prefix}_answer_p50_ms`, quantile(run.answers, 0.5), "ms", run.answers.length),
+    metric(`${prefix}_answer_p95_ms`, quantile(run.answers, 0.95), "ms", run.answers.length),
+    metric(`${prefix}_received_kb_per_update`, run.receivedKb, "KB", run.rtt.length),
+    metric(`${prefix}_fps`, frames.fps, "fps", frames.frames),
+    metric(`${prefix}_frame_p95_ms`, frames.p95, "ms", frames.frames),
+    metric(`${prefix}_frame_max_ms`, frames.max, "ms", frames.frames),
+    metric(`${prefix}_script_ms_per_update`, run.script, "ms", run.rtt.length),
+    metric(`${prefix}_layout_ms_per_update`, run.layout, "ms", run.rtt.length),
+  ];
+}
+
+/**
+ * The drag of a clip of another track onto the magnetic main track of the open stress project
+ * (the insert of issue #231): every update puts the clip between two clips of the main track and
+ * every clip after it makes room, so each update is a ripple of the rest of the track. Runs at
+ * the zoom `mainTrackDrag` left (main-track clips a few dozen px wide) and reports under
+ * `ui_main_insert_drag_*`; the log line says how many clips make room.
+ */
+async function mainInsertDrag(
+  page: Page,
+  cdp: CDPSession,
+  options: SuiteOptions,
+): Promise<Metric[]> {
+  const { scale, projects, log } = options;
+  const mainId = projects.stress.manifest.tracks.find((t) => t.main)?.id;
+  if (mainId === undefined) return [];
+  await viewSettled(page);
+  const g = await timelineGeometry(page);
+  const live = await sequence(page);
+  const target = insertDragTarget(g, live, mainId);
+  if (target === null) {
+    throw new Error(
+      "no clip of another video track can be dragged onto the main track on screen " +
+        `(${round(g.pxPerSec, 2)} px/s, scroll ${g.scrollX}/${g.scrollY}, lanes ` +
+        `${g.tracks.map((t) => t.name).join(",")})`,
+    );
+  }
+  const { from, reach, item, track, lane, main, after } = target;
+  const place = async () => {
+    for (const t of (await sequence(page)).tracks) {
+      const found = t.items.find((i) => i.id === item);
+      if (found !== undefined) return { track: t.id, start: found.start };
+    }
+    return null;
+  };
+  const home = await place();
+  expect(home?.track, "the track of the clip before it is dragged onto the main track").toBe(track);
+  // What is measured is a drag onto the main track: carried into its lane once, unmeasured, the
+  // clip is on the main track while it is held there, and back where it was once let go.
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, lane, { steps: 5 });
+  await expect
+    .poll(async () => (await place())?.track, "the clip held over the main track")
+    .toBe(main);
+  await page.mouse.move(from.x, from.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(place, "the clip let go where it was pressed").toEqual(home);
+  await editorCaughtUp(page);
+
+  const run = await dragRun(page, cdp, scale, from, reach, lane);
+  await expect.poll(place, "the dragged clip after the drags onto the main track").toEqual(home);
+  log(
+    describeDragRun(
+      `drag onto the main track (carried ${round(reach)} px along it; ${after} clips make room)`,
+      run,
+    ),
+  );
+  return dragMetrics("ui_main_insert_drag", run);
 }
 
 /**
@@ -746,7 +891,6 @@ async function mainTrackDrag(
   // What was measured is a move along the main track: the clip is still on it.
   const home = (await sequence(page)).tracks.find((t) => t.items.some((i) => i.id === item));
   expect(home?.id, "the track of the dragged main-track clip after the drags").toBe(track);
-  const frames = frameStats(run.frames);
   log(
     describeDragRun(
       `main-track drag (a ${round(clipPx)} px clip carried ${round(reach)} px, past ` +
@@ -754,19 +898,7 @@ async function mainTrackDrag(
       run,
     ),
   );
-  return [
-    metric("ui_main_drag_rtt_p95_ms", quantile(run.rtt, 0.95), "ms", run.rtt.length),
-    metric("ui_main_drag_rtt_p50_ms", quantile(run.rtt, 0.5), "ms", run.rtt.length),
-    metric("ui_main_drag_rtt_max_ms", Math.max(...run.rtt), "ms", run.rtt.length),
-    metric("ui_main_drag_answer_p50_ms", quantile(run.answers, 0.5), "ms", run.answers.length),
-    metric("ui_main_drag_answer_p95_ms", quantile(run.answers, 0.95), "ms", run.answers.length),
-    metric("ui_main_drag_received_kb_per_update", run.receivedKb, "KB", run.rtt.length),
-    metric("ui_main_drag_fps", frames.fps, "fps", frames.frames),
-    metric("ui_main_drag_frame_p95_ms", frames.p95, "ms", frames.frames),
-    metric("ui_main_drag_frame_max_ms", frames.max, "ms", frames.frames),
-    metric("ui_main_drag_script_ms_per_update", run.script, "ms", run.rtt.length),
-    metric("ui_main_drag_layout_ms_per_update", run.layout, "ms", run.rtt.length),
-  ];
+  return dragMetrics("ui_main_drag", run);
 }
 
 /** The drag, pan and zoom probes on the open stress project. */
@@ -833,8 +965,10 @@ async function timelineProbes(page: Page, options: SuiteOptions): Promise<Metric
   } finally {
     await page.keyboard.up("Control");
   }
-  // ---- a clip dragged along the magnetic main track (last: it changes the zoom) ----
+  // ---- a clip dragged along the magnetic main track (last: it changes the zoom), then a clip
+  // of another track dragged onto it ----
   const mainDrag = await mainTrackDrag(page, cdp, options);
+  const insertDrag = await mainInsertDrag(page, cdp, options);
   await cdp.detach();
 
   const panStats = frameStats(panFrames);
@@ -859,6 +993,7 @@ async function timelineProbes(page: Page, options: SuiteOptions): Promise<Metric
     metric("ui_drag_script_ms_per_update", run.script, "ms", rtt.length),
     metric("ui_drag_layout_ms_per_update", run.layout, "ms", rtt.length),
     ...mainDrag,
+    ...insertDrag,
     metric("timeline_panzoom_5000_fps", both.fps, "fps", both.frames),
     metric("timeline_panzoom_5000_frame_p95_ms", both.p95, "ms", both.frames),
     metric("timeline_panzoom_5000_frame_max_ms", both.max, "ms", both.frames),
