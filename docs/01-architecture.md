@@ -547,6 +547,7 @@ flowchart LR
 - **Masks:** shape masks (rect, ellipse, polygon, bezier) with feather and invert, plus **matte masks** from AI segmentation (alpha video produced by a job) and chroma key.
 - **Text (`cutweave-text`):**
   - Shaping with `cosmic-text`/`swash` (bidi, CJK, emoji, variable fonts).
+  - **Layout as built (WP-3A.03):** `cutweave_text::layout::layout(&FontDb, &RichText, &LayoutStyle, LayoutBox, scale)` returns positioned glyphs with their line, word and run, the lines, the words and the bounds. `swash` shapes (complex scripts, ZWJ emoji clusters, arbitrary variable-font axes) and gives the metrics, `unicode-bidi` the UAX #9 levels, `icu_segmenter` the UAX #14 break opportunities (strict, dictionary models, so no floating-point step) and UAX #29 word boundaries; cosmic-text itself is not linked (see the work package's notes). Shaping happens **once in font units**, so the auto-fit search only re-places, and it settles in at most 12 passes on a size that was measured to fit. Every length is quantised to 1/64 px as it leaves the font, so the layout is the same on every platform for the same font bytes. The query `text.layout` hands the editor the glyph, line and word boxes its caret and selection sit on.
   - Glyph rendering via an **MSDF atlas** for crisp, scalable, animatable text, with fill, outline, shadow, glow, gradient and per-glyph transforms.
   - A Vello path for very large or complex glyphs. **[Spike 4]**
   - Text animations are compositions (§12) applied per glyph, word or line.

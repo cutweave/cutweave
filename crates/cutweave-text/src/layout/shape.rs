@@ -310,32 +310,35 @@ fn tokens(chars: &[FlatChar], first: usize) -> Vec<Token> {
         .collect()
 }
 
+/// Maps `cluster` with face `id` and says how well it fits; `None` when the face cannot be read.
+fn map_with(cluster: &mut CharCluster, faces: &mut Faces<'_>, id: FontId) -> Option<Status> {
+    // Read the file only when a face is actually tried, so a Latin line never touches the
+    // fallback chain's files.
+    faces.bytes(id)?;
+    let font = faces.font_ref(id)?;
+    let charmap = font.charmap();
+    Some(cluster.map(|ch| charmap.map(ch)))
+}
+
 /// Picks the face that covers `cluster` best and leaves the cluster mapped with it.
-fn choose(cluster: &mut CharCluster, faces: &Faces<'_>, chain: &[FontId]) -> Option<FontId> {
+fn choose(cluster: &mut CharCluster, faces: &mut Faces<'_>, chain: &[FontId]) -> Option<FontId> {
     let mut best = None;
     for id in chain {
-        let Some(font) = faces.font_ref(*id) else {
-            continue;
-        };
-        let charmap = font.charmap();
-        match cluster.map(|ch| charmap.map(ch)) {
-            Status::Complete => return Some(*id),
-            Status::Keep => best = Some(*id),
-            Status::Discard => {}
+        match map_with(cluster, faces, *id) {
+            Some(Status::Complete) => return Some(*id),
+            Some(Status::Keep) => best = Some(*id),
+            Some(Status::Discard) | None => {}
         }
     }
-    if let Some(id) = best
-        && let Some(font) = faces.font_ref(id)
-    {
-        let charmap = font.charmap();
-        cluster.map(|ch| charmap.map(ch));
+    if let Some(id) = best {
+        map_with(cluster, faces, id);
     }
     best.or_else(|| chain.first().copied())
 }
 
 /// The clusters of one item, with the face chosen for each.
 fn parse_item(
-    faces: &Faces<'_>,
+    faces: &mut Faces<'_>,
     chars: &[FlatChar],
     item: &Item,
     chain: &[FontId],
@@ -484,9 +487,6 @@ fn shape_paragraph(
             .and_then(|r| r.style.as_ref());
         let spec = run_font(run, style).clone();
         let chain = candidates(faces.db, &spec, item.script);
-        for id in &chain {
-            faces.bytes(*id);
-        }
         let clusters = parse_item(faces, chars, &item, &chain);
         let mut out = Vec::new();
         for span in clusters.chunk_by(|a, b| a.1 == b.1) {
