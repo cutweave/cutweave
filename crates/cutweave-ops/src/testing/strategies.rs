@@ -625,6 +625,7 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "text.set_box" => (2, text_set_box(p)),
         "text.add_emoji" => (2, text_add_emoji(p)),
         "text.get" => (1, text_get(p)),
+        "text.layout" => (2, text_layout(p)),
         "font.list" => (1, font_list()),
         "font.get" => (1, font_get()),
         "font.import" => (2, font_import()),
@@ -3720,6 +3721,26 @@ fn text_get(p: &Pools) -> BoxedStrategy<Value> {
     };
     let valid = any.prop_map(|i| json!({"item": i})).boxed();
     mix(valid, Just(json!({})).boxed())
+}
+
+/// `text.layout`: an item, sometimes at a time inside it, sometimes at a bad one.
+fn text_layout(p: &Pools) -> BoxedStrategy<Value> {
+    let ids = p.item_ids();
+    let any = if ids.is_empty() {
+        fresh::<ItemId>()
+    } else {
+        one_of(ids)
+    };
+    let valid = (any, option::weighted(0.5, 0_i64..=4_000_000_000_i64))
+        .prop_map(|(item, time)| match time {
+            Some(t) => json!({"item": item, "time": t}),
+            None => json!({"item": item}),
+        })
+        .boxed();
+    mix(
+        valid,
+        select(vec![json!({}), json!({"item": "item_nope"})]).boxed(),
+    )
 }
 
 // ----- font.* (WP-3A.02) ------------------------------------------------------------------------------

@@ -1,0 +1,382 @@
+---
+source: crates/cutweave-text/tests/layout.rs
+expression: out
+---
+{
+  "size": 48.0,
+  "scale": 1.0,
+  "fit": "as_asked",
+  "fit_passes": 1,
+  "lines": [
+    {
+      "index": 0,
+      "start": 0,
+      "end": 27,
+      "x": 0.0,
+      "baseline": 46.25,
+      "width": 283.5,
+      "ascent": 46.5,
+      "descent": 11.578125,
+      "height": 57.59375,
+      "glyph_start": 0,
+      "glyph_end": 9,
+      "word_start": 0,
+      "word_end": 4,
+      "rtl": false
+    },
+    {
+      "index": 1,
+      "start": 27,
+      "end": 51,
+      "x": 0.0,
+      "baseline": 103.84375,
+      "width": 252.0,
+      "ascent": 46.5,
+      "descent": 11.578125,
+      "height": 57.59375,
+      "glyph_start": 9,
+      "glyph_end": 17,
+      "word_start": 4,
+      "word_end": 8,
+      "rtl": false
+    }
+  ],
+  "glyphs": [
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 0,
+      "x": 0.0,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 3,
+      "x": 31.5,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 6,
+      "x": 63.0,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 9,
+      "x": 94.5,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 12,
+      "x": 126.0,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 15,
+      "x": 157.5,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 18,
+      "x": 189.0,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 21,
+      "x": 220.5,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 24,
+      "x": 252.0,
+      "y": 46.25,
+      "advance": 31.5,
+      "line": 0,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 27,
+      "x": 0.0,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 4,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 30,
+      "x": 31.5,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 4,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 33,
+      "x": 63.0,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 5,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 36,
+      "x": 94.5,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 6,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 39,
+      "x": 126.0,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 6,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 42,
+      "x": 157.5,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 7,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 45,
+      "x": 189.0,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 7,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 48,
+      "x": 220.5,
+      "y": 103.84375,
+      "advance": 31.5,
+      "line": 1,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    }
+  ],
+  "words": [
+    {
+      "index": 0,
+      "line": 0,
+      "start": 0,
+      "end": 9,
+      "rect": {
+        "x": 0.0,
+        "y": -0.25,
+        "width": 94.5,
+        "height": 58.078125
+      },
+      "glyph_start": 0,
+      "glyph_end": 3
+    },
+    {
+      "index": 1,
+      "line": 0,
+      "start": 9,
+      "end": 12,
+      "rect": {
+        "x": 94.5,
+        "y": -0.25,
+        "width": 31.5,
+        "height": 58.078125
+      },
+      "glyph_start": 3,
+      "glyph_end": 4
+    },
+    {
+      "index": 2,
+      "line": 0,
+      "start": 12,
+      "end": 18,
+      "rect": {
+        "x": 126.0,
+        "y": -0.25,
+        "width": 63.0,
+        "height": 58.078125
+      },
+      "glyph_start": 4,
+      "glyph_end": 6
+    },
+    {
+      "index": 3,
+      "line": 0,
+      "start": 18,
+      "end": 24,
+      "rect": {
+        "x": 189.0,
+        "y": -0.25,
+        "width": 63.0,
+        "height": 58.078125
+      },
+      "glyph_start": 6,
+      "glyph_end": 8
+    },
+    {
+      "index": 4,
+      "line": 1,
+      "start": 27,
+      "end": 33,
+      "rect": {
+        "x": 0.0,
+        "y": 57.34375,
+        "width": 63.0,
+        "height": 58.078125
+      },
+      "glyph_start": 9,
+      "glyph_end": 11
+    },
+    {
+      "index": 5,
+      "line": 1,
+      "start": 33,
+      "end": 36,
+      "rect": {
+        "x": 63.0,
+        "y": 57.34375,
+        "width": 31.5,
+        "height": 58.078125
+      },
+      "glyph_start": 11,
+      "glyph_end": 12
+    },
+    {
+      "index": 6,
+      "line": 1,
+      "start": 36,
+      "end": 42,
+      "rect": {
+        "x": 94.5,
+        "y": 57.34375,
+        "width": 63.0,
+        "height": 58.078125
+      },
+      "glyph_start": 12,
+      "glyph_end": 14
+    },
+    {
+      "index": 7,
+      "line": 1,
+      "start": 42,
+      "end": 48,
+      "rect": {
+        "x": 157.5,
+        "y": 57.34375,
+        "width": 63.0,
+        "height": 58.078125
+      },
+      "glyph_start": 14,
+      "glyph_end": 16
+    }
+  ],
+  "bounds": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 283.5,
+    "height": 115.1875
+  },
+  "text_box": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 300.0,
+    "height": 400.0
+  },
+  "fonts": [
+    {
+      "font": 1,
+      "family": "Inter"
+    }
+  ]
+}

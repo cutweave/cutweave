@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (183 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (184 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -156,6 +156,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | text | `text.add` | Add a text item (title, subtitle, words on the picture) to a text track | command, undoable | catalog |
 | text | `text.add_emoji` | Insert an emoji into a text item | command, undoable | catalog |
 | text | `text.get` | Get a text item: content, style, box, visual properties | query | catalog |
+| text | `text.layout` | Lay a text item out: glyph, word and line boxes for a caret, selection or animator | query | catalog |
 | text | `text.list_styles` | List the built-in text styles | query | catalog |
 | text | `text.set_box` | Set the width and height text wraps and aligns in | command, undoable, idempotent | catalog |
 | text | `text.set_content` | Replace the words of a text item | command, undoable, idempotent | catalog |

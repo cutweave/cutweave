@@ -48,6 +48,7 @@ export const READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "rpc.unsubscribe",
   "sequence.list",
   "text.get",
+  "text.layout",
   "text.list_styles",
   "timeline.copy",
   "timeline.get",
