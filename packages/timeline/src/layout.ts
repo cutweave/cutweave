@@ -107,13 +107,24 @@ function markersOf(model: TimelineModel): readonly TimelineMarker[] {
   return sorted;
 }
 
-/**
- * The items of each track, aligned with `model.tracks`. A model built by the editor carries them
- * (`model.itemsByTrack`, whose concatenation is `model.items`), so a track's index is kept across
- * the document changes of a drag; a model without them is grouped once, per model object.
- */
-const groupedByTrack = new WeakMap<TimelineModel, readonly (readonly TimelineItem[])[]>();
+/** Model order is not the tracks' (or an item names a track the model has not): no per-track form. */
+const NOT_GROUPED: readonly (readonly TimelineItem[])[] = [];
 
+const groupedByTrack = new WeakMap<
+  TimelineModel,
+  readonly (readonly TimelineItem[])[] | typeof NOT_GROUPED
+>();
+
+/**
+ * The items of each track, aligned with `model.tracks`, **in model order**: an item's place in
+ * the concatenation of these lists is its place in `model.items`, which is what every index into
+ * a layout means. A model built by the editor carries them (`model.itemsByTrack`), and keeps a
+ * track's list while that track does not change, so the track's index survives a drag update.
+ *
+ * A model without them is read once, per model object: its items are sliced per track where they
+ * already lie in runs in track order. `NOT_GROUPED` when they do not (or an item names a track
+ * the model has not), and the whole model is then indexed at once, as before.
+ */
 function itemsByTrack(model: TimelineModel): readonly (readonly TimelineItem[])[] {
   const given = model.itemsByTrack;
   if (given !== undefined && given.length === model.tracks.length) return given;
@@ -123,12 +134,24 @@ function itemsByTrack(model: TimelineModel): readonly (readonly TimelineItem[])[
     model.tracks.forEach((t, i) => {
       byId.set(t.id, i);
     });
-    const lists: TimelineItem[][] = model.tracks.map(() => []);
-    for (const it of model.items) {
-      const ti = byId.get(it.trackId);
-      if (ti !== undefined) lists[ti]?.push(it);
+    const bounds = new Int32Array(model.tracks.length + 1);
+    let ti = 0;
+    let ok = true;
+    for (let i = 0; i < model.items.length && ok; i++) {
+      const at = byId.get((model.items[i] as TimelineItem).trackId);
+      if (at === undefined || at < ti) {
+        ok = false;
+        break;
+      }
+      while (ti < at) bounds[++ti] = i;
+      bounds[ti + 1] = i + 1;
     }
-    grouped = lists;
+    while (ok && ti < model.tracks.length) bounds[++ti] = model.items.length;
+    grouped = ok
+      ? model.tracks.map((_, at) =>
+          model.items.slice(bounds[at] as number, bounds[at + 1] as number),
+        )
+      : NOT_GROUPED;
     groupedByTrack.set(model, grouped);
   }
   return grouped;
@@ -165,6 +188,59 @@ interface ItemIndex {
 }
 
 /**
+ * The whole model indexed at once: for a model whose items do not lie in runs per track, where
+ * a track's items cannot be addressed as a range. Every index is a place in `model.items`, as
+ * everywhere else, and an item on a track the model has not is in no track's index.
+ */
+function buildWholeModel(model: TimelineModel): ItemIndex {
+  const nTracks = model.tracks.length;
+  const n = model.items.length;
+  const markers = markersOf(model);
+  const byTrackId = new Map<string, number>();
+  model.tracks.forEach((t, i) => {
+    byTrackId.set(t.id, i);
+  });
+  const start = new Float64Array(n);
+  const end = new Float64Array(n);
+  const trackOf = new Int32Array(n);
+  const flags = new Uint8Array(n);
+  const byId = new Map<string, number>();
+  const perTrack: number[][] = Array.from({ length: nTracks }, () => []);
+  let contentEnd = 0;
+  for (let i = 0; i < n; i++) {
+    const it = model.items[i] as TimelineItem;
+    const over = it.start + it.duration;
+    start[i] = it.start;
+    end[i] = over;
+    if (over > contentEnd) contentEnd = over;
+    const ti = byTrackId.get(it.trackId) ?? -1;
+    trackOf[i] = ti;
+    let f = 0;
+    if (it.state?.disabled) f |= FLAG_DISABLED;
+    if (it.state?.proposed) f |= FLAG_PROPOSED;
+    if (it.state?.selected) f |= FLAG_SELECTED;
+    flags[i] = f;
+    byId.set(it.id, i);
+    perTrack[ti]?.push(i);
+  }
+  layoutWork.items += n;
+  layoutWork.tracks += nTracks;
+  return {
+    markers,
+    markerMaxDuration: markers.reduce((m, k) => Math.max(m, k.duration ?? 0), 0),
+    start,
+    end,
+    trackOf,
+    flags,
+    contentEnd,
+    itemIndexById: byId,
+    indexes: perTrack.map((ids) => new IntervalIndex(ids, start, end)),
+    // The indexes already hold places in `model.items`: no track offset to add.
+    trackOffset: new Int32Array(nTracks),
+  };
+}
+
+/**
  * The spatial index of a model: per-track indexes (reused for every track whose items did not
  * change) joined into the structure-of-arrays the renderer and hit-testing read. A drag update
  * on a project of 5,000 clips re-indexes the one track it moved a clip on, not all of them
@@ -172,6 +248,7 @@ interface ItemIndex {
  */
 function buildItems(model: TimelineModel): ItemIndex {
   const lists = itemsByTrack(model);
+  if (lists.length !== model.tracks.length) return buildWholeModel(model);
   const nTracks = lists.length;
   const markers = markersOf(model);
   const built: TrackIndex[] = [];
