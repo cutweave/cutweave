@@ -8,5 +8,30 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+default = []
+# Reads font folders, keeps the scan index and scans in the background (WP-3A.02). Off for
+# wasm32: those need files and threads.
+system = ["fontdb/fs"]
+
+[dependencies]
+# The font database the shaper (cosmic-text, ADR-0007) builds its font system from. No file
+# loading of its own (the `fs` feature comes with `system`). MIT.
+fontdb = { version = "0.23", default-features = false, features = ["std"] }
+# Names, weight, style, variation axes, licence and embedding flags of a font file: the same
+# parser fontdb uses (already in the lockfile through the spikes). MIT OR Apache-2.0.
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "variable-fonts"] }
+# Content hash of a font file (project font assets), as media files are hashed.
+blake3.workspace = true
+# The scan index blob and the wire form of face records.
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+cutweave-text = { path = ".", features = ["system"] }
+# Reads assets/fonts/manifest.toml and the pack descriptions in tests.
+toml.workspace = true
+
 [lints]
 workspace = true

@@ -51,3 +51,4 @@ __pycache__/
 /assets/fonts/*
 !/assets/fonts/manifest.toml
 !/assets/fonts/LICENSES.json
+!/assets/fonts/packs/
