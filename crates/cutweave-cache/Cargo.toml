@@ -18,6 +18,8 @@ ffmpeg = ["cutweave-media/ffmpeg"]
 # `FrameIndex` and the `MediaBackend` that builds it (default features: the trait half only).
 cutweave-media = { path = "../cutweave-media" }
 cutweave-model = { path = "../cutweave-model" }
+# The font scan's index store (WP-3A.02): `CacheDb` implements its `IndexStore` (`system` feature).
+cutweave-text = { path = "../cutweave-text", features = ["system"] }
 # Thumbnails are encoded with its baseline JPEG encoder (no IJG-licensed crate needed); the pure
 # core only (`gpu` off), so no wgpu is pulled in.
 cutweave-render = { path = "../cutweave-render", default-features = false }

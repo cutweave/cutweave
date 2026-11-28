@@ -22,6 +22,7 @@
 //!   fixtures; documents from newer versions open read-only (arch §4.3, ADR-0006).
 
 mod animate;
+mod assets;
 mod collection;
 mod custom;
 mod folder;
@@ -52,6 +53,9 @@ pub use animate::{
     KeyframeRule, Keyframes, LinearRgba, MAX_KEYFRAMES, PRESET_PATTERN, PropId, PropSpec,
     PropValue, SPRING_DAMPING, SPRING_MASS, SPRING_STIFFNESS, ShortestAngle, UnknownEasing,
     UnknownProp, ValueRange, ValueType, is_preset_name, sample_times,
+};
+pub use assets::{
+    Assets, FONT_HASH_LEN, FontAsset, FontEmbedding, FontStyleKind, MAX_FONT_ASSETS, is_font_hash,
 };
 pub use collection::{
     Collection, CollectionKind, MAX_COLLECTION_MEMBERS, MAX_COLLECTION_NAME_CHARS, MAX_COLLECTIONS,

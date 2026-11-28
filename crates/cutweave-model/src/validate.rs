@@ -11,8 +11,8 @@ use serde::Serialize;
 use crate::{
     CURRENT_SCHEMA_VERSION, Clip, CollectionId, CollectionKind, Custom, Duration, EntityKind,
     FolderId, GroupId, Item, ItemId, MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_FOLDER_DEPTH,
-    MAX_SAFE_FLICKS, MediaId, MediaKind, Project, PropId, PropRef, RATINGS, Sequence,
-    SequenceFormat, SequenceId, Time, TrackId, TrackKind, collection_name_key,
+    MAX_FONT_ASSETS, MAX_SAFE_FLICKS, MediaId, MediaKind, Project, PropId, PropRef, RATINGS,
+    Sequence, SequenceFormat, SequenceId, Time, TrackId, TrackKind, collection_name_key,
     collection_name_problem, folder_name_key, folder_name_problem, media_name_problem,
     note_problem, tags_problem,
 };
@@ -312,6 +312,7 @@ impl Project {
         self.check_media(&mut out);
         self.check_folders(&mut out);
         self.check_collections(&mut out);
+        self.check_assets(&mut out);
         let mut groups = BTreeMap::new();
         for (key, sequence) in &self.sequences {
             let path = format!("/sequences/{key}");
@@ -561,6 +562,30 @@ impl Project {
     /// has at most `MAX_COLLECTION_MEMBERS` members without repeats (a member need not exist),
     /// a smart filter is usable and names no collection, and there are at most
     /// `MAX_COLLECTIONS`.
+    fn check_assets(&self, out: &mut Vec<Invariant>) {
+        if self.assets.fonts.len() > MAX_FONT_ASSETS {
+            out.push(Invariant::InvalidValue {
+                path: "/assets/fonts".into(),
+                reason: format!("a project carries at most {MAX_FONT_ASSETS} font files"),
+            });
+        }
+        for (key, font) in &self.assets.fonts {
+            if *key != font.hash {
+                out.push(Invariant::KeyMismatch {
+                    path: "/assets/fonts".into(),
+                    key: key.clone(),
+                    id: font.hash.clone(),
+                });
+            }
+            if let Some(reason) = font.problem() {
+                out.push(Invariant::InvalidValue {
+                    path: format!("/assets/fonts/{key}"),
+                    reason,
+                });
+            }
+        }
+    }
+
     fn check_collections(&self, out: &mut Vec<Invariant>) {
         use std::collections::btree_map::Entry;
 
