@@ -1,0 +1,336 @@
+---
+source: crates/cutweave-text/tests/layout.rs
+expression: out
+---
+{
+  "size": 72.0,
+  "scale": 1.0,
+  "fit": "as_asked",
+  "fit_passes": 1,
+  "lines": [
+    {
+      "index": 0,
+      "start": 0,
+      "end": 9,
+      "x": 0.0,
+      "baseline": 69.390625,
+      "width": 141.75,
+      "ascent": 69.75,
+      "descent": 17.375,
+      "height": 86.40625,
+      "glyph_start": 0,
+      "glyph_end": 3,
+      "word_start": 0,
+      "word_end": 1,
+      "rtl": false
+    },
+    {
+      "index": 1,
+      "start": 9,
+      "end": 18,
+      "x": 0.0,
+      "baseline": 155.796875,
+      "width": 141.75,
+      "ascent": 69.75,
+      "descent": 17.375,
+      "height": 86.40625,
+      "glyph_start": 3,
+      "glyph_end": 6,
+      "word_start": 1,
+      "word_end": 2,
+      "rtl": false
+    },
+    {
+      "index": 2,
+      "start": 18,
+      "end": 30,
+      "x": 0.0,
+      "baseline": 242.203125,
+      "width": 189.0,
+      "ascent": 69.75,
+      "descent": 17.375,
+      "height": 86.40625,
+      "glyph_start": 6,
+      "glyph_end": 10,
+      "word_start": 2,
+      "word_end": 3,
+      "rtl": false
+    },
+    {
+      "index": 3,
+      "start": 30,
+      "end": 42,
+      "x": 0.0,
+      "baseline": 328.609375,
+      "width": 189.0,
+      "ascent": 69.75,
+      "descent": 17.375,
+      "height": 86.40625,
+      "glyph_start": 10,
+      "glyph_end": 14,
+      "word_start": 3,
+      "word_end": 5,
+      "rtl": false
+    }
+  ],
+  "glyphs": [
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 0,
+      "x": 0.0,
+      "y": 69.390625,
+      "advance": 47.25,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 0,
+      "x": 47.25,
+      "y": 69.390625,
+      "advance": 47.25,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 6,
+      "x": 94.5,
+      "y": 69.390625,
+      "advance": 47.25,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 9,
+      "x": 0.0,
+      "y": 155.796875,
+      "advance": 47.25,
+      "line": 1,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 9,
+      "x": 47.25,
+      "y": 155.796875,
+      "advance": 47.25,
+      "line": 1,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 15,
+      "x": 94.5,
+      "y": 155.796875,
+      "advance": 47.25,
+      "line": 1,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 18,
+      "x": 0.0,
+      "y": 242.203125,
+      "advance": 47.25,
+      "line": 2,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 21,
+      "x": 47.25,
+      "y": 242.203125,
+      "advance": 47.25,
+      "line": 2,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 24,
+      "x": 94.5,
+      "y": 242.203125,
+      "advance": 47.25,
+      "line": 2,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 27,
+      "x": 141.75,
+      "y": 242.203125,
+      "advance": 47.25,
+      "line": 2,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 30,
+      "x": 0.0,
+      "y": 328.609375,
+      "advance": 47.25,
+      "line": 3,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 33,
+      "x": 47.25,
+      "y": 328.609375,
+      "advance": 47.25,
+      "line": 3,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 36,
+      "x": 94.5,
+      "y": 328.609375,
+      "advance": 47.25,
+      "line": 3,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 0,
+      "font": 1,
+      "cluster": 36,
+      "x": 141.75,
+      "y": 328.609375,
+      "advance": 47.25,
+      "line": 3,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    }
+  ],
+  "words": [
+    {
+      "index": 0,
+      "line": 0,
+      "start": 0,
+      "end": 9,
+      "rect": {
+        "x": 0.0,
+        "y": -0.359375,
+        "width": 141.75,
+        "height": 87.125
+      },
+      "glyph_start": 0,
+      "glyph_end": 3
+    },
+    {
+      "index": 1,
+      "line": 1,
+      "start": 9,
+      "end": 18,
+      "rect": {
+        "x": 0.0,
+        "y": 86.046875,
+        "width": 141.75,
+        "height": 87.125
+      },
+      "glyph_start": 3,
+      "glyph_end": 6
+    },
+    {
+      "index": 2,
+      "line": 2,
+      "start": 18,
+      "end": 33,
+      "rect": {
+        "x": 0.0,
+        "y": 172.453125,
+        "width": 189.0,
+        "height": 87.125
+      },
+      "glyph_start": 6,
+      "glyph_end": 10
+    },
+    {
+      "index": 3,
+      "line": 3,
+      "start": 18,
+      "end": 33,
+      "rect": {
+        "x": 0.0,
+        "y": 258.859375,
+        "width": 47.25,
+        "height": 87.125
+      },
+      "glyph_start": 10,
+      "glyph_end": 11
+    },
+    {
+      "index": 4,
+      "line": 3,
+      "start": 33,
+      "end": 42,
+      "rect": {
+        "x": 47.25,
+        "y": 258.859375,
+        "width": 141.75,
+        "height": 87.125
+      },
+      "glyph_start": 11,
+      "glyph_end": 14
+    }
+  ],
+  "bounds": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 189.0,
+    "height": 345.625
+  },
+  "text_box": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 200.0,
+    "height": 400.0
+  },
+  "fonts": [
+    {
+      "font": 1,
+      "family": "Inter"
+    }
+  ]
+}
