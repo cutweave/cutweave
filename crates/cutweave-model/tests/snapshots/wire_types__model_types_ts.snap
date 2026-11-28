@@ -12,6 +12,12 @@ export type AnimRef = {
 /**  A static value or keyed values (keyframes §3.1); the wire form for TypeScript. */
 export type Animatable<T> = T | Keyframes<T>;
 
+/**  The project's non-media assets. */
+export type Assets = {
+	/**  Font files, keyed by content hash. Left out of the file while empty. */
+	fonts?: { [key in string]: FontAsset },
+};
+
 /**  Format of the main audio stream. */
 export type AudioInfo = {
 	/**  Samples per second. */
@@ -388,6 +394,39 @@ export type Flip = {
  */
 export type FolderId = string;
 
+/**  A font file of the project. */
+export type FontAsset = {
+	/**
+	 *  Content hash of the file: BLAKE3, 64 lower-case hex digits (also its key in
+	 *  `Assets::fonts`).
+	 */
+	hash: string,
+	/**  Family name, 1 to 255 characters without control characters. */
+	family: string,
+	/**  Slant of the first face of the file. */
+	style: FontStyleKind,
+	/**  Weight of the first face (1 to 1000); a variable font covers `weight_min..=weight_max`. */
+	weight: number,
+	/**  Lowest weight the file covers. */
+	weight_min: number,
+	/**  Highest weight the file covers. */
+	weight_max: number,
+	/**  The file has variation axes. */
+	variable: boolean,
+	/**  The file name it was imported from. */
+	file_name: string,
+	/**  Size of the file in bytes, at least 1 (a font file is far smaller than 4 GB). */
+	size: number,
+	/**  Where the file was last found (absolute). */
+	path_abs: string | null,
+	/**  Path relative to the project folder, used when the project is moved or collected. */
+	path_rel: string | null,
+	/**  SPDX id of the licence when it is one we recognise (`OFL-1.1`, `Apache-2.0`). */
+	license: string | null,
+	/**  What the file's embedding flags say. */
+	embedding: FontEmbedding,
+};
+
 /**  One variable-font axis setting (`wght`, `wdth`, `opsz`, ...). */
 export type FontAxis = {
 	/**  The four-letter axis tag. */
@@ -395,6 +434,19 @@ export type FontAxis = {
 	/**  Its value. */
 	value: number,
 };
+
+/**  What a font file's licence lets a video editor do with it (OS/2 `fsType`). */
+export type FontEmbedding = 
+/**  No restrictions. */
+"installable" | 
+/**  Documents may embed it and be edited. */
+"editable" | 
+/**  Preview and print only. */
+"preview_and_print" | 
+/**  The licence forbids embedding. */
+"restricted" | 
+/**  The font states nothing. */
+"unspecified";
 
 /**
  *  A font as the document names it: a family, weight and slant, plus variable-font axes. The
@@ -410,6 +462,15 @@ export type FontSpec = {
 	/**  Variable-font axes, sorted by tag. */
 	axes?: FontAxis[],
 };
+
+/**  Slant of a font file. */
+export type FontStyleKind = 
+/**  Upright. */
+"normal" | 
+/**  A true italic. */
+"italic" | 
+/**  A slanted upright. */
+"oblique";
 
 /**
  *  A video frame rate as an exact rational `num/den` frames per second (`30000/1001` is
@@ -982,6 +1043,11 @@ export type Project = {
 	 *  documents written before the field read the same.
 	 */
 	collections?: { [key in CollectionId]: Collection },
+	/**
+	 *  Assets other than media: the project's font files (WP-3A.02). The whole object is left
+	 *  out of the file while empty, so documents written before it read the same.
+	 */
+	assets?: Assets,
 	/**  Sequences, keyed by ID. */
 	sequences: { [key in SequenceId]: Sequence },
 	/**  Plugin data (arch §4.3). */

@@ -1074,6 +1074,7 @@ dependencies = [
  "cutweave-jobs",
  "cutweave-model",
  "cutweave-ops",
+ "cutweave-text",
  "insta",
  "proptest",
  "serde",

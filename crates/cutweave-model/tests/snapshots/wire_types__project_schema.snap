@@ -64,6 +64,19 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         }
       ]
     },
+    "Assets": {
+      "description": "The project's non-media assets.",
+      "properties": {
+        "fonts": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FontAsset"
+          },
+          "description": "Font files, keyed by content hash. Left out of the file while empty.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "AudioInfo": {
       "additionalProperties": false,
       "description": "Format of the main audio stream.",
@@ -853,6 +866,96 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
       ],
       "type": "object"
     },
+    "FontAsset": {
+      "description": "A font file of the project.",
+      "properties": {
+        "embedding": {
+          "$ref": "#/$defs/FontEmbedding",
+          "description": "What the file's embedding flags say."
+        },
+        "family": {
+          "description": "Family name, 1 to 255 characters without control characters.",
+          "type": "string"
+        },
+        "file_name": {
+          "description": "The file name it was imported from.",
+          "type": "string"
+        },
+        "hash": {
+          "description": "Content hash of the file: BLAKE3, 64 lower-case hex digits (also its key in\n`Assets::fonts`).",
+          "type": "string"
+        },
+        "license": {
+          "description": "SPDX id of the licence when it is one we recognise (`OFL-1.1`, `Apache-2.0`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path_abs": {
+          "description": "Where the file was last found (absolute).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path_rel": {
+          "description": "Path relative to the project folder, used when the project is moved or collected.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Size of the file in bytes, at least 1 (a font file is far smaller than 4 GB).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "style": {
+          "$ref": "#/$defs/FontStyleKind",
+          "description": "Slant of the first face of the file."
+        },
+        "variable": {
+          "description": "The file has variation axes.",
+          "type": "boolean"
+        },
+        "weight": {
+          "description": "Weight of the first face (1 to 1000); a variable font covers `weight_min..=weight_max`.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "weight_max": {
+          "description": "Highest weight the file covers.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "weight_min": {
+          "description": "Lowest weight the file covers.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hash",
+        "family",
+        "style",
+        "weight",
+        "weight_min",
+        "weight_max",
+        "variable",
+        "file_name",
+        "size",
+        "embedding"
+      ],
+      "type": "object"
+    },
     "FontAxis": {
       "additionalProperties": false,
       "description": "One variable-font axis setting (`wght`, `wdth`, `opsz`, ...).",
@@ -872,6 +975,36 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         "value"
       ],
       "type": "object"
+    },
+    "FontEmbedding": {
+      "description": "What a font file's licence lets a video editor do with it (OS/2 `fsType`).",
+      "oneOf": [
+        {
+          "const": "installable",
+          "description": "No restrictions.",
+          "type": "string"
+        },
+        {
+          "const": "editable",
+          "description": "Documents may embed it and be edited.",
+          "type": "string"
+        },
+        {
+          "const": "preview_and_print",
+          "description": "Preview and print only.",
+          "type": "string"
+        },
+        {
+          "const": "restricted",
+          "description": "The licence forbids embedding.",
+          "type": "string"
+        },
+        {
+          "const": "unspecified",
+          "description": "The font states nothing.",
+          "type": "string"
+        }
+      ]
     },
     "FontSpec": {
       "description": "A font as the document names it: a family, weight and slant, plus variable-font axes. The\nfont manager (WP-3A.02) resolves it to a file, falling back deterministically.",
@@ -905,6 +1038,26 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         "italic"
       ],
       "type": "object"
+    },
+    "FontStyleKind": {
+      "description": "Slant of a font file.",
+      "oneOf": [
+        {
+          "const": "normal",
+          "description": "Upright.",
+          "type": "string"
+        },
+        {
+          "const": "italic",
+          "description": "A true italic.",
+          "type": "string"
+        },
+        {
+          "const": "oblique",
+          "description": "A slanted upright.",
+          "type": "string"
+        }
+      ]
     },
     "FrameRate": {
       "additionalProperties": false,
@@ -3095,6 +3248,10 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "The project document: everything saved in `<Name>.cutweave` (arch §17).\n\nEntities are addressed by ID, never by index (arch §4.3). All collections are persistent\n(`imbl`), so `clone()` is O(1) and snapshots share structure (ADR-0005). Mutate only through\ncommands (`cutweave-ops`); readers get immutable snapshots.\n\nThe JSON form has a stable layout (fields in declaration order, maps sorted by key), so\nsaved files diff cleanly.",
   "properties": {
+    "assets": {
+      "$ref": "#/$defs/Assets",
+      "description": "Assets other than media: the project's font files (WP-3A.02). The whole object is left\nout of the file while empty, so documents written before it read the same."
+    },
     "collections": {
       "additionalProperties": false,
       "description": "Collections of media, keyed by ID (ADR-0036). Left out of the file while empty, so\ndocuments written before the field read the same.",

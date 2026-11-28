@@ -75,8 +75,8 @@ pub struct FontAsset {
     pub variable: bool,
     /// The file name it was imported from.
     pub file_name: String,
-    /// Size of the file in bytes, at least 1.
-    pub size: u64,
+    /// Size of the file in bytes, at least 1 (a font file is far smaller than 4 GB).
+    pub size: u32,
     /// Where the file was last found (absolute).
     pub path_abs: Option<String>,
     /// Path relative to the project folder, used when the project is moved or collected.
