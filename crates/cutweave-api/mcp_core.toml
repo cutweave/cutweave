@@ -311,6 +311,10 @@ name = "media"
 purpose = "the media bin: import, list, folders, tags, collections, proxies, relink missing files, filmstrips"
 
 [[namespace]]
+name = "plugin"
+purpose = "installed plugins and what they contribute: effects, transitions, styles, presets, packs"
+
+[[namespace]]
 name = "project"
 purpose = "open, save, close, settings, collect and archive"
 
@@ -376,6 +380,8 @@ purpose = "what the user sees in the app: playhead, selection, zoom"
 "media.relink" = ["reconnect", "offline", "moved", "missing"]
 "media.remove" = ["delete", "unused"]
 "media.set_rating" = ["star", "favorite", "best"]
+"plugin.list" = ["plugins", "installed", "effects", "transitions", "filters", "presets", "stickers", "available"]
+"plugin.describe" = ["plugin", "manifest", "problems", "broken"]
 "project.collect" = ["consolidate", "gather", "portable", "share"]
 "project.archive" = ["backup", "zip", "bundle"]
 "render.contact_sheet" = ["thumbnail", "thumbnails", "grid", "overview", "storyboard", "see", "look", "edit", "glance", "frames"]

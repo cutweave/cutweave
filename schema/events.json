@@ -55,6 +55,18 @@
       "summary": "A media asset's frame index is ready (frame-exact seeking and decoding can use it)"
     },
     {
+      "name": "plugin.changed",
+      "payload": "PluginChange",
+      "source": "engine",
+      "summary": "Installed plugins changed (a reload added, updated or removed some); payload: their ids"
+    },
+    {
+      "name": "plugin.missing",
+      "payload": "MissingPlugin",
+      "source": "engine",
+      "summary": "The opened project uses a plugin that is not installed or not compatible; it shows as a placeholder; payload: the plugin, its pinned version and why"
+    },
+    {
       "name": "project.autosave_failed",
       "payload": "AutosaveFailed",
       "source": "engine",

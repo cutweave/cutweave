@@ -37,6 +37,9 @@ cutweave-cache = { path = "../cutweave-cache" }
 # Playback (WP-1I.05): the transport, render loop, `view.*` transport commands and the preview
 # ring publisher (WP-1H.01/1H.02). Workspace crate.
 cutweave-playback = { path = "../cutweave-playback", features = ["transport"] }
+# The plugin registry (WP-3B.01): discovery at start, `plugin.list` / `plugin.describe`, the
+# hot-reload hook and the `plugin.*` events. Workspace crate.
+cutweave-plugins = { path = "../cutweave-plugins" }
 # The doc actor's `CommitSink` seam, `JournaledCommit` and the recovery hooks of `DocConfig`
 # (WP-1C.02: the journal persists committed transactions before they are acknowledged).
 cutweave-commands = { path = "../cutweave-commands" }

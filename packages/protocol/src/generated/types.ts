@@ -1463,6 +1463,72 @@ export type Container =
 /**  Ogg (Opus audio only). */
 "ogg";
 
+/**  A contribution in full. */
+export type ContributionDetail = {
+	/**  What it is. */
+	kind: ContributionKind,
+	/**  The plugin layer (arch §15): `L0` data, `L1` GPU effect, `L1.5` composition. */
+	layer: string,
+	/**  Its id. */
+	id: string,
+	/**  Its interface version. */
+	version: number,
+	/**  How a project names it (`id@version`). */
+	ref: string,
+	/**  The name shown in the app. */
+	name?: string | null,
+	/**  Its description. */
+	description?: string | null,
+	/**  Search tags. */
+	tags: string[],
+	/**  The kind's discriminator (see `plugin.list`). */
+	subkind?: string | null,
+	/**  Its file as the manifest names it. */
+	path: string,
+	/**  Its file on disk. */
+	file: string,
+};
+
+/**  What a plugin contributes (the `[[contributes.<table>]]` tables of manifest v0). */
+export type ContributionKind = 
+/**  A GPU effect, transition, generator or blend mode (L1, `effect.toml` + WGSL). */
+"effect" | 
+/**
+ *  A programmable composition: motion graphics, a text animation (L1.5,
+ *  `composition.toml`).
+ */
+"composition" | 
+/**  A caption style (L0 data, optionally with a composition; `caption-style.toml`). */
+"caption_style" | 
+/**  A text preset: style, animations and sample text (L0, `text-preset.json`). */
+"text_preset" | 
+/**
+ *  An asset pack: stickers, overlays, music, sound effects, emoji, fonts, LUTs (L0,
+ *  `pack.toml`).
+ */
+"pack" | 
+/**  A clip in/out/combo animation preset (L0, `clip-anim.toml`). */
+"clip_animation" | 
+/**  A colour filter: a LUT or a recipe (L0, `filter.toml`). */
+"filter";
+
+/**  A contribution in a listing. */
+export type ContributionSummary = {
+	/**  What it is. */
+	kind: ContributionKind,
+	/**  Its id. */
+	id: string,
+	/**  How a project names it: `id@version` (e.g. `cutweave.fx.gaussian-blur@1`). */
+	ref: string,
+	/**  The name shown in the app. */
+	name?: string | null,
+	/**
+	 *  The kind's discriminator: an effect's `effect`, `transition`, `generator` or `blend`, a
+	 *  pack's `sticker`, `music`, …, a clip animation's `in`, `out` or `combo`.
+	 */
+	subkind?: string | null,
+};
+
 /**
  *  How much of each edge of the upright source picture is cut away, as fractions of the
  *  source frame (`0.0..=1.0` each; keyframes §7). Each edge animates on its own, so each is
@@ -1573,6 +1639,60 @@ export type DescribeOptionsOutput = {
 
 /**  How much a read query returns for each entry: `full` (default) or `concise`. */
 export type Detail = "concise" | "full";
+
+/**
+ *  A problem in a plugin. Its [`Display`](fmt::Display) form is the compiler-style
+ *  `file:line:column: error[code]: message`.
+ */
+export type Diagnostic = {
+	/**  Error or warning. */
+	severity: Severity,
+	/**  What kind of problem. */
+	code: DiagnosticCode,
+	/**  The file the problem is in (the manifest, or a contribution's own file). */
+	file: string,
+	/**  The line (1-based), when the problem is at a place in the file. */
+	line?: number | null,
+	/**  The column (1-based, in characters), with `line`. */
+	column?: number | null,
+	/**  The key the problem is about, as a path (`contributes.effects[1].path`), when known. */
+	key?: string | null,
+	/**  What is wrong and how to fix it. */
+	message: string,
+};
+
+/**  What kind of problem it is (machine-readable; the message says it for people). */
+export type DiagnosticCode = 
+/**  A file or folder could not be read. */
+"io" | 
+/**  A file is larger than this version reads. */
+"too_large" | 
+/**  Not valid TOML or JSON (or not UTF-8). */
+"syntax" | 
+/**
+ *  Valid syntax that breaks the schema: a missing or unknown key, a wrong type, a bad id,
+ *  version, licence or path.
+ */
+"schema" | 
+/**  The manifest's `schema` is newer than this version of Cutweave reads. */
+"unsupported_schema" | 
+/**  The plugin needs a host API this version of Cutweave does not provide (`host_api`). */
+"host_api" | 
+/**  Another plugin already contributes this id, or the manifest repeats it. */
+"duplicate_contribution" | 
+/**  The plugin is installed twice (bundled and the user's folder); this copy is not used. */
+"shadowed" | 
+/**
+ *  A contribution path leaves the plugin folder, names a folder, or has the wrong
+ *  extension for its kind.
+ */
+"path" | 
+/**  A contribution path names a file that does not exist. */
+"missing_file" | 
+/**  A contribution file's `id` is not the id its manifest entry gives. */
+"id_mismatch" | 
+/**  The plugin contributes nothing. */
+"empty";
 
 /**
  *  A change of the live document, broadcast in revision order (`doc.patched`, arch §5.1).
@@ -5178,6 +5298,31 @@ export type MissingMedia = {
 	missing_frames: number | null,
 };
 
+/**  A plugin the open project pins that this installation cannot provide. */
+export type MissingPlugin = {
+	/**  The plugin id, as pinned. */
+	plugin: string,
+	/**  The pinned version. */
+	version: string,
+	/**  The plugin's name when it was pinned. */
+	name?: string | null,
+	/**  Why it is missing. */
+	reason: MissingReason,
+	/**  The version installed, when an incompatible one is. */
+	installed?: string | null,
+};
+
+/**  Why a pinned plugin is missing. */
+export type MissingReason = 
+/**  Not installed. */
+"not_installed" | 
+/**  Installed, but in a version that does not satisfy the pin (`^pinned`). */
+"incompatible_version" | 
+/**  Installed, but its manifest has errors. */
+"failed_to_load" | 
+/**  The pin itself is not a valid plugin id and version. */
+"invalid_pin";
+
 /**  Where one item ended up. */
 export type MovedItem = {
 	/**  The item. */
@@ -5349,6 +5494,157 @@ export type PlatformInfo = {
 	unverified?: string[],
 };
 
+/**  What a reload changed: plugin ids, sorted (the payload of `plugin.changed`). */
+export type PluginChange = {
+	/**  Plugins now in use that were not before. */
+	added: string[],
+	/**  Plugins in use before and after whose manifest or contributions changed. */
+	updated: string[],
+	/**  Plugins no longer in use. */
+	removed: string[],
+};
+
+/**
+ *  Describes a plugin or one contribution. `id` is a plugin id (`cutweave.fx-core`), a
+ *  contribution id (`cutweave.fx.gaussian-blur`) or a reference (`cutweave.fx.gaussian-blur@1`).
+ *  Returns the plugin's manifest fields, its contributions with their files, and every load
+ *  problem with its file, line and column; for a contribution also that contribution. A plugin
+ *  the open project uses but this installation lacks is described as `missing`.
+ */
+export type PluginDescribe = {
+	/**  A plugin id, a contribution id or a contribution reference (`id@version`). */
+	id: string,
+};
+
+/**  Result of `plugin.describe`. */
+export type PluginDescribeOutput = {
+	/**  The plugin. */
+	plugin: PluginDetail,
+	/**  The contribution asked for, when `id` named one. */
+	contribution?: ContributionDetail | null,
+};
+
+/**  A plugin in full. */
+export type PluginDetail = {
+	/**  The plugin id (or the folder name; see `plugin.list`). */
+	id: string,
+	/**  Its name. */
+	name?: string | null,
+	/**  Its version (for a missing plugin: the pinned one). */
+	version?: string | null,
+	/**  `loaded`, `failed`, `shadowed` or `missing`. */
+	status: PluginStatus,
+	/**  Bundled or the user's. */
+	source?: PluginSource | null,
+	/**  Why a missing plugin is missing. */
+	missing?: MissingReason | null,
+	/**  The version the open project pins, if it pins this plugin. */
+	pinned?: string | null,
+	/**  The SPDX licence. */
+	license?: string | null,
+	/**  Its description. */
+	description?: string | null,
+	/**  Its authors. */
+	authors: string[],
+	/**  Where its source lives. */
+	repository?: string | null,
+	/**  The host API versions it works with (`host_api`). */
+	host_api?: string | null,
+	/**  The plugin folder. */
+	dir?: string | null,
+	/**  Its registered contributions. */
+	contributions: ContributionDetail[],
+	/**  Its load problems, with file, line and column. */
+	diagnostics: Diagnostic[],
+};
+
+/**
+ *  Lists the installed plugins (bundled with Cutweave and from the user's plugin folder) and
+ *  what each contributes: effects and transitions, compositions, caption styles, text presets,
+ *  asset packs, clip animations and filters, each with the `ref` a project uses for it
+ *  (`cutweave.fx.gaussian-blur@1`). Plugins that failed to load are listed with a problem
+ *  count (`plugin.describe` shows the problems); a plugin the open project uses but this
+ *  installation lacks is listed as `missing`. `kind` keeps only plugins contributing that kind
+ *  and only those contributions; `query` matches ids, names and tags (case-insensitive).
+ */
+export type PluginList = {
+	/**
+	 *  Only this kind of contribution (`effect`, `composition`, `caption_style`,
+	 *  `text_preset`, `pack`, `clip_animation`, `filter`).
+	 */
+	kind?: ContributionKind | null,
+	/**  Only plugins or contributions whose id, name or tags contain this text. */
+	query?: string | null,
+};
+
+/**  Result of `plugin.list`. */
+export type PluginListOutput = {
+	/**  The plugin host API this Cutweave provides (manifests' `host_api` must match it). */
+	host_api: string,
+	/**  The plugins: installed ones by id, then placeholders for the missing ones. */
+	plugins: PluginSummary[],
+};
+
+/**
+ *  A plugin a project was made with (`Project::plugins`, keyed by plugin id): the version that
+ *  was installed when a command first used one of its contributions (arch §15, "pinned
+ *  versions recorded in the project").
+ * 
+ *  Opening a project whose pinned plugin is not installed, or only in an incompatible version
+ *  (not `^version`), still opens it: the plugin shows as a placeholder (`plugin.list`, status
+ *  `missing`) and the engine sends `plugin.missing`.
+ */
+export type PluginPin = {
+	/**
+	 *  The plugin version (semver, e.g. `1.2.0`). Any version compatible with it (`^1.2.0`)
+	 *  satisfies the pin.
+	 */
+	version: string,
+	/**  The plugin's name when it was pinned, so a placeholder can say what is missing. */
+	name?: string | null,
+} & { [key in string]: unknown };
+
+/**  Where a plugin folder was found. */
+export type PluginSource = 
+/**  The `plugins/` folder that ships with Cutweave (first-party content). */
+"bundled" | 
+/**  The user's plugin folder. */
+"user";
+
+/**  The state of a plugin folder. */
+export type PluginStatus = 
+/**  In use: its valid contributions are registered. */
+"loaded" | 
+/**  Not loaded: the manifest has errors (see its diagnostics). */
+"failed" | 
+/**  Installed twice; the other copy is used. */
+"shadowed" | 
+/**  Not installed (or not compatible), but the open project uses it: a placeholder. */
+"missing";
+
+/**  A plugin in a listing: one installed, or a placeholder for one the open project uses. */
+export type PluginSummary = {
+	/**  The plugin id (for a folder whose manifest has no valid id, the folder name). */
+	id: string,
+	/**  Its name. */
+	name?: string | null,
+	/**  Its version (for a missing plugin: the version the project pins). */
+	version?: string | null,
+	/**
+	 *  `loaded`, `failed` (manifest errors), `shadowed` (installed twice, the other copy is
+	 *  used) or `missing` (the open project uses it; not installed or not compatible).
+	 */
+	status: PluginStatus,
+	/**  Bundled with Cutweave or from the user's plugin folder (none for a missing plugin). */
+	source?: PluginSource | null,
+	/**  Why a missing plugin is missing. */
+	missing?: MissingReason | null,
+	/**  Its registered contributions. */
+	contributions: ContributionSummary[],
+	/**  How many load problems it has; `plugin.describe` lists them. */
+	problems: number,
+};
+
 /**  The frame-rate rule. */
 export type PresetFps = 
 /**  The sequence's rate, capped at `max` when given. */
@@ -5485,6 +5781,13 @@ export type Project = {
 	collections?: { [key in CollectionId]: Collection },
 	/**  Sequences, keyed by ID. */
 	sequences: { [key in SequenceId]: Sequence },
+	/**
+	 *  The plugins this project was made with and their versions, keyed by plugin id (WP-3B.01,
+	 *  arch §15). Left out of the file while empty, so documents written before the field read
+	 *  the same (an optional field of schema v3, no bump). A pinned plugin that is not
+	 *  installed shows as a placeholder; the project still opens.
+	 */
+	plugins?: { [key in string]: PluginPin },
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };
@@ -6361,7 +6664,9 @@ export type ResourceKind =
 /**  A background job (`job_…`, WP-1D.07). */
 "job" | 
 /**  A keyframe, addressed by item, property and time (`keyframe.*`, WP-2C.03). */
-"keyframe";
+"keyframe" | 
+/**  An installed plugin or one of its contributions (`plugin.describe`, WP-3B.01). */
+"plugin";
 
 /**
  *  Brings the document back to a checkpoint as one new, undoable change by you (history is
@@ -6787,6 +7092,19 @@ export type SetKey = {
 	/**  The key lies outside the item's `[0, duration)`. */
 	outside: boolean,
 };
+
+/**  How bad a problem is. */
+export type Severity = 
+/**
+ *  The plugin (a manifest error) or the contribution (an error in its entry or file) is
+ *  not loaded.
+ */
+"error" | 
+/**
+ *  Loaded anyway (a plugin that contributes nothing, an older copy of a plugin that is
+ *  installed twice).
+ */
+"warning";
 
 /**  The order the pictures of a slideshow are placed in. */
 export type SlideshowOrder = 

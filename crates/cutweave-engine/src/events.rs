@@ -19,6 +19,7 @@ use cutweave_commands::{ConnId, DocEvent};
 use cutweave_jobs::JobEvent;
 use cutweave_ops::media::MediaEvent;
 use cutweave_ops::view::ViewChanged;
+use cutweave_plugins::{MissingPlugin, PluginChange};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tokio::sync::broadcast;
@@ -150,6 +151,19 @@ pub enum EngineEvent {
         /// The payload (a JSON object).
         payload: Value,
     },
+    /// `plugin.changed`, `plugin.missing` (WP-3B.01).
+    Plugin(PluginEvent),
+}
+
+/// A plugin event (names in [`cutweave_plugins::EVENTS`]).
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum PluginEvent {
+    /// `plugin.changed`: a reload added, updated or removed plugins.
+    Changed(PluginChange),
+    /// `plugin.missing`: the opened project pins a plugin this installation cannot provide;
+    /// it shows as a placeholder (one event per plugin).
+    Missing(MissingPlugin),
 }
 
 impl EngineEvent {
@@ -172,6 +186,8 @@ impl EngineEvent {
             EngineEvent::Media(_) => "media.unknown",
             EngineEvent::View { .. } => "view.changed",
             EngineEvent::Subsystem { name, .. } => name,
+            EngineEvent::Plugin(PluginEvent::Changed(_)) => "plugin.changed",
+            EngineEvent::Plugin(PluginEvent::Missing(_)) => "plugin.missing",
         }
     }
 
@@ -191,6 +207,12 @@ impl EngineEvent {
                 serde_json::to_value(change).unwrap_or_else(|_| empty())
             }
             EngineEvent::Subsystem { payload, .. } => payload.clone(),
+            EngineEvent::Plugin(PluginEvent::Changed(change)) => {
+                serde_json::to_value(change).unwrap_or_else(|_| empty())
+            }
+            EngineEvent::Plugin(PluginEvent::Missing(missing)) => {
+                serde_json::to_value(missing).unwrap_or_else(|_| empty())
+            }
         }
     }
 

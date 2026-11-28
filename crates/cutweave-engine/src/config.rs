@@ -7,6 +7,7 @@ use std::sync::Arc;
 use cutweave_api::{Mounts, Token};
 use cutweave_commands::Clock;
 use cutweave_jobs::JobConfig;
+use cutweave_plugins::PluginRoot;
 
 use crate::autosave::AutosaveConfig;
 use crate::engine::EngineHandle;
@@ -153,6 +154,9 @@ pub struct EngineConfig {
     /// The folder of the user's export presets (`export-presets.json`, WP-2G.01); `None` keeps
     /// them in memory for the engine's lifetime.
     pub presets_dir: Option<PathBuf>,
+    /// The plugin folders to discover at start, in load order (WP-3B.01): the bundled
+    /// `plugins/` folder, then the user's plugin folder. Empty: no plugins.
+    pub plugin_roots: Vec<PluginRoot>,
     /// How the disk check of `export.start` / `export.enqueue` reads the free space of a
     /// folder (WP-2G.03b); `None` asks the operating system. Tests inject a figure so no disk
     /// has to be filled.
@@ -185,6 +189,7 @@ impl Default for EngineConfig {
             event_capacity: DEFAULT_EVENT_CAPACITY,
             subsystems: None,
             presets_dir: None,
+            plugin_roots: Vec::new(),
             free_space: None,
         }
     }
@@ -230,6 +235,7 @@ impl std::fmt::Debug for EngineConfig {
             .field("worker_threads", &self.worker_threads)
             .field("subsystems", &self.subsystems.is_some())
             .field("presets_dir", &self.presets_dir)
+            .field("plugin_roots", &self.plugin_roots)
             .finish_non_exhaustive()
     }
 }

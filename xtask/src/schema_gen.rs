@@ -7,6 +7,7 @@
 //! |---|---|
 //! | `schema/commands.json`, `schema/queries.json` | full catalog: flags, MCP exposure, annotations, input/output JSON Schema, error codes |
 //! | `schema/events.json` | events the engine broadcasts |
+//! | `schema/plugin-manifest.json`, `schema/plugin-contributions.json` | JSON Schema of `cutweave-plugin.toml` and of each contribution kind's file head (WP-3B.01) |
 //! | `schema/mcp-tools.json` | core MCP tools (`item.move` is `item_move`) |
 //! | `schema/patch-fixtures.json` | RFC 6902-style patches produced by real commands, for the TS patch applier |
 //! | `schema/schema-hash.txt`, `crates/cutweave-commands/src/schema_hash.rs` | sha256 of `commands.json` |
@@ -45,6 +46,8 @@ const HASH_TXT: &str = "schema/schema-hash.txt";
 const HASH_RS: &str = "crates/cutweave-commands/src/schema_hash.rs";
 const REFERENCE: &str = "docs/reference/commands.md";
 const CLI_REFERENCE: &str = "docs/reference/cli.md";
+const PLUGIN_MANIFEST: &str = "schema/plugin-manifest.json";
+const PLUGIN_CONTRIBUTIONS: &str = "schema/plugin-contributions.json";
 
 /// The registry exactly as the core engine builds it ([`cutweave_engine::build_registry`]):
 /// every `cutweave-ops` namespace, the `edit.*` history commands of `cutweave-commands` and the
@@ -318,6 +321,8 @@ fn engine_event_payload(name: &str) -> &'static str {
         "media.indexed" => "MediaIndexed",
         "media.analysis_failed" => "MediaAnalysisFailed",
         "media.import_progress" => "MediaImportProgress",
+        "plugin.changed" => "PluginChange",
+        "plugin.missing" => "MissingPlugin",
         _ => "unknown",
     }
 }
@@ -330,6 +335,7 @@ fn engine_events() -> impl Iterator<Item = &'static (&'static str, &'static str)
         .chain(cutweave_engine::SESSION_EVENTS)
         .chain(cutweave_jobs::EVENTS)
         .chain(cutweave_ops::media::EVENTS)
+        .chain(cutweave_plugins::EVENTS)
 }
 
 /// `schema/events.json`: document events (`cutweave-commands`, source `doc`) joined with engine
@@ -368,6 +374,16 @@ pub fn generate() -> Result<Files, String> {
     files.insert(QUERIES.into(), json_bytes(queries_catalog(&registry))?);
     files.insert(EVENTS.into(), json_bytes(events_catalog())?);
     files.insert(MCP_TOOLS.into(), json_bytes(mcp_tools_catalog(&registry))?);
+    // The plugin manifest contract (WP-3B.01): `cutweave-plugin.toml` and each contribution
+    // kind's file head.
+    files.insert(
+        PLUGIN_MANIFEST.into(),
+        json_bytes(cutweave_plugins::manifest_schema())?,
+    );
+    files.insert(
+        PLUGIN_CONTRIBUTIONS.into(),
+        json_bytes(cutweave_plugins::kind_schemas())?,
+    );
     files.insert(FIXTURES.into(), json_bytes(patch_fixtures(&registry)?)?);
     files.insert(HASH_TXT.into(), format!("{hash}\n").into_bytes());
     files.insert(

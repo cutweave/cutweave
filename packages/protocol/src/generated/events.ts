@@ -1,5 +1,5 @@
 // @generated — do not edit; run cargo xtask gen
-import type { AgentConnection, AutosaveFailed, CommandPanicked, DocPatched, DocReset, GestureCancelled, HistoryChanged, JobInfo, MediaAnalysisFailed, MediaImportProgress, MediaIndexed, ProjectClosed, ProjectDirty, ProjectOpenFailed, ProjectOpening, ProjectSaved, ProjectStatus, RecoveryPayload, TxActivity, TxEnded } from "./types.ts";
+import type { AgentConnection, AutosaveFailed, CommandPanicked, DocPatched, DocReset, GestureCancelled, HistoryChanged, JobInfo, MediaAnalysisFailed, MediaImportProgress, MediaIndexed, MissingPlugin, PluginChange, ProjectClosed, ProjectDirty, ProjectOpenFailed, ProjectOpening, ProjectSaved, ProjectStatus, RecoveryPayload, TxActivity, TxEnded } from "./types.ts";
 
 /** Event name to payload (document events and engine events). */
 export type EventMap = {
@@ -12,6 +12,8 @@ export type EventMap = {
   "media.analysis_failed": MediaAnalysisFailed;
   "media.import_progress": MediaImportProgress;
   "media.indexed": MediaIndexed;
+  "plugin.changed": PluginChange;
+  "plugin.missing": MissingPlugin;
   "project.autosave_failed": AutosaveFailed;
   "project.closed": ProjectClosed;
   "project.connection_closed": AgentConnection;

@@ -70,7 +70,8 @@ const MAX_HANDSHAKE_BYTES: u64 = 1024;
 pub const USAGE: &str = "usage: engine [--headless] [--port N] [--token-stdin] [--project P] \
 [--run-dir D] [--allow-origin O]... [--allow-root R]... [--deterministic-ids SEED] \
 [--i-know-this-is-a-test] [--log-dir D | --no-log] [--handshake-timeout-ms MS] \
-[--cache-dir D] [--presets-dir D] [--dev-stub-media] [--progress]";
+[--cache-dir D] [--presets-dir D] [--plugins-dir D] [--user-plugins-dir D] [--dev-stub-media] \
+[--progress]";
 
 /// Parsed launch arguments: WP-1I.01's [`LaunchArgs`] plus the engine's own flags.
 #[derive(Debug, PartialEq, Eq)]
@@ -98,6 +99,12 @@ pub struct EngineArgs {
     /// `--presets-dir D`: the folder of the user's export presets (WP-2G.01); without it they
     /// are kept in memory until the engine stops.
     pub presets_dir: Option<PathBuf>,
+    /// `--plugins-dir D`: the bundled plugins folder (`plugins/` that ships with the app;
+    /// WP-3B.01).
+    pub plugins_dir: Option<PathBuf>,
+    /// `--user-plugins-dir D`: the user's plugin folder (WP-3B.01). Without these two flags
+    /// the engine loads no plugins.
+    pub user_plugins_dir: Option<PathBuf>,
     /// `--progress`: `starting` lines on stdout until the ready line, so a supervisor can tell a
     /// slow start from a hung one (issue #143).
     pub progress: bool,
@@ -118,6 +125,8 @@ impl EngineArgs {
             dev_stub_media: false,
             cache_dir: None,
             presets_dir: None,
+            plugins_dir: None,
+            user_plugins_dir: None,
             progress: false,
         };
         let mut it = args.into_iter();
@@ -148,6 +157,17 @@ impl EngineArgs {
                         return Err("--presets-dir needs a folder".into());
                     }
                     out.presets_dir = Some(PathBuf::from(dir));
+                }
+                flag @ ("--plugins-dir" | "--user-plugins-dir") => {
+                    let dir = value(flag)?;
+                    if dir.trim().is_empty() {
+                        return Err(format!("{flag} needs a folder"));
+                    }
+                    if flag == "--plugins-dir" {
+                        out.plugins_dir = Some(PathBuf::from(dir));
+                    } else {
+                        out.user_plugins_dir = Some(PathBuf::from(dir));
+                    }
                 }
                 "--dev-stub-media" => out.dev_stub_media = true,
                 "--progress" => out.progress = true,
@@ -469,6 +489,16 @@ fn engine_config(args: &EngineArgs, mode: EngineMode, ui_token: Option<Token>) -
     };
     EngineConfig {
         presets_dir: args.presets_dir.clone(),
+        plugin_roots: args
+            .plugins_dir
+            .iter()
+            .map(cutweave_plugins::PluginRoot::bundled)
+            .chain(
+                args.user_plugins_dir
+                    .iter()
+                    .map(cutweave_plugins::PluginRoot::user),
+            )
+            .collect(),
         mode,
         project: args.base.project.as_ref().map(PathBuf::from),
         port: Some(args.base.port),
