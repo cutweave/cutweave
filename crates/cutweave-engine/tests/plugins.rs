@@ -4,7 +4,13 @@
 //! that pins a missing plugin opens with a placeholder and a `plugin.missing` event, and the
 //! hot-reload hook sends `plugin.changed`.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::items_after_statements,
+    missing_docs
+)]
 
 mod engine_support;
 
@@ -88,7 +94,10 @@ fn plugin_list_and_describe_answer_from_the_registry() {
         .collect();
     assert_eq!(
         refs,
-        ["cutweave.fx.gaussian-blur@1", "cutweave.fx.cross-dissolve@1"]
+        [
+            "cutweave.fx.gaussian-blur@1",
+            "cutweave.fx.cross-dissolve@1"
+        ]
     );
     assert_eq!(plugin(&list, "cutweave.broken")["status"], "failed");
     assert_eq!(plugin(&list, "cutweave.partial")["problems"], 2);
@@ -120,7 +129,10 @@ fn plugin_list_and_describe_answer_from_the_registry() {
     let broken = must(&conn, "plugin.describe", json!({ "id": "cutweave.broken" }));
     assert_eq!(broken["plugin"]["status"], "failed");
     let problem = &broken["plugin"]["diagnostics"][0];
-    assert_eq!((&problem["code"], &problem["line"]), (&json!("schema"), &json!(5)));
+    assert_eq!(
+        (&problem["code"], &problem["line"]),
+        (&json!("schema"), &json!(5))
+    );
     assert!(
         problem["file"]
             .as_str()
@@ -151,10 +163,8 @@ fn a_project_pinning_a_missing_plugin_opens_with_a_placeholder_and_plugin_missin
         "com.example.absent".into(),
         PluginPin::new("2.1.0", Some("Absent pack".into())),
     );
-    doc.plugins.insert(
-        "com.example.glitch".into(),
-        PluginPin::new("2.0.0", None),
-    );
+    doc.plugins
+        .insert("com.example.glitch".into(), PluginPin::new("2.0.0", None));
     let document = {
         let store = ProjectStore::create(&folder, &doc).unwrap();
         let path = store.document_path().to_path_buf();
@@ -207,7 +217,12 @@ fn a_project_pinning_a_missing_plugin_opens_with_a_placeholder_and_plugin_missin
     let list = must(&conn, "plugin.list", json!({}));
     let absent = plugin(&list, "com.example.absent");
     assert_eq!(
-        (&absent["status"], &absent["missing"], &absent["version"], &absent["name"]),
+        (
+            &absent["status"],
+            &absent["missing"],
+            &absent["version"],
+            &absent["name"]
+        ),
         (
             &json!("missing"),
             &json!("not_installed"),
@@ -228,8 +243,16 @@ fn a_project_pinning_a_missing_plugin_opens_with_a_placeholder_and_plugin_missin
         json!({ "id": "com.example.glitch" }),
     );
     assert_eq!(
-        (&glitch["plugin"]["status"], &glitch["plugin"]["missing"], &glitch["plugin"]["pinned"]),
-        (&json!("loaded"), &json!("incompatible_version"), &json!("2.0.0"))
+        (
+            &glitch["plugin"]["status"],
+            &glitch["plugin"]["missing"],
+            &glitch["plugin"]["pinned"]
+        ),
+        (
+            &json!("loaded"),
+            &json!("incompatible_version"),
+            &json!("2.0.0")
+        )
     );
 
     // The pins are part of the document and survive a save.
@@ -325,9 +348,8 @@ fn plugin_list_is_reachable_over_mcp_as_a_catalog_query() {
             "a plugin tool is listed"
         );
         let args = |v: Value| v.as_object().unwrap().clone();
-        let call = |name: &'static str, a: Value| {
-            CallToolRequestParams::new(name).with_arguments(args(a))
-        };
+        let call =
+            |name: &'static str, a: Value| CallToolRequestParams::new(name).with_arguments(args(a));
         let listed = client
             .call_tool(call(
                 "cutweave_query",

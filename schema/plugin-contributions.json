@@ -11,7 +11,7 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "Head of a `caption_style` contribution file (manifest v0, WP-3B.01). Other keys are allowed: WP-3E.03 specifies the full format.",
+      "description": "Head of a contribution file of kind `caption_style` (manifest v0, WP-3B.01). Other keys are allowed: WP-3E.03 specifies the full format.",
       "properties": {
         "description": {
           "default": null,
@@ -78,7 +78,7 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "Head of a `clip_animation` contribution file (manifest v0, WP-3B.01). Other keys are allowed: WP-4E.01 specifies the full format.",
+      "description": "Head of a contribution file of kind `clip_animation` (manifest v0, WP-3B.01). Other keys are allowed: WP-4E.01 specifies the full format.",
       "properties": {
         "description": {
           "default": null,
@@ -148,7 +148,7 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "Head of a `composition` contribution file (manifest v0, WP-3B.01). Other keys are allowed: WP-3B.05 specifies the full format.",
+      "description": "Head of a contribution file of kind `composition` (manifest v0, WP-3B.01). Other keys are allowed: WP-3B.05 specifies the full format.",
       "properties": {
         "description": {
           "default": null,
@@ -216,7 +216,7 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "Head of a `effect` contribution file (manifest v0, WP-3B.01). Other keys are allowed: WP-4A.01 specifies the full format.",
+      "description": "Head of a contribution file of kind `effect` (manifest v0, WP-3B.01). Other keys are allowed: WP-4A.01 specifies the full format.",
       "properties": {
         "description": {
           "default": null,
@@ -286,7 +286,7 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "Head of a `filter` contribution file (manifest v0, WP-3B.01). Other keys are allowed: WP-4D.01 specifies the full format.",
+      "description": "Head of a contribution file of kind `filter` (manifest v0, WP-3B.01). Other keys are allowed: WP-4D.01 specifies the full format.",
       "properties": {
         "description": {
           "default": null,
@@ -357,7 +357,7 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "Head of a `pack` contribution file (manifest v0, WP-3B.01). Other keys are allowed: WP-3G.01 specifies the full format.",
+      "description": "Head of a contribution file of kind `pack` (manifest v0, WP-3B.01). Other keys are allowed: WP-3G.01 specifies the full format.",
       "properties": {
         "description": {
           "default": null,
@@ -427,7 +427,7 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "Head of a `text_preset` contribution file (manifest v0, WP-3B.01). Other keys are allowed: WP-3C.05 specifies the full format.",
+      "description": "Head of a contribution file of kind `text_preset` (manifest v0, WP-3B.01). Other keys are allowed: WP-3C.05 specifies the full format.",
       "properties": {
         "description": {
           "default": null,

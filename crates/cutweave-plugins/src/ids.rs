@@ -141,11 +141,12 @@ string_type!(
 /// JSON Schema pattern of a semantic version (semver.org 2.0.0).
 const SEMVER_PATTERN: &str = r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$";
 
-/// A plugin version: a semantic version (`1.2.0`, `0.3.0-beta.1`).
+/// A plugin version: a semantic version (`1.2.0`, `0.3.0-beta.1`). Ordered by semver
+/// precedence (`1.10.0` after `1.9.0`), the field order of the derive.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PluginVersion {
-    text: String,
     version: semver::Version,
+    text: String,
 }
 
 impl PluginVersion {
@@ -487,6 +488,7 @@ mod tests {
         assert!(zero.satisfies_pin(&semver::Version::new(0, 3, 0)));
         assert!(!zero.satisfies_pin(&semver::Version::new(0, 2, 0)));
         assert!(PluginVersion::parse("1.0").is_err());
+        assert!(PluginVersion::parse("1.10.0").unwrap() > PluginVersion::parse("1.9.0").unwrap());
         let req = VersionRequirement::parse("^0.1").unwrap();
         assert!(req.matches(&semver::Version::new(0, 1, 7)));
         assert!(!req.matches(&semver::Version::new(0, 2, 0)));

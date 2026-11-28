@@ -4,7 +4,13 @@
 //! `PluginRef` resolution and placeholders, project pins, the hot-reload hook and the schema
 //! snapshots.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::items_after_statements,
+    missing_docs
+)]
 
 use std::{
     collections::BTreeMap,
@@ -20,7 +26,9 @@ use cutweave_plugins::{
 };
 
 fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
 }
 
 fn fixture_roots() -> Vec<PluginRoot> {
@@ -98,16 +106,25 @@ fn the_fixture_plugin_folders_load_in_under_50_ms() {
     assert_eq!(blur.tags, ["blur", "soft"], "the manifest's tags win");
     assert_eq!(blur.subkind.as_deref(), Some("effect"));
     assert_eq!(blur.reference.to_string(), "cutweave.fx.gaussian-blur@1");
-    assert!(blur.file.ends_with(Path::new("gaussian-blur").join("effect.toml")));
+    assert!(
+        blur.file
+            .ends_with(Path::new("gaussian-blur").join("effect.toml"))
+    );
     let dissolve = registry.contribution("cutweave.fx.cross-dissolve").unwrap();
     assert_eq!(dissolve.subkind.as_deref(), Some("transition"));
     assert_eq!(dissolve.tags, ["dissolve", "fade"], "the file's tags");
     let fade = registry.contribution("cutweave.anim.in.fade").unwrap();
     assert_eq!(
-        (fade.version.get(), fade.name.as_deref(), fade.subkind.as_deref()),
+        (
+            fade.version.get(),
+            fade.name.as_deref(),
+            fade.subkind.as_deref()
+        ),
         (2, Some("Fade in"), Some("in"))
     );
-    let stickers = registry.contribution("cutweave.pack.basic-stickers").unwrap();
+    let stickers = registry
+        .contribution("cutweave.pack.basic-stickers")
+        .unwrap();
     assert_eq!(stickers.subkind.as_deref(), Some("sticker"));
     let preset = registry.contribution("cutweave.txp.clean-bold").unwrap();
     assert_eq!(preset.kind, ContributionKind::TextPreset);
@@ -127,16 +144,76 @@ fn malformed_manifests_give_diagnostics_with_file_and_line() {
     }
     // (folder, code, file under the folder, line, a word the message must have)
     let expected: &[(&str, DiagnosticCode, &str, u32, &str)] = &[
-        ("bad-file", DiagnosticCode::Schema, "spin/clip-anim.toml", 2, "sideways"),
-        ("bad-id", DiagnosticCode::Schema, "cutweave-plugin.toml", 2, "plugin id"),
-        ("bad-version", DiagnosticCode::Schema, "cutweave-plugin.toml", 4, "semantic version"),
-        ("duplicate-id", DiagnosticCode::DuplicateContribution, "cutweave-plugin.toml", 13, "already"),
-        ("escaping-path", DiagnosticCode::Schema, "cutweave-plugin.toml", 10, "inside the plugin folder"),
-        ("host-api", DiagnosticCode::HostApi, "cutweave-plugin.toml", 6, "0.1.0"),
-        ("missing-file", DiagnosticCode::MissingFile, "cutweave-plugin.toml", 10, "does not exist"),
-        ("syntax", DiagnosticCode::Syntax, "cutweave-plugin.toml", 3, "TOML"),
-        ("unknown-key", DiagnosticCode::Schema, "cutweave-plugin.toml", 5, "licence"),
-        ("wrong-extension", DiagnosticCode::Path, "cutweave-plugin.toml", 10, ".json"),
+        (
+            "bad-file",
+            DiagnosticCode::Schema,
+            "spin/clip-anim.toml",
+            2,
+            "sideways",
+        ),
+        (
+            "bad-id",
+            DiagnosticCode::Schema,
+            "cutweave-plugin.toml",
+            2,
+            "plugin id",
+        ),
+        (
+            "bad-version",
+            DiagnosticCode::Schema,
+            "cutweave-plugin.toml",
+            4,
+            "semantic version",
+        ),
+        (
+            "duplicate-id",
+            DiagnosticCode::DuplicateContribution,
+            "cutweave-plugin.toml",
+            13,
+            "already",
+        ),
+        (
+            "escaping-path",
+            DiagnosticCode::Schema,
+            "cutweave-plugin.toml",
+            10,
+            "inside the plugin folder",
+        ),
+        (
+            "host-api",
+            DiagnosticCode::HostApi,
+            "cutweave-plugin.toml",
+            6,
+            "0.1.0",
+        ),
+        (
+            "missing-file",
+            DiagnosticCode::MissingFile,
+            "cutweave-plugin.toml",
+            10,
+            "does not exist",
+        ),
+        (
+            "syntax",
+            DiagnosticCode::Syntax,
+            "cutweave-plugin.toml",
+            3,
+            "TOML",
+        ),
+        (
+            "unknown-key",
+            DiagnosticCode::Schema,
+            "cutweave-plugin.toml",
+            5,
+            "licence",
+        ),
+        (
+            "wrong-extension",
+            DiagnosticCode::Path,
+            "cutweave-plugin.toml",
+            10,
+            ".json",
+        ),
     ];
     assert_eq!(
         seen.keys().map(String::as_str).collect::<Vec<_>>(),
@@ -146,12 +223,10 @@ fn malformed_manifests_give_diagnostics_with_file_and_line() {
         let d = &seen[folder][0];
         let want_file = file
             .split('/')
-            .fold(fixtures().join("malformed").join(folder), |p, part| p.join(part));
-        assert_eq!(
-            Path::new(&d.file),
-            want_file.as_path(),
-            "{folder}: {d}"
-        );
+            .fold(fixtures().join("malformed").join(folder), |p, part| {
+                p.join(part)
+            });
+        assert_eq!(Path::new(&d.file), want_file.as_path(), "{folder}: {d}");
         assert_eq!((d.code, d.line), (code, Some(line)), "{folder}: {d}");
         assert!(d.column.is_some(), "{folder}: {d}");
         assert!(d.message.contains(word), "{folder}: `{word}` not in {d}");
@@ -229,7 +304,11 @@ fn a_plugin_installed_twice_uses_the_newer_copy_and_ids_stay_unique() {
     );
     assert!(dup.message.contains("cutweave.fx-core"), "{dup}");
     assert_eq!(
-        registry.contribution("cutweave.fx.gaussian-blur").unwrap().plugin.as_str(),
+        registry
+            .contribution("cutweave.fx.gaussian-blur")
+            .unwrap()
+            .plugin
+            .as_str(),
         "cutweave.fx-core"
     );
 }
@@ -239,11 +318,22 @@ fn references_resolve_or_give_a_placeholder() {
     let registry = ContributionRegistry::load(fixture_roots());
     let r = |s: &str| PluginRef::parse(s).unwrap();
     let found = registry.resolve(&r("cutweave.fx.gaussian-blur@1"));
-    assert_eq!(found.found().unwrap().id.as_str(), "cutweave.fx.gaussian-blur");
-    assert!(registry.resolve(&r("cutweave.fx.gaussian-blur")).found().is_some());
+    assert_eq!(
+        found.found().unwrap().id.as_str(),
+        "cutweave.fx.gaussian-blur"
+    );
     assert!(
         registry
-            .resolve_kind(ContributionKind::ClipAnimation, &r("cutweave.anim.in.fade@2"))
+            .resolve(&r("cutweave.fx.gaussian-blur"))
+            .found()
+            .is_some()
+    );
+    assert!(
+        registry
+            .resolve_kind(
+                ContributionKind::ClipAnimation,
+                &r("cutweave.anim.in.fade@2")
+            )
             .found()
             .is_some()
     );
@@ -252,11 +342,16 @@ fn references_resolve_or_give_a_placeholder() {
         Resolution::Found(c) => panic!("found {}", c.id),
     };
     let p = placeholder(registry.resolve(&r("cutweave.fx.gaussian-blur@2")));
-    assert_eq!(p.reason, PlaceholderReason::VersionMismatch { installed: 1 });
+    assert_eq!(
+        p.reason,
+        PlaceholderReason::VersionMismatch { installed: 1 }
+    );
     assert_eq!(p.reference.to_string(), "cutweave.fx.gaussian-blur@2");
     let p = placeholder(registry.resolve(&r("cutweave.fx.not-there@1")));
     assert_eq!(p.reason, PlaceholderReason::NotInstalled);
-    let p = placeholder(registry.resolve_kind(ContributionKind::Filter, &r("cutweave.fx.gaussian-blur@1")));
+    let p = placeholder(
+        registry.resolve_kind(ContributionKind::Filter, &r("cutweave.fx.gaussian-blur@1")),
+    );
     assert_eq!(
         p.reason,
         PlaceholderReason::WrongKind {
@@ -268,7 +363,10 @@ fn references_resolve_or_give_a_placeholder() {
     let p = placeholder(registry.resolve(&r("cutweave.partial.gone@1")));
     assert_eq!(p.reason, PlaceholderReason::NotInstalled);
     // The placeholder's wire form, which the UI and agents see.
-    let json = serde_json::to_value(placeholder(registry.resolve(&r("cutweave.fx.gaussian-blur@3")))).unwrap();
+    let json = serde_json::to_value(placeholder(
+        registry.resolve(&r("cutweave.fx.gaussian-blur@3")),
+    ))
+    .unwrap();
     assert_eq!(
         json,
         serde_json::json!({
@@ -303,7 +401,11 @@ fn project_pins_name_the_missing_plugins() {
         missing,
         [
             ("Not An Id".into(), MissingReason::InvalidPin, None),
-            ("com.example.absent".into(), MissingReason::NotInstalled, None),
+            (
+                "com.example.absent".into(),
+                MissingReason::NotInstalled,
+                None
+            ),
             (
                 "com.example.glitch".into(),
                 MissingReason::IncompatibleVersion,
@@ -344,7 +446,10 @@ fn copy_dir(from: &Path, to: &Path) {
 fn reload_picks_up_edits_new_broken_and_removed_plugins() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("plugins");
-    copy_dir(&fixtures().join("bundled").join("fx-core"), &root.join("fx-core"));
+    copy_dir(
+        &fixtures().join("bundled").join("fx-core"),
+        &root.join("fx-core"),
+    );
     let mut registry = ContributionRegistry::load([PluginRoot::user(&root)]);
     assert_eq!(ids(&registry, None).len(), 2);
 
@@ -355,16 +460,27 @@ fn reload_picks_up_edits_new_broken_and_removed_plugins() {
     assert_eq!(change.updated, ["cutweave.fx-core"]);
     assert!(change.added.is_empty() && change.removed.is_empty());
     assert_eq!(
-        registry.contribution("cutweave.fx.gaussian-blur").unwrap().name.as_deref(),
+        registry
+            .contribution("cutweave.fx.gaussian-blur")
+            .unwrap()
+            .name
+            .as_deref(),
         Some("Softer blur")
     );
     assert!(registry.reload(&blur).is_empty(), "nothing changed since");
 
     // A new plugin folder: reload the root.
-    copy_dir(&fixtures().join("user").join("glitch"), &root.join("glitch"));
+    copy_dir(
+        &fixtures().join("user").join("glitch"),
+        &root.join("glitch"),
+    );
     let change = registry.reload(&root);
     assert_eq!(change.added, ["com.example.glitch"]);
-    assert!(registry.contribution("com.example.glitch.rgb-split").is_some());
+    assert!(
+        registry
+            .contribution("com.example.glitch.rgb-split")
+            .is_some()
+    );
 
     // A broken manifest: the plugin drops out and says why.
     let manifest = root.join("glitch").join("cutweave-plugin.toml");
@@ -376,7 +492,11 @@ fn reload_picks_up_edits_new_broken_and_removed_plugins() {
         .plugins()
         .find(|p| p.status() == PluginStatus::Failed)
         .unwrap();
-    assert_eq!(failed.label(), "com.example.glitch", "named by its manifest's id");
+    assert_eq!(
+        failed.label(),
+        "com.example.glitch",
+        "named by its manifest's id"
+    );
     assert_eq!(failed.diagnostics().next().unwrap().line, Some(5));
     fs::write(&manifest, text).unwrap();
     assert_eq!(registry.reload(&manifest).added, ["com.example.glitch"]);
@@ -386,16 +506,28 @@ fn reload_picks_up_edits_new_broken_and_removed_plugins() {
     fs::remove_dir_all(&dir).unwrap();
     let change = registry.reload(&dir);
     assert_eq!(change.removed, ["cutweave.fx-core"]);
-    assert!(registry.contribution("cutweave.fx.cross-dissolve").is_none());
+    assert!(
+        registry
+            .contribution("cutweave.fx.cross-dissolve")
+            .is_none()
+    );
     // The glitch plugin's `cutweave.fx.gaussian-blur` was a duplicate; now it is the one.
     assert_eq!(change.updated, ["com.example.glitch"]);
     assert_eq!(
-        registry.contribution("cutweave.fx.gaussian-blur").unwrap().plugin.as_str(),
+        registry
+            .contribution("cutweave.fx.gaussian-blur")
+            .unwrap()
+            .plugin
+            .as_str(),
         "com.example.glitch"
     );
     assert_eq!(
         statuses(&registry),
-        [("com.example.glitch".into(), PluginSource::User, PluginStatus::Loaded)]
+        [(
+            "com.example.glitch".into(),
+            PluginSource::User,
+            PluginStatus::Loaded
+        )]
     );
 
     // Outside every root: nothing.
@@ -412,10 +544,17 @@ fn shared_snapshots_stay_as_they_were_across_a_reload() {
     let shared = SharedRegistry::new(ContributionRegistry::load([PluginRoot::user(&root)]));
     let before = shared.snapshot();
     assert_eq!(before.plugins().count(), 0);
-    copy_dir(&fixtures().join("bundled").join("fx-core"), &root.join("fx-core"));
+    copy_dir(
+        &fixtures().join("bundled").join("fx-core"),
+        &root.join("fx-core"),
+    );
     let change = shared.reload(&root.join("fx-core"));
     assert_eq!(change.added, ["cutweave.fx-core"]);
-    assert_eq!(before.plugins().count(), 0, "an old snapshot does not change");
+    assert_eq!(
+        before.plugins().count(),
+        0,
+        "an old snapshot does not change"
+    );
     assert_eq!(shared.snapshot().plugins().count(), 1);
 }
 
@@ -437,7 +576,10 @@ fn a_missing_root_is_empty_and_an_unreadable_one_is_a_problem() {
 fn a_contribution_file_may_not_leave_the_plugin_folder_through_a_link() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("plugins");
-    copy_dir(&fixtures().join("bundled").join("fx-core"), &root.join("fx-core"));
+    copy_dir(
+        &fixtures().join("bundled").join("fx-core"),
+        &root.join("fx-core"),
+    );
     let outside = tmp.path().join("outside.toml");
     fs::write(&outside, "name = \"Outside\"\n").unwrap();
     let blur = root.join("fx-core/effects/gaussian-blur/effect.toml");

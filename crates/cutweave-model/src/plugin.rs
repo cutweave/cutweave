@@ -292,6 +292,28 @@ mod tests {
     }
 
     #[test]
+    fn projects_keep_their_pins_and_leave_out_an_empty_record() {
+        let mut doc = crate::Project::new("Pins");
+        let text = crate::to_document_string(&doc).unwrap();
+        assert!(!text.contains("\"plugins\""), "{text}");
+        doc.plugins.insert(
+            "cutweave.fx-core".into(),
+            PluginPin::new("1.0.0", Some("Core effects".into())),
+        );
+        let text = crate::to_document_string(&doc).unwrap();
+        let crate::OpenOutcome::Editable { project, report } = crate::open_str(&text).unwrap()
+        else {
+            panic!("not editable")
+        };
+        assert!(
+            !report.migrated(),
+            "no migration at the current version: {report:?}"
+        );
+        assert_eq!(project, doc);
+        assert_eq!(project.meta.schema_version, crate::CURRENT_SCHEMA_VERSION);
+    }
+
+    #[test]
     fn pins_keep_unknown_fields() {
         let json = r#"{"version":"1.2.0","name":"Core effects","source":"index"}"#;
         let pin: PluginPin = serde_json::from_str(json).unwrap();

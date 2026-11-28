@@ -1294,6 +1294,7 @@ impl EngineHandle {
     /// a plugin folder or a file in one; see [`ContributionRegistry::reload`]) and sends
     /// `plugin.changed` when something changed. A file watcher (WP-4A.07) or a developer
     /// command calls it; queries see the new plugins right after it returns.
+    #[must_use = "it says which plugins were added, updated or removed"]
     pub fn reload_plugins(&self, path: &Path) -> PluginChange {
         self.core.reload_plugins(path)
     }

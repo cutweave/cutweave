@@ -1452,6 +1452,26 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         }
       ]
     },
+    "PluginPin": {
+      "description": "A plugin a project was made with (`Project::plugins`, keyed by plugin id): the version that\nwas installed when a command first used one of its contributions (arch §15, \"pinned\nversions recorded in the project\").\n\nOpening a project whose pinned plugin is not installed, or only in an incompatible version\n(not `^version`), still opens it: the plugin shows as a placeholder (`plugin.list`, status\n`missing`) and the engine sends `plugin.missing`.",
+      "properties": {
+        "name": {
+          "description": "The plugin's name when it was pinned, so a placeholder can say what is missing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "The plugin version (semver, e.g. `1.2.0`). Any version compatible with it (`^1.2.0`)\nsatisfies the pin.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
     "ProbeInfo": {
       "description": "What the media backend found in a file (WP-1D.02 fills it).",
       "properties": {
@@ -2166,6 +2186,13 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
     "meta": {
       "$ref": "#/$defs/ProjectMeta",
       "description": "Document metadata."
+    },
+    "plugins": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PluginPin"
+      },
+      "description": "The plugins this project was made with and their versions, keyed by plugin id (WP-3B.01,\narch §15). Left out of the file while empty, so documents written before the field read\nthe same (an optional field of schema v3, no bump). A pinned plugin that is not\ninstalled shows as a placeholder; the project still opens.",
+      "type": "object"
     },
     "sequences": {
       "additionalProperties": false,
