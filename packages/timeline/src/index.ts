@@ -32,8 +32,8 @@ export { hitTest } from "./hit-test.ts";
 export * from "./interaction/index.ts";
 export { IntervalIndex } from "./interval-index.ts";
 export * from "./keyframes/index.ts";
-export type { TrackMetrics } from "./layout.ts";
-export { TimelineLayout } from "./layout.ts";
+export type { ItemIndexLookup, TrackMetrics } from "./layout.ts";
+export { layoutWork, TimelineLayout } from "./layout.ts";
 export type {
   FollowMode,
   ItemKind,

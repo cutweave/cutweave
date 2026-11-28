@@ -26,6 +26,129 @@ export interface TrackMetrics {
 }
 
 const NO_INDICES: readonly number[] = [];
+const NO_ITEMS: readonly TimelineItem[] = [];
+
+/** How to find one item's place in a layout (`layout.itemIndexById`). */
+export interface ItemIndexLookup {
+  /** The index of the item `id` in model order, or `undefined` when the model has no such item. */
+  get(id: string): number | undefined;
+}
+
+/**
+ * How many items a layout indexed, and how many tracks it read: the drag tests count them
+ * instead of timing, so work that scales with the project shows (issues #231, #264).
+ */
+export const layoutWork = { items: 0, tracks: 0 };
+
+/**
+ * One track's item index, kept per version of its item array. The items are addressed locally
+ * (0 for the track's first); [`TimelineLayout.query`] adds the track's offset, so a track whose
+ * items did not change keeps its index whatever the tracks before it did.
+ */
+interface TrackIndex {
+  readonly start: Float64Array;
+  readonly end: Float64Array;
+  readonly flags: Uint8Array;
+  readonly contentEnd: number;
+  readonly byId: ReadonlyMap<string, number>;
+  readonly index: IntervalIndex;
+}
+
+const trackIndexes = new WeakMap<readonly TimelineItem[], TrackIndex>();
+
+function indexOfTrack(items: readonly TimelineItem[]): TrackIndex {
+  const known = trackIndexes.get(items);
+  if (known !== undefined) return known;
+  const n = items.length;
+  const start = new Float64Array(n);
+  const end = new Float64Array(n);
+  const flags = new Uint8Array(n);
+  const byId = new Map<string, number>();
+  const local = new Int32Array(n);
+  let contentEnd = 0;
+  for (let i = 0; i < n; i++) {
+    const it = items[i] as TimelineItem;
+    const over = it.start + it.duration;
+    start[i] = it.start;
+    end[i] = over;
+    if (over > contentEnd) contentEnd = over;
+    let f = 0;
+    if (it.state?.disabled) f |= FLAG_DISABLED;
+    if (it.state?.proposed) f |= FLAG_PROPOSED;
+    if (it.state?.selected) f |= FLAG_SELECTED;
+    flags[i] = f;
+    byId.set(it.id, i);
+    local[i] = i;
+  }
+  layoutWork.items += n;
+  const built: TrackIndex = {
+    start,
+    end,
+    flags,
+    contentEnd,
+    byId,
+    index: new IntervalIndex(local, start, end),
+  };
+  trackIndexes.set(items, built);
+  return built;
+}
+
+/** Sorted markers per version of a sequence's marker list. */
+const sortedMarkers = new WeakMap<object, readonly TimelineMarker[]>();
+
+function markersOf(model: TimelineModel): readonly TimelineMarker[] {
+  const own = model.markers;
+  if (own === undefined || own.length === 0) return [];
+  let sorted = sortedMarkers.get(own);
+  if (sorted === undefined) {
+    sorted = own.slice().sort((a, b) => a.t - b.t);
+    sortedMarkers.set(own, sorted);
+  }
+  return sorted;
+}
+
+/**
+ * The items of each track, aligned with `model.tracks`. A model built by the editor carries them
+ * (`model.itemsByTrack`, whose concatenation is `model.items`), so a track's index is kept across
+ * the document changes of a drag; a model without them is grouped once, per model object.
+ */
+const groupedByTrack = new WeakMap<TimelineModel, readonly (readonly TimelineItem[])[]>();
+
+function itemsByTrack(model: TimelineModel): readonly (readonly TimelineItem[])[] {
+  const given = model.itemsByTrack;
+  if (given !== undefined && given.length === model.tracks.length) return given;
+  let grouped = groupedByTrack.get(model);
+  if (grouped === undefined) {
+    const byId = new Map<string, number>();
+    model.tracks.forEach((t, i) => {
+      byId.set(t.id, i);
+    });
+    const lists: TimelineItem[][] = model.tracks.map(() => []);
+    for (const it of model.items) {
+      const ti = byId.get(it.trackId);
+      if (ti !== undefined) lists[ti]?.push(it);
+    }
+    grouped = lists;
+    groupedByTrack.set(model, grouped);
+  }
+  return grouped;
+}
+
+/** Finds an item among the per-track id maps, which are kept per version of each track. */
+class TrackLookup implements ItemIndexLookup {
+  constructor(
+    private readonly maps: readonly ReadonlyMap<string, number>[],
+    private readonly offsets: Int32Array,
+  ) {}
+
+  get(id: string): number | undefined {
+    for (let ti = 0; ti < this.maps.length; ti++) {
+      const local = this.maps[ti]?.get(id);
+      if (local !== undefined) return (this.offsets[ti] ?? 0) + local;
+    }
+    return undefined;
+  }
+}
 
 /** The part of a layout that depends on the items only (a lane change reuses it). */
 interface ItemIndex {
@@ -36,35 +159,44 @@ interface ItemIndex {
   trackOf: Int32Array;
   flags: Uint8Array;
   contentEnd: number;
-  itemIndexById: ReadonlyMap<string, number>;
+  itemIndexById: ItemIndexLookup;
   indexes: readonly IntervalIndex[];
+  trackOffset: Int32Array;
 }
 
-function buildItems(model: TimelineModel, trackIndexById: ReadonlyMap<string, number>): ItemIndex {
-  const nTracks = model.tracks.length;
-  const n = model.items.length;
-  const markers = (model.markers ?? []).slice().sort((a, b) => a.t - b.t);
+/**
+ * The spatial index of a model: per-track indexes (reused for every track whose items did not
+ * change) joined into the structure-of-arrays the renderer and hit-testing read. A drag update
+ * on a project of 5,000 clips re-indexes the one track it moved a clip on, not all of them
+ * (issue #264): the rest is copied into place, which costs no per-item work.
+ */
+function buildItems(model: TimelineModel): ItemIndex {
+  const lists = itemsByTrack(model);
+  const nTracks = lists.length;
+  const markers = markersOf(model);
+  const built: TrackIndex[] = [];
+  const offsets = new Int32Array(nTracks);
+  let n = 0;
+  for (let ti = 0; ti < nTracks; ti++) {
+    offsets[ti] = n;
+    const index = indexOfTrack(lists[ti] ?? NO_ITEMS);
+    built.push(index);
+    n += index.start.length;
+    layoutWork.tracks += 1;
+  }
   const start = new Float64Array(n);
   const end = new Float64Array(n);
   const trackOf = new Int32Array(n);
   const flags = new Uint8Array(n);
-  const itemIndexById = new Map<string, number>();
-  const perTrack: number[][] = Array.from({ length: nTracks }, () => []);
   let contentEnd = 0;
-  for (let i = 0; i < n; i++) {
-    const it = model.items[i] as TimelineItem;
-    start[i] = it.start;
-    end[i] = it.start + it.duration;
-    contentEnd = Math.max(contentEnd, it.start + it.duration);
-    const ti = trackIndexById.get(it.trackId) ?? -1;
-    trackOf[i] = ti;
-    let f = 0;
-    if (it.state?.disabled) f |= FLAG_DISABLED;
-    if (it.state?.proposed) f |= FLAG_PROPOSED;
-    if (it.state?.selected) f |= FLAG_SELECTED;
-    flags[i] = f;
-    itemIndexById.set(it.id, i);
-    perTrack[ti]?.push(i);
+  for (let ti = 0; ti < nTracks; ti++) {
+    const index = built[ti] as TrackIndex;
+    const at = offsets[ti] as number;
+    start.set(index.start, at);
+    end.set(index.end, at);
+    flags.set(index.flags, at);
+    trackOf.fill(ti, at, at + index.start.length);
+    if (index.contentEnd > contentEnd) contentEnd = index.contentEnd;
   }
   return {
     markers,
@@ -74,8 +206,12 @@ function buildItems(model: TimelineModel, trackIndexById: ReadonlyMap<string, nu
     trackOf,
     flags,
     contentEnd,
-    itemIndexById,
-    indexes: perTrack.map((ids) => new IntervalIndex(ids, start, end)),
+    itemIndexById: new TrackLookup(
+      built.map((b) => b.byId),
+      offsets,
+    ),
+    indexes: built.map((b) => b.index),
+    trackOffset: offsets,
   };
 }
 
@@ -100,9 +236,11 @@ export class TimelineLayout {
   /** Largest item end, flicks. */
   readonly contentEnd: number;
   readonly pad: number;
-  /** One interval index per track holding item indices (model order). */
+  /** One interval index per track, holding that track's own item indices (0 for its first). */
   readonly indexes: readonly IntervalIndex[];
-  readonly itemIndexById: ReadonlyMap<string, number>;
+  /** Index of each track's first item in model order. */
+  readonly trackOffset: Int32Array;
+  readonly itemIndexById: ItemIndexLookup;
   readonly trackIndexById: ReadonlyMap<string, number>;
 
   /** Height of one keyframe lane row, CSS px. */
@@ -141,9 +279,10 @@ export class TimelineLayout {
         byId.set(t.id, i);
       });
       trackIndexById = byId;
-      built = buildItems(model, byId);
+      built = buildItems(model);
     }
     this.trackIndexById = trackIndexById;
+    this.trackOffset = built.trackOffset;
     this.markers = built.markers;
     this.markerMaxDuration = built.markerMaxDuration;
     this.start = built.start;
@@ -221,7 +360,12 @@ export class TimelineLayout {
       out.length = 0;
       return out;
     }
-    return idx.query(t0, t1, out);
+    idx.query(t0, t1, out);
+    // The track's index counts from its own first item (so it survives a change on another
+    // track); what is read outside counts from the model's.
+    const at = this.trackOffset[track] ?? 0;
+    if (at !== 0) for (let i = 0; i < out.length; i++) out[i] = (out[i] as number) + at;
+    return out;
   }
 
   /** {@link query} into a reused {@link IndexList} (the draw loop's form). */
@@ -231,7 +375,12 @@ export class TimelineLayout {
       out.clear();
       return out;
     }
-    return idx.queryInto(t0, t1, out);
+    idx.queryInto(t0, t1, out);
+    const at = this.trackOffset[track] ?? 0;
+    if (at !== 0) {
+      for (let i = 0; i < out.length; i++) out.data[i] = (out.data[i] as number) + at;
+    }
+    return out;
   }
 
   /** Clip height of a track (lane height minus padding and the open keyframe lanes). */

@@ -23,6 +23,7 @@ import {
   type TimelineTrack,
   type TrackKind,
 } from "@cutweave/timeline";
+import { trackItems } from "./docIndex.ts";
 
 /**
  * The sequence the person chose to see (`viewStore.activeSequence`, WP-2B.03); `null`: none.
@@ -67,7 +68,7 @@ function trackEnd(track: Track): number {
   let end = trackEnds.get(track);
   if (end === undefined) {
     end = 0;
-    for (const item of Object.values(track.items)) {
+    for (const item of trackItems(track)) {
       end = Math.max(end, item.start + item.duration);
     }
     trackEnds.set(track, end);
@@ -250,7 +251,9 @@ function trackOf(track: Track, project: Project): DerivedTrack {
   if (known !== undefined && known.media === project.media) {
     return known;
   }
-  const own = Object.values(track.items).sort((a, b) => a.start - b.start);
+  const own = trackItems(track)
+    .slice()
+    .sort((a, b) => a.start - b.start);
   const derived: DerivedTrack = {
     media: project.media,
     track: toTrack(track),
@@ -280,6 +283,9 @@ function markersOf(markers: Sequence["markers"] | undefined): readonly TimelineM
 function build(sequence: Sequence, project: Project): TimelineModel {
   const tracks: TimelineTrack[] = [];
   const items: TimelineItem[] = [];
+  // Each track's own list, kept while that track does not change, so the renderer's layout keeps
+  // that track's spatial index across the document changes of a drag (issue #264).
+  const itemsByTrack: (readonly TimelineItem[])[] = [];
   // `track_order` is top to bottom, which is how the timeline lists lanes.
   for (const id of sequence.track_order) {
     const track = sequence.tracks[id];
@@ -288,6 +294,7 @@ function build(sequence: Sequence, project: Project): TimelineModel {
     }
     const derived = trackOf(track, project);
     tracks.push(derived.track);
+    itemsByTrack.push(derived.items);
     for (const item of derived.items) {
       items.push(item);
     }
@@ -297,6 +304,7 @@ function build(sequence: Sequence, project: Project): TimelineModel {
     fps: { num: sequence.format.frame_rate.num, den: sequence.format.frame_rate.den },
     tracks,
     items,
+    itemsByTrack,
     ...(markers.length > 0 && { markers }),
   };
 }

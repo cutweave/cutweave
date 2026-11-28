@@ -110,6 +110,14 @@ export interface TimelineModel {
   readonly dropFrame?: boolean;
   readonly tracks: readonly TimelineTrack[];
   readonly items: readonly TimelineItem[];
+  /**
+   * The same items grouped by track, aligned with `tracks`: the concatenation of these lists,
+   * in track order, **is** `items`. A producer that keeps a track's list while that track does
+   * not change (the editor's `selectTimelineModel`) lets the layout keep that track's spatial
+   * index across a document change, so a drag on a large project costs one track (issue #264).
+   * Optional: without it the layout groups the items once per model.
+   */
+  readonly itemsByTrack?: readonly (readonly TimelineItem[])[];
   /** Sequence markers (any order; drawn in the ruler). */
   readonly markers?: readonly TimelineMarker[];
 }
