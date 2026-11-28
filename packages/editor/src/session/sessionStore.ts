@@ -11,6 +11,7 @@
 import type { Project, ProjectStatus, RecoveryInfo } from "@cutweave/protocol";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { hasAnyItem } from "../state/docIndex.ts";
 
 export interface UndoStacks {
   readonly undoDepth: number;
@@ -126,9 +127,7 @@ export function useSessionStore<T>(selector: (state: SessionStore) => T): T {
 export function documentHasContent(project: Project | null): boolean {
   if (project === null) return false;
   if (Object.keys(project.media).length > 0) return true;
-  return Object.values(project.sequences).some((sequence) =>
-    Object.values(sequence.tracks).some((track) => Object.keys(track.items).length > 0),
-  );
+  return Object.values(project.sequences).some((sequence) => hasAnyItem(sequence));
 }
 
 /**

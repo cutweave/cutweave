@@ -3,6 +3,7 @@
 // results, so no `media.list` round trip is needed; `selectMedia` already reads the same data).
 import type { FolderId, MediaAsset, MediaId, Project } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND, type FrameRate } from "@cutweave/timeline";
+import { trackItems } from "../state/docIndex.ts";
 import { mediaName } from "../state/selectors.ts";
 
 export interface MediaCard {
@@ -100,7 +101,7 @@ export function selectMediaUsage(project: Project | null): ReadonlyMap<string, n
     const counts = new Map<string, number>();
     for (const sequence of Object.values(project.sequences)) {
       for (const track of Object.values(sequence.tracks)) {
-        for (const item of Object.values(track.items)) {
+        for (const item of trackItems(track)) {
           if (item.kind === "text") continue;
           counts.set(item.media, (counts.get(item.media) ?? 0) + 1);
         }

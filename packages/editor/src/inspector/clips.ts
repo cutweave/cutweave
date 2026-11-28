@@ -4,40 +4,36 @@
 // the document are dropped.
 
 import type { MediaAsset, Project, SelectionRef } from "@cutweave/protocol";
+import { findItemPlace, trackItems } from "../state/docIndex.ts";
 import type { SelectedClip } from "./fields.ts";
 
-/** The selected timeline clips, in selection order. */
+/**
+ * The selected timeline clips, in selection order. Each ID is looked up where it was found last
+ * (`findItemPlace`), so the inspector costs the selection, not the project: while a clip is
+ * dragged on a timeline of 5,000 clips the document changes 60 times a second (issue #264).
+ */
 export function selectSelectedClips(
   project: Project | null,
   selection: readonly SelectionRef[],
 ): SelectedClip[] {
   if (project === null) return [];
-  const wanted = new Set<string>(selection.filter((r) => r.kind === "item").map((r) => r.id));
-  if (wanted.size === 0) return [];
-  const found = new Map<string, SelectedClip>();
-  for (const sequence of Object.values(project.sequences)) {
-    const fps = {
-      num: sequence.format.frame_rate.num,
-      den: sequence.format.frame_rate.den,
-    };
-    for (const track of Object.values(sequence.tracks)) {
-      for (const item of Object.values(track.items)) {
-        if (wanted.has(item.id) && item.kind !== "text") {
-          found.set(item.id, {
-            item,
-            trackId: track.id,
-            sequence: sequence.id,
-            fps,
-            locked: track.locked,
-          });
-        }
-      }
-    }
-  }
   const ordered: SelectedClip[] = [];
+  const seen = new Set<string>();
   for (const ref of selection) {
-    const clip = ref.kind === "item" ? found.get(ref.id) : undefined;
-    if (clip !== undefined) ordered.push(clip);
+    if (ref.kind !== "item" || seen.has(ref.id)) continue;
+    seen.add(ref.id);
+    const place = findItemPlace(project, ref.id);
+    if (place === null || place.item.kind === "text") continue;
+    ordered.push({
+      item: place.item,
+      trackId: place.track.id,
+      sequence: place.sequence.id,
+      fps: {
+        num: place.sequence.format.frame_rate.num,
+        den: place.sequence.format.frame_rate.den,
+      },
+      locked: place.track.locked,
+    });
   }
   return ordered;
 }
@@ -72,7 +68,7 @@ function oneClipPerGroup(
   const whole = new Set(groups);
   for (const sequence of Object.values(project.sequences)) {
     for (const track of Object.values(sequence.tracks)) {
-      for (const item of Object.values(track.items)) {
+      for (const item of trackItems(track)) {
         if (item.linked_group !== null && !wanted.has(item.id)) whole.delete(item.linked_group);
       }
     }

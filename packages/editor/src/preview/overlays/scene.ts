@@ -2,6 +2,7 @@
 // What the overlay draws handles for (WP-2H.06): the selected clips that show a picture at the
 // playhead, each with its placement there, and the other pictures on screen (snap targets).
 import type { ClipItem as Item, Project, SelectionRef } from "@cutweave/protocol";
+import { trackItems } from "../../state/docIndex.ts";
 import { selectActiveSequenceId } from "../../state/selectors.ts";
 import {
   type LayerGeom,
@@ -51,7 +52,7 @@ export function buildScene(
   const others: [number, number, number, number][] = [];
   for (const track of Object.values(sequence.tracks)) {
     if (track.kind !== "video" || track.hidden) continue;
-    for (const item of Object.values(track.items) as Item[]) {
+    for (const item of trackItems(track) as readonly Item[]) {
       if (!onScreen(item, playhead)) continue;
       const media = project.media[item.media];
       if (media === undefined || media.kind === "audio") continue;

@@ -19,6 +19,7 @@ import type { TKey } from "../i18n/index.ts";
 import { useContextMenu } from "../menus/host.tsx";
 import { preferences, usePref } from "../prefs/prefsStore.ts";
 import { observeSize, windowOf } from "../shell/windows.ts";
+import { hasAnyItem } from "../state/docIndex.ts";
 import { useDocStore } from "../state/docStore.ts";
 import { usePlaybackStore } from "../state/playbackStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
@@ -144,10 +145,7 @@ export function TransportBar() {
   });
   const hasContent = useDocStore((s) => {
     const id = selectActiveSequenceId(s.project);
-    const sequence = id === null ? undefined : s.project?.sequences[id];
-    return Object.values(sequence?.tracks ?? {}).some(
-      (track) => Object.keys(track.items).length > 0,
-    );
+    return hasAnyItem(id === null ? undefined : s.project?.sequences[id]);
   });
   // A source plays whatever the timeline holds, and the buttons then act on it.
   const live = connected && (hasContent || source !== null) && support !== "unsupported";

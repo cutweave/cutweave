@@ -38,6 +38,7 @@ import type { PreferencesClient } from "../prefs/prefsStore.ts";
 import type { DesktopBridge } from "../session/desktop.ts";
 import { asRpcError } from "../session/errors.ts";
 import type { SessionStore } from "../session/sessionStore.ts";
+import { hasAnyItem } from "../state/docIndex.ts";
 import { isActive, type JobStore } from "../state/jobStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
 import type { ToastStore } from "../state/toastStore.ts";
@@ -90,10 +91,12 @@ export function exportSource(project: Project | null): ExportSource | null {
     (id === null ? undefined : project?.sequences[id]) ??
     Object.values(project?.sequences ?? {})[0];
   if (sequence === undefined) return null;
-  const hasItems = Object.values(sequence.tracks).some(
-    (track) => Object.keys(track.items).length > 0,
-  );
-  return { sequenceId: sequence.id, sequence, facts: sequenceFacts(sequence), hasItems };
+  return {
+    sequenceId: sequence.id,
+    sequence,
+    facts: sequenceFacts(sequence),
+    hasItems: hasAnyItem(sequence),
+  };
 }
 
 /** What the dialog asks the controller to start. */

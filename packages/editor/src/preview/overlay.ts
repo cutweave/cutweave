@@ -3,6 +3,7 @@
 // where a clip and its picture size come from. The clip's box and handles are
 // `overlays/TransformOverlay.tsx`, placed with `overlays/geometry.ts`.
 import type { ClipItem as Item, MediaAsset, Project } from "@cutweave/protocol";
+import { findItemPlace } from "../state/docIndex.ts";
 import { SAFE_AREA_PACK } from "./overlays/guides.ts";
 
 /**
@@ -16,13 +17,7 @@ const finite = (v: unknown, fallback: number): number =>
   typeof v === "number" && Number.isFinite(v) ? v : fallback;
 
 export function findItem(project: Project, id: string): Item | null {
-  for (const sequence of Object.values(project.sequences)) {
-    for (const track of Object.values(sequence.tracks)) {
-      const item = (track.items as Record<string, Item | undefined>)[id];
-      if (item !== undefined) return item;
-    }
-  }
-  return null;
+  return (findItemPlace(project, id)?.item as Item | undefined) ?? null;
 }
 
 /** The picture as displayed (coded size turned by the display rotation), or null if unknown. */
