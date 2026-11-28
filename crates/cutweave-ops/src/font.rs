@@ -202,6 +202,7 @@ pub struct FontAxisInfo {
 
 /// What a font file says about itself: its licence and embedding flags.
 #[wire]
+#[allow(clippy::struct_excessive_bools)] // the flags are the font file's own (variable, colour, fsType bits)
 pub struct FontDetail {
     /// Family name.
     pub family: String,
@@ -494,25 +495,22 @@ pub fn list_fonts(doc: &Project, db: &FontDb, filter: &ListFilter) -> Vec<FontFa
     let mut rows: Vec<FontFamilyRow> = Vec::new();
     for asset in doc.assets.fonts.values() {
         let category = cutweave_text::fonts::category_of(&asset.family, FontSource::Project, false);
-        let slot = match rows
+        let found = rows
             .iter()
-            .position(|r| fold(&r.family) == fold(&asset.family))
-        {
-            Some(i) => i,
-            None => {
-                rows.push(FontFamilyRow {
-                    family: asset.family.clone(),
-                    source: FontSourceKind::Project,
-                    category: category.into(),
-                    weights: Vec::new(),
-                    italic: false,
-                    variable: false,
-                    faces: 0,
-                    assets: Vec::new(),
-                });
-                rows.len() - 1
-            }
-        };
+            .position(|r| fold(&r.family) == fold(&asset.family));
+        let slot = found.unwrap_or_else(|| {
+            rows.push(FontFamilyRow {
+                family: asset.family.clone(),
+                source: FontSourceKind::Project,
+                category: category.into(),
+                weights: Vec::new(),
+                italic: false,
+                variable: false,
+                faces: 0,
+                assets: Vec::new(),
+            });
+            rows.len() - 1
+        });
         let row = &mut rows[slot];
         row.weights.extend(weights_of(asset));
         row.italic |= asset.style != FontStyleKind::Normal;

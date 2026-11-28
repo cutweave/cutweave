@@ -425,29 +425,7 @@ pub fn plan_collect(
             copy.path_rel = None;
         }
     }
-    // The project's font files (WP-3A.02) go to `fonts/<hash>.<ext>`, with or without
-    // `trim_unused` (a font is not media). A font whose file cannot be found is left as it is:
-    // it stays a warning when the copy opens, as it was in the original.
-    for font in doc.assets.fonts.values() {
-        let Some(from) = font_file(font, project_root) else {
-            continue;
-        };
-        let to = dest.join(FONTS_FOLDER).join(font_target_name(font));
-        if let Some(copy) = out.assets.fonts.get_mut(&font.hash) {
-            copy.path_abs = Some(to.to_string_lossy().into_owned());
-            copy.path_rel = Some(format!(
-                "{FONTS_FOLDER}/{}",
-                to.file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("font.ttf")
-            ));
-        }
-        plan.files.push(PlannedFile {
-            media: Vec::new(),
-            from,
-            to,
-        });
-    }
+    plan_fonts(doc, project_root, &dest, &mut plan.files, &mut out);
     if out.media.len() != doc.media.len() {
         drop_trimmed_members(&mut out);
     }
@@ -462,6 +440,39 @@ pub fn plan_collect(
         files: plan.files,
         doc: out,
         generated,
+    }
+}
+
+/// Plans copying the project's font files (WP-3A.02) to `fonts/<hash>.<ext>`, with or without
+/// `trim_unused` (a font is not media), and points the copy's font assets at them. A font whose
+/// file cannot be found is left as it is: it stays a warning when the copy opens, as it was in
+/// the original.
+fn plan_fonts(
+    doc: &Project,
+    project_root: Option<&str>,
+    dest: &Path,
+    files: &mut Vec<PlannedFile>,
+    out: &mut Project,
+) {
+    for font in doc.assets.fonts.values() {
+        let Some(from) = font_file(font, project_root) else {
+            continue;
+        };
+        let to = dest.join(FONTS_FOLDER).join(font_target_name(font));
+        if let Some(copy) = out.assets.fonts.get_mut(&font.hash) {
+            copy.path_abs = Some(to.to_string_lossy().into_owned());
+            copy.path_rel = Some(format!(
+                "{FONTS_FOLDER}/{}",
+                to.file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("font.ttf")
+            ));
+        }
+        files.push(PlannedFile {
+            media: Vec::new(),
+            from,
+            to,
+        });
     }
 }
 

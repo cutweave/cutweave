@@ -13,6 +13,8 @@ use cutweave_model::{
 };
 use serde_json::Value;
 
+type Edit = Box<dyn Fn(&mut FontAsset)>;
+
 fn hash(n: u8) -> String {
     format!("{n:02x}").repeat(32)
 }
@@ -61,7 +63,7 @@ fn fonts_round_trip_through_the_document() {
     let OpenOutcome::Editable { project, report } = open_str(&text).unwrap() else {
         panic!("expected an editable document");
     };
-    assert!(report.steps.is_empty());
+    assert_eq!(report.steps.len(), 0);
     assert_eq!(project, doc);
     assert_eq!(to_document_string(&project).unwrap(), text, "byte-stable");
     assert!(project.validate().is_ok());
@@ -77,7 +79,7 @@ fn the_font_rules_are_invariants() {
         matches!(doc.validate(), Err(Invariant::KeyMismatch { path, .. }) if path == "/assets/fonts")
     );
 
-    let bad: Vec<(&str, Box<dyn Fn(&mut FontAsset)>)> = vec![
+    let bad: Vec<(&str, Edit)> = vec![
         ("hash", Box::new(|f| f.hash = "XYZ".into())),
         ("family", Box::new(|f| f.family = "  ".into())),
         ("family", Box::new(|f| f.family = "a\nb".into())),

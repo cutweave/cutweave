@@ -363,7 +363,7 @@ fn a_missing_or_changed_project_font_warns_and_its_text_falls_back() {
 
     // Present: the project's font is used, from the project source.
     let ok = project_fonts(&doc, &base, None);
-    assert!(ok.warnings.is_empty());
+    assert_eq!(ok.warnings.len(), 0);
     let id = ok.db.resolve("Bebas Neue", 400, false).unwrap();
     assert_eq!(ok.db.face(id).unwrap().source, FontSource::Project);
 
@@ -392,7 +392,7 @@ fn a_missing_or_changed_project_font_warns_and_its_text_falls_back() {
     rel.path_abs = Some("/gone/Bebas.ttf".into());
     rel.path_rel = Some("Bebas.ttf".into());
     std::fs::write(&path, BEBAS).unwrap();
-    assert!(project_fonts(&doc, &base, Some(&dir.0)).warnings.is_empty());
+    assert_eq!(project_fonts(&doc, &base, Some(&dir.0)).warnings.len(), 0);
 }
 
 #[test]
@@ -415,7 +415,7 @@ fn text_naming_an_unavailable_family_is_reported_per_item() {
     assert_eq!(serde_json::to_value(warnings[0].item).unwrap(), a["item"]);
     assert!(warnings[0].message.contains("Inter"));
     // With no fonts at all there is nothing to fall back to, and nothing to say.
-    assert!(text_font_warnings(&doc, &FontDb::new()).is_empty());
+    assert_eq!(text_font_warnings(&doc, &FontDb::new()).len(), 0);
 }
 
 // ----- collect ------------------------------------------------------------------------------------------

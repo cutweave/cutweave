@@ -351,7 +351,10 @@ mod tests {
             file("B", "b/B.ttf", "pack", 5000),
         ]);
         let present = BTreeSet::from(["a/A.ttf".to_owned()]);
-        assert!(problems(&m, &[entry("A"), entry("B")], &present).is_empty());
+        assert_eq!(
+            problems(&m, &[entry("A"), entry("B")], &present),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
