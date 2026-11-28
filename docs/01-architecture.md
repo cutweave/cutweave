@@ -836,6 +836,7 @@ Cutweave is also a **harness for video-creation agents**. MCP gives agents hands
 | **L4 Native out-of-process** | CLAP/VST3 audio, OFX, codecs | Separate process + IPC | Process isolation | v2+ |
 
 - **Manifest** (`cutweave-plugin.toml`): id, version, `host_api` (semver range of WIT packages), contributes (effects, commands, panels, capabilities, packs), permissions and signing info.
+- **Manifest v0 (decided in WP-3B.01):** `schema = 1` with id, name, version, licence, `host_api` (this build provides host API `0.1.0`) and `[[contributes.*]]` for effects, compositions, caption styles, text presets, packs, clip animations and filters, each naming its own file; specified in [plugin-manifest.md](reference/plugin-manifest.md). `cutweave-plugins` discovers the bundled and the user's plugin folders, validates every file with file:line diagnostics, resolves `PluginRef`s (`cutweave.fx.gaussian-blur@1`) to contributions or placeholders, and reads the project's pins (`Project::plugins`, optional in schema v3). `plugin.list` and `plugin.describe` are catalog queries; events `plugin.changed` and `plugin.missing`. Phase 6 extends this crate with the WASM host, permissions and distribution.
 - **Contributions auto-surface everywhere.** A plugin command is registered in the same registry, so it appears in the UI command palette, menus (if declared), CLI and MCP with no extra work.
 - **Distribution:**
   - A git-based index (like Zed/Homebrew) with signed releases, in-app browse/install/update, and pinned versions recorded in the project.

@@ -290,8 +290,8 @@ pub fn kind_schema(kind: ContributionKind) -> Value {
         map.insert(
             "description".into(),
             Value::String(format!(
-                "Head of a `{}` contribution file (manifest v0, WP-3B.01). Other keys are \
-                 allowed: {} specifies the full format.",
+                "Head of a contribution file of kind `{}` (manifest v0, WP-3B.01). Other keys \
+                 are allowed: {} specifies the full format.",
                 kind.name(),
                 kind.owner()
             )),
