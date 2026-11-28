@@ -21,6 +21,20 @@ fontdb = { version = "0.23", default-features = false, features = ["std"] }
 # Names, weight, style, variation axes, licence and embedding flags of a font file: the same
 # parser fontdb uses (already in the lockfile through the spikes). MIT OR Apache-2.0.
 ttf-parser = { version = "0.25", default-features = false, features = ["std", "variable-fonts"] }
+# The text model the layout reads: `RichText`, `TextStyle`, `TextBox` (WP-3A.01). Wasm-clean.
+cutweave-model = { path = "../cutweave-model" }
+# Complex-script shaping, cluster parsing (grapheme and ZWJ emoji clusters), variable-font axes
+# and font metrics (WP-3A.03; ADR-0007 names cosmic-text/swash, and swash is the half that can
+# set arbitrary variation axes). Shaping and introspection only: `scale` and `render` stay off,
+# so no rasteriser comes in (that is WP-3A.04's). MIT OR Apache-2.0.
+swash = { version = "=0.2.10", default-features = false, features = ["std"] }
+# The Unicode bidirectional algorithm (UAX #9) for mixed-direction paragraphs. MIT OR Apache-2.0.
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["std", "hardcoded-data"] }
+# Line-break opportunities (UAX #14) and word boundaries (UAX #29), with the dictionary models
+# for Thai, Lao, Khmer, Burmese and CJK. `auto`/`lstm` stays off on purpose: the dictionary
+# models are table lookups, so breaking has no floating-point step and is identical on every
+# platform. Unicode-3.0.
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
 # Content hash of a font file (project font assets), as media files are hashed.
 blake3.workspace = true
 # The scan index blob and the wire form of face records.
@@ -32,6 +46,15 @@ thiserror.workspace = true
 cutweave-text = { path = ".", features = ["system"] }
 # Reads assets/fonts/manifest.toml and the pack descriptions in tests.
 toml.workspace = true
+# Layout snapshots, the auto-fit property test and the 1,000-glyph bench.
+insta.workspace = true
+proptest.workspace = true
+criterion.workspace = true
+serde_json.workspace = true
+
+[[bench]]
+name = "layout"
+harness = false
 
 [lints]
 workspace = true
