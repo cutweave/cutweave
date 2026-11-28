@@ -248,7 +248,13 @@ function buildWholeModel(model: TimelineModel): ItemIndex {
  */
 function buildItems(model: TimelineModel): ItemIndex {
   const lists = itemsByTrack(model);
-  if (lists.length !== model.tracks.length) return buildWholeModel(model);
+  // The lists must be the model's items, one range per track, or an index into the layout would
+  // not mean a place in `model.items`.
+  let total = 0;
+  for (const list of lists) total += list.length;
+  if (lists.length !== model.tracks.length || total !== model.items.length) {
+    return buildWholeModel(model);
+  }
   const nTracks = lists.length;
   const markers = markersOf(model);
   const built: TrackIndex[] = [];
