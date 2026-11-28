@@ -295,6 +295,10 @@ name = "export"
 purpose = "render a sequence to a file: presets, encoders and the export queue"
 
 [[namespace]]
+name = "font"
+purpose = "fonts: list the project, bundled and system families, see which face a name resolves to, import a font file"
+
+[[namespace]]
 name = "item"
 purpose = "anything on a track: move, delete, duplicate, link, properties (opacity, transform, crop), layouts"
 
