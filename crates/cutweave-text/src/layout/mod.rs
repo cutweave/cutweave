@@ -9,16 +9,16 @@
 //!
 //! # What happens, in order
 //!
-//! 1. **Flattening** ([`flatten`]): the runs are joined and the case transform applied, with
+//! 1. **Flattening** (`flatten`): the runs are joined and the case transform applied, with
 //!    every character remembering its byte offset in the stored plain text.
-//! 2. **Shaping** ([`shape`]), once, in font units: bidi levels (UAX #9), itemisation into
+//! 2. **Shaping** (`shape`), once, in font units: bidi levels (UAX #9), itemisation into
 //!    stretches of one run, one level and one script, cluster parsing (a ZWJ emoji sequence is
 //!    one cluster), per-cluster font fallback down the documented chain, then `swash` shaping
 //!    with the variable-font axes the style asks for.
-//! 3. **Segmentation** ([`breaks`]): line-break opportunities (UAX #14, strict, ICU dictionary
+//! 3. **Segmentation** (`breaks`): line-break opportunities (UAX #14, strict, ICU dictionary
 //!    models for Thai and its neighbours) with the Japanese prohibitions applied, and word
 //!    boundaries (UAX #29).
-//! 4. **Placement** ([`place`]) at one size: greedy line filling, display reordering (rule L2),
+//! 4. **Placement** (`place`) at one size: greedy line filling, display reordering (rule L2),
 //!    letter spacing, alignment and the baselines.
 //! 5. **Auto-fit**: `shrink` searches the size, `grow_box` lets the bounds leave the box.
 //!
