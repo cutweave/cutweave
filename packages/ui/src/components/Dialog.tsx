@@ -9,6 +9,16 @@ const FOCUSABLE =
   'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /**
+ * Whether nothing in `doc` holds the focus: it sits on the document itself, as it does where a
+ * removed element left it. Anything else is something the person is in, and is not taken from.
+ */
+function focusIsLoose(doc: Document | undefined): boolean {
+  if (doc === undefined) return false;
+  const active = doc.activeElement;
+  return active === null || active === doc.body || active === doc.documentElement;
+}
+
+/**
  * A dialog takes the focus of the window it opens in: an app dialog raised while the person works
  * in a detached panel's window brings the main window forward (WP-2H.15).
  */
@@ -139,6 +149,11 @@ export function Dialog({
             // Radix only restores focus to its own Trigger; cover dialogs opened by app state.
             if (trigger) return;
             event.preventDefault();
+            // This runs a task after the dialog left the screen (Radix defers it), so the person
+            // can have focused something else by then — a menu right-clicked on the panel
+            // underneath. What has the focus keeps it; only focus nothing holds comes back
+            // (issue #266).
+            if (!focusIsLoose(openerRef.current?.ownerDocument)) return;
             openerRef.current?.focus();
           }}
           onKeyDown={handleKeyDown}
