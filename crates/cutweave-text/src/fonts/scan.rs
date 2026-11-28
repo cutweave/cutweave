@@ -225,8 +225,9 @@ impl FontDb {
             .and_then(|s| s.load(&key))
             .and_then(|blob| serde_json::from_slice::<Index>(&blob).ok())
             .filter(|i| i.version == INDEX_VERSION)
-            .map(|i| i.files.into_iter().map(|f| (f.path.clone(), f)).collect())
-            .unwrap_or_default();
+            .map_or_else(HashMap::new, |i| {
+                i.files.into_iter().map(|f| (f.path.clone(), f)).collect()
+            });
 
         let mut report = ScanReport {
             files: found.len(),

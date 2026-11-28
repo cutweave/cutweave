@@ -149,7 +149,11 @@ fn name_of(face: &Face<'_>, id: u16) -> Option<String> {
         if name.name_id != id {
             continue;
         }
-        let Some(text) = name.to_string().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()) else {
+        let Some(text) = name
+            .to_string()
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+        else {
             continue;
         };
         if is_english(&name) {
@@ -165,7 +169,10 @@ fn all_names(face: &Face<'_>, id: u16) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for name in face.names() {
         if name.name_id == id
-            && let Some(text) = name.to_string().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+            && let Some(text) = name
+                .to_string()
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty())
             && !out.contains(&text)
         {
             out.push(text);
@@ -183,6 +190,12 @@ pub fn face_record(data: &[u8], index: u32) -> Result<FaceRecord, FontError> {
     Ok(record_of(&face, index))
 }
 
+/// A `wght` axis bound as a weight class (whole numbers 1 to 1000).
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // clamped to 1..=1000 first
+fn axis_weight(value: f32) -> u16 {
+    value.round().clamp(1.0, 1000.0) as u16
+}
+
 fn record_of(face: &Face<'_>, index: u32) -> FaceRecord {
     let family = name_of(face, name_id::TYPOGRAPHIC_FAMILY)
         .or_else(|| name_of(face, name_id::FAMILY))
@@ -196,8 +209,8 @@ fn record_of(face: &Face<'_>, index: u32) -> FaceRecord {
     for axis in face.variation_axes() {
         if axis.tag.to_bytes() == *b"wght" {
             // Axis bounds are whole numbers in every font that matters; clamp to the OS/2 range.
-            weight_min = axis.min_value.round().clamp(1.0, 1000.0) as u16;
-            weight_max = axis.max_value.round().clamp(1.0, 1000.0) as u16;
+            weight_min = axis_weight(axis.min_value);
+            weight_max = axis_weight(axis.max_value);
         }
     }
     let style = if face.is_italic() {
@@ -226,14 +239,19 @@ fn record_of(face: &Face<'_>, index: u32) -> FaceRecord {
 #[must_use]
 pub fn spdx_of(license: Option<&str>, url: Option<&str>) -> Option<String> {
     let text = format!("{} {}", license.unwrap_or(""), url.unwrap_or("")).to_lowercase();
-    if text.contains("open font license") || text.contains("scripts.sil.org/ofl") || text.contains("openfontlicense") {
+    if text.contains("open font license")
+        || text.contains("scripts.sil.org/ofl")
+        || text.contains("openfontlicense")
+    {
         // Every Google Fonts file says "Version 1.1"; a font that says 1.0 is not covered.
         if text.contains("version 1.0") {
             return Some("OFL-1.0".to_owned());
         }
         return Some("OFL-1.1".to_owned());
     }
-    if text.contains("apache.org/licenses/license-2.0") || text.contains("apache license, version 2.0") {
+    if text.contains("apache.org/licenses/license-2.0")
+        || text.contains("apache license, version 2.0")
+    {
         return Some("Apache-2.0".to_owned());
     }
     None
@@ -256,7 +274,10 @@ pub fn parse_meta(data: &[u8]) -> Result<FontMeta, FontError> {
         Some(ttf_parser::Permissions::Editable) => Embedding::Editable,
     };
     let tables = face.tables();
-    let colour = tables.colr.is_some() || tables.sbix.is_some() || tables.cbdt.is_some() || tables.svg.is_some();
+    let colour = tables.colr.is_some()
+        || tables.sbix.is_some()
+        || tables.cbdt.is_some()
+        || tables.svg.is_some();
     Ok(FontMeta {
         spdx: spdx_of(license.as_deref(), license_url.as_deref()),
         face: record,

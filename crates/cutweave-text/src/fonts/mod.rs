@@ -313,6 +313,7 @@ impl Entry {
 
     fn path_key(&self) -> String {
         match &self.location {
+            #[cfg(feature = "system")]
             Location::File(p) => p.to_string_lossy().replace('\\', "/"),
             Location::Memory(_) => String::new(),
         }
@@ -374,7 +375,7 @@ impl std::fmt::Debug for FontDb {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FontDb")
             .field("faces", &self.entries.len())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -558,24 +559,21 @@ impl FontDb {
         let mut out: Vec<FamilyInfo> = Vec::new();
         for e in &self.entries {
             let r = &e.record;
-            let slot = match out
+            let found = out
                 .iter()
-                .position(|f| f.source == e.source && norm(&f.family) == norm(&r.family))
-            {
-                Some(i) => i,
-                None => {
-                    out.push(FamilyInfo {
-                        family: r.family.clone(),
-                        source: e.source,
-                        category: e.category,
-                        weights: Vec::new(),
-                        italic: false,
-                        variable: false,
-                        faces: 0,
-                    });
-                    out.len() - 1
-                }
-            };
+                .position(|f| f.source == e.source && norm(&f.family) == norm(&r.family));
+            let slot = found.unwrap_or_else(|| {
+                out.push(FamilyInfo {
+                    family: r.family.clone(),
+                    source: e.source,
+                    category: e.category,
+                    weights: Vec::new(),
+                    italic: false,
+                    variable: false,
+                    faces: 0,
+                });
+                out.len() - 1
+            });
             let f = &mut out[slot];
             f.faces += 1;
             f.italic |= r.style.is_italic();
