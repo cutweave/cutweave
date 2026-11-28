@@ -163,6 +163,12 @@ export type ArchiveFormat =
 /**  One `.zip` file holding that folder (stored entries, Zip64 when needed). */
 "zip";
 
+/**  The project's non-media assets. */
+export type Assets = {
+	/**  Font files, keyed by content hash. Left out of the file while empty. */
+	fonts?: { [key in string]: FontAsset },
+};
+
 /**  A group of properties, as `item.reset_props` and the Inspector name them. */
 export type Attribute = 
 /**  Position, scale, rotation and anchor. */
@@ -2321,6 +2327,39 @@ export type FolderSummary = {
 	folder_count: number,
 };
 
+/**  A font file of the project. */
+export type FontAsset = {
+	/**
+	 *  Content hash of the file: BLAKE3, 64 lower-case hex digits (also its key in
+	 *  `Assets::fonts`).
+	 */
+	hash: string,
+	/**  Family name, 1 to 255 characters without control characters. */
+	family: string,
+	/**  Slant of the first face of the file. */
+	style: FontStyleKind,
+	/**  Weight of the first face (1 to 1000); a variable font covers `weight_min..=weight_max`. */
+	weight: number,
+	/**  Lowest weight the file covers. */
+	weight_min: number,
+	/**  Highest weight the file covers. */
+	weight_max: number,
+	/**  The file has variation axes. */
+	variable: boolean,
+	/**  The file name it was imported from. */
+	file_name: string,
+	/**  Size of the file in bytes, at least 1 (a font file is far smaller than 4 GB). */
+	size: number,
+	/**  Where the file was last found (absolute). */
+	path_abs: string | null,
+	/**  Path relative to the project folder, used when the project is moved or collected. */
+	path_rel: string | null,
+	/**  SPDX id of the licence when it is one we recognise (`OFL-1.1`, `Apache-2.0`). */
+	license: string | null,
+	/**  What the file's embedding flags say. */
+	embedding: FontEmbedding,
+};
+
 /**  One variable-font axis setting (`wght`, `wdth`, `opsz`, ...). */
 export type FontAxis = {
 	/**  The four-letter axis tag. */
@@ -2328,6 +2367,214 @@ export type FontAxis = {
 	/**  Its value. */
 	value: number,
 };
+
+/**  One variation axis. */
+export type FontAxisInfo = {
+	/**  The four-letter tag (`wght`, `wdth`, `opsz`, ...). */
+	tag: string,
+	/**  Lowest value. */
+	min: number | null,
+	/**  Default value. */
+	default: number | null,
+	/**  Highest value. */
+	max: number | null,
+};
+
+/**  The kind of design a family is. */
+export type FontCategoryKind = 
+/**  Sans serif text faces. */
+"sans-serif" | 
+/**  Serif text faces. */
+"serif" | 
+/**  Titles and posters. */
+"display" | 
+/**  Script and hand-drawn faces. */
+"handwriting" | 
+/**  Fixed pitch. */
+"monospace" | 
+/**  Emoji. */
+"emoji" | 
+/**  Not classified (project and system fonts that are not fixed pitch). */
+"other";
+
+/**  What a font file says about itself: its licence and embedding flags. */
+export type FontDetail = {
+	/**  Family name. */
+	family: string,
+	/**  Where it comes from. */
+	source: FontSourceKind,
+	/**  Its category. */
+	category: FontCategoryKind,
+	/**  Slant. */
+	style: FontStyleKind,
+	/**  Weight of the default instance. */
+	weight: number,
+	/**  Lowest weight the file covers. */
+	weight_min: number,
+	/**  Highest weight the file covers. */
+	weight_max: number,
+	/**  Has variation axes. */
+	variable: boolean,
+	/**  The axes. */
+	axes: FontAxisInfo[],
+	/**  Full name. */
+	full_name: string | null,
+	/**  Version. */
+	version: string | null,
+	/**  Copyright notice. */
+	copyright: string | null,
+	/**  SPDX id of the licence when it is one we recognise (`OFL-1.1`, `Apache-2.0`). */
+	license: string | null,
+	/**  The licence text the font carries. */
+	license_text: string | null,
+	/**  The licence URL the font carries. */
+	license_url: string | null,
+	/**  What the embedding flags (OS/2 `fsType`) say. */
+	embedding: FontEmbedding,
+	/**  Only a subset may be embedded. */
+	subsetting_allowed: boolean,
+	/**  Only bitmaps may be embedded. */
+	bitmap_embedding_only: boolean,
+	/**  Number of glyphs. */
+	glyph_count: number,
+	/**  Has colour glyphs. */
+	colour: boolean,
+	/**  Faces in the file (more than one for a collection). */
+	faces_in_file: number,
+	/**  The file, when it is on disk. */
+	file: string | null,
+	/**  For a project font, its content hash. */
+	asset: string | null,
+	/**  Notes for the person choosing it: a licence we do not recognise, restricted embedding. */
+	notes: string[],
+};
+
+/**  What a font file's licence lets a video editor do with it (OS/2 `fsType`). */
+export type FontEmbedding = 
+/**  No restrictions. */
+"installable" | 
+/**  Documents may embed it and be edited. */
+"editable" | 
+/**  Preview and print only. */
+"preview_and_print" | 
+/**  The licence forbids embedding. */
+"restricted" | 
+/**  The font states nothing. */
+"unspecified";
+
+/**  One family of one source, as `font.list` shows it. */
+export type FontFamilyRow = {
+	/**  The family name, as `text.set_style{font:{family}}` takes it. */
+	family: string,
+	/**  Where it comes from. */
+	source: FontSourceKind,
+	/**  Its category. */
+	category: FontCategoryKind,
+	/**  Distinct weights it offers, ascending (a variable font offers the hundreds of its range). */
+	weights: number[],
+	/**  Has an italic or oblique face. */
+	italic: boolean,
+	/**  Has a variable face (any weight in its range). */
+	variable: boolean,
+	/**  Number of faces. */
+	faces: number,
+	/**  For project fonts, the content hashes of the files. */
+	assets?: string[],
+};
+
+/**
+ *  Resolves a font request the way the renderer does and shows the face it lands on, with its
+ *  licence and embedding flags. `weight` defaults to 400 and `italic` to false. The family may
+ *  be one of `font.list`, a project font, or a generic name (`sans-serif`, `serif`,
+ *  `monospace`, `cursive`, `fantasy`). When nobody has the family, `fallback` is true and the
+ *  face is the documented fallback (Inter, else Noto Sans, else the first font known).
+ */
+export type FontGet = {
+	/**  Family name. */
+	family: string,
+	/**  Weight, 1 to 1000 (default 400). */
+	weight?: number | null,
+	/**  Italic or oblique (default false). */
+	italic?: boolean | null,
+};
+
+/**  Result of `font.get`. */
+export type FontGetOutput = {
+	/**  The family that was asked for. */
+	requested: string,
+	/**  `true` when nobody has that family and the documented fallback answered. */
+	fallback: boolean,
+	/**  The face it resolves to. */
+	font: FontDetail,
+};
+
+/**
+ *  Adds a font file (`.ttf`, `.otf`, `.ttc`, `.otc`, at most 64 MB) to the project so text can
+ *  use its family on any machine that has the project. Shows the font's licence and embedding
+ *  flags in `font`, with `notes` when the licence is not one we recognise or restricts
+ *  embedding. The same file imported twice is one asset. The file is referenced where it is;
+ *  `project.collect` and `project.archive` copy it into the copy's `fonts/` folder. Use the
+ *  family with `text.set_style`.
+ */
+export type FontImport = {
+	/**  Absolute path of the font file. */
+	path: string,
+};
+
+/**  Result of `font.import`. */
+export type FontImportOutput = {
+	/**  `false` when the project already had this file (same content): nothing changed. */
+	added: boolean,
+	/**  The project asset's key: the content hash. */
+	asset: string,
+	/**  What the font says about itself, including its licence and embedding flags. */
+	font: FontDetail,
+};
+
+/**
+ *  Lists font families: the project's fonts, the bundled OFL set (Inter, Roboto, Montserrat,
+ *  Poppins, Oswald, Bebas Neue, Anton, Playfair Display, Lora, Merriweather, Caveat, Pacifico,
+ *  Lobster, Bangers, Space Grotesk, JetBrains Mono, Noto Sans), installed packs and the system
+ *  fonts. `query` is text the name contains, `category` one of `sans-serif`, `serif`,
+ *  `display`, `handwriting`, `monospace`, `emoji`, `other`; `source` one of `project`,
+ *  `bundled`, `pack`, `system`. Use a listed `family` in `text.set_style{style:{font:{family}}}`.
+ *  An unknown family renders with a documented fallback (Inter, else Noto Sans); `warnings`
+ *  names such text. The system scan runs in the background: `scanning` says when it is not
+ *  done.
+ */
+export type FontList = {
+	/**  Text the family name contains (ignoring case). */
+	query?: string | null,
+	/**  Only this category. */
+	category?: FontCategoryKind | null,
+	/**  Only this source. */
+	source?: FontSourceKind | null,
+	/**  Most families to return (default 100, at most 500). */
+	limit?: number | null,
+};
+
+/**  Result of `font.list`. */
+export type FontListOutput = {
+	/**  The families, project fonts first, then bundled, packs and system fonts. */
+	fonts: FontFamilyRow[],
+	/**  How many families matched before `limit` cut the list. */
+	total: number,
+	/**  The system-font scan is still running: more system fonts may appear. */
+	scanning: boolean,
+	/**  Project fonts that cannot be used, and text whose font falls back. */
+	warnings: FontWarning[],
+};
+
+/**  Where a font comes from. */
+export type FontSourceKind = 
+/**  A font file of the project. */
+"project" | 
+/**  The bundled OFL set. */
+"bundled" | 
+/**  A downloaded script pack. */
+"pack" | 
+/**  Installed in the operating system. */
+"system";
 
 /**
  *  A font as the document names it: a family, weight and slant, plus variable-font axes. The
@@ -2342,6 +2589,32 @@ export type FontSpec = {
 	italic: boolean,
 	/**  Variable-font axes, sorted by tag. */
 	axes?: FontAxis[],
+};
+
+/**  Slant of a font file. */
+export type FontStyleKind = 
+/**  Upright. */
+"normal" | 
+/**  A true italic. */
+"italic" | 
+/**  A slanted upright. */
+"oblique";
+
+/**  A problem with a font the project uses. */
+export type FontWarning = {
+	/**
+	 *  `font_missing` (a project font file is gone), `font_changed` (its content differs from
+	 *  the import) or `font_fallback` (text names a family nobody has).
+	 */
+	code: string,
+	/**  The family concerned. */
+	family: string,
+	/**  What happened and what is used instead. */
+	message: string,
+	/**  The text item, for `font_fallback`. */
+	item?: ItemId | null,
+	/**  The font asset, for `font_missing` and `font_changed`. */
+	asset?: string | null,
 };
 
 /**
@@ -5609,6 +5882,11 @@ export type Project = {
 	 *  documents written before the field read the same.
 	 */
 	collections?: { [key in CollectionId]: Collection },
+	/**
+	 *  Assets other than media: the project's font files (WP-3A.02). The whole object is left
+	 *  out of the file while empty, so documents written before it read the same.
+	 */
+	assets?: Assets,
 	/**  Sequences, keyed by ID. */
 	sequences: { [key in SequenceId]: Sequence },
 	/**  Plugin data (arch §4.3). */

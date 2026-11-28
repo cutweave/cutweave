@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (176 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (179 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -53,6 +53,9 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | export | `export.retry` | Queue a failed or cancelled export again (same job id, same snapshot) | engine, destructive | catalog |
 | export | `export.save_preset` | Save your own export preset (replaces your preset with the same id) | engine, idempotent | catalog |
 | export | `export.start` | Export a sequence to a video file (H.264, HEVC, AV1, ProRes) as a background job; returns job_id | engine, destructive | core |
+| font | `font.get` | Resolve a font request to a face; shows its licence and embedding flags | query | catalog |
+| font | `font.import` | Add a font file to the project; shows its licence and embedding flags | command, undoable, idempotent | catalog |
+| font | `font.list` | List font families (project, bundled, system) by name, category or source | query | catalog |
 | item | `item.apply_layout` | Arrange 2-4 clips in a layout: side by side, top and bottom, picture in picture, columns, grid | command, undoable, idempotent | catalog |
 | item | `item.attach` | Attach items to a parent item so they follow it | command, undoable, idempotent | catalog |
 | item | `item.delete` | Delete items and their linked partners (the main track closes up) | command, undoable, destructive | core |

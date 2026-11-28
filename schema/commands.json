@@ -12953,6 +12953,360 @@
       },
       "input_schema": {
         "additionalProperties": false,
+        "description": "Adds a font file (`.ttf`, `.otf`, `.ttc`, `.otc`, at most 64 MB) to the project so text can\nuse its family on any machine that has the project. Shows the font's licence and embedding\nflags in `font`, with `notes` when the licence is not one we recognise or restricts\nembedding. The same file imported twice is one asset. The file is referenced where it is;\n`project.collect` and `project.archive` copy it into the copy's `fonts/` folder. Use the\nfamily with `text.set_style`.",
+        "properties": {
+          "path": {
+            "description": "Absolute path of the font file.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "FontImport",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "font_import",
+      "name": "font.import",
+      "namespace": "font",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `font.import`.",
+        "properties": {
+          "added": {
+            "description": "`false` when the project already had this file (same content): nothing changed.",
+            "type": "boolean"
+          },
+          "asset": {
+            "description": "The project asset's key: the content hash.",
+            "type": "string"
+          },
+          "font": {
+            "additionalProperties": false,
+            "description": "What the font says about itself, including its licence and embedding flags.",
+            "properties": {
+              "asset": {
+                "description": "For a project font, its content hash.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "axes": {
+                "description": "The axes.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "One variation axis.",
+                  "properties": {
+                    "default": {
+                      "description": "Default value.",
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "max": {
+                      "description": "Highest value.",
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "min": {
+                      "description": "Lowest value.",
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "tag": {
+                      "description": "The four-letter tag (`wght`, `wdth`, `opsz`, ...).",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "min",
+                    "default",
+                    "max"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "bitmap_embedding_only": {
+                "description": "Only bitmaps may be embedded.",
+                "type": "boolean"
+              },
+              "category": {
+                "description": "Its category.",
+                "oneOf": [
+                  {
+                    "const": "sans-serif",
+                    "description": "Sans serif text faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "serif",
+                    "description": "Serif text faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "display",
+                    "description": "Titles and posters.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "handwriting",
+                    "description": "Script and hand-drawn faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "monospace",
+                    "description": "Fixed pitch.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "emoji",
+                    "description": "Emoji.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "other",
+                    "description": "Not classified (project and system fonts that are not fixed pitch).",
+                    "type": "string"
+                  }
+                ]
+              },
+              "colour": {
+                "description": "Has colour glyphs.",
+                "type": "boolean"
+              },
+              "copyright": {
+                "description": "Copyright notice.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "embedding": {
+                "description": "What the embedding flags (OS/2 `fsType`) say.",
+                "oneOf": [
+                  {
+                    "const": "installable",
+                    "description": "No restrictions.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "editable",
+                    "description": "Documents may embed it and be edited.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "preview_and_print",
+                    "description": "Preview and print only.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "restricted",
+                    "description": "The licence forbids embedding.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unspecified",
+                    "description": "The font states nothing.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "faces_in_file": {
+                "description": "Faces in the file (more than one for a collection).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "family": {
+                "description": "Family name.",
+                "type": "string"
+              },
+              "file": {
+                "description": "The file, when it is on disk.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "full_name": {
+                "description": "Full name.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "glyph_count": {
+                "description": "Number of glyphs.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "license": {
+                "description": "SPDX id of the licence when it is one we recognise (`OFL-1.1`, `Apache-2.0`).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license_text": {
+                "description": "The licence text the font carries.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license_url": {
+                "description": "The licence URL the font carries.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notes": {
+                "description": "Notes for the person choosing it: a licence we do not recognise, restricted embedding.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "Where it comes from.",
+                "oneOf": [
+                  {
+                    "const": "project",
+                    "description": "A font file of the project.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "bundled",
+                    "description": "The bundled OFL set.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "pack",
+                    "description": "A downloaded script pack.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "system",
+                    "description": "Installed in the operating system.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "style": {
+                "description": "Slant.",
+                "oneOf": [
+                  {
+                    "const": "normal",
+                    "description": "Upright.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "italic",
+                    "description": "A true italic.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "oblique",
+                    "description": "A slanted upright.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "subsetting_allowed": {
+                "description": "Only a subset may be embedded.",
+                "type": "boolean"
+              },
+              "variable": {
+                "description": "Has variation axes.",
+                "type": "boolean"
+              },
+              "version": {
+                "description": "Version.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weight": {
+                "description": "Weight of the default instance.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "weight_max": {
+                "description": "Highest weight the file covers.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "weight_min": {
+                "description": "Lowest weight the file covers.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "family",
+              "source",
+              "category",
+              "style",
+              "weight",
+              "weight_min",
+              "weight_max",
+              "variable",
+              "axes",
+              "full_name",
+              "version",
+              "copyright",
+              "license",
+              "license_text",
+              "license_url",
+              "embedding",
+              "subsetting_allowed",
+              "bitmap_embedding_only",
+              "glyph_count",
+              "colour",
+              "faces_in_file",
+              "file",
+              "asset",
+              "notes"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "added",
+          "asset",
+          "font"
+        ],
+        "title": "FontImportOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Add a font file to the project; shows its licence and embedding flags",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
         "description": "Places 2 to 4 clips in the cells of a layout, in one undo step. Example:\n`{items:[a,b], layout:\"side_by_side\"}`.\n\n`layout` is one of `item.layouts`. Only video clips count (the audio of a linked clip is\nignored); their number must be what the layout takes, else `Invalid`. `order` lists the clips\nfor the cells (without it the clip on the top track comes first, ties by start time).\n`fill` is `crop` (the default: every cell is filled, the overhang cropped) or `fit` (the\nwhole picture inside the cell). `gap` is the space between cells in sequence pixels (grid\nlayouts only). The result is ordinary properties (transform and crop) that can be adjusted\nafterwards; animated ones are keyed at `at`.",
         "properties": {
           "at": {
