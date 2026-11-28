@@ -1093,6 +1093,21 @@ dependencies = [
 [[package]]
 name = "cutweave-plugins"
 version = "0.0.0"
+dependencies = [
+ "arc-swap",
+ "cutweave-commands",
+ "cutweave-model",
+ "insta",
+ "schemars",
+ "semver",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml 0.9.12+spec-1.1.0",
+ "tracing",
+]
 
 [[package]]
 name = "cutweave-render"
