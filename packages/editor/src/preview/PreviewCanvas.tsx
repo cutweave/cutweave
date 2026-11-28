@@ -20,6 +20,7 @@ import { engineStore, useEngineStore } from "../engine/engineStore.ts";
 import type { TKey } from "../i18n/index.ts";
 import { EmptyState } from "../panels/EmptyState.tsx";
 import { observeSize, windowOf } from "../shell/windows.ts";
+import { hasAnyItem } from "../state/docIndex.ts";
 import { docStore, useDocStore } from "../state/docStore.ts";
 import { playbackStore } from "../state/playbackStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
@@ -441,8 +442,7 @@ export function PreviewCanvas({
   // it on every update (issue #244).
   const empty = useDocStore((s) => {
     const id = selectActiveSequenceId(s.project);
-    const sequence = id === null ? undefined : s.project?.sequences[id];
-    return !Object.values(sequence?.tracks ?? {}).some((tr) => Object.keys(tr.items).length > 0);
+    return !hasAnyItem(id === null ? undefined : s.project?.sequences[id]);
   });
 
   // Decide once, when the engine has said whether it streams frames.

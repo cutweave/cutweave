@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What a media card shows, read from the engine document (the project mirror holds the probe
 // results, so no `media.list` round trip is needed; `selectMedia` already reads the same data).
-import type { FolderId, MediaAsset, MediaId, Project } from "@cutweave/protocol";
+import type { FolderId, MediaAsset, MediaId, Project, Track } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND, type FrameRate } from "@cutweave/timeline";
 import { trackItems } from "../state/docIndex.ts";
 import { mediaName } from "../state/selectors.ts";
@@ -90,9 +90,30 @@ function sameCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, numbe
   return true;
 }
 
+/** How many clips of one track use each asset, counted once per version of the track. */
+const trackUsage = new WeakMap<Track, ReadonlyMap<string, number>>();
+
+function usageOfTrack(track: Track): ReadonlyMap<string, number> {
+  let counts = trackUsage.get(track);
+  if (counts === undefined) {
+    const own = new Map<string, number>();
+    for (const item of trackItems(track)) {
+      if (item.kind === "text") continue;
+      own.set(item.media, (own.get(item.media) ?? 0) + 1);
+    }
+    counts = own;
+    trackUsage.set(track, counts);
+  }
+  return counts;
+}
+
 /**
  * How many timeline clips use each asset (assets with none are absent). A sequence's background
  * image counts as one, as in the engine (`used_media`, WP-2B.02).
+ *
+ * Counted per track and added up, so a drag update counts the one track that changed and reads
+ * an asset count per track for the rest (issue #264): the project has a handful of assets, not
+ * one per clip.
  */
 export function selectMediaUsage(project: Project | null): ReadonlyMap<string, number> {
   if (project === null) return NO_USAGE;
@@ -101,9 +122,8 @@ export function selectMediaUsage(project: Project | null): ReadonlyMap<string, n
     const counts = new Map<string, number>();
     for (const sequence of Object.values(project.sequences)) {
       for (const track of Object.values(sequence.tracks)) {
-        for (const item of trackItems(track)) {
-          if (item.kind === "text") continue;
-          counts.set(item.media, (counts.get(item.media) ?? 0) + 1);
+        for (const [media, n] of usageOfTrack(track)) {
+          counts.set(media, (counts.get(media) ?? 0) + n);
         }
       }
       // A partial document (a sequence without its format) has no fill.

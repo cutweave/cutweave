@@ -9,7 +9,8 @@
 // - `Object.values(track.items)`: a fresh array of a track's items, 2,000 entries long on the
 //   magnetic main track of P-5K. `trackItems` keeps it per version of the track.
 // - "does the sequence hold anything": `Object.keys(track.items).length > 0` builds that array
-//   only to read its length. `hasAnyItem` asks each track for one key and stops.
+//   only to read its length, on every track. `hasAnyItem` reads the kept list instead (a
+//   `for ... in` is no cheaper: V8 builds the whole key enumeration cache before the first step).
 // - finding an item by ID: scanning every track of every sequence. `findItemPlace` remembers
 //   where an ID was and looks there first.
 
@@ -37,11 +38,10 @@ export function trackItems(track: Track): readonly Item[] {
   return items;
 }
 
-/** Whether a track holds any item, without building the list of them. */
+/** Whether a track holds any item. */
 export function trackHasItem(track: Track): boolean {
   docWork.tracks += 1;
-  for (const _ in track.items) return true;
-  return false;
+  return trackItems(track).length > 0;
 }
 
 /** Whether any track of the sequence holds an item (what Export and the transport ask). */
