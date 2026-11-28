@@ -18,6 +18,8 @@ export const READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "export.list_presets",
   "export.queue",
   "export.resolve_preset",
+  "font.get",
+  "font.list",
   "item.get",
   "item.group_select",
   "item.layouts",
