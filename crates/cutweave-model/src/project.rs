@@ -2,7 +2,7 @@
 //! The project document root (arch §4.2), schema v2: meta, settings, media, the media folders
 //! (ADR-0020) and sequences, plus plugin data.
 
-use crate::Duration;
+use crate::{Assets, Duration};
 use std::collections::BTreeMap;
 
 use imbl::OrdMap;
@@ -147,6 +147,10 @@ pub struct Project {
     #[schemars(with = "BTreeMap<CollectionId, Collection>")]
     #[specta(type = BTreeMap<CollectionId, Collection>)]
     pub collections: OrdMap<CollectionId, Collection>,
+    /// Assets other than media: the project's font files (WP-3A.02). The whole object is left
+    /// out of the file while empty, so documents written before it read the same.
+    #[serde(default, skip_serializing_if = "Assets::is_empty")]
+    pub assets: Assets,
     /// Sequences, keyed by ID.
     #[schemars(with = "BTreeMap<SequenceId, Sequence>")]
     #[specta(type = BTreeMap<SequenceId, Sequence>)]
@@ -194,6 +198,7 @@ impl Project {
             media: OrdMap::new(),
             folders: OrdMap::new(),
             collections: OrdMap::new(),
+            assets: Assets::default(),
             sequences: OrdMap::new(),
             plugins: OrdMap::new(),
             custom: Custom::new(),

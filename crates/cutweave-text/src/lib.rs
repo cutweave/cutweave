@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `cutweave-text`: text shaping, glyph atlas, rich text layout and text animators (wasm-safe).
 //!
-//! Stub crate created by WP-0A.01; real content arrives in later work packages.
+//! Fonts live in [`fonts`] (WP-3A.02); shaping, the glyph atlas and animators arrive in later
+//! work packages.
+
+pub mod fonts;
 
 /// Returns the crate name; placeholder until real content lands.
 #[must_use]

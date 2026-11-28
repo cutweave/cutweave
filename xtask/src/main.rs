@@ -6,6 +6,7 @@ mod corpus;
 mod corpus_probe;
 mod deps;
 mod fixtures;
+mod fonts;
 mod golden;
 mod headers;
 mod mcp_gen;
@@ -42,7 +43,8 @@ COMMANDS:
     check-wasm    cargo check the wasm-safe crates for wasm32-unknown-unknown
     check-deps    verify the crate dependency rule (architecture §3)
     license-headers [--check|--fix]
-                  verify (default) or add SPDX headers; alias: check-headers
+                  verify (default) or add SPDX headers, and check the bundled fonts' licences
+                  (as check-fonts); alias: check-headers
     fetch-corpus  [--tier small|full] [--pin] [--verify]: fetch/generate the test-media corpus into testdata/corpus/
     corpus-verify [--tier small|full] [--allow-unpinned] [--probe|--no-probe]: check cached corpus files against the
                   manifest (sha256) and probe generated items with ffprobe against their `expect` table
@@ -61,6 +63,8 @@ COMMANDS:
                   with testdata/golden/expected/<adapter>/ (needs . scripts/ffmpeg/env.sh)
     golden --check-refs [--base REV] [--pr-labels A,B]
                   the reference-update guard alone (testdata/golden/README.md)
+    fetch-fonts   [--packs]: fetch the bundled font set into assets/fonts/ (fixed URLs and sha256; fonts are never committed)
+    check-fonts   every font in assets/fonts/manifest.toml has an OFL-1.1 entry in LICENSES.json; payload within budget
     check-fixtures
                   validate docs/spec/fixtures against the edit-semantics spec and its schema
     help          print this message";
@@ -142,6 +146,13 @@ fn gen_bench_project(args: &[String]) -> bool {
     }
 }
 
+/// The licence checks: SPDX headers on every source file, and an OFL-1.1 entry for every
+/// bundled font (WP-3A.02, `assets/fonts/LICENSES.json`). `just check` runs this as
+/// `license-headers --check`.
+fn check_licences() -> bool {
+    headers::run(&workspace_root(), false) && fonts::check(&workspace_root())
+}
+
 fn ci() -> bool {
     let steps: [(&str, Vec<&str>); 3] = [
         ("fmt", vec!["fmt", "--all", "--check"]),
@@ -165,7 +176,7 @@ fn ci() -> bool {
             return false;
         }
     }
-    check_wasm() && check_deps() && headers::run(&workspace_root(), false)
+    check_wasm() && check_deps() && check_licences()
 }
 
 fn main() -> ExitCode {
@@ -175,9 +186,9 @@ fn main() -> ExitCode {
         Some("ci") => ci(),
         Some("check-wasm") => check_wasm(),
         Some("check-deps") => check_deps(),
-        Some("check-headers") => headers::run(&workspace_root(), false),
+        Some("check-headers") => check_licences(),
         Some("license-headers") => match std::env::args().nth(2).as_deref() {
-            None | Some("--check") => headers::run(&workspace_root(), false),
+            None | Some("--check") => check_licences(),
             Some("--fix") => headers::run(&workspace_root(), true),
             Some(other) => {
                 eprintln!("license-headers: unknown flag `{other}` (use --check or --fix)");
@@ -203,6 +214,8 @@ fn main() -> ExitCode {
         }
         Some("golden") => golden::golden(&workspace_root(), &args[1..]),
         Some("golden-projects") => golden::golden_projects(&workspace_root(), &args[1..]),
+        Some("fetch-fonts") => fonts::fetch(&workspace_root(), &args[1..]),
+        Some("check-fonts") => fonts::check(&workspace_root()),
         Some("check-fixtures") => fixtures::run(&workspace_root(), &args[1..]),
         Some("help" | "--help" | "-h") | None => {
             println!("{HELP}");

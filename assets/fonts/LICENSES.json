@@ -1,0 +1,110 @@
+[
+  {
+    "family": "Inter",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/inter"
+  },
+  {
+    "family": "Roboto",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/roboto"
+  },
+  {
+    "family": "Montserrat",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/montserrat"
+  },
+  {
+    "family": "Poppins",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/poppins"
+  },
+  {
+    "family": "Oswald",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/oswald"
+  },
+  {
+    "family": "Bebas Neue",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2019 The Bebas Neue Project Authors (https://github.com/dharmatype/Bebas-Neue)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bebasneue"
+  },
+  {
+    "family": "Anton",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/anton"
+  },
+  {
+    "family": "Playfair Display",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name \"Playfair Display\".",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/playfairdisplay"
+  },
+  {
+    "family": "Lora",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name \"Lora\".",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/lora"
+  },
+  {
+    "family": "Merriweather",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2024 The Merriweather Project Authors (https://github.com/EbenSorkin/Merriweather4) with Reserved Font Name \"Merriweather\".",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/merriweather"
+  },
+  {
+    "family": "Caveat",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/caveat"
+  },
+  {
+    "family": "Pacifico",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/pacifico"
+  },
+  {
+    "family": "Lobster",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name \"Lobster\".",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/lobster"
+  },
+  {
+    "family": "Bangers",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bangers"
+  },
+  {
+    "family": "Space Grotesk",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/spacegrotesk"
+  },
+  {
+    "family": "JetBrains Mono",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/jetbrainsmono"
+  },
+  {
+    "family": "Noto Sans",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosans"
+  },
+  {
+    "family": "Noto Color Emoji",
+    "spdx": "OFL-1.1",
+    "copyright": "Copyright 2022 Google Inc.",
+    "source_url": "https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notocoloremoji"
+  }
+]

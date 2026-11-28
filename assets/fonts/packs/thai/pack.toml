@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A downloadable font pack (WP-3A.02): the description only. The L0 pack loader, the item list
+# (files, SPDX licence, sha256) and the download index come with WP-3G.01; until then no file is
+# fetched and `items` stays empty. Text in this script falls back to the families below when a
+# pack provides them, then to installed fonts, then to the bundled Noto Sans
+# (`cutweave_text::fonts::Script::families`).
+id = "thai"
+kind = "font"
+name = "Thai fonts"
+description = "Thai text"
+scripts = ["thai"]
+families = ["Noto Sans Thai"]
+license = "OFL-1.1"
+items = []

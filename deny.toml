@@ -14,7 +14,12 @@ targets = [
 [advisories]
 unmaintained = "workspace"
 yanked = "deny"
-ignore = []
+ignore = [
+  # ttf-parser is unmaintained (no vulnerability, no fixed version); fontdb and cosmic-text,
+  # chosen in ADR-0007, depend on it. Accepted by the product owner on 2026-11-28 (#265);
+  # revisit when cosmic-text moves off ttf-parser.
+  { id = "RUSTSEC-2026-0192", reason = "unmaintained, no vulnerability; fontdb and cosmic-text (ADR-0007) depend on it" },
+]
 
 [licenses]
 # GPL-3.0-compatible only. Disallowed (by omission): GPL-2.0-only, AGPL, SSPL, non-commercial,

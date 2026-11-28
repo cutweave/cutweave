@@ -12,7 +12,9 @@
 //! one folder under its own file names (a folder where one of them is taken gets ` (2)`), and
 //! a run with a picture that is gone is refused like any missing file. The copy's document is named after its folder and points at the copied files;
 //! with `trim_unused` the assets no
-//! timeline uses are left out of it. `generated/` is copied when `include_generated` is set.
+//! timeline uses are left out of it. The project's font files (`assets.fonts`, WP-3A.02) are
+//! copied to `<dest>/fonts/<hash>.<ext>` and the copy's font assets point at them. `generated/` is
+//! copied when `include_generated` is set.
 //! The open project and its files are never written to. Proxies are cache state and are not
 //! copied: the copy makes its own.
 //!
@@ -51,6 +53,8 @@ pub mod on_import;
 pub const COLLECT_JOB_LABEL: &str = "collect";
 /// The folder of a collected project that holds its media.
 pub const MEDIA_FOLDER: &str = "media";
+/// The folder of a collected project that holds its font files (WP-3A.02).
+pub const FONTS_FOLDER: &str = "fonts";
 /// Bytes copied between two looks at the cancel token.
 pub(super) const CHUNK: usize = 1 << 20;
 /// Bytes compared at each end of a file to tell that a copy from an earlier run is complete.
@@ -421,6 +425,7 @@ pub fn plan_collect(
             copy.path_rel = None;
         }
     }
+    plan_fonts(doc, project_root, &dest, &mut plan.files, &mut out);
     if out.media.len() != doc.media.len() {
         drop_trimmed_members(&mut out);
     }
@@ -436,6 +441,65 @@ pub fn plan_collect(
         doc: out,
         generated,
     }
+}
+
+/// Plans copying the project's font files (WP-3A.02) to `fonts/<hash>.<ext>`, with or without
+/// `trim_unused` (a font is not media), and points the copy's font assets at them. A font whose
+/// file cannot be found is left as it is: it stays a warning when the copy opens, as it was in
+/// the original.
+fn plan_fonts(
+    doc: &Project,
+    project_root: Option<&str>,
+    dest: &Path,
+    files: &mut Vec<PlannedFile>,
+    out: &mut Project,
+) {
+    for font in doc.assets.fonts.values() {
+        let Some(from) = font_file(font, project_root) else {
+            continue;
+        };
+        let to = dest.join(FONTS_FOLDER).join(font_target_name(font));
+        if let Some(copy) = out.assets.fonts.get_mut(&font.hash) {
+            copy.path_abs = Some(to.to_string_lossy().into_owned());
+            copy.path_rel = Some(format!(
+                "{FONTS_FOLDER}/{}",
+                to.file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("font.ttf")
+            ));
+        }
+        files.push(PlannedFile {
+            media: Vec::new(),
+            from,
+            to,
+        });
+    }
+}
+
+/// The file of a project font now: `path_abs`, else `path_rel` below the project folder.
+fn font_file(font: &cutweave_model::FontAsset, project_root: Option<&str>) -> Option<PathBuf> {
+    let absolute = font.path_abs.as_deref().map(PathBuf::from);
+    let relative = font
+        .path_rel
+        .as_deref()
+        .zip(project_root)
+        .map(|(rel, root)| Path::new(root).join(rel));
+    [absolute, relative]
+        .into_iter()
+        .flatten()
+        .find(|p| p.is_file())
+}
+
+/// `<hash>.<ext>`: the name of a font in the copy, from its content hash (two projects' copies
+/// of the same file are the same name) and the extension of the original.
+fn font_target_name(font: &cutweave_model::FontAsset) -> String {
+    let ext = Path::new(&font.file_name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .filter(|e| matches!(e.as_str(), "ttf" | "otf" | "ttc" | "otc"))
+        .unwrap_or_else(|| "ttf".to_owned());
+    format!("{}.{ext}", font.hash)
 }
 
 /// Takes the members that name no asset of `copy` out of its manual collections: the assets

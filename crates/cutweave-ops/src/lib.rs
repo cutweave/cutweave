@@ -15,6 +15,7 @@ pub mod audio;
 pub mod clip;
 pub mod detail;
 pub mod export;
+pub mod font;
 pub mod item;
 pub mod job;
 pub mod keyframe;
@@ -46,6 +47,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     audio::register(registry)?;
     keyframe::register(registry)?;
     text::register(registry)?;
+    font::register(registry)?;
     job::register(registry)?;
     export::register(registry)?;
     visual::register(registry)?;

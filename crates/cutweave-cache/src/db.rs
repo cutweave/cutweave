@@ -21,6 +21,9 @@
 //! `proxies(content_hash, profile, state, bytes, frames, width, height, error, source_index,
 //! proxy_index, last_used)` (version 3): proxies and their frame indexes (see `crate::proxy`).
 //!
+//! `font_index(key, bytes, blob)` (version 4): the font scan's index, one blob per folder set
+//! (see `crate::font_index`); not part of the size accounting.
+//!
 //! **Size accounting (stub).** [`CacheDb::usage`] sums `bytes`; [`CacheDb::evict_lru`] deletes the
 //! least recently used entries until the total fits a budget. It covers `frame_index` only;
 //! WP-1D.05 moves the accounting to a table shared by thumbnails, filmstrips and waveforms.
@@ -34,7 +37,7 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 use crate::CacheError;
 
 /// The schema version this build writes (the number of [`MIGRATIONS`]).
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// One script per schema version; script `i` upgrades version `i` to `i + 1`.
 const MIGRATIONS: &[&str] = &[
@@ -82,6 +85,12 @@ const MIGRATIONS: &[&str] = &[
          PRIMARY KEY (content_hash, profile)
      ) WITHOUT ROWID;
      CREATE INDEX proxies_state ON proxies (state, last_used);",
+    // 4: the font scan's index (WP-3A.02; see `crate::font_index`).
+    "CREATE TABLE font_index (
+         key   TEXT    PRIMARY KEY,
+         bytes INTEGER NOT NULL,
+         blob  BLOB    NOT NULL
+     ) WITHOUT ROWID;",
 ];
 
 /// What the cache holds, for the size accounting.

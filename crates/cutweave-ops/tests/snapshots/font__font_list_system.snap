@@ -1,0 +1,30 @@
+---
+source: crates/cutweave-ops/tests/font.rs
+expression: "ask(None, None, Some(\"system\"), None)"
+---
+{
+  "fonts": [
+    {
+      "family": "Arial",
+      "source": "system",
+      "category": "other",
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 2
+    }
+  ],
+  "total": 1,
+  "scanning": false,
+  "warnings": [
+    {
+      "code": "font_missing",
+      "family": "Bebas Neue",
+      "message": "project font Bebas Neue (BebasNeue-Regular.ttf): its file cannot be found; text using it falls back to another font",
+      "asset": "4186ed38fddfffe9536a57f3638e14c3401024abe8e70ac1f7bbe91ee27a1f65"
+    }
+  ]
+}

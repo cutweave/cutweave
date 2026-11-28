@@ -1,0 +1,29 @@
+---
+source: crates/cutweave-ops/tests/font.rs
+expression: "ask(Some(\"  NOTO  \"), None, None, None)"
+---
+{
+  "fonts": [
+    {
+      "family": "Noto Sans",
+      "source": "bundled",
+      "category": "sans-serif",
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 1
+    }
+  ],
+  "total": 1,
+  "scanning": false,
+  "warnings": [
+    {
+      "code": "font_missing",
+      "family": "Bebas Neue",
+      "message": "project font Bebas Neue (BebasNeue-Regular.ttf): its file cannot be found; text using it falls back to another font",
+      "asset": "4186ed38fddfffe9536a57f3638e14c3401024abe8e70ac1f7bbe91ee27a1f65"
+    }
+  ]
+}

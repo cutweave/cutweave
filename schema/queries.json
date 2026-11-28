@@ -41,6 +41,693 @@
       },
       "input_schema": {
         "additionalProperties": false,
+        "description": "Resolves a font request the way the renderer does and shows the face it lands on, with its\nlicence and embedding flags. `weight` defaults to 400 and `italic` to false. The family may\nbe one of `font.list`, a project font, or a generic name (`sans-serif`, `serif`,\n`monospace`, `cursive`, `fantasy`). When nobody has the family, `fallback` is true and the\nface is the documented fallback (Inter, else Noto Sans, else the first font known).",
+        "properties": {
+          "family": {
+            "description": "Family name.",
+            "type": "string"
+          },
+          "italic": {
+            "default": null,
+            "description": "Italic or oblique (default false).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "weight": {
+            "default": null,
+            "description": "Weight, 1 to 1000 (default 400).",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "family"
+        ],
+        "title": "FontGet",
+        "type": "object"
+      },
+      "kind": "query",
+      "mcp": "catalog",
+      "mcp_tool": "font_get",
+      "name": "font.get",
+      "namespace": "font",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `font.get`.",
+        "properties": {
+          "fallback": {
+            "description": "`true` when nobody has that family and the documented fallback answered.",
+            "type": "boolean"
+          },
+          "font": {
+            "additionalProperties": false,
+            "description": "The face it resolves to.",
+            "properties": {
+              "asset": {
+                "description": "For a project font, its content hash.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "axes": {
+                "description": "The axes.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "One variation axis.",
+                  "properties": {
+                    "default": {
+                      "description": "Default value.",
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "max": {
+                      "description": "Highest value.",
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "min": {
+                      "description": "Lowest value.",
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "tag": {
+                      "description": "The four-letter tag (`wght`, `wdth`, `opsz`, ...).",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tag",
+                    "min",
+                    "default",
+                    "max"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "bitmap_embedding_only": {
+                "description": "Only bitmaps may be embedded.",
+                "type": "boolean"
+              },
+              "category": {
+                "description": "Its category.",
+                "oneOf": [
+                  {
+                    "const": "sans-serif",
+                    "description": "Sans serif text faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "serif",
+                    "description": "Serif text faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "display",
+                    "description": "Titles and posters.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "handwriting",
+                    "description": "Script and hand-drawn faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "monospace",
+                    "description": "Fixed pitch.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "emoji",
+                    "description": "Emoji.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "other",
+                    "description": "Not classified (project and system fonts that are not fixed pitch).",
+                    "type": "string"
+                  }
+                ]
+              },
+              "colour": {
+                "description": "Has colour glyphs.",
+                "type": "boolean"
+              },
+              "copyright": {
+                "description": "Copyright notice.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "embedding": {
+                "description": "What the embedding flags (OS/2 `fsType`) say.",
+                "oneOf": [
+                  {
+                    "const": "installable",
+                    "description": "No restrictions.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "editable",
+                    "description": "Documents may embed it and be edited.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "preview_and_print",
+                    "description": "Preview and print only.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "restricted",
+                    "description": "The licence forbids embedding.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unspecified",
+                    "description": "The font states nothing.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "faces_in_file": {
+                "description": "Faces in the file (more than one for a collection).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "family": {
+                "description": "Family name.",
+                "type": "string"
+              },
+              "file": {
+                "description": "The file, when it is on disk.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "full_name": {
+                "description": "Full name.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "glyph_count": {
+                "description": "Number of glyphs.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "license": {
+                "description": "SPDX id of the licence when it is one we recognise (`OFL-1.1`, `Apache-2.0`).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license_text": {
+                "description": "The licence text the font carries.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "license_url": {
+                "description": "The licence URL the font carries.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notes": {
+                "description": "Notes for the person choosing it: a licence we do not recognise, restricted embedding.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source": {
+                "description": "Where it comes from.",
+                "oneOf": [
+                  {
+                    "const": "project",
+                    "description": "A font file of the project.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "bundled",
+                    "description": "The bundled OFL set.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "pack",
+                    "description": "A downloaded script pack.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "system",
+                    "description": "Installed in the operating system.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "style": {
+                "description": "Slant.",
+                "oneOf": [
+                  {
+                    "const": "normal",
+                    "description": "Upright.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "italic",
+                    "description": "A true italic.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "oblique",
+                    "description": "A slanted upright.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "subsetting_allowed": {
+                "description": "Only a subset may be embedded.",
+                "type": "boolean"
+              },
+              "variable": {
+                "description": "Has variation axes.",
+                "type": "boolean"
+              },
+              "version": {
+                "description": "Version.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weight": {
+                "description": "Weight of the default instance.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "weight_max": {
+                "description": "Highest weight the file covers.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "weight_min": {
+                "description": "Lowest weight the file covers.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "family",
+              "source",
+              "category",
+              "style",
+              "weight",
+              "weight_min",
+              "weight_max",
+              "variable",
+              "axes",
+              "full_name",
+              "version",
+              "copyright",
+              "license",
+              "license_text",
+              "license_url",
+              "embedding",
+              "subsetting_allowed",
+              "bitmap_embedding_only",
+              "glyph_count",
+              "colour",
+              "faces_in_file",
+              "file",
+              "asset",
+              "notes"
+            ],
+            "type": "object"
+          },
+          "requested": {
+            "description": "The family that was asked for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requested",
+          "fallback",
+          "font"
+        ],
+        "title": "FontGetOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Resolve a font request to a face; shows its licence and embedding flags",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Lists font families: the project's fonts, the bundled OFL set (Inter, Roboto, Montserrat,\nPoppins, Oswald, Bebas Neue, Anton, Playfair Display, Lora, Merriweather, Caveat, Pacifico,\nLobster, Bangers, Space Grotesk, JetBrains Mono, Noto Sans), installed packs and the system\nfonts. `query` is text the name contains, `category` one of `sans-serif`, `serif`,\n`display`, `handwriting`, `monospace`, `emoji`, `other`; `source` one of `project`,\n`bundled`, `pack`, `system`. Use a listed `family` in `text.set_style{style:{font:{family}}}`.\nAn unknown family renders with a documented fallback (Inter, else Noto Sans); `warnings`\nnames such text. The system scan runs in the background: `scanning` says when it is not\ndone.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "description": "The kind of design a family is.",
+                "oneOf": [
+                  {
+                    "const": "sans-serif",
+                    "description": "Sans serif text faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "serif",
+                    "description": "Serif text faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "display",
+                    "description": "Titles and posters.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "handwriting",
+                    "description": "Script and hand-drawn faces.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "monospace",
+                    "description": "Fixed pitch.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "emoji",
+                    "description": "Emoji.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "other",
+                    "description": "Not classified (project and system fonts that are not fixed pitch).",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this category."
+          },
+          "limit": {
+            "default": null,
+            "description": "Most families to return (default 100, at most 500).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "query": {
+            "default": null,
+            "description": "Text the family name contains (ignoring case).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "description": "Where a font comes from.",
+                "oneOf": [
+                  {
+                    "const": "project",
+                    "description": "A font file of the project.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "bundled",
+                    "description": "The bundled OFL set.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "pack",
+                    "description": "A downloaded script pack.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "system",
+                    "description": "Installed in the operating system.",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this source."
+          }
+        },
+        "title": "FontList",
+        "type": "object"
+      },
+      "kind": "query",
+      "mcp": "catalog",
+      "mcp_tool": "font_list",
+      "name": "font.list",
+      "namespace": "font",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `font.list`.",
+        "properties": {
+          "fonts": {
+            "description": "The families, project fonts first, then bundled, packs and system fonts.",
+            "items": {
+              "additionalProperties": false,
+              "description": "One family of one source, as `font.list` shows it.",
+              "properties": {
+                "assets": {
+                  "description": "For project fonts, the content hashes of the files.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "category": {
+                  "description": "Its category.",
+                  "oneOf": [
+                    {
+                      "const": "sans-serif",
+                      "description": "Sans serif text faces.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "serif",
+                      "description": "Serif text faces.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "display",
+                      "description": "Titles and posters.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "handwriting",
+                      "description": "Script and hand-drawn faces.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "monospace",
+                      "description": "Fixed pitch.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "emoji",
+                      "description": "Emoji.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "other",
+                      "description": "Not classified (project and system fonts that are not fixed pitch).",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "faces": {
+                  "description": "Number of faces.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "family": {
+                  "description": "The family name, as `text.set_style{font:{family}}` takes it.",
+                  "type": "string"
+                },
+                "italic": {
+                  "description": "Has an italic or oblique face.",
+                  "type": "boolean"
+                },
+                "source": {
+                  "description": "Where it comes from.",
+                  "oneOf": [
+                    {
+                      "const": "project",
+                      "description": "A font file of the project.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "bundled",
+                      "description": "The bundled OFL set.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "pack",
+                      "description": "A downloaded script pack.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "system",
+                      "description": "Installed in the operating system.",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "variable": {
+                  "description": "Has a variable face (any weight in its range).",
+                  "type": "boolean"
+                },
+                "weights": {
+                  "description": "Distinct weights it offers, ascending (a variable font offers the hundreds of its range).",
+                  "items": {
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "family",
+                "source",
+                "category",
+                "weights",
+                "italic",
+                "variable",
+                "faces"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scanning": {
+            "description": "The system-font scan is still running: more system fonts may appear.",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "How many families matched before `limit` cut the list.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "warnings": {
+            "description": "Project fonts that cannot be used, and text whose font falls back.",
+            "items": {
+              "additionalProperties": false,
+              "description": "A problem with a font the project uses.",
+              "properties": {
+                "asset": {
+                  "description": "The font asset, for `font_missing` and `font_changed`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "description": "`font_missing` (a project font file is gone), `font_changed` (its content differs from\nthe import) or `font_fallback` (text names a family nobody has).",
+                  "type": "string"
+                },
+                "family": {
+                  "description": "The family concerned.",
+                  "type": "string"
+                },
+                "item": {
+                  "description": "The text item, for `font_fallback`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "message": {
+                  "description": "What happened and what is used instead.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "family",
+                "message"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fonts",
+          "total",
+          "scanning",
+          "warnings"
+        ],
+        "title": "FontListOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "List font families (project, bundled, system) by name, category or source",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
         "description": "Reads one item: the `timeline.get` item summary plus its track, source, audio and visual\nproperties. `fields` limits the extra sections (`name`, `source`, `audio`, `visual`).",
         "properties": {
           "fields": {

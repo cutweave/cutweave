@@ -234,7 +234,7 @@ pub enum Outcome {
     Skipped(String),
 }
 
-fn curl_download(url: &str, part: &Path) -> Result<(), String> {
+pub(crate) fn curl_download(url: &str, part: &Path) -> Result<(), String> {
     let run = |resume: bool| {
         let mut c = Command::new("curl");
         c.args([

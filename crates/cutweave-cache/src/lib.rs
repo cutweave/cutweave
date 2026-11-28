@@ -23,12 +23,16 @@
 //! WP-2F.01 adds proxies ([`proxy`]): intra-frame copies of video files at preview size, made
 //! by background jobs, kept in a size-capped LRU (table `proxies`, migration 3).
 //!
+//! WP-3A.02 keeps the font scan's index in `cache.sqlite` too ([`CacheDb`] is the `IndexStore` of
+//! `cutweave-text`; table `font_index`, migration 4).
+//!
 //! The cache is disposable: everything in it can be rebuilt from the media, so a damaged or
 //! too-new database is moved aside ([`CacheDb::open_or_reset`]) rather than repaired.
 
 mod db;
 mod disk;
 mod error;
+mod font_index;
 mod frame_cache;
 pub mod proxy;
 mod thumbs;
