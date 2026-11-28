@@ -151,10 +151,10 @@ fn prepare(fonts: &FontDb, flat: &flatten::Flat, rich: &RichText, style: &Layout
 fn grow(mut out: TextLayout, text_box: LayoutBox, scale: f64) -> TextLayout {
     let wide = text_box
         .width
-        .is_some_and(|w| out.bounds.width > place::q(w * scale));
+        .is_some_and(|w| out.bounds.width > place::q_limit(w * scale));
     let high = text_box
         .height
-        .is_some_and(|h| out.bounds.height > place::q(h * scale));
+        .is_some_and(|h| out.bounds.height > place::q_limit(h * scale));
     out.text_box.width = out.text_box.width.max(out.bounds.width);
     out.text_box.height = out.text_box.height.max(out.bounds.height);
     out.fit = if wide || high {
@@ -169,10 +169,10 @@ fn grow(mut out: TextLayout, text_box: LayoutBox, scale: f64) -> TextLayout {
 fn fits(out: &TextLayout, text_box: LayoutBox, scale: f64) -> bool {
     let wide = text_box
         .width
-        .is_some_and(|w| out.bounds.width > place::q(w * scale));
+        .is_some_and(|w| out.bounds.width > place::q_limit(w * scale));
     let high = text_box
         .height
-        .is_some_and(|h| out.bounds.height > place::q(h * scale));
+        .is_some_and(|h| out.bounds.height > place::q_limit(h * scale));
     !wide && !high
 }
 

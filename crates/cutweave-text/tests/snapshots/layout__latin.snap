@@ -1,0 +1,724 @@
+---
+source: crates/cutweave-text/tests/layout.rs
+expression: out
+---
+{
+  "size": 72.0,
+  "scale": 1.0,
+  "fit": "as_asked",
+  "fit_passes": 1,
+  "lines": [
+    {
+      "index": 0,
+      "start": 0,
+      "end": 16,
+      "x": 0.0,
+      "baseline": 69.390625,
+      "width": 585.90625,
+      "ascent": 69.75,
+      "descent": 17.375,
+      "height": 86.40625,
+      "glyph_start": 0,
+      "glyph_end": 16,
+      "word_start": 0,
+      "word_end": 3,
+      "rtl": false
+    },
+    {
+      "index": 1,
+      "start": 16,
+      "end": 31,
+      "x": 0.0,
+      "baseline": 155.796875,
+      "width": 518.46875,
+      "ascent": 69.75,
+      "descent": 17.375,
+      "height": 86.40625,
+      "glyph_start": 16,
+      "glyph_end": 31,
+      "word_start": 3,
+      "word_end": 6,
+      "rtl": false
+    },
+    {
+      "index": 2,
+      "start": 31,
+      "end": 43,
+      "x": 0.0,
+      "baseline": 242.203125,
+      "width": 429.28125,
+      "ascent": 69.75,
+      "descent": 17.375,
+      "height": 86.40625,
+      "glyph_start": 31,
+      "glyph_end": 43,
+      "word_start": 6,
+      "word_end": 9,
+      "rtl": false
+    }
+  ],
+  "glyphs": [
+    {
+      "glyph_id": 411,
+      "font": 1,
+      "cluster": 0,
+      "x": 0.0,
+      "y": 69.390625,
+      "advance": 48.078125,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 670,
+      "font": 1,
+      "cluster": 1,
+      "x": 48.078125,
+      "y": 69.390625,
+      "advance": 44.828125,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 614,
+      "font": 1,
+      "cluster": 2,
+      "x": 92.90625,
+      "y": 69.390625,
+      "advance": 42.890625,
+      "line": 0,
+      "word": 0,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 3,
+      "x": 135.796875,
+      "y": 69.390625,
+      "advance": 17.0625,
+      "line": 0,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 849,
+      "font": 1,
+      "cluster": 4,
+      "x": 152.859375,
+      "y": 69.390625,
+      "advance": 45.375,
+      "line": 0,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 915,
+      "font": 1,
+      "cluster": 5,
+      "x": 198.234375,
+      "y": 69.390625,
+      "advance": 44.828125,
+      "line": 0,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 689,
+      "font": 1,
+      "cluster": 6,
+      "x": 243.0625,
+      "y": 69.390625,
+      "advance": 19.53125,
+      "line": 0,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 586,
+      "font": 1,
+      "cluster": 7,
+      "x": 262.59375,
+      "y": 69.390625,
+      "advance": 42.359375,
+      "line": 0,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 727,
+      "font": 1,
+      "cluster": 8,
+      "x": 304.953125,
+      "y": 69.390625,
+      "advance": 41.75,
+      "line": 0,
+      "word": 1,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 9,
+      "x": 346.703125,
+      "y": 69.390625,
+      "advance": 17.0625,
+      "line": 0,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 578,
+      "font": 1,
+      "cluster": 10,
+      "x": 363.765625,
+      "y": 69.390625,
+      "advance": 45.375,
+      "line": 0,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 852,
+      "font": 1,
+      "cluster": 11,
+      "x": 409.140625,
+      "y": 69.390625,
+      "advance": 27.5625,
+      "line": 0,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 790,
+      "font": 1,
+      "cluster": 12,
+      "x": 436.703125,
+      "y": 69.390625,
+      "advance": 43.1875,
+      "line": 0,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 984,
+      "font": 1,
+      "cluster": 13,
+      "x": 479.890625,
+      "y": 69.390625,
+      "advance": 61.203125,
+      "line": 0,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 773,
+      "font": 1,
+      "cluster": 14,
+      "x": 541.09375,
+      "y": 69.390625,
+      "advance": 44.8125,
+      "line": 0,
+      "word": 2,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 15,
+      "x": 585.90625,
+      "y": 69.390625,
+      "advance": 17.0625,
+      "line": 0,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 647,
+      "font": 1,
+      "cluster": 16,
+      "x": 0.0,
+      "y": 155.796875,
+      "advance": 27.125,
+      "line": 1,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 790,
+      "font": 1,
+      "cluster": 17,
+      "x": 27.125,
+      "y": 155.796875,
+      "advance": 42.71875,
+      "line": 1,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 993,
+      "font": 1,
+      "cluster": 18,
+      "x": 69.84375,
+      "y": 155.796875,
+      "advance": 41.765625,
+      "line": 1,
+      "word": 3,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 19,
+      "x": 111.609375,
+      "y": 155.796875,
+      "advance": 17.0625,
+      "line": 1,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 719,
+      "font": 1,
+      "cluster": 20,
+      "x": 128.671875,
+      "y": 155.796875,
+      "advance": 19.53125,
+      "line": 1,
+      "word": 4,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 915,
+      "font": 1,
+      "cluster": 21,
+      "x": 148.203125,
+      "y": 155.796875,
+      "advance": 44.828125,
+      "line": 1,
+      "word": 4,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 766,
+      "font": 1,
+      "cluster": 22,
+      "x": 193.03125,
+      "y": 155.796875,
+      "advance": 65.6875,
+      "line": 1,
+      "word": 4,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 843,
+      "font": 1,
+      "cluster": 23,
+      "x": 258.71875,
+      "y": 155.796875,
+      "advance": 45.375,
+      "line": 1,
+      "word": 4,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 871,
+      "font": 1,
+      "cluster": 24,
+      "x": 304.09375,
+      "y": 155.796875,
+      "advance": 40.34375,
+      "line": 1,
+      "word": 4,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 25,
+      "x": 344.4375,
+      "y": 155.796875,
+      "advance": 17.0625,
+      "line": 1,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 790,
+      "font": 1,
+      "cluster": 26,
+      "x": 361.5,
+      "y": 155.796875,
+      "advance": 42.859375,
+      "line": 1,
+      "word": 5,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 980,
+      "font": 1,
+      "cluster": 27,
+      "x": 404.359375,
+      "y": 155.796875,
+      "advance": 41.890625,
+      "line": 1,
+      "word": 5,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 614,
+      "font": 1,
+      "cluster": 28,
+      "x": 446.25,
+      "y": 155.796875,
+      "advance": 42.890625,
+      "line": 1,
+      "word": 5,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 852,
+      "font": 1,
+      "cluster": 29,
+      "x": 489.140625,
+      "y": 155.796875,
+      "advance": 29.328125,
+      "line": 1,
+      "word": 5,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 30,
+      "x": 518.46875,
+      "y": 155.796875,
+      "advance": 17.0625,
+      "line": 1,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 889,
+      "font": 1,
+      "cluster": 31,
+      "x": 0.0,
+      "y": 242.203125,
+      "advance": 26.546875,
+      "line": 2,
+      "word": 6,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 670,
+      "font": 1,
+      "cluster": 32,
+      "x": 26.546875,
+      "y": 242.203125,
+      "advance": 44.828125,
+      "line": 2,
+      "word": 6,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 614,
+      "font": 1,
+      "cluster": 33,
+      "x": 71.375,
+      "y": 242.203125,
+      "advance": 42.890625,
+      "line": 2,
+      "word": 6,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 34,
+      "x": 114.265625,
+      "y": 242.203125,
+      "advance": 17.0625,
+      "line": 2,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 736,
+      "font": 1,
+      "cluster": 35,
+      "x": 131.328125,
+      "y": 242.203125,
+      "advance": 19.53125,
+      "line": 2,
+      "word": 7,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 507,
+      "font": 1,
+      "cluster": 36,
+      "x": 150.859375,
+      "y": 242.203125,
+      "advance": 41.796875,
+      "line": 2,
+      "word": 7,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1022,
+      "font": 1,
+      "cluster": 37,
+      "x": 192.65625,
+      "y": 242.203125,
+      "advance": 41.21875,
+      "line": 2,
+      "word": 7,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 998,
+      "font": 1,
+      "cluster": 38,
+      "x": 233.875,
+      "y": 242.203125,
+      "advance": 43.328125,
+      "line": 2,
+      "word": 7,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 1777,
+      "font": 1,
+      "cluster": 39,
+      "x": 277.203125,
+      "y": 242.203125,
+      "advance": 17.0625,
+      "line": 2,
+      "word": 4294967295,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 597,
+      "font": 1,
+      "cluster": 40,
+      "x": 294.265625,
+      "y": 242.203125,
+      "advance": 45.375,
+      "line": 2,
+      "word": 8,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 790,
+      "font": 1,
+      "cluster": 41,
+      "x": 339.640625,
+      "y": 242.203125,
+      "advance": 44.15625,
+      "line": 2,
+      "word": 8,
+      "run": 0,
+      "rtl": false
+    },
+    {
+      "glyph_id": 658,
+      "font": 1,
+      "cluster": 42,
+      "x": 383.796875,
+      "y": 242.203125,
+      "advance": 45.484375,
+      "line": 2,
+      "word": 8,
+      "run": 0,
+      "rtl": false
+    }
+  ],
+  "words": [
+    {
+      "index": 0,
+      "line": 0,
+      "start": 0,
+      "end": 3,
+      "rect": {
+        "x": 0.0,
+        "y": -0.359375,
+        "width": 135.796875,
+        "height": 87.125
+      },
+      "glyph_start": 0,
+      "glyph_end": 3
+    },
+    {
+      "index": 1,
+      "line": 0,
+      "start": 4,
+      "end": 9,
+      "rect": {
+        "x": 152.859375,
+        "y": -0.359375,
+        "width": 193.84375,
+        "height": 87.125
+      },
+      "glyph_start": 4,
+      "glyph_end": 9
+    },
+    {
+      "index": 2,
+      "line": 0,
+      "start": 10,
+      "end": 15,
+      "rect": {
+        "x": 363.765625,
+        "y": -0.359375,
+        "width": 222.140625,
+        "height": 87.125
+      },
+      "glyph_start": 10,
+      "glyph_end": 15
+    },
+    {
+      "index": 3,
+      "line": 1,
+      "start": 16,
+      "end": 19,
+      "rect": {
+        "x": 0.0,
+        "y": 86.046875,
+        "width": 111.609375,
+        "height": 87.125
+      },
+      "glyph_start": 16,
+      "glyph_end": 19
+    },
+    {
+      "index": 4,
+      "line": 1,
+      "start": 20,
+      "end": 25,
+      "rect": {
+        "x": 128.671875,
+        "y": 86.046875,
+        "width": 215.765625,
+        "height": 87.125
+      },
+      "glyph_start": 20,
+      "glyph_end": 25
+    },
+    {
+      "index": 5,
+      "line": 1,
+      "start": 26,
+      "end": 30,
+      "rect": {
+        "x": 361.5,
+        "y": 86.046875,
+        "width": 156.96875,
+        "height": 87.125
+      },
+      "glyph_start": 26,
+      "glyph_end": 30
+    },
+    {
+      "index": 6,
+      "line": 2,
+      "start": 31,
+      "end": 34,
+      "rect": {
+        "x": 0.0,
+        "y": 172.453125,
+        "width": 114.265625,
+        "height": 87.125
+      },
+      "glyph_start": 31,
+      "glyph_end": 34
+    },
+    {
+      "index": 7,
+      "line": 2,
+      "start": 35,
+      "end": 39,
+      "rect": {
+        "x": 131.328125,
+        "y": 172.453125,
+        "width": 145.875,
+        "height": 87.125
+      },
+      "glyph_start": 35,
+      "glyph_end": 39
+    },
+    {
+      "index": 8,
+      "line": 2,
+      "start": 40,
+      "end": 43,
+      "rect": {
+        "x": 294.265625,
+        "y": 172.453125,
+        "width": 135.015625,
+        "height": 87.125
+      },
+      "glyph_start": 40,
+      "glyph_end": 43
+    }
+  ],
+  "bounds": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 585.90625,
+    "height": 259.21875
+  },
+  "text_box": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 600.0,
+    "height": 400.0
+  },
+  "fonts": [
+    {
+      "font": 1,
+      "family": "Inter"
+    }
+  ]
+}

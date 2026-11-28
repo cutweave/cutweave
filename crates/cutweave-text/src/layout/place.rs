@@ -20,6 +20,13 @@ pub(super) fn q(v: f64) -> f64 {
     (v * 64.0).round() / 64.0
 }
 
+/// The box's side in output pixels, rounded **down** to 1/64 px. A limit is never rounded up,
+/// so text that fits the quantised box fits the box the caller asked for.
+#[must_use]
+pub(super) fn q_limit(v: f64) -> f64 {
+    (v * 64.0).floor() / 64.0
+}
+
 /// A count as a number. Counts here are line, word and glyph counts, far below 2^53.
 fn count(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
@@ -409,7 +416,7 @@ pub(super) fn place(
     plain_len: u32,
 ) -> TextLayout {
     let scales = Scales::new(&prepared.shaped, style, size);
-    let limit = text_box.width.map(|w| q(w * scale));
+    let limit = text_box.width.map(|w| q_limit(w * scale));
     let clusters = &prepared.shaped.clusters;
     let mut raw: Vec<Line> = Vec::new();
     for (p, range) in prepared.shaped.paragraphs.iter().enumerate() {
@@ -429,7 +436,7 @@ pub(super) fn place(
     }
     let content = raw.iter().fold(0.0f64, |m, l| m.max(l.width));
     let avail = limit.unwrap_or(content);
-    let height = text_box.height.map(|h| q(h * scale));
+    let height = text_box.height.map(|h| q_limit(h * scale));
     let top = block_top(style, raw.len(), &scales, height);
     let placing = Placing {
         clusters,
