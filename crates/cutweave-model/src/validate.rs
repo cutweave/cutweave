@@ -348,18 +348,7 @@ impl Project {
                     });
                 }
                 check_track_mix(&track_path, track, &mut out);
-                if let Some(height) = track.height
-                    && !TRACK_HEIGHTS.contains(&height)
-                {
-                    out.push(Invariant::InvalidValue {
-                        path: format!("{track_path}/height"),
-                        reason: format!(
-                            "the height must be between {} and {} pixels, got {height}",
-                            TRACK_HEIGHTS.start(),
-                            TRACK_HEIGHTS.end()
-                        ),
-                    });
-                }
+                check_track_height(&track_path, track, &mut out);
                 check_custom(&track_path, &track.custom, &mut out);
                 for (item_key, item) in track.items.iter_by_id() {
                     let item_path = format!("{track_path}/items/{item_key}");
@@ -991,6 +980,22 @@ fn check_mix(path: &str, sequence: &Sequence, out: &mut Vec<Invariant>) {
         out.push(Invariant::InvalidValue {
             path: format!("{path}/mix{field}"),
             reason: reason.into(),
+        });
+    }
+}
+
+/// A track's row height is within [`TRACK_HEIGHTS`].
+fn check_track_height(track_path: &str, track: &crate::Track, out: &mut Vec<Invariant>) {
+    if let Some(height) = track.height
+        && !TRACK_HEIGHTS.contains(&height)
+    {
+        out.push(Invariant::InvalidValue {
+            path: format!("{track_path}/height"),
+            reason: format!(
+                "the height must be between {} and {} pixels, got {height}",
+                TRACK_HEIGHTS.start(),
+                TRACK_HEIGHTS.end()
+            ),
         });
     }
 }
