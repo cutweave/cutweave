@@ -5,7 +5,8 @@
 //! or handed over and checked later. It is in the MCP catalog.
 //!
 //! **What is written.** The tree is the one `project.collect` makes ([`super::collect`]):
-//! `<name>.cutweave`, the media under `media/`, `generated/` when asked for, plus
+//! `<name>.cutweave`, the media under `media/`, the project's font files under `fonts/`,
+//! `generated/` when asked for, plus
 //! [`MANIFEST_NAME`]. Proxies and caches are never part of it.
 //!
 //! - [`ArchiveFormat::Folder`]: `dest` is the folder. The files are copied by the collect

@@ -623,6 +623,9 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "text.set_box" => (2, text_set_box(p)),
         "text.add_emoji" => (2, text_add_emoji(p)),
         "text.get" => (1, text_get(p)),
+        "font.list" => (1, font_list()),
+        "font.get" => (1, font_get()),
+        "font.import" => (2, font_import()),
         "edit.begin_tx" => (2, begin_tx()),
         "edit.commit_tx" => (2, tx_ref()),
         "edit.cancel_tx" => (1, tx_ref()),
@@ -3676,6 +3679,79 @@ fn text_get(p: &Pools) -> BoxedStrategy<Value> {
     };
     let valid = any.prop_map(|i| json!({"item": i})).boxed();
     mix(valid, Just(json!({})).boxed())
+}
+
+// ----- font.* (WP-3A.02) ------------------------------------------------------------------------------
+
+/// The OFL test font of `cutweave-text`, the one font file a checkout is sure to have.
+fn test_font_path() -> String {
+    format!(
+        "{}/../cutweave-text/tests/fonts/BebasNeue-Regular.ttf",
+        env!("CARGO_MANIFEST_DIR")
+    )
+}
+
+/// `font.list`: any mix of the filters, the odd bad limit.
+fn font_list() -> BoxedStrategy<Value> {
+    let valid = (
+        option::of(select(vec!["", "sans", "BEBAS", "no such family"])),
+        option::of(select(vec![
+            "sans-serif",
+            "serif",
+            "display",
+            "handwriting",
+            "monospace",
+            "emoji",
+            "other",
+        ])),
+        option::of(select(vec!["project", "bundled", "pack", "system"])),
+        option::of(1..=500_u32),
+    )
+        .prop_map(|(query, category, source, limit)| {
+            json!({"query": query, "category": category, "source": source, "limit": limit})
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"limit": 0})),
+        Just(json!({"limit": 501})),
+        Just(json!({"category": "wingdings"})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
+/// `font.get`: a family (known to the test font or not), a weight and a slant.
+fn font_get() -> BoxedStrategy<Value> {
+    let valid = (
+        select(vec!["Bebas Neue", "Inter", "sans-serif", "No Such Family", "monospace"]),
+        option::of(select(vec![100_u16, 400, 700, 1000])),
+        option::of(any::<bool>()),
+    )
+        .prop_map(|(family, weight, italic)| {
+            json!({"family": family, "weight": weight, "italic": italic})
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"family": ""})),
+        Just(json!({"family": "Inter", "weight": 0})),
+        Just(json!({"family": "Inter", "weight": 1001})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
+/// `font.import`: the test font (again and again: the same file is one asset), or paths that are
+/// not fonts.
+fn font_import() -> BoxedStrategy<Value> {
+    let valid = Just(json!({"path": test_font_path()})).boxed();
+    let invalid = prop_oneof![
+        Just(json!({"path": ""})),
+        Just(json!({"path": "relative/font.ttf"})),
+        Just(json!({"path": "/no/such/dir/font.ttf"})),
+        Just(json!({"path": format!("{}/Cargo.toml", env!("CARGO_MANIFEST_DIR"))})),
+    ]
+    .boxed();
+    mix(valid, invalid)
 }
 
 // ----- keyframe.*, item.reset_props (WP-2C.03) ----------------------------------------------------

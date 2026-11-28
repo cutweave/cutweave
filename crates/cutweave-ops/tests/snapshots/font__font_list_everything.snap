@@ -1,0 +1,100 @@
+---
+source: crates/cutweave-ops/tests/font.rs
+expression: "ask(None, None, None, None)"
+---
+{
+  "fonts": [
+    {
+      "family": "Bebas Neue",
+      "source": "project",
+      "category": "other",
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 1,
+      "assets": [
+        "4186ed38fddfffe9536a57f3638e14c3401024abe8e70ac1f7bbe91ee27a1f65"
+      ]
+    },
+    {
+      "family": "Bangers",
+      "source": "bundled",
+      "category": "display",
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 1
+    },
+    {
+      "family": "Caveat",
+      "source": "bundled",
+      "category": "handwriting",
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 1
+    },
+    {
+      "family": "Inter",
+      "source": "bundled",
+      "category": "sans-serif",
+      "weights": [
+        400,
+        700
+      ],
+      "italic": true,
+      "variable": false,
+      "faces": 3
+    },
+    {
+      "family": "Lora",
+      "source": "bundled",
+      "category": "serif",
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 1
+    },
+    {
+      "family": "Noto Sans",
+      "source": "bundled",
+      "category": "sans-serif",
+      "weights": [
+        400
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 1
+    },
+    {
+      "family": "Arial",
+      "source": "system",
+      "category": "other",
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false,
+      "variable": false,
+      "faces": 2
+    }
+  ],
+  "total": 7,
+  "scanning": false,
+  "warnings": [
+    {
+      "code": "font_missing",
+      "family": "Bebas Neue",
+      "message": "project font Bebas Neue (BebasNeue-Regular.ttf): its file cannot be found; text using it falls back to another font",
+      "asset": "4186ed38fddfffe9536a57f3638e14c3401024abe8e70ac1f7bbe91ee27a1f65"
+    }
+  ]
+}
