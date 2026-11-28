@@ -25,6 +25,7 @@
 //! is flushed and the project lock released; finally the runtime stops.
 
 use std::any::TypeId;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
@@ -53,6 +54,7 @@ use cutweave_ops::project::collect::on_import::ProjectFolder;
 use cutweave_ops::project::collect::{CollectCtx, CollectHost};
 use cutweave_ops::view::{UiState, ViewCtx};
 use cutweave_ops::visual::{VisualCall, VisualService};
+use cutweave_plugins::{ContributionRegistry, PluginChange, PluginCtx, PluginPin, SharedRegistry};
 use serde_json::Value;
 use tokio::runtime::Runtime;
 use tokio::sync::broadcast::error::RecvError as BroadcastRecvError;
@@ -62,7 +64,7 @@ use crate::autosave::AutosavePreference;
 use crate::collect::EngineCollectHost;
 use crate::config::{EngineConfig, EngineMode};
 use crate::dispatch::{Connection, Reply};
-use crate::events::{EngineEvent, EventBus, EventReceiver};
+use crate::events::{EngineEvent, EventBus, EventReceiver, PluginEvent};
 use crate::export::{ExportJobs, Starter, export_queue, queue_store};
 use crate::frame_import::EngineFrames;
 use crate::full::MediaState;
@@ -227,6 +229,9 @@ pub(crate) struct Core {
     pub(crate) exports: ExportJobs,
     /// The export presets: built-in and the user's (WP-2G.01).
     presets: Arc<PresetStore>,
+    /// The installed plugins and their contributions (WP-3B.01): discovered at start,
+    /// reloaded with [`EngineHandle::reload_plugins`].
+    plugins: SharedRegistry,
     /// Free disk space of a folder, for the exports' disk check (WP-2G.03b).
     free_space: crate::export::FreeSpaceProbe,
     /// The run-file, once the server runs (its `shm` follows the preview ring).
@@ -409,6 +414,14 @@ impl Core {
         }
         if context == TypeId::of::<ViewCtx>() {
             return self.view(ctx, name, params);
+        }
+        if context == TypeId::of::<PluginCtx>() {
+            let mut call = PluginCtx {
+                registry: self.plugins.snapshot(),
+                pins: self.plugin_pins(),
+            };
+            let output = registry.invoke_engine_json(name, params, &mut call, ctx.access())?;
+            return Ok(self.reply(output));
         }
         if context == TypeId::of::<CapabilitiesCall>() {
             let mut call = CapabilitiesCall {
@@ -985,6 +998,9 @@ impl Core {
         let (_, status) =
             self.swap_session(&mut slot, |deps, ids| Session::open(deps, opened, ids))?;
         session::announce_opened(&self.deps, status.clone());
+        if let Some(opened) = slot.as_ref() {
+            self.announce_missing_plugins(opened);
+        }
         tracing::info!(path = %path.display(), rev = %status.rev, "project opened");
         Ok(ProjectOpenOutput {
             project: status,
@@ -1010,6 +1026,64 @@ impl Core {
             closed: closed.map(|p| p.to_string_lossy().into_owned()),
             project: status,
         })
+    }
+
+    /// The plugin pins (`Project::plugins`) of `session`'s committed document.
+    fn pins_of(session: &Session) -> BTreeMap<String, PluginPin> {
+        session
+            .handle()
+            .committed_snapshot()
+            .doc
+            .plugins
+            .iter()
+            .map(|(id, pin)| (id.clone(), pin.clone()))
+            .collect()
+    }
+
+    /// The open project's plugin pins (empty while the engine shuts down).
+    fn plugin_pins(&self) -> BTreeMap<String, PluginPin> {
+        self.session()
+            .ok()
+            .and_then(|guard| guard.as_ref().map(Core::pins_of))
+            .unwrap_or_default()
+    }
+
+    /// Sends `plugin.missing` for each plugin `session`'s project pins that this installation
+    /// cannot provide (WP-3B.01): the project is open, and `plugin.list` shows the plugin as a
+    /// placeholder. Takes the session so callers holding its lock can use it.
+    fn announce_missing_plugins(&self, session: &Session) {
+        let pins = Core::pins_of(session);
+        if pins.is_empty() {
+            return;
+        }
+        for missing in self.plugins.snapshot().check_pins(&pins) {
+            tracing::warn!(
+                plugin = %missing.plugin,
+                version = %missing.version,
+                reason = ?missing.reason,
+                "the project uses a plugin this installation does not provide"
+            );
+            self.deps
+                .events
+                .publish(EngineEvent::Plugin(PluginEvent::Missing(missing)));
+        }
+    }
+
+    /// Reloads the plugins `path` belongs to and sends `plugin.changed` when something changed.
+    pub(crate) fn reload_plugins(&self, path: &Path) -> PluginChange {
+        let change = self.plugins.reload(path);
+        if !change.is_empty() {
+            tracing::info!(
+                added = ?change.added,
+                updated = ?change.updated,
+                removed = ?change.removed,
+                "plugins reloaded"
+            );
+            self.deps
+                .events
+                .publish(EngineEvent::Plugin(PluginEvent::Changed(change.clone())));
+        }
+        change
     }
 
     /// The undo steps kept per actor the editor asked for (`edit.set_history_limit`), if any.
@@ -1108,6 +1182,7 @@ impl Core {
         self.project_changed();
         let status = current.status();
         session::announce_opened(&self.deps, status.clone());
+        self.announce_missing_plugins(current);
         let damaged = recovered
             .report
             .stopped
@@ -1209,6 +1284,21 @@ impl EngineHandle {
         &self.core.deps.jobs
     }
 
+    /// The installed plugins as they are now (WP-3B.01). Never blocks.
+    #[must_use]
+    pub fn plugins(&self) -> Arc<ContributionRegistry> {
+        self.core.plugins.snapshot()
+    }
+
+    /// The plugin hot-reload hook (WP-3B.01): reloads what `path` belongs to (a plugin root,
+    /// a plugin folder or a file in one; see [`ContributionRegistry::reload`]) and sends
+    /// `plugin.changed` when something changed. A file watcher (WP-4A.07) or a developer
+    /// command calls it; queries see the new plugins right after it returns.
+    #[must_use = "it says which plugins were added, updated or removed"]
+    pub fn reload_plugins(&self, path: &Path) -> PluginChange {
+        self.core.reload_plugins(path)
+    }
+
     /// The engine runtime (spawn async work; never block its workers).
     #[must_use]
     pub fn runtime(&self) -> &tokio::runtime::Handle {
@@ -1239,6 +1329,7 @@ pub fn build_registry() -> Result<Registry, RegistryError> {
     crate::agents::register(&mut registry)?;
     crate::media_caps::register(&mut registry)?;
     crate::media_cache::register(&mut registry)?;
+    cutweave_plugins::register(&mut registry)?;
     Ok(registry)
 }
 
@@ -1374,6 +1465,11 @@ impl Engine {
             None => Session::untitled(&deps, None).map_err(StartError::Session)?,
         };
         phases.mark("project");
+        let plugins = ContributionRegistry::load(config.plugin_roots.iter().cloned());
+        for problem in plugins.diagnostics() {
+            tracing::warn!(%problem, "plugin problem");
+        }
+        phases.mark("plugins");
         // The project the engine was started with stays usable for agents after it is closed
         // (the launcher chose it); nothing else is without `--allow-root`.
         let core = Arc::new(Core {
@@ -1389,6 +1485,7 @@ impl Engine {
             session: RwLock::new(None),
             exports: Core::new_exports(&deps, config.jobs.export_slots),
             presets: Arc::new(PresetStore::open(config.presets_dir.clone())),
+            plugins: SharedRegistry::new(plugins),
             free_space: config
                 .free_space
                 .clone()

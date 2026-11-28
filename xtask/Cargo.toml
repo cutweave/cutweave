@@ -37,6 +37,9 @@ cutweave-engine = { path = "../crates/cutweave-engine" }
 cutweave-jobs = { path = "../crates/cutweave-jobs" }
 cutweave-model = { path = "../crates/cutweave-model" }
 cutweave-ops = { path = "../crates/cutweave-ops" }
+# `schema/plugin-manifest.json`, `schema/plugin-contributions.json` and the `plugin.*` events of
+# `schema/events.json` (WP-3B.01). Already in the graph through cutweave-engine.
+cutweave-plugins = { path = "../crates/cutweave-plugins" }
 # `cargo xtask golden` (WP-1O.01): the comparator uses the render crate's metrics (the single
 # source of the PSNR/SSIM tolerance) and its adapter list; `png` reads frames and writes
 # references and diffs. Both are already in the graph (cutweave-engine, cutweave-render); these

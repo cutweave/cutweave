@@ -1,0 +1,18 @@
+# The fixture copy of the first-party effects plugin (WP-3B.01 tests).
+schema = 1
+id = "cutweave.fx-core"
+name = "Core effects"
+version = "1.0.0"
+license = "GPL-3.0-or-later"
+host_api = "^0.1"
+description = "Blur and a cross dissolve, for the registry tests."
+authors = ["Cutweave contributors"]
+
+[[contributes.effects]]
+id = "cutweave.fx.gaussian-blur"
+path = "effects/gaussian-blur/effect.toml"
+tags = ["blur", "soft"]
+
+[[contributes.effects]]
+id = "cutweave.fx.cross-dissolve"
+path = "effects/cross-dissolve/effect.toml"

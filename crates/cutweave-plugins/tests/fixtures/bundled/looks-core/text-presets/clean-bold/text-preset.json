@@ -1,0 +1,8 @@
+{
+  "id": "cutweave.txp.clean-bold",
+  "name": "Clean Bold",
+  "category": "titles",
+  "tags": ["bold", "clean"],
+  "sample_text": "Your title",
+  "style": { "font": { "family": "Inter", "weight": 800 } }
+}

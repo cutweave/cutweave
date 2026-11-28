@@ -8,5 +8,37 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+# WP-3B.01: the v0 skeleton (manifest, discovery, contribution registry, `plugin.*` queries).
+# Phase 6 (WASM host, permissions, distribution) extends this crate.
+[dependencies]
+# The `plugin.list` / `plugin.describe` engine readers and their wire types (`#[wire]`).
+cutweave-commands = { path = "../cutweave-commands" }
+# `PluginRef` and `PluginPin`, which the project document holds (wasm-safe, so they live there).
+cutweave-model = { path = "../cutweave-model" }
+# Lock-free publication of registry snapshots (`SharedRegistry`): readers (the engine's queries,
+# later the render thread resolving effects) never block on a reload. Workspace dependency.
+arc-swap.workspace = true
+# JSON Schema of the manifest and of each contribution kind's file (`schema/plugin-*.json`).
+schemars.workspace = true
+serde.workspace = true
+# Contribution files in JSON (`text-preset.json`).
+serde_json.workspace = true
+# Plugin versions (`version = "1.2.0"`), the `host_api` requirement (`^0.1`) and the pin rule
+# (`^pinned`). dtolnay's semver: MIT OR Apache-2.0, no dependencies with the default `std`
+# feature only; already in Cargo.lock (through rustc_version), so no new crate enters the build.
+semver = "1.0.28"
+specta.workspace = true
+thiserror.workspace = true
+# `cutweave-plugin.toml` and the TOML contribution files, with spans for file:line diagnostics
+# (`toml::de::DeTable`). Workspace dependency.
+toml.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# Schema snapshots of the manifest and the contribution kinds (WP-3B.01 acceptance).
+insta.workspace = true
+# Scratch plugin folders for the reload and discovery tests (the version other crates pin).
+tempfile = "3.27.0"
+
 [lints]
 workspace = true

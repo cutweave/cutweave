@@ -1,0 +1,10 @@
+schema = 1
+id = "com.example.bad-file"
+name = "Bad contribution file"
+version = "1.0.0"
+license = "MIT"
+host_api = "^0.1"
+
+[[contributes.clip_animations]]
+id = "com.example.bad-file.spin"
+path = "spin/clip-anim.toml"

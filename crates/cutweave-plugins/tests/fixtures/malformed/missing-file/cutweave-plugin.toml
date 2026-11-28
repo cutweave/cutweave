@@ -1,0 +1,10 @@
+schema = 1
+id = "com.example.missing-file"
+name = "Missing file"
+version = "1.0.0"
+license = "MIT"
+host_api = "^0.1"
+
+[[contributes.effects]]
+id = "com.example.missing-file.blur"
+path = "effects/blur/effect.toml"

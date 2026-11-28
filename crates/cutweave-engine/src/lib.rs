@@ -61,7 +61,7 @@ pub use config::{ApiOptions, AudioConfig, EngineConfig, EngineMode, GpuConfig, M
 pub use dev_media::{DEV_STUB_MEDIA_ENV, DevStubMedia, StubMediaBackend};
 pub use dispatch::{Call, Connection, Reply};
 pub use engine::{Engine, EngineHandle, JOB_ID_STREAM, StartError, VERSION, build_registry};
-pub use events::{EngineEvent, EventReceiver, SESSION_EVENTS};
+pub use events::{EngineEvent, EventReceiver, PluginEvent, SESSION_EVENTS};
 pub use export::{DecoderSources, ExportServices, ExportSources};
 pub use full::{AudioMode, FullConfig, FullHandle, FullSubsystems, MediaState};
 pub use import::NoMediaBackend;

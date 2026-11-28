@@ -940,6 +940,25 @@ export type MediaKind =
 /**  Another sequence of this project, used as a compound clip (arch §4.3). */
 "sequence_ref";
 
+/**
+ *  A plugin a project was made with (`Project::plugins`, keyed by plugin id): the version that
+ *  was installed when a command first used one of its contributions (arch §15, "pinned
+ *  versions recorded in the project").
+ * 
+ *  Opening a project whose pinned plugin is not installed, or only in an incompatible version
+ *  (not `^version`), still opens it: the plugin shows as a placeholder (`plugin.list`, status
+ *  `missing`) and the engine sends `plugin.missing`.
+ */
+export type PluginPin = {
+	/**
+	 *  The plugin version (semver, e.g. `1.2.0`). Any version compatible with it (`^1.2.0`)
+	 *  satisfies the pin.
+	 */
+	version: string,
+	/**  The plugin's name when it was pinned, so a placeholder can say what is missing. */
+	name?: string | null,
+} & { [key in string]: unknown };
+
 /**  What the media backend found in a file (WP-1D.02 fills it). */
 export type ProbeInfo = {
 	/**  Streams in container order. */
@@ -984,6 +1003,13 @@ export type Project = {
 	collections?: { [key in CollectionId]: Collection },
 	/**  Sequences, keyed by ID. */
 	sequences: { [key in SequenceId]: Sequence },
+	/**
+	 *  The plugins this project was made with and their versions, keyed by plugin id (WP-3B.01,
+	 *  arch §15). Left out of the file while empty, so documents written before the field read
+	 *  the same (an optional field of schema v3, no bump). A pinned plugin that is not
+	 *  installed shows as a placeholder; the project still opens.
+	 */
+	plugins?: { [key in string]: PluginPin },
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };

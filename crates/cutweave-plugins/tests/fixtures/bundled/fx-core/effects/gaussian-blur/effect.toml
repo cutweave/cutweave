@@ -1,0 +1,9 @@
+id = "cutweave.fx.gaussian-blur"
+name = "Gaussian blur"
+description = "Softens the picture."
+kind = "effect"
+
+# Params, inputs and passes are WP-4A.01's; v0 only checks the head.
+[params.radius]
+type = "float"
+default = 8.0

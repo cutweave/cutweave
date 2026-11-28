@@ -1,0 +1,6 @@
+schema = 1
+id = "Glitch"
+name = "Bad id"
+version = "1.0.0"
+license = "MIT"
+host_api = "^0.1"

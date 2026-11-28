@@ -1,0 +1,484 @@
+---
+source: crates/cutweave-plugins/tests/registry.rs
+expression: kind_schemas()
+---
+{
+  "title": "Cutweave plugin contribution files (v0)",
+  "description": "The JSON Schema of each contribution kind's file head, by kind (docs/reference/plugin-manifest.md).",
+  "kinds": {
+    "effect": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContributionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The contribution id; when present it must equal the manifest entry's `id`.",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name shown in the app (1 to 64 characters).",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": null
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One or two sentences for the browser and for agents.",
+          "maxLength": 1000,
+          "default": null
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Search tags (`blur`, `glitch`, `retro`).",
+          "default": null
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EffectKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`effect` (the default), `transition`, `generator` or `blend`.",
+          "default": null
+        }
+      },
+      "description": "Head of a contribution file of kind `effect` (manifest v0, WP-3B.01). Other keys are allowed: WP-4A.01 specifies the full format.",
+      "title": "effect.toml (L1)",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "ContributionId": {
+          "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "maxLength": 128
+        },
+        "EffectKind": {
+          "type": "string",
+          "enum": [
+            "effect",
+            "transition",
+            "generator",
+            "blend"
+          ],
+          "description": "An effect's kind (`effect.toml` `kind`, WP-4A.01)."
+        }
+      }
+    },
+    "composition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContributionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The contribution id; when present it must equal the manifest entry's `id`.",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name shown in the app (1 to 64 characters).",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": null
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One or two sentences for the browser and for agents.",
+          "maxLength": 1000,
+          "default": null
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Search tags (`blur`, `glitch`, `retro`).",
+          "default": null
+        }
+      },
+      "description": "Head of a contribution file of kind `composition` (manifest v0, WP-3B.01). Other keys are allowed: WP-3B.05 specifies the full format.",
+      "title": "composition.toml (L1.5)",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "ContributionId": {
+          "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "maxLength": 128
+        }
+      }
+    },
+    "caption_style": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContributionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The contribution id; when present it must equal the manifest entry's `id`.",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name shown in the app (1 to 64 characters).",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": null
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One or two sentences for the browser and for agents.",
+          "maxLength": 1000,
+          "default": null
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Search tags (`blur`, `glitch`, `retro`).",
+          "default": null
+        }
+      },
+      "description": "Head of a contribution file of kind `caption_style` (manifest v0, WP-3B.01). Other keys are allowed: WP-3E.03 specifies the full format.",
+      "title": "caption-style.toml (L0)",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "ContributionId": {
+          "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "maxLength": 128
+        }
+      }
+    },
+    "text_preset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContributionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The contribution id; when present it must equal the manifest entry's `id`.",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name shown in the app (1 to 64 characters).",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": null
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One or two sentences for the browser and for agents.",
+          "maxLength": 1000,
+          "default": null
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Search tags (`blur`, `glitch`, `retro`).",
+          "default": null
+        }
+      },
+      "description": "Head of a contribution file of kind `text_preset` (manifest v0, WP-3B.01). Other keys are allowed: WP-3C.05 specifies the full format.",
+      "title": "text-preset.json (L0)",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "ContributionId": {
+          "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "maxLength": 128
+        }
+      }
+    },
+    "pack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContributionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The contribution id; when present it must equal the manifest entry's `id`.",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name shown in the app (1 to 64 characters).",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": null
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One or two sentences for the browser and for agents.",
+          "maxLength": 1000,
+          "default": null
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Search tags (`blur`, `glitch`, `retro`).",
+          "default": null
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PackKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the pack holds.",
+          "default": null
+        }
+      },
+      "description": "Head of a contribution file of kind `pack` (manifest v0, WP-3B.01). Other keys are allowed: WP-3G.01 specifies the full format.",
+      "title": "pack.toml (L0)",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "ContributionId": {
+          "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "maxLength": 128
+        },
+        "PackKind": {
+          "type": "string",
+          "enum": [
+            "sticker",
+            "overlay",
+            "music",
+            "sfx",
+            "emoji",
+            "font",
+            "lut"
+          ],
+          "description": "A pack's kind (`pack.toml` `kind`, WP-3G.01)."
+        }
+      }
+    },
+    "clip_animation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContributionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The contribution id; when present it must equal the manifest entry's `id`.",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name shown in the app (1 to 64 characters).",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": null
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One or two sentences for the browser and for agents.",
+          "maxLength": 1000,
+          "default": null
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Search tags (`blur`, `glitch`, `retro`).",
+          "default": null
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnimSlot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the animation plays: `in`, `out` or `combo`.",
+          "default": null
+        }
+      },
+      "description": "Head of a contribution file of kind `clip_animation` (manifest v0, WP-3B.01). Other keys are allowed: WP-4E.01 specifies the full format.",
+      "title": "clip-anim.toml (L0)",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "ContributionId": {
+          "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "maxLength": 128
+        },
+        "AnimSlot": {
+          "type": "string",
+          "enum": [
+            "in",
+            "out",
+            "combo"
+          ],
+          "description": "A clip animation's slot (`clip-anim.toml` `slot`, WP-4E.01)."
+        }
+      }
+    },
+    "filter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContributionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The contribution id; when present it must equal the manifest entry's `id`.",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name shown in the app (1 to 64 characters).",
+          "minLength": 1,
+          "maxLength": 64,
+          "default": null
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "One or two sentences for the browser and for agents.",
+          "maxLength": 1000,
+          "default": null
+        },
+        "tags": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Search tags (`blur`, `glitch`, `retro`).",
+          "default": null
+        }
+      },
+      "description": "Head of a contribution file of kind `filter` (manifest v0, WP-3B.01). Other keys are allowed: WP-4D.01 specifies the full format.",
+      "title": "filter.toml (L0)",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "ContributionId": {
+          "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+          "maxLength": 128
+        }
+      }
+    }
+  }
+}

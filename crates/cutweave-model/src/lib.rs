@@ -13,7 +13,8 @@
 //!   [`Track`], [`Item`], [`Clip`]): the schema v2 document, held in persistent `imbl` collections so
 //!   snapshots are O(1) (ADR-0005), with [`Project::validate`] checking the [`Invariant`]s of
 //!   arch §4.3. Plugin data lives only in namespaced [`Custom`] maps; unknown fields survive in
-//!   [`Extra`].
+//!   [`Extra`]. [`PluginRef`] names a plugin contribution and [`PluginPin`] a plugin version
+//!   the project was made with (`Project::plugins`, WP-3B.01).
 //! - **Keyframes** ([`Animatable`], [`Keyframes`], [`Interp`], [`Easing`], [`Evaluator`],
 //!   [`PropId`]): the pure, deterministic evaluator of every animated property
 //!   (`docs/spec/keyframes.md`, ADR-0024), shared with the UI through wasm (arch §16).
@@ -30,6 +31,7 @@ mod item;
 mod marker;
 mod media;
 mod migrate;
+mod plugin;
 mod presets;
 mod project;
 #[cfg(test)]
@@ -86,6 +88,10 @@ pub use migrate::{
     CURRENT_SCHEMA_VERSION, MIGRATIONS, Migration, MigrationError, MigrationReport, MigrationStep,
     Migrator, OLDEST_SCHEMA_VERSION, OpenOutcome, migrate_to_current, migrate_value, open,
     open_str, schema_version_of, to_document_string,
+};
+pub use plugin::{
+    MAX_PLUGIN_ID_LEN, PLUGIN_ID_PATTERN, PLUGIN_REF_PATTERN, PluginPin, PluginRef, PluginRefError,
+    is_plugin_id,
 };
 pub use presets::{ASPECT_PRESETS, AspectPreset, FRAME_RATE_PRESETS, aspect_preset};
 pub use project::{

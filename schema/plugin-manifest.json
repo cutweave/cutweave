@@ -1,0 +1,206 @@
+{
+  "$defs": {
+    "Contributes": {
+      "additionalProperties": false,
+      "description": "The `[contributes]` table: one array of tables per kind (`[[contributes.effects]]`).",
+      "properties": {
+        "caption_styles": {
+          "description": "Caption styles (L0; `caption-style.toml`, WP-3E.03).",
+          "items": {
+            "$ref": "#/$defs/ContributionDecl"
+          },
+          "type": "array"
+        },
+        "clip_animations": {
+          "description": "Clip in/out/combo animation presets (L0; `clip-anim.toml`, WP-4E.01).",
+          "items": {
+            "$ref": "#/$defs/ContributionDecl"
+          },
+          "type": "array"
+        },
+        "compositions": {
+          "description": "Programmable compositions (L1.5; `composition.toml`, WP-3B.05).",
+          "items": {
+            "$ref": "#/$defs/ContributionDecl"
+          },
+          "type": "array"
+        },
+        "effects": {
+          "description": "GPU effects, transitions, generators and blend modes (L1; `effect.toml`, WP-4A.01).",
+          "items": {
+            "$ref": "#/$defs/ContributionDecl"
+          },
+          "type": "array"
+        },
+        "filters": {
+          "description": "Colour filters (L0; `filter.toml`, WP-4D.01).",
+          "items": {
+            "$ref": "#/$defs/ContributionDecl"
+          },
+          "type": "array"
+        },
+        "packs": {
+          "description": "Asset packs: stickers, overlays, music, sound effects, emoji, fonts, LUTs (L0;\n`pack.toml`, WP-3G.01).",
+          "items": {
+            "$ref": "#/$defs/ContributionDecl"
+          },
+          "type": "array"
+        },
+        "text_presets": {
+          "description": "Text presets (L0; `text-preset.json`, WP-3C.05).",
+          "items": {
+            "$ref": "#/$defs/ContributionDecl"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ContributionDecl": {
+      "additionalProperties": false,
+      "description": "One `[[contributes.<kind>]]` entry.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ContributionId",
+          "description": "The contribution id, unique among every installed plugin's contributions\n(`cutweave.fx.gaussian-blur`). Projects refer to it as `<id>@<version>`."
+        },
+        "name": {
+          "description": "The name shown in the app; defaults to the file's `name`.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath",
+          "description": "The contribution's own file, relative to the plugin folder (`effects/blur/effect.toml`)."
+        },
+        "tags": {
+          "description": "Search tags; default to the file's `tags`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "description": "The contribution's interface version (a positive integer, default 1). Bump it when a\nchange would break projects that use it (a parameter renamed or removed): they then show\na placeholder instead of using the new version wrongly.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "path"
+      ],
+      "type": "object"
+    },
+    "ContributionId": {
+      "description": "Contribution id: two or more lowercase dot-separated parts (`cutweave.fx.gaussian-blur`), unique among all installed plugins.",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+      "type": "string"
+    },
+    "License": {
+      "description": "SPDX licence expression, e.g. `GPL-3.0-or-later` or `MIT OR Apache-2.0`.",
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    },
+    "PluginId": {
+      "description": "Plugin id: two or more lowercase dot-separated parts, reverse-DNS style (`com.example.glitch-pack`).",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$",
+      "type": "string"
+    },
+    "PluginVersion": {
+      "description": "Semantic version (semver.org 2.0.0), e.g. `1.2.0`.",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+      "type": "string"
+    },
+    "RelPath": {
+      "description": "A file inside the plugin folder, relative to it, with `/` between folders (`effects/blur/effect.toml`); no `.` or `..` parts.",
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^[^/\\\\:]+(/[^/\\\\:]+)*$",
+      "type": "string"
+    },
+    "VersionRequirement": {
+      "description": "Version requirement in Cargo's syntax (`^0.1`, `>=0.1, <0.3`), matched against this Cutweave's plugin host API version.",
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The plugin manifest `cutweave-plugin.toml`, format 1 (manifest v0, WP-3B.01; docs/reference/plugin-manifest.md). Written in TOML; this schema describes the parsed document.",
+  "properties": {
+    "authors": {
+      "description": "Who made it (`\"Name <email>\"`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "contributes": {
+      "$ref": "#/$defs/Contributes",
+      "description": "What the plugin contributes."
+    },
+    "description": {
+      "description": "One or two sentences about the plugin.",
+      "maxLength": 1000,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "host_api": {
+      "$ref": "#/$defs/VersionRequirement",
+      "description": "The host API versions the plugin works with, in Cargo's syntax (`^0.1`). This version\nof Cutweave provides host API `0.1.0`; a plugin whose requirement it does not meet is\nnot loaded."
+    },
+    "id": {
+      "$ref": "#/$defs/PluginId",
+      "description": "The plugin id, reverse-DNS style (`com.example.glitch-pack`); first-party plugins use\n`cutweave.*`. Also the plugin's namespace in project `custom` data."
+    },
+    "license": {
+      "$ref": "#/$defs/License",
+      "description": "The plugin's licence, an SPDX expression (required). First-party plugins are\n`GPL-3.0-or-later`; data may be `CC0-1.0` or `CC-BY-4.0` (ADR-0011)."
+    },
+    "name": {
+      "description": "The name shown in the app (1 to 64 characters).",
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+    },
+    "repository": {
+      "description": "Where its source lives (a URL).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schema": {
+      "description": "The manifest format; this version of Cutweave reads `1`.",
+      "format": "uint32",
+      "maximum": 1,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "version": {
+      "$ref": "#/$defs/PluginVersion",
+      "description": "The plugin version (semver). Projects pin it (`^version`)."
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "version",
+    "license",
+    "host_api"
+  ],
+  "title": "cutweave-plugin.toml (manifest v0)",
+  "type": "object"
+}

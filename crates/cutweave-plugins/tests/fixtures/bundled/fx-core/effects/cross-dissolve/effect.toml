@@ -1,0 +1,4 @@
+id = "cutweave.fx.cross-dissolve"
+name = "Cross dissolve"
+kind = "transition"
+tags = ["dissolve", "fade"]

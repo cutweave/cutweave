@@ -1,0 +1,10 @@
+schema = 1
+id = "cutweave.fx-core"
+name = "Core effects (old copy)"
+version = "0.9.0"
+license = "GPL-3.0-or-later"
+host_api = "^0.1"
+
+[[contributes.effects]]
+id = "cutweave.fx.gaussian-blur"
+path = "effects/gaussian-blur/effect.toml"

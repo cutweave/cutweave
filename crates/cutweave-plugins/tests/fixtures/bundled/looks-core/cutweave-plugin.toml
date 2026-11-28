@@ -1,0 +1,32 @@
+schema = 1
+id = "cutweave.looks-core"
+name = "Core looks"
+version = "0.2.0"
+license = "GPL-3.0-or-later AND CC0-1.0"
+host_api = ">=0.1, <0.3"
+
+[[contributes.compositions]]
+id = "cutweave.comp.lower-third"
+path = "compositions/lower-third/composition.toml"
+
+[[contributes.caption_styles]]
+id = "cutweave.cap.bold-pop"
+path = "caption-styles/bold-pop/caption-style.toml"
+
+[[contributes.text_presets]]
+id = "cutweave.txp.clean-bold"
+path = "text-presets/clean-bold/text-preset.json"
+
+[[contributes.packs]]
+id = "cutweave.pack.basic-stickers"
+path = "packs/basic-stickers/pack.toml"
+
+[[contributes.clip_animations]]
+id = "cutweave.anim.in.fade"
+version = 2
+path = "clip-animations/fade-in/clip-anim.toml"
+name = "Fade in"
+
+[[contributes.filters]]
+id = "cutweave.flt.warm"
+path = "filters/warm/filter.toml"

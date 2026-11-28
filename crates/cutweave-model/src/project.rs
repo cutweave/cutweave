@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     CURRENT_SCHEMA_VERSION, Collection, CollectionId, Custom, Extra, FolderId, Item, ItemId,
-    MediaAsset, MediaFolder, MediaId, Sequence, SequenceFormat, SequenceId, Track,
+    MediaAsset, MediaFolder, MediaId, PluginPin, Sequence, SequenceFormat, SequenceId, Track,
 };
 
 /// Document metadata.
@@ -151,6 +151,14 @@ pub struct Project {
     #[schemars(with = "BTreeMap<SequenceId, Sequence>")]
     #[specta(type = BTreeMap<SequenceId, Sequence>)]
     pub sequences: OrdMap<SequenceId, Sequence>,
+    /// The plugins this project was made with and their versions, keyed by plugin id (WP-3B.01,
+    /// arch §15). Left out of the file while empty, so documents written before the field read
+    /// the same (an optional field of schema v3, no bump). A pinned plugin that is not
+    /// installed shows as a placeholder; the project still opens.
+    #[serde(default, skip_serializing_if = "OrdMap::is_empty")]
+    #[schemars(with = "BTreeMap<String, PluginPin>")]
+    #[specta(type = BTreeMap<String, PluginPin>)]
+    pub plugins: OrdMap<String, PluginPin>,
     /// Plugin data (arch §4.3).
     pub custom: Custom,
     /// Fields unknown to this version.
@@ -187,6 +195,7 @@ impl Project {
             folders: OrdMap::new(),
             collections: OrdMap::new(),
             sequences: OrdMap::new(),
+            plugins: OrdMap::new(),
             custom: Custom::new(),
             extra: Extra::new(),
         }

@@ -1,0 +1,6 @@
+schema = 1
+id = "com.example.unknown-key"
+name = "Unknown key"
+version = "1.0.0"
+licence = "MIT"
+host_api = "^0.1"

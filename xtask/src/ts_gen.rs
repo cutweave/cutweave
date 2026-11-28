@@ -72,6 +72,8 @@ fn event_payload(name: &str, types: &mut Types) -> Option<DataType> {
         "MediaIndexed" => cutweave_ops::media::MediaIndexed::definition(types),
         "MediaAnalysisFailed" => cutweave_ops::media::MediaAnalysisFailed::definition(types),
         "MediaImportProgress" => cutweave_ops::media::MediaImportProgress::definition(types),
+        "PluginChange" => cutweave_plugins::PluginChange::definition(types),
+        "MissingPlugin" => cutweave_plugins::MissingPlugin::definition(types),
         "DocPatched" => DocPatched::definition(types),
         "DocReset" => DocReset::definition(types),
         "CommandPanicked" => CommandPanicked::definition(types),

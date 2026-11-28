@@ -25188,6 +25188,922 @@ expression: text
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Describes a plugin or one contribution. `id` is a plugin id (`cutweave.fx-core`), a\ncontribution id (`cutweave.fx.gaussian-blur`) or a reference (`cutweave.fx.gaussian-blur@1`).\nReturns the plugin's manifest fields, its contributions with their files, and every load\nproblem with its file, line and column; for a contribution also that contribution. A plugin\nthe open project uses but this installation lacks is described as `missing`.",
+        "properties": {
+          "id": {
+            "description": "A plugin id, a contribution id or a contribution reference (`id@version`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "PluginDescribe",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "plugin_describe",
+      "name": "plugin.describe",
+      "namespace": "plugin",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `plugin.describe`.",
+        "properties": {
+          "contribution": {
+            "additionalProperties": false,
+            "default": null,
+            "description": "The contribution asked for, when `id` named one.",
+            "properties": {
+              "description": {
+                "default": null,
+                "description": "Its description.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "file": {
+                "description": "Its file on disk.",
+                "type": "string"
+              },
+              "id": {
+                "description": "Its id.",
+                "type": "string"
+              },
+              "kind": {
+                "description": "What it is.",
+                "oneOf": [
+                  {
+                    "const": "effect",
+                    "description": "A GPU effect, transition, generator or blend mode (L1, `effect.toml` + WGSL).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "composition",
+                    "description": "A programmable composition: motion graphics, a text animation (L1.5,\n`composition.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "caption_style",
+                    "description": "A caption style (L0 data, optionally with a composition; `caption-style.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "text_preset",
+                    "description": "A text preset: style, animations and sample text (L0, `text-preset.json`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "pack",
+                    "description": "An asset pack: stickers, overlays, music, sound effects, emoji, fonts, LUTs (L0,\n`pack.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "clip_animation",
+                    "description": "A clip in/out/combo animation preset (L0, `clip-anim.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "filter",
+                    "description": "A colour filter: a LUT or a recipe (L0, `filter.toml`).",
+                    "type": "string"
+                  }
+                ]
+              },
+              "layer": {
+                "description": "The plugin layer (arch §15): `L0` data, `L1` GPU effect, `L1.5` composition.",
+                "type": "string"
+              },
+              "name": {
+                "default": null,
+                "description": "The name shown in the app.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "path": {
+                "description": "Its file as the manifest names it.",
+                "type": "string"
+              },
+              "ref": {
+                "description": "How a project names it (`id@version`).",
+                "type": "string"
+              },
+              "subkind": {
+                "default": null,
+                "description": "The kind's discriminator (see `plugin.list`).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tags": {
+                "description": "Search tags.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "version": {
+                "description": "Its interface version.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "layer",
+              "id",
+              "version",
+              "ref",
+              "name",
+              "description",
+              "tags",
+              "subkind",
+              "path",
+              "file"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "plugin": {
+            "additionalProperties": false,
+            "description": "The plugin.",
+            "properties": {
+              "authors": {
+                "description": "Its authors.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "contributions": {
+                "description": "Its registered contributions.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A contribution in full.",
+                  "properties": {
+                    "description": {
+                      "default": null,
+                      "description": "Its description.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "file": {
+                      "description": "Its file on disk.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "Its id.",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "description": "What it is.",
+                      "oneOf": [
+                        {
+                          "const": "effect",
+                          "description": "A GPU effect, transition, generator or blend mode (L1, `effect.toml` + WGSL).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "composition",
+                          "description": "A programmable composition: motion graphics, a text animation (L1.5,\n`composition.toml`).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "caption_style",
+                          "description": "A caption style (L0 data, optionally with a composition; `caption-style.toml`).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "text_preset",
+                          "description": "A text preset: style, animations and sample text (L0, `text-preset.json`).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "pack",
+                          "description": "An asset pack: stickers, overlays, music, sound effects, emoji, fonts, LUTs (L0,\n`pack.toml`).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "clip_animation",
+                          "description": "A clip in/out/combo animation preset (L0, `clip-anim.toml`).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "filter",
+                          "description": "A colour filter: a LUT or a recipe (L0, `filter.toml`).",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "layer": {
+                      "description": "The plugin layer (arch §15): `L0` data, `L1` GPU effect, `L1.5` composition.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "default": null,
+                      "description": "The name shown in the app.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "path": {
+                      "description": "Its file as the manifest names it.",
+                      "type": "string"
+                    },
+                    "ref": {
+                      "description": "How a project names it (`id@version`).",
+                      "type": "string"
+                    },
+                    "subkind": {
+                      "default": null,
+                      "description": "The kind's discriminator (see `plugin.list`).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tags": {
+                      "description": "Search tags.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "version": {
+                      "description": "Its interface version.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "layer",
+                    "id",
+                    "version",
+                    "ref",
+                    "name",
+                    "description",
+                    "tags",
+                    "subkind",
+                    "path",
+                    "file"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "description": {
+                "default": null,
+                "description": "Its description.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "diagnostics": {
+                "description": "Its load problems, with file, line and column.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A problem in a plugin. Its [`Display`](fmt::Display) form is the compiler-style\n`file:line:column: error[code]: message`.",
+                  "properties": {
+                    "code": {
+                      "description": "What kind of problem.",
+                      "oneOf": [
+                        {
+                          "const": "io",
+                          "description": "A file or folder could not be read.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "too_large",
+                          "description": "A file is larger than this version reads.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "syntax",
+                          "description": "Not valid TOML or JSON (or not UTF-8).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "schema",
+                          "description": "Valid syntax that breaks the schema: a missing or unknown key, a wrong type, a bad id,\nversion, licence or path.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "unsupported_schema",
+                          "description": "The manifest's `schema` is newer than this version of Cutweave reads.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "host_api",
+                          "description": "The plugin needs a host API this version of Cutweave does not provide (`host_api`).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "duplicate_contribution",
+                          "description": "Another plugin already contributes this id, or the manifest repeats it.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "shadowed",
+                          "description": "The plugin is installed twice (bundled and the user's folder); this copy is not used.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "path",
+                          "description": "A contribution path leaves the plugin folder, names a folder, or has the wrong\nextension for its kind.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "missing_file",
+                          "description": "A contribution path names a file that does not exist.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "id_mismatch",
+                          "description": "A contribution file's `id` is not the id its manifest entry gives.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "empty",
+                          "description": "The plugin contributes nothing.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "column": {
+                      "default": null,
+                      "description": "The column (1-based, in characters), with `line`.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "file": {
+                      "description": "The file the problem is in (the manifest, or a contribution's own file).",
+                      "type": "string"
+                    },
+                    "key": {
+                      "default": null,
+                      "description": "The key the problem is about, as a path (`contributes.effects[1].path`), when known.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "line": {
+                      "default": null,
+                      "description": "The line (1-based), when the problem is at a place in the file.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "message": {
+                      "description": "What is wrong and how to fix it.",
+                      "type": "string"
+                    },
+                    "severity": {
+                      "description": "Error or warning.",
+                      "oneOf": [
+                        {
+                          "const": "error",
+                          "description": "The plugin (a manifest error) or the contribution (an error in its entry or file) is\nnot loaded.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "warning",
+                          "description": "Loaded anyway (a plugin that contributes nothing, an older copy of a plugin that is\ninstalled twice).",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "severity",
+                    "code",
+                    "file",
+                    "line",
+                    "column",
+                    "key",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "dir": {
+                "default": null,
+                "description": "The plugin folder.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "host_api": {
+                "default": null,
+                "description": "The host API versions it works with (`host_api`).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "The plugin id (or the folder name; see `plugin.list`).",
+                "type": "string"
+              },
+              "license": {
+                "default": null,
+                "description": "The SPDX licence.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "missing": {
+                "anyOf": [
+                  {
+                    "description": "Why a pinned plugin is missing.",
+                    "oneOf": [
+                      {
+                        "const": "not_installed",
+                        "description": "Not installed.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "incompatible_version",
+                        "description": "Installed, but in a version that does not satisfy the pin (`^pinned`).",
+                        "type": "string"
+                      },
+                      {
+                        "const": "failed_to_load",
+                        "description": "Installed, but its manifest has errors.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "invalid_pin",
+                        "description": "The pin itself is not a valid plugin id and version.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Why a missing plugin is missing."
+              },
+              "name": {
+                "default": null,
+                "description": "Its name.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pinned": {
+                "default": null,
+                "description": "The version the open project pins, if it pins this plugin.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "default": null,
+                "description": "Where its source lives.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "description": "Where a plugin folder was found.",
+                    "oneOf": [
+                      {
+                        "const": "bundled",
+                        "description": "The `plugins/` folder that ships with Cutweave (first-party content).",
+                        "type": "string"
+                      },
+                      {
+                        "const": "user",
+                        "description": "The user's plugin folder.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Bundled or the user's."
+              },
+              "status": {
+                "description": "`loaded`, `failed`, `shadowed` or `missing`.",
+                "oneOf": [
+                  {
+                    "const": "loaded",
+                    "description": "In use: its valid contributions are registered.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "failed",
+                    "description": "Not loaded: the manifest has errors (see its diagnostics).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "shadowed",
+                    "description": "Installed twice; the other copy is used.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "missing",
+                    "description": "Not installed (or not compatible), but the open project uses it: a placeholder.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "version": {
+                "default": null,
+                "description": "Its version (for a missing plugin: the pinned one).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version",
+              "status",
+              "source",
+              "missing",
+              "pinned",
+              "license",
+              "description",
+              "authors",
+              "repository",
+              "host_api",
+              "dir",
+              "contributions",
+              "diagnostics"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "plugin",
+          "contribution"
+        ],
+        "title": "PluginDescribeOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Describe a plugin or one of its contributions: manifest, files and load problems",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Lists the installed plugins (bundled with Cutweave and from the user's plugin folder) and\nwhat each contributes: effects and transitions, compositions, caption styles, text presets,\nasset packs, clip animations and filters, each with the `ref` a project uses for it\n(`cutweave.fx.gaussian-blur@1`). Plugins that failed to load are listed with a problem\ncount (`plugin.describe` shows the problems); a plugin the open project uses but this\ninstallation lacks is listed as `missing`. `kind` keeps only plugins contributing that kind\nand only those contributions; `query` matches ids, names and tags (case-insensitive).",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "description": "What a plugin contributes (the `[[contributes.<table>]]` tables of manifest v0).",
+                "oneOf": [
+                  {
+                    "const": "effect",
+                    "description": "A GPU effect, transition, generator or blend mode (L1, `effect.toml` + WGSL).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "composition",
+                    "description": "A programmable composition: motion graphics, a text animation (L1.5,\n`composition.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "caption_style",
+                    "description": "A caption style (L0 data, optionally with a composition; `caption-style.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "text_preset",
+                    "description": "A text preset: style, animations and sample text (L0, `text-preset.json`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "pack",
+                    "description": "An asset pack: stickers, overlays, music, sound effects, emoji, fonts, LUTs (L0,\n`pack.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "clip_animation",
+                    "description": "A clip in/out/combo animation preset (L0, `clip-anim.toml`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "filter",
+                    "description": "A colour filter: a LUT or a recipe (L0, `filter.toml`).",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this kind of contribution (`effect`, `composition`, `caption_style`,\n`text_preset`, `pack`, `clip_animation`, `filter`)."
+          },
+          "query": {
+            "default": null,
+            "description": "Only plugins or contributions whose id, name or tags contain this text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "PluginList",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "plugin_list",
+      "name": "plugin.list",
+      "namespace": "plugin",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `plugin.list`.",
+        "properties": {
+          "host_api": {
+            "description": "The plugin host API this Cutweave provides (manifests' `host_api` must match it).",
+            "type": "string"
+          },
+          "plugins": {
+            "description": "The plugins: installed ones by id, then placeholders for the missing ones.",
+            "items": {
+              "additionalProperties": false,
+              "description": "A plugin in a listing: one installed, or a placeholder for one the open project uses.",
+              "properties": {
+                "contributions": {
+                  "description": "Its registered contributions.",
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "A contribution in a listing.",
+                    "properties": {
+                      "id": {
+                        "description": "Its id.",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "description": "What it is.",
+                        "oneOf": [
+                          {
+                            "const": "effect",
+                            "description": "A GPU effect, transition, generator or blend mode (L1, `effect.toml` + WGSL).",
+                            "type": "string"
+                          },
+                          {
+                            "const": "composition",
+                            "description": "A programmable composition: motion graphics, a text animation (L1.5,\n`composition.toml`).",
+                            "type": "string"
+                          },
+                          {
+                            "const": "caption_style",
+                            "description": "A caption style (L0 data, optionally with a composition; `caption-style.toml`).",
+                            "type": "string"
+                          },
+                          {
+                            "const": "text_preset",
+                            "description": "A text preset: style, animations and sample text (L0, `text-preset.json`).",
+                            "type": "string"
+                          },
+                          {
+                            "const": "pack",
+                            "description": "An asset pack: stickers, overlays, music, sound effects, emoji, fonts, LUTs (L0,\n`pack.toml`).",
+                            "type": "string"
+                          },
+                          {
+                            "const": "clip_animation",
+                            "description": "A clip in/out/combo animation preset (L0, `clip-anim.toml`).",
+                            "type": "string"
+                          },
+                          {
+                            "const": "filter",
+                            "description": "A colour filter: a LUT or a recipe (L0, `filter.toml`).",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "name": {
+                        "default": null,
+                        "description": "The name shown in the app.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ref": {
+                        "description": "How a project names it: `id@version` (e.g. `cutweave.fx.gaussian-blur@1`).",
+                        "type": "string"
+                      },
+                      "subkind": {
+                        "default": null,
+                        "description": "The kind's discriminator: an effect's `effect`, `transition`, `generator` or `blend`, a\npack's `sticker`, `music`, …, a clip animation's `in`, `out` or `combo`.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "ref",
+                      "name",
+                      "subkind"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "description": "The plugin id (for a folder whose manifest has no valid id, the folder name).",
+                  "type": "string"
+                },
+                "missing": {
+                  "anyOf": [
+                    {
+                      "description": "Why a pinned plugin is missing.",
+                      "oneOf": [
+                        {
+                          "const": "not_installed",
+                          "description": "Not installed.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "incompatible_version",
+                          "description": "Installed, but in a version that does not satisfy the pin (`^pinned`).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "failed_to_load",
+                          "description": "Installed, but its manifest has errors.",
+                          "type": "string"
+                        },
+                        {
+                          "const": "invalid_pin",
+                          "description": "The pin itself is not a valid plugin id and version.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Why a missing plugin is missing."
+                },
+                "name": {
+                  "default": null,
+                  "description": "Its name.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "problems": {
+                  "description": "How many load problems it has; `plugin.describe` lists them.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "description": "Where a plugin folder was found.",
+                      "oneOf": [
+                        {
+                          "const": "bundled",
+                          "description": "The `plugins/` folder that ships with Cutweave (first-party content).",
+                          "type": "string"
+                        },
+                        {
+                          "const": "user",
+                          "description": "The user's plugin folder.",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Bundled with Cutweave or from the user's plugin folder (none for a missing plugin)."
+                },
+                "status": {
+                  "description": "`loaded`, `failed` (manifest errors), `shadowed` (installed twice, the other copy is\nused) or `missing` (the open project uses it; not installed or not compatible).",
+                  "oneOf": [
+                    {
+                      "const": "loaded",
+                      "description": "In use: its valid contributions are registered.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "failed",
+                      "description": "Not loaded: the manifest has errors (see its diagnostics).",
+                      "type": "string"
+                    },
+                    {
+                      "const": "shadowed",
+                      "description": "Installed twice; the other copy is used.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "missing",
+                      "description": "Not installed (or not compatible), but the open project uses it: a placeholder.",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "version": {
+                  "default": null,
+                  "description": "Its version (for a missing plugin: the version the project pins).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "version",
+                "status",
+                "source",
+                "missing",
+                "contributions",
+                "problems"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "host_api",
+          "plugins"
+        ],
+        "title": "PluginListOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "List installed plugins and what each contributes (effects, transitions, styles, presets, packs)",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
         "readOnlyHint": false
       },
       "input_schema": {

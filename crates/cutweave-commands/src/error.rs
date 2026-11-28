@@ -92,6 +92,8 @@ pub enum ResourceKind {
     Job,
     /// A keyframe, addressed by item, property and time (`keyframe.*`, WP-2C.03).
     Keyframe,
+    /// An installed plugin or one of its contributions (`plugin.describe`, WP-3B.01).
+    Plugin,
 }
 
 impl ResourceKind {
@@ -112,6 +114,7 @@ impl ResourceKind {
             ResourceKind::Checkpoint => "checkpoint",
             ResourceKind::Job => "job",
             ResourceKind::Keyframe => "keyframe",
+            ResourceKind::Plugin => "plugin",
         }
     }
 }

@@ -1,0 +1,6 @@
+schema = 1
+id = "com.example.bad-version"
+name = "Bad version"
+version = "1.0"
+license = "MIT"
+host_api = "^0.1"

@@ -1,0 +1,6 @@
+schema = 1
+id = "cutweave.broken"
+name = "Broken"
+version = "1.0.0"
+licence = "GPL-3.0-or-later"
+host_api = "^0.1"
