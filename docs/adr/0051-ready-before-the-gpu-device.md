@@ -73,6 +73,13 @@ What that requires, and what this record fixes as the contract:
   A separate figure covers when the device is open, so the device's cost stays visible rather than
   being hidden by the change.
 
+**As built: where the degraded state is readable.** The event `engine.degraded{subsystem, reason}`
+tells clients that are already connected. Because a broken machine fails its adapter search in
+milliseconds — before the desktop app connects — `rpc.hello` also carries `degraded:
+[{subsystem, reason}]`, omitted from the JSON entirely when nothing is degraded, so an older client
+sees byte-for-byte what it saw before. That is this decision's "says so in its state" rather than a
+new one, and it touches no command, query or MCP tool, so no listed-tool budget moves.
+
 **Decided by:** the product owner, 2026-11-29.
 
 **Pass criteria:** the Gui engine's ready line is comfortably inside 2.5 s on this machine over five
