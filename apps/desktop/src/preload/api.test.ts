@@ -27,6 +27,7 @@ describe("createCutweaveApi", () => {
     expect(Object.keys(api).sort()).toEqual([
       "agents",
       "app",
+      "clipboard",
       "dialog",
       "edit",
       "engine",
@@ -60,6 +61,17 @@ describe("createCutweaveApi", () => {
     expect(ipc.invoke).toHaveBeenLastCalledWith("agents:copySetup", "codex");
     await api.agents.connectInfo();
     expect(ipc.invoke).toHaveBeenLastCalledWith("agents:connectInfo");
+  });
+
+  it("asks main to write the clipboard over its own channel (#248)", async () => {
+    const { ipc } = fakeIpc();
+    const api = createCutweaveApi(ipc, null);
+    expect(Object.keys(api.clipboard)).toEqual(["writeText"]);
+    await api.clipboard.writeText("disk_full: writing the output failed");
+    expect(ipc.invoke).toHaveBeenLastCalledWith(
+      "clipboard:writeText",
+      "disk_full: writing the output failed",
+    );
   });
 
   it("asks main for the media picker over its own channel", async () => {

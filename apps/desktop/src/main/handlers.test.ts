@@ -73,8 +73,8 @@ describe("createHandlers", () => {
         cliPath: "/opt/cutweave/cutweave",
         setups: [{ client: "claude-code" as const, text: "claude mcp add cutweave -- x" }],
       })),
-      writeClipboard: vi.fn(),
     },
+    writeClipboard: vi.fn(),
   };
 
   describe("agents (WP-1J.05)", () => {
@@ -87,9 +87,13 @@ describe("createHandlers", () => {
           folder: `/real${chosen}`,
         })),
         store: vi.fn(async (_folders: readonly string[]) => {}),
-        writeClipboard: vi.fn(),
       };
-      return { agents, h: createHandlers({ ...base, agents, engineCredentials: () => null }) };
+      const writeClipboard = vi.fn();
+      return {
+        agents,
+        writeClipboard,
+        h: createHandlers({ ...base, agents, writeClipboard, engineCredentials: () => null }),
+      };
     };
 
     it("adds the folder main's picker returned, resolved, and waits for the engine", async () => {
@@ -118,11 +122,21 @@ describe("createHandlers", () => {
     });
 
     it("copies the setup main built for the client", async () => {
-      const { agents, h } = fresh();
+      const { writeClipboard, h } = fresh();
       expect(await h["agents:copySetup"]("claude-code")).toBe("claude mcp add cutweave -- x");
-      expect(agents.writeClipboard).toHaveBeenCalledWith("claude mcp add cutweave -- x");
+      expect(writeClipboard).toHaveBeenCalledWith("claude mcp add cutweave -- x");
       expect(() => h["agents:copySetup"]("cursor")).toThrow();
     });
+  });
+
+  it("writes the clipboard itself for a copy row, and answers nothing (#248)", async () => {
+    const writeClipboard = vi.fn();
+    const h = createHandlers({ ...base, writeClipboard, engineCredentials: () => null });
+    expect(await h["clipboard:writeText"]("output_unwritable: writing the output failed")).toBe(
+      undefined,
+    );
+    expect(writeClipboard).toHaveBeenCalledWith("output_unwritable: writing the output failed");
+    expect(writeClipboard).toHaveBeenCalledTimes(1);
   });
 
   it("returns no connection until the engine is ready", async () => {

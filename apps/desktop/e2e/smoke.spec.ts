@@ -29,6 +29,7 @@ test("the page main world has no Node access, only window.cutweave", async ({ pa
     cutweave: [
       "agents",
       "app",
+      "clipboard",
       "dialog",
       "edit",
       "engine",
