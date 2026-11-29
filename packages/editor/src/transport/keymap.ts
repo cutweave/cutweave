@@ -2,8 +2,9 @@
 // The transport's keys (WP-1M.04 interface): the handlers that carry the actions out, registered
 // by whoever owns them (the transport bar registers its actions). One window `keydown` listener
 // dispatches (`useKeymapListener`, mounted in the shell). Which key runs which action is the app
-// keymap's (`keymap/`, WP-2H.05): the NLE preset has J/K/L, Space and the arrows, and a person's
-// own bindings apply here too. A `Keymap` made with an explicit table (tests) reads that table.
+// keymap's (`keymap/`, WP-2H.05): the NLE preset has J/K/L, Space, Shift+Space (play from the
+// start of the sequence, issue #272), the arrows and Home/End, and a person's own bindings apply
+// here too. A `Keymap` made with an explicit table (tests) reads that table.
 //
 // Keys stay with whatever already uses them: text fields, a focused control that acts on the
 // key itself (Space on a button, arrows on a slider or radio group), and anything a handler
@@ -16,11 +17,14 @@ import { forEveryWindow } from "../shell/windows.ts";
 
 export type ActionId =
   | "transport:togglePlay"
+  | "transport:playFromStart"
   | "transport:reverse"
   | "transport:pause"
   | "transport:forward"
   | "transport:stepBack"
-  | "transport:stepForward";
+  | "transport:stepForward"
+  | "transport:toStart"
+  | "transport:toEnd";
 
 /** Key (as {@link keyOf} names it) → action. */
 export type KeyBindings = Readonly<Record<string, ActionId>>;
@@ -28,16 +32,20 @@ export type KeyBindings = Readonly<Record<string, ActionId>>;
 /** The NLE preset's transport keys, as an explicit table for a `Keymap` that needs one. */
 export const DEFAULT_KEYMAP: KeyBindings = {
   Space: "transport:togglePlay",
+  "Shift+Space": "transport:playFromStart",
   J: "transport:reverse",
   K: "transport:pause",
   L: "transport:forward",
   ArrowLeft: "transport:stepBack",
   ArrowRight: "transport:stepForward",
+  Home: "transport:toStart",
+  End: "transport:toEnd",
 };
 
 /** Actions that act once per press: holding the key does not repeat them. */
 const NO_REPEAT: ReadonlySet<ActionId> = new Set([
   "transport:togglePlay",
+  "transport:playFromStart",
   "transport:reverse",
   "transport:pause",
   "transport:forward",
@@ -46,11 +54,14 @@ const NO_REPEAT: ReadonlySet<ActionId> = new Set([
 /** The keymap command of each action (`keymap/commands.ts`). */
 export const ACTION_COMMANDS: Readonly<Record<ActionId, string>> = {
   "transport:togglePlay": "transport.toggle_play",
+  "transport:playFromStart": "transport.play_from_start",
   "transport:reverse": "transport.reverse",
   "transport:pause": "transport.pause",
   "transport:forward": "transport.forward",
   "transport:stepBack": "transport.step_back",
   "transport:stepForward": "transport.step_forward",
+  "transport:toStart": "transport.to_start",
+  "transport:toEnd": "transport.to_end",
 };
 
 const ACTION_OF = new Map(
@@ -121,7 +132,10 @@ function ownedByTarget(target: EventTarget | null, key: string): boolean {
   if (el === null || typeof el.tagName !== "string") return false;
   if (el.isContentEditable === true || TEXT_TAGS.has(el.tagName)) return true;
   const role = el.getAttribute?.("role") ?? "";
-  if (key === "Space") return SPACE_TAGS.has(el.tagName) || SPACE_ROLES.has(role);
+  // Shift+Space presses a focused control the way Space does, so it stays with it too.
+  if (key === "Space" || key === "Shift+Space") {
+    return SPACE_TAGS.has(el.tagName) || SPACE_ROLES.has(role);
+  }
   if (key.startsWith("Arrow")) return ARROW_ROLES.has(role);
   return false;
 }

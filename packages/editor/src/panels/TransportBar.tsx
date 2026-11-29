@@ -301,7 +301,7 @@ export function TransportBar() {
       </output>
       <Toolbar aria-label={t("transport.label")} className="cw-transport__bar">
         {inMore.has("toStart") ? null : (
-          <Tooltip label={t("transport.toStart")}>
+          <Tooltip label={t("transport.toStart")} keys={keymap.keysFor("transport:toStart")}>
             <IconButton
               icon="skip-back"
               label={t("transport.toStart")}
@@ -342,7 +342,7 @@ export function TransportBar() {
           </Tooltip>
         )}
         {inMore.has("toEnd") ? null : (
-          <Tooltip label={t("transport.toEnd")}>
+          <Tooltip label={t("transport.toEnd")} keys={keymap.keysFor("transport:toEnd")}>
             <IconButton
               icon="skip-forward"
               label={t("transport.toEnd")}

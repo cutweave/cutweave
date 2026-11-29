@@ -142,6 +142,16 @@ describe("TransportController", () => {
     expect(s.playback.getState().playhead).toBe(300);
   });
 
+  it("play from the start is one command, not a seek and then a play (issue #272)", async () => {
+    const s = setup();
+    s.mock.handle("view.play_from_start", () =>
+      state({ state: "playing", playing: true, rate: 1, t: 0 }),
+    );
+    await s.transport.playFromStart();
+    expect(s.sent()).toEqual([["view.play_from_start", {}]]);
+    expect(s.playback.getState()).toMatchObject({ playing: true, playhead: 0 });
+  });
+
   it("go to start / end seek to 0 and to the last frame", async () => {
     const s = setup();
     s.mock.handle("view.seek", (p) => state({ t: (p as { t: number }).t }));
@@ -396,6 +406,15 @@ describe("TransportController: go back to where playback started (WP-2H.10)", ()
     s.playback.getState().applyState(state({ t: 5 * FLICKS }));
     s.mock.handle("view.play", () => playing(0));
     await s.transport.play();
+    await s.transport.pause();
+    await vi.waitFor(() => expect(s.sent().at(-1)).toEqual(["view.seek", { t: 0 }]));
+  });
+
+  it("play from the start began at the start, so that is where a pause returns to", async () => {
+    const s = started(true);
+    s.mock.handle("view.play_from_start", () => playing(0));
+    await s.transport.playFromStart();
+    s.playback.getState().applyState(playing(2 * FLICKS));
     await s.transport.pause();
     await vi.waitFor(() => expect(s.sent().at(-1)).toEqual(["view.seek", { t: 0 }]));
   });

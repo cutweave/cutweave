@@ -1056,6 +1056,78 @@ fn steps_move_by_whole_frames_and_pause_playback() {
     assert_eq!(h.audio.calls().pause, 1);
 }
 
+#[test]
+fn play_from_start_rewinds_and_plays_as_one_request() {
+    let mut h = Harness::new(Setup::default());
+    // What one publish costs the epoch gate, measured on a plain seek.
+    let before_seek = h.transport.epoch();
+    h.transport.seek(t(100 * FRAME_30));
+    let one = h.transport.epoch() - before_seek;
+    h.run_ms(200);
+
+    let calls = h.audio.calls();
+    let before = h.transport.epoch();
+    let s = h.transport.play_from_start();
+    assert_eq!(
+        h.transport.epoch() - before,
+        one,
+        "the rewind and the play are one request: nothing sees the playhead at the start while \
+         playback is still stopped"
+    );
+    assert_eq!(
+        (s.state, s.playing, s.t),
+        (TransportMode::Playing, true, Time::ZERO)
+    );
+    assert!((s.rate - 1.0).abs() < f64::EPSILON);
+    let now = h.audio.calls();
+    assert_eq!(
+        (now.seek - calls.seek, now.play - calls.play),
+        (1, 1),
+        "the audio was moved to 0 and started"
+    );
+
+    // It plays the sequence from its first frame: 300 frames at 30 fps, in order.
+    let play_epoch = h.transport.epoch();
+    assert_eq!(h.run_until_stopped(11_000), 10_000);
+    let played: Vec<Record> = h
+        .records()
+        .into_iter()
+        .filter(|r| r.epoch == play_epoch)
+        .collect();
+    assert_eq!(played.len(), 300, "exactly 300 frames");
+    assert_eq!(played.first().unwrap().frame, 0);
+    assert_never_stale(&played);
+
+    // Pressed again while it plays, it starts over, still as one request.
+    h.transport.play_from_start();
+    h.run_ms(200);
+    let again = h.transport.epoch();
+    let s = h.transport.play_from_start();
+    assert_eq!(h.transport.epoch() - again, one);
+    assert_eq!((s.playing, s.t), (true, Time::ZERO));
+    h.transport.pause();
+    h.settle();
+
+    // Nothing to play: it rewinds and stays stopped, as `view.play` does.
+    let mut empty = Harness::new(Setup {
+        secs: 0,
+        ..Setup::default()
+    });
+    empty.transport.seek(t(FRAME_30));
+    let calls = empty.audio.calls();
+    let s = empty.transport.play_from_start();
+    assert_eq!(
+        (s.state, s.playing, s.t),
+        (TransportMode::Stopped, false, Time::ZERO)
+    );
+    assert_eq!(
+        empty.audio.calls().play,
+        calls.play,
+        "the audio never started"
+    );
+    empty.run_ms(10);
+}
+
 // ----- sources (ADR-0022, WP-1H.04) ------------------------------------------------------------
 
 #[test]
@@ -1599,6 +1671,12 @@ fn view_transport_commands_run_against_the_transport() {
     assert_eq!(s["rate"].as_f64(), Some(1.0));
     let s = call("view.seek", json!({"t": "f:30"})).unwrap();
     assert_eq!(s["t"].as_i64(), Some(30 * FRAME_30));
+    // Rewind and play in one command: it answers playing at 0, never stopped at 0.
+    let s = call("view.play_from_start", json!({})).unwrap();
+    assert_eq!(
+        (s["state"].as_str(), s["playing"].as_bool(), s["t"].as_i64()),
+        (Some("playing"), Some(true), Some(0))
+    );
     let s = call("view.seek", json!({"t": "2s"})).unwrap();
     assert_eq!(s["t"].as_i64(), Some(2 * 30 * FRAME_30));
     let s = call("view.set_rate", json!({"rate": -2})).unwrap();
@@ -1649,6 +1727,7 @@ fn view_transport_commands_run_against_the_transport() {
     );
     for name in [
         "view.play",
+        "view.play_from_start",
         "view.pause",
         "view.seek",
         "view.set_rate",
@@ -1660,11 +1739,15 @@ fn view_transport_commands_run_against_the_transport() {
         let meta = &registry.get(name).unwrap().meta;
         assert!(!meta.undoable && meta.view, "{name}: a view command");
     }
-    // Agents reach `view.set_source` through the catalog, not `tools/list`.
-    assert_eq!(
-        registry.get("view.set_source").unwrap().meta.mcp,
-        cutweave_commands::McpExposure::Catalog
-    );
+    // Agents reach `view.set_source` through the catalog, not `tools/list`; so does
+    // `view.play_from_start`, which therefore spends none of the listed-tool budget.
+    for name in ["view.set_source", "view.play_from_start"] {
+        assert_eq!(
+            registry.get(name).unwrap().meta.mcp,
+            cutweave_commands::McpExposure::Catalog,
+            "{name}"
+        );
+    }
     h.settle();
     // Without a resolver, playback has no media to play on its own.
     let mut bare = Harness::new(Setup {

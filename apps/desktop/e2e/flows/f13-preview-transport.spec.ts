@@ -2,6 +2,7 @@
 // F13 Preview and transport (docs/user-flows.md; WP-1I.05 wires the real engine's playback): a
 // corpus clip on the timeline, then the transport like a person drives it: Space plays and
 // pauses, J/K/L shuttle, the arrows and the step buttons move one frame, Go to start / Go to end,
+// Home and End reach the edges of the sequence, Shift+Space plays from the start (issue #272),
 // mute and unmute. The timecode and the preview frames move while playing and hold still when
 // paused; stepping away and back shows the same picture (frames are rendered per frame, arch §8).
 //
@@ -43,6 +44,12 @@ function frames(text: string | null): number {
 
 const timecodeFrames = async (page: Page): Promise<number> =>
   frames(await timecode(page).textContent());
+
+/** The engine's own view playhead, in frames: where a seek has actually landed. */
+async function enginePlayhead(page: Page): Promise<number> {
+  const view = await editorCall<{ playhead: number }>(page, "view.get");
+  return Math.floor(view.playhead / FRAME);
+}
 
 /**
  * A hash of what the preview shows: a 64 × 36 screenshot at the canvas's centre (whichever path
@@ -198,6 +205,26 @@ test.describe("F13 preview and transport", () => {
       const clipFrames = Math.round(((await layout(page))[0]?.clips[0]?.[1] ?? 0) * 30);
       await expect.poll(() => timecodeFrames(page)).toBe(clipFrames - 1);
       await snapshot(page, info, "at the end");
+
+      // Home and End reach the edges of the sequence from the keyboard (issue #272). The
+      // engine's own playhead settles before the next key, so one seek is never still on its
+      // way when the next command arrives.
+      await press(page, "Home");
+      await expect(timecode(page)).toHaveText("00:00:00:00");
+      await expect.poll(() => enginePlayhead(page)).toBe(0);
+      await press(page, "End");
+      await expect.poll(() => timecodeFrames(page)).toBe(clipFrames - 1);
+      await expect.poll(() => enginePlayhead(page)).toBe(clipFrames - 1);
+
+      // Shift+Space plays from the start: from the last frame the timecode is back near 0 and
+      // running on from there (one `view.play_from_start`, never a seek and then a play).
+      await press(page, "Shift+Space");
+      await expect(pause).toBeVisible();
+      await expect.poll(() => timecodeFrames(page), { timeout: 20_000 }).toBeLessThan(300);
+      await expect.poll(() => timecodeFrames(page), { timeout: 20_000 }).toBeGreaterThan(10);
+      await press(page, "Space");
+      await expect(play).toBeVisible();
+      await settled(() => timecodeFrames(page));
 
       // Mute and unmute: the engine's master volume follows.
       await page.getByRole("button", { name: "Mute", exact: true }).click();

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The transport (WP-1M.04): every action is an engine `view.*` command (arch §10 "Wire": `view.play`,
-// `view.pause`, `view.seek`, `view.set_rate`, `view.step`), so MCP and the CLI drive playback the
-// same way. Each command answers with the engine's playback state, which goes to `playbackStore`;
-// `playback.state` events (<= 30 Hz) keep it current while playing, and `attach()` moves the
-// view's playhead (the timeline's) with it.
+// `view.play_from_start`, `view.pause`, `view.seek`, `view.set_rate`, `view.step`), so MCP and the
+// CLI drive playback the same way. Each command answers with the engine's playback state, which
+// goes to `playbackStore`; `playback.state` events (<= 30 Hz) keep it current while playing, and
+// `attach()` moves the view's playhead (the timeline's) with it.
 //
 // - Seeks are latest-wins: one `view.seek` in flight; changes meanwhile collapse into the newest,
 //   sent when it returns. The playhead shows the user's choice at once and holds it until then.
@@ -84,6 +84,11 @@ export class TransportController {
   #began: { readonly media: MediaId | null; at: number } | null = null;
   /** A pause the person asked for is on its way to the engine. */
   #pausing = false;
+  /**
+   * A `view.play_from_start` is on its way: the playback it starts began at 0, not at the
+   * playhead the state still showed when it was sent.
+   */
+  #fromStart = false;
 
   constructor(deps: TransportDeps) {
     this.#deps = deps;
@@ -91,6 +96,21 @@ export class TransportController {
 
   play(): Promise<void> {
     return this.#command("view.play", {});
+  }
+
+  /**
+   * Rewinds to the start of what plays and plays, in one engine command
+   * (`view.play_from_start`, issue #272). A seek followed by a play would show the playhead at
+   * the start while playback was still stopped, which reads as a stutter; the engine does both
+   * in one step. `playback.return_to_start` then comes back to the start, where this began.
+   */
+  async playFromStart(): Promise<void> {
+    this.#fromStart = true;
+    try {
+      await this.#command("view.play_from_start", {});
+    } finally {
+      this.#fromStart = false;
+    }
   }
 
   async pause(): Promise<void> {
@@ -266,7 +286,7 @@ export class TransportController {
   #noteStart(next: PlaybackStore, prev: PlaybackStore): void {
     const at = next.source !== null ? prev.sourcePlayhead : prev.playhead;
     const { end } = this.#content(next);
-    const restarts = next.rate > 0 && end > 0 && at >= end;
+    const restarts = this.#fromStart || (next.rate > 0 && end > 0 && at >= end);
     this.#began = { media: next.source?.media ?? null, at: restarts ? 0 : at };
   }
 

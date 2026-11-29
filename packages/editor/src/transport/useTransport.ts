@@ -45,11 +45,14 @@ export function useTransportWiring(): void {
     const offs = [
       transport.attach(),
       keymap.register("transport:togglePlay", () => void transport.togglePlay()),
+      keymap.register("transport:playFromStart", () => void transport.playFromStart()),
       keymap.register("transport:reverse", () => void transport.shuttle("J")),
       keymap.register("transport:pause", () => void transport.shuttle("K")),
       keymap.register("transport:forward", () => void transport.shuttle("L")),
       keymap.register("transport:stepBack", () => void transport.step(-1)),
       keymap.register("transport:stepForward", () => void transport.step(1)),
+      keymap.register("transport:toStart", () => void transport.toStart()),
+      keymap.register("transport:toEnd", () => void transport.toEnd()),
     ];
     return () => {
       for (const off of offs) off();
