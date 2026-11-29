@@ -7,7 +7,9 @@
 //! end up in `failed[]`). A [`Subsystems`] implementation adds:
 //!
 //! - commands ([`register`](Subsystems::register)) whose engine-command context it owns and
-//!   runs ([`invoke`](Subsystems::invoke)): `render.frame`, transport;
+//!   runs ([`invoke`](Subsystems::invoke)): `render.frame`, transport. The transport family
+//!   names itself through [`transport_context`](Subsystems::transport_context), which is how
+//!   the engine knows which commands to apply in the order each client sent them (ADR-0049);
 //! - what `export.start` renders, decodes and encodes with
 //!   ([`export_services`](Subsystems::export_services); the core runs the command itself);
 //! - the media prober and the analysis stages `media.import` uses;
@@ -320,6 +322,15 @@ pub trait Subsystems: Send + Sync {
     /// Runs an engine command whose context this implementation owns; `None` if it does not.
     fn invoke(&self, call: SubsystemCall<'_>) -> Option<Result<Value, CmdError>> {
         let _ = call;
+        None
+    }
+
+    /// The engine-command context of the transport family: the `view.*` commands the playback
+    /// subsystem registers (`view.play`, `view.seek`, `view.step`, …). The engine applies each
+    /// client's commands of that family in the order the client sent them (ADR-0049), and
+    /// confines the ordering to it, so a transport command never waits behind a document edit.
+    /// `None` (the default): this engine has no transport, and nothing is ordered.
+    fn transport_context(&self) -> Option<TypeId> {
         None
     }
 

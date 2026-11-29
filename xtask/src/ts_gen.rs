@@ -168,10 +168,28 @@ fn menu_slot(menu: &str) -> (String, String) {
     let mut chars = item.chars();
     let key = chars
         .next()
-        .map(|c| c.to_ascii_lowercase().to_string() + chars.as_str())
-        .unwrap_or_default();
+        .map_or_default(|c| c.to_ascii_lowercase().to_string() + chars.as_str());
     (top.to_ascii_lowercase(), key)
 }
+
+/// The fixed head of `menu.ts`: its line type and the doc comment of the command allowlist.
+const NATIVE_MENU_HEADER: &str = r"/**
+ * A line of a native menu: a separator, a registry command with its text, or one of the editor's
+ * own commands (by keymap id) that main gives a native role.
+ */
+export type NativeMenuLine =
+  | { readonly separator: string; readonly dev?: true }
+  | { readonly command: string; readonly label: string; readonly dev?: true }
+  | { readonly app: string; readonly dev?: true };
+
+export interface NativeMenu {
+  readonly id: string;
+  readonly label: string;
+  readonly lines: readonly NativeMenuLine[];
+}
+
+/** Every registry command a menu lists: main's allowlist of what the native menu may send. */
+";
 
 /// `apps/desktop/src/shared/generated/menu.ts`: the structure of the application menus for the
 /// macOS menu bar (WP-2H.04b). Main cannot read the editor's command catalog, so it gets the same
@@ -191,25 +209,7 @@ fn native_menus(registry: &Registry) -> Result<String, String> {
         .collect();
     let registry_names: BTreeSet<&str> = registry.list().map(|e| e.meta.name).collect();
 
-    let mut out = String::from(
-        r#"/**
- * A line of a native menu: a separator, a registry command with its text, or one of the editor's
- * own commands (by keymap id) that main gives a native role.
- */
-export type NativeMenuLine =
-  | { readonly separator: string; readonly dev?: true }
-  | { readonly command: string; readonly label: string; readonly dev?: true }
-  | { readonly app: string; readonly dev?: true };
-
-export interface NativeMenu {
-  readonly id: string;
-  readonly label: string;
-  readonly lines: readonly NativeMenuLine[];
-}
-
-/** Every registry command a menu lists: main's allowlist of what the native menu may send. */
-"#,
-    );
+    let mut out = String::from(NATIVE_MENU_HEADER);
     let mut menus = String::new();
     let mut commands: BTreeSet<&str> = BTreeSet::new();
     for id in NATIVE_MENUS {

@@ -1165,6 +1165,10 @@ impl Subsystems for FullSubsystems {
         }
     }
 
+    fn transport_context(&self) -> Option<TypeId> {
+        Some(TypeId::of::<Transport>())
+    }
+
     fn invoke(&self, call: SubsystemCall<'_>) -> Option<Result<Value, CmdError>> {
         if call.context != TypeId::of::<Transport>() {
             return None;

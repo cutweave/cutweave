@@ -84,6 +84,7 @@ use crate::sound_import::EngineSounds;
 use crate::subsystems::{
     CoreOnly, EngineLink, SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost,
 };
+use crate::transport_order::TransportQueues;
 
 /// Mixed into the `--deterministic-ids` seed for job ids: a stream separate from the
 /// document's, so job timing never shifts document ids (WP-1D.07).
@@ -239,6 +240,9 @@ pub(crate) struct Core {
     free_space: crate::export::FreeSpaceProbe,
     /// The run-file, once the server runs (its `shm` follows the preview ring).
     run_file: Mutex<Option<PathBuf>>,
+    /// One queue per connection for the transport commands, so the engine applies a client's
+    /// transport commands in the order that client sent them (ADR-0049).
+    pub(crate) transport: TransportQueues,
 }
 
 fn state_code(s: SessionState) -> u8 {
@@ -404,6 +408,22 @@ impl Core {
     }
 
     // ----- engine commands ---------------------------------------------------------------------
+
+    /// Whether `name` is one of the transport commands, the family the engine applies in the
+    /// order each client sent them (ADR-0049). The playback subsystem owns the family, so it
+    /// names its engine-command context ([`Subsystems::transport_context`]) and every command
+    /// registered against that context belongs to it: nothing here has to keep a list of names
+    /// that a new transport command could fall off.
+    pub(crate) fn is_transport(&self, name: &str) -> bool {
+        let Some(family) = self.deps.subsystems.transport_context() else {
+            return false;
+        };
+        self.deps
+            .registry
+            .get(name)
+            .and_then(cutweave_commands::Entry::engine_context)
+            == Some(family)
+    }
 
     /// Runs an engine command whose context is not the doc actor's.
     pub(crate) fn run_engine(
@@ -1539,7 +1559,7 @@ impl Engine {
             approved_roots: RwLock::new(config.allowed_roots.clone()),
             start_root: first.project_root().map(Path::to_path_buf),
             connections: Connections::default(),
-            runtime: rt,
+            runtime: rt.clone(),
             state: AtomicU8::new(0),
             next_conn: AtomicU64::new(FIRST_CONN),
             stopping: AtomicBool::new(false),
@@ -1554,6 +1574,7 @@ impl Engine {
                 .clone()
                 .unwrap_or_else(|| Arc::new(crate::export::disk::free_space)),
             run_file: Mutex::new(None),
+            transport: TransportQueues::new(rt),
             deps,
         });
         core.install_first(first);

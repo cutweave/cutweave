@@ -888,6 +888,7 @@ fn layer_geometry_numbers(input: &[f64; m::PLACEMENT_INPUTS]) -> Vec<f64> {
             proxy: false,
             drawn_long_edge: None,
         },
+        inner: None,
         transform: LayerTransform {
             position: Vec2::new(input[2], input[3]),
             scale: Vec2::new(input[4], input[5]),

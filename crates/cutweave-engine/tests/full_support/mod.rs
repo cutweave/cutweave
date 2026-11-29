@@ -11,6 +11,7 @@
     clippy::must_use_candidate
 )]
 
+use std::any::TypeId;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration as StdDuration, Instant};
@@ -89,6 +90,9 @@ impl Subsystems for Spy {
     fn invoke(&self, call: SubsystemCall<'_>) -> Option<Result<Value, CmdError>> {
         self.inner.invoke(call)
     }
+    fn transport_context(&self) -> Option<TypeId> {
+        self.inner.transport_context()
+    }
     fn frame_backend(&self) -> Option<SharedBackend> {
         self.inner.frame_backend()
     }
@@ -106,6 +110,97 @@ impl Subsystems for Spy {
     }
     fn gpu_adapter(&self) -> Option<cutweave_engine::media_caps::GpuAdapterInfo> {
         self.inner.gpu_adapter()
+    }
+    fn cache_control(&self) -> Option<Arc<dyn cutweave_engine::CacheControl>> {
+        self.inner.cache_control()
+    }
+    fn shutdown(&self) {
+        self.inner.shutdown();
+    }
+}
+
+/// Full subsystems that log every transport command as `start <name>` / `end <name>` and hold
+/// one chosen command inside `invoke` for a while: the delay that makes the ADR-0049 ordering
+/// tests a real race rather than one the timing happens to win.
+pub struct Delayed {
+    pub inner: FullSubsystems,
+    /// The command to hold up, and for how long.
+    pub slow: (&'static str, StdDuration),
+    pub log: Arc<Mutex<Vec<String>>>,
+}
+
+impl Delayed {
+    pub fn new(config: FullConfig, slow: (&'static str, StdDuration)) -> (Delayed, FullHandle) {
+        let inner = FullSubsystems::new(config);
+        let handle = inner.handle();
+        (
+            Delayed {
+                inner,
+                slow,
+                log: Arc::default(),
+            },
+            handle,
+        )
+    }
+
+    /// What ran, as `start <name>` / `end <name>` lines in the order they happened.
+    pub fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+impl Subsystems for Delayed {
+    fn register(&self, registry: &mut Registry) -> Result<(), RegistryError> {
+        self.inner.register(registry)
+    }
+    fn start(&self, host: &SubsystemHost) -> Result<(), SubsystemError> {
+        self.inner.start(host)
+    }
+    fn media_probe(&self) -> Option<Arc<dyn MediaProbe>> {
+        self.inner.media_probe()
+    }
+    fn analysis_stages(&self) -> Option<Arc<AnalysisStages>> {
+        self.inner.analysis_stages()
+    }
+    fn export_services(&self) -> Option<ExportServices> {
+        self.inner.export_services()
+    }
+    fn on_document(&self, doc: &DocHandle, project: Option<&ProjectLayout>) {
+        self.inner.on_document(doc, project);
+    }
+    fn on_document_closing(&self) {
+        self.inner.on_document_closing();
+    }
+    fn on_view(&self, view: &UiState, opened: bool) {
+        self.inner.on_view(view, opened);
+    }
+    fn invoke(&self, call: SubsystemCall<'_>) -> Option<Result<Value, CmdError>> {
+        let name = call.name.to_owned();
+        self.log.lock().unwrap().push(format!("start {name}"));
+        if name == self.slow.0 {
+            std::thread::sleep(self.slow.1);
+        }
+        let out = self.inner.invoke(call);
+        self.log.lock().unwrap().push(format!("end {name}"));
+        out
+    }
+    fn transport_context(&self) -> Option<TypeId> {
+        self.inner.transport_context()
+    }
+    fn frame_backend(&self) -> Option<SharedBackend> {
+        self.inner.frame_backend()
+    }
+    fn preview_ring(&self) -> Option<String> {
+        self.inner.preview_ring()
+    }
+    fn preview_ring_name(&self) -> Option<String> {
+        self.inner.preview_ring_name()
+    }
+    fn media_state(&self) -> Option<MediaState> {
+        self.inner.media_state()
+    }
+    fn media_capabilities(&self) -> Option<cutweave_media::Capabilities> {
+        self.inner.media_capabilities()
     }
     fn cache_control(&self) -> Option<Arc<dyn cutweave_engine::CacheControl>> {
         self.inner.cache_control()

@@ -172,6 +172,14 @@ test.describe("F61 timeline tools, selection and track headers", () => {
       // A marquee from the empty lane before the clips, across the B-roll and both sounds:
       // the two pictures and the two sounds are selected.
       await movePlayhead(page, 14);
+      // That first move of the playhead told the person what this engine cannot do: it has no
+      // playback, so "Playback not available" is now in the bottom-right corner for five
+      // seconds — over the right-hand end of the timeline, where the steps below press, drag
+      // and copy. A click there hits the toast, as it would for a person, and the keys that
+      // follow go to it instead of the timeline, so let it go first. (Before the leading edge
+      // of ADR-0050 these steps waited on the view mirror long enough for it to pass on its
+      // own; now they do not.)
+      await expect(toast(page, "Playback not available")).toBeHidden();
       await dropCard(page, "broll-city.mp4", "V1", 14);
       await expect
         .poll(() => layout(page))

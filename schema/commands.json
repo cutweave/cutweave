@@ -50110,7 +50110,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Merges a partial update into the view state: present fields replace the current value,\nabsent ones are kept. Nothing is applied if any field carries an invalid value. Not\nundoable; never changes the document.",
+        "description": "Merges a partial update into the view state: present fields replace the current value,\nabsent ones are kept. Nothing is applied if any field carries an invalid value, or if\n`project` names a project that is not open. Not undoable; never changes the document.",
         "properties": {
           "on_missing": {
             "anyOf": [
@@ -50403,6 +50403,14 @@
               }
             },
             "type": "object"
+          },
+          "project": {
+            "default": null,
+            "description": "The project this patch is for, as a `.cutweave` document path (`project.status`'s\n`path`). A patch for a project that is no longer open is refused whole, with\n`conflict` (`reason` `wrong_project`); absent, the patch is applied to whatever is\nopen.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

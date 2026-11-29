@@ -191,6 +191,10 @@ pub enum ConflictReason {
     /// caller did not say to (`discard_unsaved: true` / `save: false`, ADR-0029). The detail
     /// names the project.
     UnsavedChanges,
+    /// The request named a project (`view.set{project}`) that is not the one open, so it was
+    /// meant for a project the engine has left and is refused whole (ADR-0050, issue #253).
+    /// The detail names the project that was asked for and the one that is open.
+    WrongProject,
 }
 
 impl ConflictReason {
@@ -203,6 +207,7 @@ impl ConflictReason {
             ConflictReason::HistoryTargetModified => "history_target_modified",
             ConflictReason::ItemInGesture => "item_in_gesture",
             ConflictReason::UnsavedChanges => "unsaved_changes",
+            ConflictReason::WrongProject => "wrong_project",
         }
     }
 }

@@ -1,16 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Mirrors the persisted part of `viewStore` to the engine (`view.set`, debounced) and restores
-// it from `view.get` (WP-1C.04): playhead, zoom, scroll, selection, panel layout (with the
-// sequence tabs), the sequence shown (WP-2B.03, sent at once: the engine plays it), and the Source
-// view's marks (WP-2A.14, sent at once: a mark is a deliberate act and must survive a quit). The preview
+// Mirrors the persisted part of `viewStore` to the engine (`view.set`) and restores it from
+// `view.get` (WP-1C.04): playhead, zoom, scroll, selection, panel layout (with the sequence
+// tabs), the sequence shown (WP-2B.03, sent at once: the engine plays it), and the Source view's
+// marks (WP-2A.14, sent at once: a mark is a deliberate act and must survive a quit). The preview
 // quality is a preference, not part of it (WP-2H.10). `view.*` commands never touch the document
 // and are not undoable.
+//
+// A change goes on the leading edge (ADR-0050, issue #253): the first one is sent at once and
+// the rest of the burst follows when the interval ends, so a zoom or a scroll is never waiting
+// half a second to be mirrored and is not lost when a project changes in that half second. What
+// makes that safe is that every patch names the project it is for: a patch still in flight when
+// another project opens arrives for a project the engine has left, and the engine refuses it
+// whole (`conflict`, `wrong_project`) instead of landing it on the project now open. Only the
+// sender knows what a patch was meant for, so this editor names it in every patch.
 //
 // The view is the project's: when another project opens in the running app, or the project
 // closes (`project.opened`, `project.closed`), the store is emptied of the one before at once
 // and the view of what is open now is read, exactly as after a handshake (issue #233).
 
-import type { MediaId, RpcClient, SelectionRef, UiState, ViewPatch } from "@cutweave/protocol";
+import {
+  type MediaId,
+  type RpcClient,
+  RpcError,
+  type SelectionRef,
+  type UiState,
+  type ViewPatch,
+} from "@cutweave/protocol";
 import type { StoreApi } from "zustand/vanilla";
 import {
   type EngineViewState,
@@ -20,7 +35,11 @@ import {
   type ViewStore,
 } from "./viewStore.ts";
 
-/** The engine mirror is flushed this long after the last change (WP-1M.02). */
+/**
+ * How often the engine mirror is written at most (WP-1M.02). A change is sent at once; another
+ * one made within this interval of that send waits out the rest of it and goes then, so a drag
+ * costs two round trips rather than one per frame (ADR-0050).
+ */
 export const VIEW_SYNC_DEBOUNCE_MS = 500;
 
 /**
@@ -40,6 +59,19 @@ export const ACTIVE_SEQUENCE_RETRIES = 3;
  * a field it keeps dropping must not hold a save forever.
  */
 export const SETTLE_ROUNDS = 3;
+
+/**
+ * Whether the engine refused a patch because it was for another project (`conflict`,
+ * `wrong_project`; ADR-0050). It is read from the code and the reason, never from the message:
+ * `view.set` refuses three ways — a bad value, a reference the project does not have under
+ * `refuse`, and a patch for a project that is not open — and only this one is the engine doing
+ * exactly what it was asked to do, so only this one is not an error worth telling anyone about.
+ */
+export function isWrongProject(error: unknown): boolean {
+  return (
+    error instanceof RpcError && error.code === "conflict" && error.data?.reason === "wrong_project"
+  );
+}
 
 export interface ViewSyncTimers {
   setTimeout(callback: () => void, ms: number): unknown;
@@ -215,7 +247,14 @@ export class ViewSync {
    * and goes with the next change (`appliedView`, issue #268).
    */
   #sent: Mirrored | null = null;
-  #timer: unknown = null;
+  /**
+   * The interval opened by the last send (`VIEW_SYNC_DEBOUNCE_MS`). While it runs, a change
+   * waits for its end instead of being sent; with no interval running, a change is sent at
+   * once. That is the leading edge of ADR-0050.
+   */
+  #interval: unknown = null;
+  /** A change arrived during the interval and goes when it ends. */
+  #waiting = false;
   #flushing: Promise<void> | null = null;
   #dirtyAgain = false;
   /** The engine's own state is being taken in: nothing of it is sent back. */
@@ -225,6 +264,12 @@ export class ViewSync {
   #offProject: (() => void)[] = [];
   /** Grows with every project change: what was asked of the project before is not taken. */
   #project = 0;
+  /**
+   * The project the view in the store is of, as the engine names it (`project.status`'s `path`,
+   * which `project.opened` carries): what every patch says it is for. `null` for an untitled
+   * document, which has no path, so no patch can name it and nothing is sent for it to name.
+   */
+  #projectPath: string | null = null;
   /** Refused sends of the sequence shown since the last accepted one. */
   #activeRetries = 0;
 
@@ -243,9 +288,15 @@ export class ViewSync {
   /**
    * Restores the view from `view.get` (on open and after a reconnect), then starts mirroring
    * changes. Safe to call again: it re-reads the engine's state.
+   *
+   * `project` is the project the engine has open, as it reports it in the handshake
+   * (`hello.project.path`), or `null` for an untitled document. Every patch says which project
+   * it is for, so the caller has to say which one this is: the guarantee of ADR-0050 is only as
+   * good as this editor's honesty about it.
    */
-  async restore(): Promise<void> {
-    this.#cancelTimer();
+  async restore(project: string | null): Promise<void> {
+    this.#cancelInterval();
+    this.#projectPath = project;
     const ui = await this.#rpc.call("view.get", {});
     this.#adopt(ui);
     this.#watch();
@@ -260,6 +311,8 @@ export class ViewSync {
     for (const off of this.#offProject) off();
     this.#offProject = [];
     if (this.#sent !== null) await this.settle();
+    // Stop means stop: the interval the last send opened is not left ticking.
+    this.#cancelInterval();
   }
 
   /**
@@ -284,17 +337,25 @@ export class ViewSync {
   async settle(): Promise<void> {
     for (let round = 0; round < SETTLE_ROUNDS; round += 1) {
       await this.flush();
-      const waiting =
-        this.#timer !== null ||
-        this.#flushing !== null ||
-        diffView(this.#sent, mirrored(this.#store.getState())) !== null;
-      if (!waiting) return;
+      if (!this.waiting) return;
     }
+  }
+
+  /**
+   * Whether anything of the store is not at the engine yet: a change waiting out the interval,
+   * a send on its way, or a difference nothing has picked up. `settle` stops when this is false.
+   */
+  get waiting(): boolean {
+    return (
+      this.#waiting ||
+      this.#flushing !== null ||
+      diffView(this.#sent, mirrored(this.#store.getState())) !== null
+    );
   }
 
   /** Sends what changed since the last flush now. */
   async flush(): Promise<void> {
-    this.#cancelTimer();
+    this.#waiting = false;
     if (this.#flushing !== null) {
       this.#dirtyAgain = true;
       return this.#flushing;
@@ -315,11 +376,20 @@ export class ViewSync {
     if (patch === null) {
       return;
     }
+    // A send opens the interval, so the next change waits it out; a flush with nothing to send
+    // does not, and the change after it still goes at once.
+    this.#openInterval();
     const project = this.#project;
     try {
       // `on_missing: "drop"`: a clip or an asset that went while the patch was on its way costs
       // that one field, not the playhead, the zoom and the scroll it rode with (issue #268).
-      const state = await this.#rpc.call("view.set", { patch, on_missing: "drop" });
+      // `project`: what this patch is for, so the engine can refuse it whole if it arrives after
+      // another project has opened (ADR-0050). There is no name for an untitled document.
+      const state = await this.#rpc.call("view.set", {
+        patch,
+        on_missing: "drop",
+        ...(this.#projectPath !== null && { project: this.#projectPath }),
+      });
       // Another project opened meanwhile: what the engine holds now is what was read from it.
       if (project !== this.#project) return;
       this.#sent = appliedView(now, patch, state);
@@ -334,6 +404,15 @@ export class ViewSync {
         this.#schedule();
       }
     } catch (error) {
+      // Refused because another project had opened by the time it arrived: that is what naming
+      // the project is for, and nothing is wrong. The patch belonged to the project before, so
+      // it is not tried again; `#reload` has dropped what it was built from anyway.
+      //
+      // Only then, though. A refusal with no project change behind it means the name this
+      // editor sent was wrong, and then every patch it sends is refused and the engine's view
+      // quietly stops following the person — worse than the race this replaces. So that one is
+      // reported like any other failure rather than shrugged off.
+      if (isWrongProject(error) && project !== this.#project) return;
       this.#onError(error); // `#sent` is unchanged: the next change retries the difference
       // The sequence shown is sent again on its own, a few times (see ACTIVE_SEQUENCE_RETRIES).
       if (
@@ -375,8 +454,9 @@ export class ViewSync {
     }
     if (this.#offProject.length === 0) {
       this.#offProject = [
-        this.#rpc.onUntyped("project.opened", () => void this.#reload()),
-        this.#rpc.onUntyped("project.closed", () => void this.#reload()),
+        // The status says which project it is now: what the patches of this project will name.
+        this.#rpc.on("project.opened", (status) => void this.#reload(status.path ?? null)),
+        this.#rpc.on("project.closed", () => void this.#reload(null)),
       ];
     }
     if (this.#offChanged === null) {
@@ -397,11 +477,21 @@ export class ViewSync {
    * read, as after a handshake, once its document is in the mirror. The panels stay until the
    * project's own layout is known: one that never saved a layout keeps them, as it does at
    * launch.
+   *
+   * Since ADR-0050 the engine refuses a patch for the project it has left, so dropping what was
+   * waiting is no longer what keeps the old project's view off the new one — that is the
+   * engine's now. What this still owes the person is the screen: between the open and the new
+   * view arriving, the editor must not show the project before's playhead, zoom and selection
+   * over a document that has none of its clips. So it stays, as housekeeping rather than as the
+   * guard it used to be.
    */
-  async #reload(): Promise<void> {
+  async #reload(path: string | null): Promise<void> {
     const project = ++this.#project;
+    this.#projectPath = path;
     this.#activeRetries = 0;
-    this.#cancelTimer();
+    // The interval the project before opened is not this project's: its first change goes at
+    // once, as a change in a project nothing has been sent to yet should.
+    this.#cancelInterval();
     this.#dirtyAgain = false;
     this.#adopting = true;
     try {
@@ -425,12 +515,12 @@ export class ViewSync {
 
   /**
    * Another client's `view.changed`: the engine's state is taken in, except where this editor
-   * has a change of its own that has not been sent yet. A change waits out the debounce here
-   * (`VIEW_SYNC_DEBOUNCE_MS`), so the state in the event was true when it was made but is
-   * already older than the playhead the person has just dragged or the clip they have just
-   * picked. Those fields stay as they are and stay pending; every other one comes from the
-   * engine. Taking the event whole would put the person's work back where it was and make the
-   * editor stop sending it, which is what issue #276 was about.
+   * has a change of its own that has not been sent yet. A change can be waiting out the send
+   * interval here (`VIEW_SYNC_DEBOUNCE_MS`), so the state in the event was true when it was
+   * made but may already be older than the playhead the person has just dragged or the clip
+   * they have just picked. Those fields stay as they are and stay pending; every other one
+   * comes from the engine. Taking the event whole would put the person's work back where it was
+   * and make the editor stop sending it, which is what issue #276 was about.
    */
   #adoptChanged(state: Partial<UiState>): void {
     const before = mirrored(this.#store.getState());
@@ -459,18 +549,37 @@ export class ViewSync {
     this.#sent = mirrored(this.#store.getState());
   }
 
+  /**
+   * A change to mirror: it is sent at once unless the last send is still inside its interval,
+   * in which case it waits out the rest of it (the leading edge of ADR-0050). The retry paths
+   * call this too, and get what they had before: a send is always inside its own interval, so a
+   * retry waits one out.
+   */
   #schedule(): void {
-    this.#cancelTimer();
-    this.#timer = this.#timers.setTimeout(() => {
-      this.#timer = null;
-      this.flush().catch(this.#onError);
+    if (this.#interval !== null) {
+      this.#waiting = true;
+      return;
+    }
+    this.flush().catch(this.#onError);
+  }
+
+  /** Starts the interval after a send; what arrives during it goes when it ends. */
+  #openInterval(): void {
+    this.#cancelInterval();
+    this.#interval = this.#timers.setTimeout(() => {
+      this.#interval = null;
+      if (this.#waiting) {
+        this.#waiting = false;
+        this.flush().catch(this.#onError);
+      }
     }, this.#debounceMs);
   }
 
-  #cancelTimer(): void {
-    if (this.#timer !== null) {
-      this.#timers.clearTimeout(this.#timer);
-      this.#timer = null;
+  #cancelInterval(): void {
+    if (this.#interval !== null) {
+      this.#timers.clearTimeout(this.#interval);
+      this.#interval = null;
     }
+    this.#waiting = false;
   }
 }

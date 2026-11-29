@@ -82,37 +82,56 @@ impl RpcConnection for Connection {
 
     fn call(&self, call: RpcCall) -> BoxFuture<'static, Result<RpcReply, CmdError>> {
         let conn = self.clone();
-        Box::pin(async move {
-            let RpcCall {
-                name,
-                params,
-                request_id,
-                expected_rev,
-                tx,
-                replace,
-            } = call;
-            let reply = conn
-                .call_async(Call {
-                    name,
-                    params,
-                    request_id,
-                    expected_rev,
-                    tx,
-                    replace,
-                })
-                .await?;
-            let (request_id, tx_id) = reply
-                .applied
-                .as_ref()
-                .map_or((None, None), |a| (Some(a.request_id), a.tx_id));
-            Ok(RpcReply {
-                output: reply.output,
-                rev: reply.rev,
-                committed_rev: reply.committed_rev,
-                request_id,
-                tx_id,
-            })
-        })
+        Box::pin(async move { conn.call_async(as_call(call)).await.map(into_reply) })
+    }
+
+    fn is_transport(&self, name: &str) -> bool {
+        Connection::is_transport(self, name)
+    }
+
+    fn send_transport(&self, call: RpcCall) -> BoxFuture<'static, Result<RpcReply, CmdError>> {
+        // The place in this connection's transport order is taken here, before the future is
+        // returned, because the caller runs this in the order the requests arrived (ADR-0049).
+        match Connection::send_transport(self, as_call(call)) {
+            Ok(pending) => Box::pin(async move { pending.wait_async().await.map(into_reply) }),
+            // Only if `is_transport` and `send_transport` disagree, which is a bug here.
+            Err(e) => Box::pin(async move { Err(e) }),
+        }
+    }
+}
+
+/// The RPC layer's call as the dispatch API's.
+fn as_call(call: RpcCall) -> Call {
+    let RpcCall {
+        name,
+        params,
+        request_id,
+        expected_rev,
+        tx,
+        replace,
+    } = call;
+    Call {
+        name,
+        params,
+        request_id,
+        expected_rev,
+        tx,
+        replace,
+    }
+}
+
+/// The dispatch API's reply as the RPC layer's.
+fn into_reply(reply: crate::dispatch::Reply) -> RpcReply {
+    let (request_id, tx_id) = reply
+        .applied
+        .as_ref()
+        .map_or((None, None), |a| (Some(a.request_id), a.tx_id));
+    RpcReply {
+        output: reply.output,
+        rev: reply.rev,
+        committed_rev: reply.committed_rev,
+        request_id,
+        tx_id,
     }
 }
 

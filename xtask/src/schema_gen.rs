@@ -804,7 +804,7 @@ mod tests {
             .filter(|e| e.meta.menu.is_some())
             .map(|e| e.meta.name)
             .collect();
-        assert!(!declared.is_empty());
+        assert_ne!(declared, [] as [&str; 0]);
         for name in &declared {
             assert!(
                 text.contains(&format!("{{ command: \"{name}\", label: ")),
