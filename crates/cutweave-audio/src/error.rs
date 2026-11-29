@@ -79,3 +79,39 @@ pub enum OutputError {
     #[error("audio output thread: {0}")]
     Thread(String),
 }
+
+/// Why a recording could not start or could not go on (WP-2E.04).
+///
+/// [`PermissionDenied`](Self::PermissionDenied) is the one a person can act on: the microphone is
+/// there, but the operating system refuses it until they allow this app to listen (macOS asks
+/// once and remembers; Windows has a privacy switch per app). It is kept apart from every other
+/// failure all the way to the command error, so the editor can say what to do.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum InputError {
+    /// This build has no device backend (the `device` feature is off, or the target has none
+    /// yet); only the silent input is available.
+    #[error("no audio device backend in this build; record with CUTWEAVE_AUDIO_INPUT=null")]
+    NoBackend,
+    /// The system has no default input device.
+    #[error("no audio input device")]
+    NoDevice,
+    /// No input device matches the requested name.
+    #[error("no audio input device matching `{0}`")]
+    DeviceNotFound(String),
+    /// The operating system refuses the microphone to this app.
+    #[error("the microphone is not allowed: {0}")]
+    PermissionDenied(String),
+    /// The device cannot capture at any rate or sample format the recorder reads.
+    #[error("unsupported input configuration: {0}")]
+    Unsupported(String),
+    /// The audio backend reported an error.
+    #[error("audio input error: {0}")]
+    Backend(String),
+    /// The recording file could not be created or written.
+    #[error("the recording file: {0}")]
+    Io(String),
+    /// The recorder's thread could not be started or did not answer.
+    #[error("audio input thread: {0}")]
+    Thread(String),
+}
