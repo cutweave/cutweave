@@ -284,6 +284,36 @@ impl Transport {
         self.set_rate(Rate::FORWARD)
     }
 
+    /// Rewinds to the start of what plays and plays forward at normal speed
+    /// (`view.play_from_start`). The rewind and the rate change happen under one lock and publish
+    /// a single state, so nothing — no `playback.state` event, no reader of the snapshot — can
+    /// ever see the playhead at the start while playback is still stopped. With no content it
+    /// rewinds and stays stopped, the way `view.play` refuses an empty sequence. Idempotent.
+    pub fn play_from_start(&self) -> PlaybackState {
+        let mut c = self.lock();
+        let cur = c.snap;
+        let now = self.now();
+        let mut next = cur;
+        next.scrub = false;
+        next.anchor = 0;
+        next.anchor_ns = now;
+        if cur.end.max(0) == 0 {
+            next.rate_milli = 0;
+            if cur.rate_milli == 0 && !cur.scrub && cur.anchor == 0 {
+                return self.unchanged(&c);
+            }
+            if cur.rate().is_some_and(Rate::follows_audio) {
+                c.audio.pause();
+            }
+            return self.publish(&mut c, next);
+        }
+        next.rate_milli = Rate::FORWARD.milli();
+        next.audio_gen = self.shared.clock.generation();
+        c.audio.seek(Time::ZERO);
+        c.audio.play();
+        self.publish(&mut c, next)
+    }
+
     /// Plays at `rate` (`view.set_rate`): 1× forward follows the audio clock; the other levels
     /// are video-only (audio muted) and step through the frame grid on the host clock.
     /// Idempotent.

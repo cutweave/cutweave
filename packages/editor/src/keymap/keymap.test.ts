@@ -329,6 +329,32 @@ describe("lookup speed", () => {
   });
 });
 
+describe("the start and the end of the sequence (issue #272)", () => {
+  it("binds Shift+Space to play from the start in both presets, leaving Space alone", () => {
+    for (const preset of ["nle", "capcut"] as const) {
+      const model = new KeymapModel(preset, {}, "windows");
+      expect(model.keysOf("transport.play_from_start").map(spell)).toEqual(["Shift+Space"]);
+      expect(model.keysOf("transport.toggle_play").map(spell)).toEqual(["Space"]);
+      expect(model.keysOf("transport.to_start").map(spell)).toEqual(["Home"]);
+      expect(model.keysOf("transport.to_end").map(spell)).toEqual(["End"]);
+    }
+  });
+
+  it("gives Home and End to the transport, and to the bin where it has the focus", () => {
+    expect(matchEvent(ev("Home"), ["playback"])?.command).toBe("transport.to_start");
+    expect(matchEvent(ev("End"), ["playback"])?.command).toBe("transport.to_end");
+    // The bin's own first and last tile: its handler reads the `bin` context and takes the key.
+    expect(matchEvent(ev("Home"), ["bin", "global"])?.command).toBe("bin.first");
+    expect(matchEvent(ev("End"), ["bin", "global"])?.command).toBe("bin.last");
+    // The timeline has no use of its own for them, so they reach the transport from there.
+    expect(matchEvent(ev("Home"), ["timeline"])).toBeNull();
+    expect(matchEvent(ev("End"), ["timeline"])).toBeNull();
+    // Both presets load with no conflict over them: a playback key and a bin key may share a
+    // stroke, and the editor says so when a person tries to rebind one.
+    expect(keymapModelFor("windows").conflicts("transport.to_start", "Home")).toEqual([]);
+  });
+});
+
 describe("the table", () => {
   it("has a key command for every id a preset binds that is not a catalog command", () => {
     const ids = new Set(KEY_COMMANDS.map((c) => c.id));

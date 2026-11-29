@@ -43,7 +43,32 @@ describe("Keymap", () => {
       L: "transport:forward",
       ArrowLeft: "transport:stepBack",
       ArrowRight: "transport:stepForward",
+      "Shift+Space": "transport:playFromStart",
+      Home: "transport:toStart",
+      End: "transport:toEnd",
     });
+  });
+
+  it("Shift+Space plays from the start, Home and End go to the edges (issue #272)", () => {
+    const keymap = new Keymap();
+    const play = vi.fn();
+    const fromStart = vi.fn();
+    const toStart = vi.fn();
+    const toEnd = vi.fn();
+    keymap.register("transport:togglePlay", play);
+    keymap.register("transport:playFromStart", fromStart);
+    keymap.register("transport:toStart", toStart);
+    keymap.register("transport:toEnd", toEnd);
+    expect(keymap.handle(ev(" ", { shiftKey: true }))).toBe(true);
+    expect(keymap.handle(ev("Home"))).toBe(true);
+    expect(keymap.handle(ev("End"))).toBe(true);
+    expect([fromStart, toStart, toEnd].map((fn) => fn.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(play).not.toHaveBeenCalled();
+    // Shift+Space presses a focused control, as Space does, so it stays with it.
+    expect(keymap.handle(ev(" ", { shiftKey: true, target: el("BUTTON") }))).toBe(false);
+    // Holding it does not start playback again and again.
+    expect(keymap.handle(ev(" ", { shiftKey: true, repeat: true }))).toBe(true);
+    expect(fromStart).toHaveBeenCalledTimes(1);
   });
 
   it("runs the registered handler and reports the key handled", () => {

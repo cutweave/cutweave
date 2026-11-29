@@ -676,6 +676,8 @@
     "playback": {
       "togglePlay": "Play or pause",
       "togglePlayHelp": "Starts or stops playback from the playhead.",
+      "playFromStart": "Play from the start",
+      "playFromStartHelp": "Moves the playhead to the start of the sequence and plays from there in one step.",
       "reverse": "Play backwards",
       "reverseHelp": "Plays in reverse. Each press while it plays backwards makes it faster.",
       "pause": "Pause",
@@ -685,7 +687,11 @@
       "stepBack": "Step back one frame",
       "stepBackHelp": "Moves the playhead back by one frame.",
       "stepForward": "Step forward one frame",
-      "stepForwardHelp": "Moves the playhead forward by one frame."
+      "stepForwardHelp": "Moves the playhead forward by one frame.",
+      "toStart": "Go to the start",
+      "toStartHelp": "Moves the playhead to the start of the sequence. In the media bin the same key goes to the first item.",
+      "toEnd": "Go to the end",
+      "toEndHelp": "Moves the playhead to the last frame of the sequence. In the media bin the same key goes to the last item."
     },
     "source": {
       "back": "Back to the timeline",
