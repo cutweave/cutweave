@@ -1636,9 +1636,9 @@ impl Engine {
         Ok(())
     }
 
-    /// Makes the run-file's private file while the subsystems start (on Windows that runs
-    /// `whoami` and `icacls`, seconds on a busy machine), so the server's start before the ready
-    /// line only fills it (issue #143).
+    /// Makes the run-file's private file while the subsystems start (on Windows that also
+    /// replaces its DACL), so the server's start before the ready line only fills it
+    /// (issues #143, #232).
     fn prepare_run_file(&mut self, config: &EngineConfig) {
         if config.server_port().is_none() {
             return;
