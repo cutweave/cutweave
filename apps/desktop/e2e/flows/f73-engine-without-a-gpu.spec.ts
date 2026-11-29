@@ -5,17 +5,20 @@
 // made GPU-less the way the engine's own launch test does it — `CUTWEAVE_GPU` naming no adapter
 // and `WGPU_BACKEND` naming another platform's backend, so the adapter search fails without
 // loading a driver. Fault injection, like F11's kill; nothing about the app is stubbed.
-import { editorState, expect, launchApp, test } from "../fixtures.ts";
+//
+// It runs the full engine (`realMedia`), because the GPU belongs to those subsystems: the stub
+// media engine the other flows use has no renderer, so there is no device to fail and nothing to
+// report. The engine is not built with FFmpeg here, so the editing step is one that needs no
+// decoding — the sequence's own format, as F48 edits it — rather than an import.
+import { editorHandle, editorState, expect, launchApp, test } from "../fixtures.ts";
 import {
-  DEMO_FILES,
-  dropCard,
+  createProject,
   editorCaughtUp,
   engineChip,
   flowAppEnv,
   hasRealEngine,
-  importWithButton,
-  layout,
   logProblems,
+  sequenceFormat,
   snapshot,
   toolbar,
   workspace,
@@ -31,14 +34,16 @@ test.describe("F73 engine without a usable GPU", () => {
     const info = test.info();
     const work = workspace();
     const { app, page, mainLog, close } = await launchApp({
-      ...flowAppEnv(work),
+      ...flowAppEnv(work, { realMedia: true }),
       CUTWEAVE_GPU: "no-adapter-is-called-this",
       WGPU_BACKEND: NO_BACKEND_HERE,
     });
     try {
+      // The window and the editor's test handle first: everything below reads the editor's own
+      // state through it, and `launchFlowApp`, which normally does this, is not used here
+      // because it waits for the "Engine connected" chip and this engine connects with a warning.
+      await editorHandle(page);
       // The engine is up and the editor is connected: a start without a device is still a start.
-      // (`launchFlowApp` is not used here because it waits for the "Engine connected" chip, and
-      // this engine is connected with a warning instead.)
       await expect
         .poll(async () => (await editorState(page)).connection, { timeout: 60_000 })
         .toBe("ready");
@@ -46,28 +51,27 @@ test.describe("F73 engine without a usable GPU", () => {
 
       // The title bar warns, in the words that say why preview and export will be slow. It is
       // the engine's state, so it stays: nothing to dismiss, and nothing lost by reading it late.
+      // The GPU opens on its own thread, so the report arrives after the ready line.
       await expect(engineChip(page)).toHaveText(
         "No graphics card: preview and export render on the processor, slowly",
+        { timeout: 30_000 },
       );
       await snapshot(page, info, "engine without a gpu");
 
-      // And the person gets on with the work.
-      await importWithButton(
-        app,
-        page,
-        DEMO_FILES.map((f) => work.file(f)),
-      );
-      await dropCard(page, "interview.mp4", "V1", 1);
+      // And the person gets on with the work: a new project, then its sequence's frame rate in
+      // the Inspector with nothing selected — an edit the engine applies and can undo, and one
+      // that needs no media (an untitled document has no sequence to edit).
+      await createProject(app, page, "NoGpu", work.dir);
+      const panel = page.getByTestId("sequence-inspector");
+      await expect(panel).toBeVisible({ timeout: 30_000 });
+      await panel.getByLabel("Frame rate").selectOption({ label: "24 fps" });
       await expect
-        .poll(() => layout(page))
-        .toEqual([
-          { track: "V1", clips: [[1, 10]] },
-          { track: "A1", clips: [[1, 10]] },
-        ]);
+        .poll(async () => (await sequenceFormat(page)).frame_rate, { timeout: 30_000 })
+        .toEqual({ num: 24, den: 1 });
       await editorCaughtUp(page);
       await expect(toolbar(page).getByRole("button", { name: "Undo" })).toBeEnabled();
 
-      // Nothing crashed on the way: a missing GPU is a warning, not an error.
+      // Nothing crashed on the way: a GPU that cannot be opened is a warning, not an error.
       expect(logProblems(mainLog)).toEqual([]);
     } finally {
       await close();
