@@ -862,6 +862,7 @@ Cutweave is also a **harness for video-creation agents**. MCP gives agents hands
   - `viewStore` holds selection, zoom, panel layout and tool modes.
   - `playbackStore` holds the playhead, play state and preview quality.
   - The UI never mutates `docStore` directly; it sends commands. Gestures use ephemeral transactions (§5.2), so the preview stays live while dragging.
+  - **A patch never changes the mirror in place.** `applyPatch` (`packages/protocol/src/patch.ts`) returns a new document that shares every subtree the patch did not touch, and gives a new object for every one it did. Work derived from a part of the document is therefore kept against that part's identity — `packages/editor/src/state/docIndex.ts` keys per-track caches on the `Track` object, which is what makes a drag update on a 5,000-clip project cost the one track that changed (issues #230, #231, #264). Applying patches by changing the mirror in place would make those caches stale without any test failing, so it is an invariant, not an implementation detail.
   - **Shared math via wasm.** The wasm-safe crates (`model` time conversions, keyframe/easing evaluation, snapping) are compiled to a small wasm module that ships inside `packages/protocol`. The timeline draws keyframe curves and snaps locally with exactly the engine's math, with no per-frame RPC.
 - **Timeline (`packages/timeline`):**
   - A **virtualized Canvas2D renderer**: only visible items are drawn.
