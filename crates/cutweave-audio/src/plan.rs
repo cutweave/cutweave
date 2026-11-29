@@ -186,6 +186,7 @@ mod tests {
             reverse: false,
             speed: (1, 1),
             sample_rate: SampleRate::HZ_48_000,
+            enclosing: Vec::new(),
         }
     }
 

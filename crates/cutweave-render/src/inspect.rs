@@ -188,6 +188,7 @@ mod tests {
             crop: Crop::default(),
             flip: Flip::default(),
             effects: Vec::new(),
+            inner: None,
         }
     }
 

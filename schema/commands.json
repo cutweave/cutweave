@@ -6513,6 +6513,684 @@
     },
     {
       "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Puts a compound clip's contents back on the timeline and removes the clip.\n\nThe inner items return at their own positions relative to the clip's start, keeping their\nlinks, attachments and markers. Each inner track lands on an outer track of the same kind\nthat is free over the range, or on a new track above. The inner sequence is deleted when no\nother compound clip plays it.\n\nFails with `Invalid` when the item is not a compound clip, or when it does not play its whole\ninner sequence at normal speed (trim, speed, reverse or a freeze frame): reset those first.",
+        "properties": {
+          "item": {
+            "description": "The compound clip.",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "title": "CompoundBreakApart",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "compound_break_apart",
+      "name": "compound.break_apart",
+      "namespace": "compound",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `compound.break_apart`.",
+        "properties": {
+          "created_tracks": {
+            "description": "Tracks created to make room, in creation order.",
+            "items": {
+              "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+              "pattern": "^trk_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "items": {
+            "description": "The items that came back, in track order then start order.",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "removed_clips": {
+            "description": "The compound clips that were removed (the picture and its linked sound).",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "removed_media": {
+            "description": "The `sequence_ref` asset, when it was removed with the sequence.",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "removed_sequence": {
+            "description": "The inner sequence, when it was removed with the clip (nothing else played it).",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "additionalProperties": false,
+            "description": "What changed on the timeline.",
+            "properties": {
+              "created": {
+                "description": "New items, other than the right halves of splits.",
+                "items": {
+                  "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "created_tracks": {
+                "description": "Tracks created, in creation order.",
+                "items": {
+                  "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "moved": {
+                "description": "Items whose track or start changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose track or start changed (duration and source did not).",
+                  "properties": {
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "start": {
+                      "description": "Its start now.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "track": {
+                      "description": "Its track now.",
+                      "pattern": "^trk_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "track",
+                    "start"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "relinked": {
+                "description": "Items whose link or attachment changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose `linked_group` or `attached_to` changed.",
+                  "properties": {
+                    "attached_to": {
+                      "description": "The item it is attached to now.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "linked_group": {
+                      "description": "Its linked group now.",
+                      "pattern": "^grp_[0-9a-f]{32}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "linked_group",
+                    "attached_to"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "removed": {
+                "description": "Items that no longer exist.",
+                "items": {
+                  "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "replaced": {
+                "description": "Items whose media changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose media changed (`clip.replace`).",
+                  "properties": {
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "media": {
+                      "description": "Its media now.",
+                      "pattern": "^med_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "media"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "split": {
+                "description": "Splits, sorted by `(left, at)`.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A split: `right` is new, `left` keeps its ID; `at` is the cut time before the edit.",
+                  "properties": {
+                    "at": {
+                      "description": "The cut time.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "left": {
+                      "description": "The left half (keeps the original ID).",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "right": {
+                      "description": "The right half (new).",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "left",
+                    "right",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "toggled": {
+                "description": "Items whose `enabled` flag changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose `enabled` flag changed.",
+                  "properties": {
+                    "enabled": {
+                      "description": "Its flag now.",
+                      "type": "boolean"
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "enabled"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "trimmed": {
+                "description": "Items whose duration or source position changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose duration or `source_in` changed (its start may have too).",
+                  "properties": {
+                    "duration": {
+                      "description": "Its duration now.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "source_in": {
+                      "description": "Its `source_in` now (`0` for items that play no media).",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "start": {
+                      "description": "Its start now.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "start",
+                    "duration",
+                    "source_in"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "created",
+              "removed",
+              "split",
+              "moved",
+              "trimmed",
+              "relinked",
+              "replaced",
+              "toggled",
+              "created_tracks"
+            ],
+            "type": "object"
+          },
+          "sequence": {
+            "description": "The timeline that changed.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "items",
+          "removed_clips",
+          "created_tracks",
+          "removed_sequence",
+          "removed_media",
+          "report"
+        ],
+        "title": "CompoundBreakApartOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Put a compound clip's items back on the timeline and remove the clip",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Replaces the given items with one clip that plays a new sequence holding them.\n\nThe items must all be in one sequence. Linked partners of a selected item come along, so a\nvideo and its sound are never split up. The new clip covers the whole span of the selection,\nfrom the earliest start to the latest end, and the inner sequence keeps the relative layout:\nthe same tracks in the same order, the same gaps, the same links. A selection with sound also\ngets a linked audio clip on the outer timeline.\n\nFails with `Invalid` when the items are in different sequences, when an unselected item sits\ninside the span (select it too, or move it first), or when the nesting would be too deep.",
+        "properties": {
+          "items": {
+            "description": "The items to pack, `1..=2000`; linked partners are added.",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "default": null,
+            "description": "Name of the new sequence (default `Compound <n>`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CompoundCreate",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "compound_create",
+      "name": "compound.create",
+      "namespace": "compound",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `compound.create`.",
+        "properties": {
+          "at": {
+            "description": "Where the compound clip starts.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "clips": {
+            "description": "The compound clips that replaced the selection: the picture first, then its linked sound.",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "duration": {
+            "description": "How long it is (the inner sequence's length).",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "linked_group": {
+            "description": "The group the two share, when the selection had sound.",
+            "pattern": "^grp_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media": {
+            "description": "The `sequence_ref` asset the compound clip plays.",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "moved_items": {
+            "description": "How many items moved into the inner sequence (linked partners included).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "report": {
+            "additionalProperties": false,
+            "description": "What changed on the outer timeline.",
+            "properties": {
+              "created": {
+                "description": "New items, other than the right halves of splits.",
+                "items": {
+                  "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "created_tracks": {
+                "description": "Tracks created, in creation order.",
+                "items": {
+                  "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "moved": {
+                "description": "Items whose track or start changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose track or start changed (duration and source did not).",
+                  "properties": {
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "start": {
+                      "description": "Its start now.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "track": {
+                      "description": "Its track now.",
+                      "pattern": "^trk_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "track",
+                    "start"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "relinked": {
+                "description": "Items whose link or attachment changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose `linked_group` or `attached_to` changed.",
+                  "properties": {
+                    "attached_to": {
+                      "description": "The item it is attached to now.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "linked_group": {
+                      "description": "Its linked group now.",
+                      "pattern": "^grp_[0-9a-f]{32}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "linked_group",
+                    "attached_to"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "removed": {
+                "description": "Items that no longer exist.",
+                "items": {
+                  "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "replaced": {
+                "description": "Items whose media changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose media changed (`clip.replace`).",
+                  "properties": {
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "media": {
+                      "description": "Its media now.",
+                      "pattern": "^med_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "media"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "split": {
+                "description": "Splits, sorted by `(left, at)`.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A split: `right` is new, `left` keeps its ID; `at` is the cut time before the edit.",
+                  "properties": {
+                    "at": {
+                      "description": "The cut time.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "left": {
+                      "description": "The left half (keeps the original ID).",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "right": {
+                      "description": "The right half (new).",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "left",
+                    "right",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "toggled": {
+                "description": "Items whose `enabled` flag changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose `enabled` flag changed.",
+                  "properties": {
+                    "enabled": {
+                      "description": "Its flag now.",
+                      "type": "boolean"
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "enabled"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "trimmed": {
+                "description": "Items whose duration or source position changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose duration or `source_in` changed (its start may have too).",
+                  "properties": {
+                    "duration": {
+                      "description": "Its duration now.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "source_in": {
+                      "description": "Its `source_in` now (`0` for items that play no media).",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "start": {
+                      "description": "Its start now.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "start",
+                    "duration",
+                    "source_in"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "created",
+              "removed",
+              "split",
+              "moved",
+              "trimmed",
+              "relinked",
+              "replaced",
+              "toggled",
+              "created_tracks"
+            ],
+            "type": "object"
+          },
+          "sequence": {
+            "description": "The new sequence holding the items.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "media",
+          "clips",
+          "linked_group",
+          "at",
+          "duration",
+          "moved_items",
+          "report"
+        ],
+        "title": "CompoundCreateOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Replace the selected items with one clip playing a new sequence of them",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false,
@@ -29831,7 +30509,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and\nlinked groups, and uses the same media. Editing the copy never changes the original.",
+        "description": "Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and\nlinked groups, and uses the same media. Editing the copy never changes the original.\n\nA compound clip in the copy plays the **same** inner sequence as the original's, because a\n`sequence_ref` asset is media like any other and media is shared (open decision N17(d) of\nthe WBS, whose chosen default this is). Editing that inner sequence therefore changes both\ncopies; to get a copy with its own contents, duplicate the inner sequence too and point the\ncopy at it. A `deep_copy` option that did this in one step needs the decision record N17(d)\nasks for first.",
         "properties": {
           "name": {
             "default": null,
@@ -29889,6 +30567,404 @@
       "scope": "any",
       "secret_fields": [],
       "summary": "Copy a sequence (new IDs, shared media), for another platform",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Places a sequence of this project on a timeline as a compound clip: one clip playing the\nwhole inner sequence, its length following it. The `sequence_ref` asset is reused when the\nbin already has one for that sequence. Placement follows `timeline.insert`, so the mode, the\nmagnetic track and the linked audio of a sequence that has sound all behave as usual.\n\nFails with `Invalid` when the sequence would end up inside itself, when the nesting would be\ndeeper than the limit, or when the sequence is empty.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                "type": "string"
+              }
+            ],
+            "description": "Timeline position of the clip's first frame, `>= 0`."
+          },
+          "audio_track": {
+            "default": null,
+            "description": "Track for the linked sound.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "default": null,
+            "description": "Also place the inner sequence's sound as a linked clip (default `true`).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mode": {
+            "default": null,
+            "description": "What happens to what is already there (default: as `timeline.insert`).",
+            "enum": [
+              "insert",
+              "overwrite",
+              "new_track",
+              "reject",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sequence": {
+            "description": "The sequence to place (the inner one).",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "track": {
+            "description": "The target track; the timeline it belongs to is the outer sequence.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "track",
+          "at"
+        ],
+        "title": "SequenceInsertAsCompound",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "sequence_insert_as_compound",
+      "name": "sequence.insert_as_compound",
+      "namespace": "sequence",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `sequence.insert_as_compound`.",
+        "properties": {
+          "media": {
+            "description": "The `sequence_ref` asset the clip plays (new, or the one the bin already had).",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "placed": {
+            "additionalProperties": false,
+            "description": "The placement, as `timeline.insert` reports it.",
+            "properties": {
+              "at": {
+                "description": "The start that was used: snapped to the frame grid, clamped on the magnetic track.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "clips": {
+                "description": "The inserted clips: the one on the target track first, then the linked audio clip.",
+                "items": {
+                  "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "created_tracks": {
+                "description": "Tracks created by the placement, in creation order.",
+                "items": {
+                  "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "duration": {
+                "description": "The clip length that was used, a whole number of frames.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "linked_group": {
+                "description": "The group shared by the clips when audio was linked.",
+                "pattern": "^grp_[0-9a-f]{32}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "report": {
+                "additionalProperties": false,
+                "description": "What changed (timeline spec §3.1).",
+                "properties": {
+                  "created": {
+                    "description": "New items, other than the right halves of splits.",
+                    "items": {
+                      "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "created_tracks": {
+                    "description": "Tracks created, in creation order.",
+                    "items": {
+                      "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+                      "pattern": "^trk_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "moved": {
+                    "description": "Items whose track or start changed.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "An item whose track or start changed (duration and source did not).",
+                      "properties": {
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "start": {
+                          "description": "Its start now.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "track": {
+                          "description": "Its track now.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "track",
+                        "start"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "relinked": {
+                    "description": "Items whose link or attachment changed.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "An item whose `linked_group` or `attached_to` changed.",
+                      "properties": {
+                        "attached_to": {
+                          "description": "The item it is attached to now.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "linked_group": {
+                          "description": "Its linked group now.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "linked_group",
+                        "attached_to"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "removed": {
+                    "description": "Items that no longer exist.",
+                    "items": {
+                      "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "replaced": {
+                    "description": "Items whose media changed.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "An item whose media changed (`clip.replace`).",
+                      "properties": {
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "Its media now.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "media"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "split": {
+                    "description": "Splits, sorted by `(left, at)`.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "A split: `right` is new, `left` keeps its ID; `at` is the cut time before the edit.",
+                      "properties": {
+                        "at": {
+                          "description": "The cut time.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "left": {
+                          "description": "The left half (keeps the original ID).",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "right": {
+                          "description": "The right half (new).",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "left",
+                        "right",
+                        "at"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "toggled": {
+                    "description": "Items whose `enabled` flag changed.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "An item whose `enabled` flag changed.",
+                      "properties": {
+                        "enabled": {
+                          "description": "Its flag now.",
+                          "type": "boolean"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "enabled"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "trimmed": {
+                    "description": "Items whose duration or source position changed.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "An item whose duration or `source_in` changed (its start may have too).",
+                      "properties": {
+                        "duration": {
+                          "description": "Its duration now.",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "source_in": {
+                          "description": "Its `source_in` now (`0` for items that play no media).",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "start": {
+                          "description": "Its start now.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "start",
+                        "duration",
+                        "source_in"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "created",
+                  "removed",
+                  "split",
+                  "moved",
+                  "trimmed",
+                  "relinked",
+                  "replaced",
+                  "toggled",
+                  "created_tracks"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "at",
+              "duration",
+              "clips",
+              "linked_group",
+              "created_tracks",
+              "report"
+            ],
+            "type": "object"
+          },
+          "sequence": {
+            "description": "The sequence that was placed.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "media",
+          "placed"
+        ],
+        "title": "SequenceInsertAsCompoundOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Place a sequence on a timeline as a compound clip",
       "undoable": true,
       "view": false
     },
@@ -47302,6 +48378,56 @@
       "summary": "Make a video track the magnetic main track (gap-free from 0), or turn the magnet off",
       "undoable": true,
       "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Shows the sequence a compound clip plays, so that it can be edited (the editor's breadcrumb\nand the way back are WP-2B.05). A view command: it changes nothing in the project.\n\nThis is WP-2B.04's `compound.open`, registered under the `view.*` name the registry requires\nfor the `view` flag — the same move as `sequence.set_active` → `view.set_active_sequence`,\nand the name WP-2B.05's interface line already uses.",
+        "properties": {
+          "item": {
+            "description": "The compound clip to enter.",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "title": "ViewEnterCompound",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "view_enter_compound",
+      "name": "view.enter_compound",
+      "namespace": "view",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `view.set_active_sequence`.",
+        "properties": {
+          "sequence": {
+            "description": "The sequence the editor shows now.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence"
+        ],
+        "title": "ViewSetActiveSequenceOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Show the sequence a compound clip plays",
+      "undoable": false,
+      "view": true
     },
     {
       "annotations": {

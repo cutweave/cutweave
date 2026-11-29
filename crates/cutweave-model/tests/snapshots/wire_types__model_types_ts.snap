@@ -695,6 +695,17 @@ second: ItemId } |
 { invariant: "compound_cycle"; 
 /**  The sequences on the cycle; the first is repeated at the end. */
 cycle: SequenceId[] } | 
+/**
+ *  One frame of this sequence would draw more nested sequences than compound clips allow
+ *  (arch §4.3): they multiply, so depth alone does not bound what a frame costs.
+ */
+{ invariant: "compound_too_wide"; 
+/**  The sequence whose frame costs too much. */
+sequence: SequenceId; 
+/**  How many nested canvases one of its frames would need. */
+scenes: number; 
+/**  The limit, `MAX_COMPOUND_SCENES`. */
+limit: number } | 
 /**  A linked group with items in two sequences. */
 { invariant: "linked_group_spans_sequences"; 
 /**  The group. */

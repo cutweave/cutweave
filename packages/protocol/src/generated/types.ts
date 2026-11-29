@@ -1502,6 +1502,79 @@ export type CommitTx = {
 	tx?: TxId | null,
 };
 
+/**
+ *  Puts a compound clip's contents back on the timeline and removes the clip.
+ * 
+ *  The inner items return at their own positions relative to the clip's start, keeping their
+ *  links, attachments and markers. Each inner track lands on an outer track of the same kind
+ *  that is free over the range, or on a new track above. The inner sequence is deleted when no
+ *  other compound clip plays it.
+ * 
+ *  Fails with `Invalid` when the item is not a compound clip, or when it does not play its whole
+ *  inner sequence at normal speed (trim, speed, reverse or a freeze frame): reset those first.
+ */
+export type CompoundBreakApart = {
+	/**  The compound clip. */
+	item: ItemId,
+};
+
+/**  Result of `compound.break_apart`. */
+export type CompoundBreakApartOutput = {
+	/**  The timeline that changed. */
+	sequence: SequenceId,
+	/**  The items that came back, in track order then start order. */
+	items: ItemId[],
+	/**  The compound clips that were removed (the picture and its linked sound). */
+	removed_clips: ItemId[],
+	/**  Tracks created to make room, in creation order. */
+	created_tracks: TrackId[],
+	/**  The inner sequence, when it was removed with the clip (nothing else played it). */
+	removed_sequence: SequenceId | null,
+	/**  The `sequence_ref` asset, when it was removed with the sequence. */
+	removed_media: MediaId | null,
+	/**  What changed on the timeline. */
+	report: EditReport,
+};
+
+/**
+ *  Replaces the given items with one clip that plays a new sequence holding them.
+ * 
+ *  The items must all be in one sequence. Linked partners of a selected item come along, so a
+ *  video and its sound are never split up. The new clip covers the whole span of the selection,
+ *  from the earliest start to the latest end, and the inner sequence keeps the relative layout:
+ *  the same tracks in the same order, the same gaps, the same links. A selection with sound also
+ *  gets a linked audio clip on the outer timeline.
+ * 
+ *  Fails with `Invalid` when the items are in different sequences, when an unselected item sits
+ *  inside the span (select it too, or move it first), or when the nesting would be too deep.
+ */
+export type CompoundCreate = {
+	/**  The items to pack, `1..=2000`; linked partners are added. */
+	items: ItemId[],
+	/**  Name of the new sequence (default `Compound <n>`). */
+	name?: string | null,
+};
+
+/**  Result of `compound.create`. */
+export type CompoundCreateOutput = {
+	/**  The new sequence holding the items. */
+	sequence: SequenceId,
+	/**  The `sequence_ref` asset the compound clip plays. */
+	media: MediaId,
+	/**  The compound clips that replaced the selection: the picture first, then its linked sound. */
+	clips: ItemId[],
+	/**  The group the two share, when the selection had sound. */
+	linked_group: GroupId | null,
+	/**  Where the compound clip starts. */
+	at: Time,
+	/**  How long it is (the inner sequence's length). */
+	duration: Duration,
+	/**  How many items moved into the inner sequence (linked partners included). */
+	moved_items: number,
+	/**  What changed on the outer timeline. */
+	report: EditReport,
+};
+
 /**  Machine-readable reason of a [`CmdError::Conflict`]. */
 export type ConflictReason = 
 /**  The request's `expected_rev` is not the current revision (WP-1B.03). */
@@ -3399,6 +3472,17 @@ second: ItemId } |
 { invariant: "compound_cycle"; 
 /**  The sequences on the cycle; the first is repeated at the end. */
 cycle: SequenceId[] } | 
+/**
+ *  One frame of this sequence would draw more nested sequences than compound clips allow
+ *  (arch §4.3): they multiply, so depth alone does not bound what a frame costs.
+ */
+{ invariant: "compound_too_wide"; 
+/**  The sequence whose frame costs too much. */
+sequence: SequenceId; 
+/**  How many nested canvases one of its frames would need. */
+scenes: number; 
+/**  The limit, `MAX_COMPOUND_SCENES`. */
+limit: number } | 
 /**  A linked group with items in two sequences. */
 { invariant: "linked_group_spans_sequences"; 
 /**  The group. */
@@ -7544,6 +7628,13 @@ export type SequenceDeleteOutput = {
 /**
  *  Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and
  *  linked groups, and uses the same media. Editing the copy never changes the original.
+ * 
+ *  A compound clip in the copy plays the **same** inner sequence as the original's, because a
+ *  `sequence_ref` asset is media like any other and media is shared (open decision N17(d) of
+ *  the WBS, whose chosen default this is). Editing that inner sequence therefore changes both
+ *  copies; to get a copy with its own contents, duplicate the inner sequence too and point the
+ *  copy at it. A `deep_copy` option that did this in one step needs the decision record N17(d)
+ *  asks for first.
  */
 export type SequenceDuplicate = {
 	/**  The sequence to copy. */
@@ -7591,6 +7682,40 @@ export type SequenceFormat = {
 export type SequenceId = string & { readonly __brand: "SequenceId" };
 
 /**
+ *  Places a sequence of this project on a timeline as a compound clip: one clip playing the
+ *  whole inner sequence, its length following it. The `sequence_ref` asset is reused when the
+ *  bin already has one for that sequence. Placement follows `timeline.insert`, so the mode, the
+ *  magnetic track and the linked audio of a sequence that has sound all behave as usual.
+ * 
+ *  Fails with `Invalid` when the sequence would end up inside itself, when the nesting would be
+ *  deeper than the limit, or when the sequence is empty.
+ */
+export type SequenceInsertAsCompound = {
+	/**  The sequence to place (the inner one). */
+	sequence: SequenceId,
+	/**  The target track; the timeline it belongs to is the outer sequence. */
+	track: TrackId,
+	/**  Timeline position of the clip's first frame, `>= 0`. */
+	at: TimeInput,
+	/**  What happens to what is already there (default: as `timeline.insert`). */
+	mode?: PlacementMode | null,
+	/**  Also place the inner sequence's sound as a linked clip (default `true`). */
+	link?: boolean | null,
+	/**  Track for the linked sound. */
+	audio_track?: TrackId | null,
+};
+
+/**  Result of `sequence.insert_as_compound`. */
+export type SequenceInsertAsCompoundOutput = {
+	/**  The sequence that was placed. */
+	sequence: SequenceId,
+	/**  The `sequence_ref` asset the clip plays (new, or the one the bin already had). */
+	media: MediaId,
+	/**  The placement, as `timeline.insert` reports it. */
+	placed: TimelineInsertOutput,
+};
+
+/**
  *  Lists the sequences with their format, length and track counts; `presets: true` adds the
  *  aspect presets and frame rates `sequence.create` and `sequence.set_format` offer.
  */
@@ -7607,6 +7732,46 @@ export type SequenceListOutput = {
 	presets: PresetInfo[] | null,
 	/**  The offered frame rates (`[num, den]` pairs), when presets are asked for. */
 	frame_rates: FrameRate[] | null,
+};
+
+/**  One compound clip playing a sequence. */
+export type SequenceReference = {
+	/**  The timeline holding the clip. */
+	sequence: SequenceId,
+	/**  The track it sits on. */
+	track: TrackId,
+	/**  The clip. */
+	item: ItemId,
+	/**  The `sequence_ref` asset it plays. */
+	media: MediaId,
+	/**  Where it starts on that timeline. */
+	at: Time,
+};
+
+/**
+ *  Lists the compound clips that play a sequence, with how deep the nesting around it goes.
+ *  This is what tells the bin whether a sequence can be deleted and what a delete would break.
+ */
+export type SequenceReferences = {
+	/**  The sequence. */
+	sequence: SequenceId,
+};
+
+/**  Result of `sequence.references`. */
+export type SequenceReferencesOutput = {
+	/**  The sequence asked about. */
+	sequence: SequenceId,
+	/**  Every compound clip playing it, in document order. */
+	references: SequenceReference[],
+	/**
+	 *  How many levels of nesting the sequence holds, itself counted (1 when it holds no
+	 *  compound clip).
+	 */
+	depth_below: number,
+	/**  How many levels end at it, itself counted (1 when nothing plays it). */
+	depth_above: number,
+	/**  Whether it can be deleted as far as compound clips are concerned (nothing plays it). */
+	deletable: boolean,
 };
 
 /**  Renames a sequence. */
@@ -9487,6 +9652,19 @@ export type VideoSpec = {
 	 *  software, for quality-first presets.
 	 */
 	hw_preferred: boolean,
+};
+
+/**
+ *  Shows the sequence a compound clip plays, so that it can be edited (the editor's breadcrumb
+ *  and the way back are WP-2B.05). A view command: it changes nothing in the project.
+ * 
+ *  This is WP-2B.04's `compound.open`, registered under the `view.*` name the registry requires
+ *  for the `view` flag — the same move as `sequence.set_active` → `view.set_active_sequence`,
+ *  and the name WP-2B.05's interface line already uses.
+ */
+export type ViewEnterCompound = {
+	/**  The compound clip to enter. */
+	item: ItemId,
 };
 
 /**

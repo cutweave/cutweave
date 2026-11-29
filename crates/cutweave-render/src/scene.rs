@@ -18,9 +18,10 @@
 //!   the anchor from the canvas center), `anchor` is in item units (0..1), `scale` multiplies
 //!   the aspect-fit size. The compositor derives the S4 pixel transform from the canvas size
 //!   and the source size ([`FrameRequest::source_size`], [`FrameRequest::rotation`]).
-//! * **Layer content.** S4 has `Node` variants (media, shape, text, group, transition). In
-//!   schema v1 the only content is a media frame, so [`Layer`] holds a [`FrameRequest`]
-//!   directly; a `Node`-like enum arrives with text and compositions.
+//! * **Layer content.** S4 has `Node` variants (media, shape, text, group, transition). Here a
+//!   layer's content is a media frame ([`FrameRequest`]) or, for a compound clip, the inner
+//!   sequence's own scene ([`Layer::inner`], WP-2B.04); a fuller `Node`-like enum arrives with
+//!   text and compositions.
 
 use cutweave_model::{
     Animatable, BackgroundFit, Color, ColorTags, Duration, Fade, FrameRate, ItemId, MediaId,
@@ -86,8 +87,20 @@ pub struct Layer {
     pub item: ItemId,
     /// The track holding the item.
     pub track: TrackId,
-    /// The source frame to decode.
+    /// The source frame to decode. For a compound clip ([`Layer::inner`]) nothing decodes it:
+    /// it carries the compound asset and the inner canvas size, so placement, cache keys and
+    /// layout read the same as for any other layer.
     pub request: FrameRequest,
+    /// The inner sequence's scene, for a compound clip (`sequence_ref` media, WP-2B.04): it is
+    /// composited to its own canvas and that canvas is then placed by this layer, exactly as a
+    /// decoded frame would be. `None` for an ordinary layer.
+    ///
+    /// The inner scene is evaluated at the clip's source time, so the outer clip's speed,
+    /// reverse and freeze carry into the nesting. Nesting is bounded by
+    /// [`MAX_COMPOUND_DEPTH`](cutweave_model::MAX_COMPOUND_DEPTH), so a document that slipped
+    /// past validation with a cycle in it still yields a finite scene.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inner: Option<Box<SceneDescription>>,
     /// Placement on the canvas, evaluated at `time`.
     pub transform: LayerTransform,
     /// Opacity in `0.0..=1.0`, evaluated at `time`.
@@ -400,6 +413,38 @@ pub struct AudioSegment {
     pub speed: (u32, u32),
     /// Sample rate of the sequence the segment is mixed into.
     pub sample_rate: SampleRate,
+    /// The compound clips this segment plays inside (WP-2B.04), outermost first; empty for a
+    /// clip of the sequence being mixed.
+    ///
+    /// The segment's sound is part of an inner sequence's mix, and that mix feeds the compound
+    /// clip like a bus: each enclosing clip's gain, pan and fades multiply over the segment.
+    /// Mixing is linear and these are scalar gains, so applying them per segment gives exactly
+    /// what a summing bus would.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub enclosing: Vec<Enclosing>,
+}
+
+/// A compound clip a segment plays inside: everything about its envelope, in the time of the
+/// sequence the segment is mixed into (WP-2B.04).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Enclosing {
+    /// The compound clip.
+    pub item: ItemId,
+    /// Where it starts, the origin of the item time its envelopes use.
+    pub clip_start: Time,
+    /// How long it lasts.
+    pub clip_duration: Duration,
+    /// Its gain in dB over item time.
+    pub gain: Animatable<f64>,
+    /// Its stereo position `-1..=1` over item time.
+    pub pan: Animatable<f64>,
+    /// Its fade in.
+    pub fade_in: Fade,
+    /// Its fade out.
+    pub fade_out: Fade,
+    /// Gain in dB of the track it sits on, at the segment's start (a keyframed track gain is
+    /// the mixer's to apply from the bus, as for [`AudioSegment::track_gain_db`]).
+    pub track_gain_db: f64,
 }
 
 #[cfg(test)]

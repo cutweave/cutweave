@@ -39,7 +39,7 @@
 // Pixel and matrix math reads best with the conventional single-letter names.
 #![allow(clippy::many_single_char_names)]
 
-use crate::scene::Layer;
+use crate::scene::{Layer, SceneDescription};
 
 /// Affine map `[a, b, c, d, e, f]`: `x' = a·x + b·y + c`, `y' = d·x + e·y + f`.
 pub type Affine = [f64; 6];
@@ -380,6 +380,38 @@ pub fn mip_size(w: u32, h: u32, level: u32) -> (u32, u32) {
     ((w >> level).max(1), (h >> level).max(1))
 }
 
+/// The size to composite a compound clip's inner scene at, and the geometry that places it
+/// (WP-2B.04).
+///
+/// The inner canvas is drawn at its own size unless `layer` minifies it, in which case it is
+/// drawn only as large as it is needed — the same choice a proxy makes, and the reason a
+/// compound clip of a 4K sequence in a 1080p one does not composite 4K pixels per frame. The
+/// geometry is rebuilt for the reduced size, so placement is unchanged. `None` when the layer
+/// cannot be placed at all.
+///
+/// Both compositors share this: the GPU graph plans its sub-graph with it and the CPU reference
+/// renders its sub-canvas with it, so neither can drift from the other on the size it picks.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub(crate) fn fit_nested(
+    layer: &Layer,
+    inner: &SceneDescription,
+    canvas: (u32, u32),
+    output: (u32, u32),
+) -> Option<((u32, u32), LayerGeometry)> {
+    let full = (inner.width, inner.height);
+    let geometry = LayerGeometry::new(layer, canvas, output, full)?;
+    let footprint = geometry.footprint;
+    if !(footprint.is_finite() && footprint > 1.0) {
+        return Some((full, geometry));
+    }
+    let shrink = |n: u32| ((f64::from(n) / footprint).ceil() as u32).clamp(1, n);
+    let size = (shrink(full.0), shrink(full.1));
+    if size == full {
+        return Some((full, geometry));
+    }
+    LayerGeometry::new(layer, canvas, output, size).map(|geometry| (size, geometry))
+}
+
 #[cfg(test)]
 mod tests {
     use cutweave_model::{ColorTags, ItemId, MediaId, Time, TrackId, Vec2};
@@ -409,6 +441,7 @@ mod tests {
             crop: Crop::default(),
             flip: Flip::default(),
             effects: Vec::new(),
+            inner: None,
         }
     }
 
