@@ -11,6 +11,12 @@
 //!   over a range, measured by the engine ([`levels`]).
 //! * [`AudioSetMaster`] (`audio.set_master`, WP-2E.02b, ADR-0034): a sequence's master gain and
 //!   limiter, saved in `Sequence.mix` and exported ([`master`]).
+//! * [`AnalyzeLoudness`] (`audio.analyze_loudness`, WP-2E.03): integrated loudness and true
+//!   peak of clips or of the mix, a cached `analysis` job ([`loudness`]).
+//! * [`AudioNormalize`] (`audio.normalize`, WP-2E.03): clip or master gain that meets a LUFS
+//!   target under the true-peak ceiling ([`normalize`]).
+//! * [`AudioExtract`] (`audio.extract`, WP-2E.03): the sound of a picture clip as an audio
+//!   clip ([`extract`]).
 //!
 //! Fades are stored on the clip as durations and curves (`audio.fade_in`, `audio.fade_out`).
 //! They are measured on the clip as placed, so trimming keeps their length. The commands keep
@@ -20,8 +26,18 @@
 use cutweave_commands::{CmdError, Command, QueryCtx, Registry, RegistryError, Tx, command, wire};
 use cutweave_model::{Clip, Duration, Fade, FadeCurve, ItemId, Project, PropId, TimeInput};
 
+pub mod extract;
 pub mod levels;
+pub mod loudness;
 pub mod master;
+pub mod normalize;
+
+pub use extract::{AudioExtract, AudioExtractOutput, ExtractLink};
+pub use loudness::{
+    AnalyzeLoudness, AnalyzeLoudnessOutput, AudioEdits, ClipLoudness, LoudnessCache, LoudnessCtx,
+    LoudnessPreset, MixLoudness,
+};
+pub use normalize::{AudioNormalize, AudioNormalizeOutput, NormalizeMode, plan_gain};
 
 pub use levels::{
     GetLevels, GetLevelsOutput, LevelReading, LevelsAnalyzer, LevelsCtx, LevelsMeasured,
@@ -49,7 +65,10 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<AudioSetPan>()?
         .register::<AudioSetGain>()?
         .register::<AudioSetMaster>()?
-        .register::<GetLevels>()?;
+        .register::<GetLevels>()?
+        .register::<AnalyzeLoudness>()?
+        .register::<AudioNormalize>()?
+        .register::<AudioExtract>()?;
     Ok(())
 }
 

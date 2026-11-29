@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it, vi } from "vitest";
+import { MAX_CLIPBOARD_TEXT } from "../shared/api.ts";
 import { isMenuCommand } from "../shared/ipc-contract.ts";
 import {
   createSenderCheck,
@@ -49,6 +50,7 @@ const handlers = (): InvokeHandlers => ({
   "window:inspectElement": vi.fn(),
   "window:setPopoutOnTop": vi.fn(() => true),
   "edit:run": vi.fn(),
+  "clipboard:writeText": vi.fn(),
   "prefs:get": vi.fn(() => ({ values: {}, defaults: {} }) as never),
   "prefs:set": vi.fn(),
   "prefs:reset": vi.fn(),
@@ -235,6 +237,50 @@ describe("ipc registry", () => {
     expect(() =>
       call("prefs:export", { sender: editor, senderFrame: { url: appFrame.url, parent: {} } }),
     ).toThrow(IpcSenderError);
+  });
+
+  it("takes one bounded string on the clipboard channel (#248)", () => {
+    const h = handlers();
+    const call = register(h);
+    call("clipboard:writeText", okEvent, "output_unwritable: writing the output failed");
+    expect(h["clipboard:writeText"]).toHaveBeenCalledWith(
+      "output_unwritable: writing the output failed",
+    );
+    // The longest text a copy row may send, and one character more.
+    call("clipboard:writeText", okEvent, "x".repeat(MAX_CLIPBOARD_TEXT));
+    expect(h["clipboard:writeText"]).toHaveBeenCalledTimes(2);
+    expect(() => call("clipboard:writeText", okEvent, "x".repeat(MAX_CLIPBOARD_TEXT + 1))).toThrow(
+      IpcValidationError,
+    );
+    // Nothing but a string: no object the renderer hopes main will hand to another clipboard API.
+    for (const bad of [7, null, undefined, { text: "x" }, ["x"], true]) {
+      expect(() => call("clipboard:writeText", okEvent, bad), String(bad)).toThrow(
+        IpcValidationError,
+      );
+    }
+    expect(() => call("clipboard:writeText", okEvent)).toThrow(IpcValidationError);
+    expect(() => call("clipboard:writeText", okEvent, "a", "b")).toThrow(IpcValidationError);
+    expect(h["clipboard:writeText"]).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a clipboard write from a subframe, another window or another origin (#248)", () => {
+    const h = handlers();
+    const check = createSenderCheck({
+      devServerOrigin: undefined,
+      isEditorContents: (sender) => sender === editor,
+    });
+    const call = register(h, check);
+    for (const event of [
+      { sender: editor, senderFrame: { url: "https://evil.example/", parent: null } },
+      { sender: editor, senderFrame: { url: appFrame.url, parent: {} } },
+      { sender: { id: 2 }, senderFrame: appFrame },
+      { sender: editor, senderFrame: null },
+    ] satisfies IpcEventLike[]) {
+      expect(() => call("clipboard:writeText", event, "secret")).toThrow(IpcSenderError);
+    }
+    expect(h["clipboard:writeText"]).not.toHaveBeenCalled();
+    call("clipboard:writeText", okEvent, "fine");
+    expect(h["clipboard:writeText"]).toHaveBeenCalledWith("fine");
   });
 
   it("takes no arguments on the media picker channel", () => {

@@ -13,11 +13,11 @@
 use std::sync::Arc;
 
 use cutweave_audio::{BusGraph, LevelReport, Levels, LimiterConfig, MasterParams, analyze_levels};
-use cutweave_commands::CmdError;
+use cutweave_commands::{ActorCtx, CmdError, DocHandle, Submit, TxKind};
 use cutweave_model::{Project, SequenceId, Time, TrackKind};
 use cutweave_ops::audio::levels::{finite, level_db};
 use cutweave_ops::audio::{
-    LevelReading, LevelsAnalyzer, LevelsMeasured, LevelsRequest, TrackLevels,
+    AudioEdits, LevelReading, LevelsAnalyzer, LevelsMeasured, LevelsRequest, TrackLevels,
 };
 use cutweave_render::{AudioSegment, EvalError, evaluate_audio};
 
@@ -134,6 +134,49 @@ impl LevelsAnalyzer for EngineLevels {
         )
         .map_err(|e| CmdError::internal(format!("cannot mix the audio: {e}")))?;
         Ok(measured(&report))
+    }
+}
+
+/// The writes of `audio.normalize`: its commands in one batch transaction on a connection of
+/// its own (like the import's), so the whole normalize is one undo step and never collides with
+/// a transaction the caller has open.
+pub(crate) struct EngineAudioEdits {
+    handle: DocHandle,
+    ctx: ActorCtx,
+}
+
+impl EngineAudioEdits {
+    /// Edits submitted to `handle` as `ctx` (a connection nobody else uses).
+    pub(crate) fn new(handle: DocHandle, ctx: ActorCtx) -> EngineAudioEdits {
+        EngineAudioEdits { handle, ctx }
+    }
+}
+
+impl AudioEdits for EngineAudioEdits {
+    fn batch(
+        &self,
+        label: &str,
+        steps: Vec<(String, serde_json::Value)>,
+    ) -> Result<Vec<serde_json::Value>, CmdError> {
+        let tx = self
+            .handle
+            .begin_tx(&self.ctx, TxKind::Batch, label)
+            .wait()?
+            .id;
+        let run = || -> Result<Vec<serde_json::Value>, CmdError> {
+            let mut out = Vec::with_capacity(steps.len());
+            for (name, params) in &steps {
+                let submit = Submit::new(self.ctx.clone(), name, params.clone()).in_tx(tx);
+                out.push(self.handle.submit(submit).wait()?.output);
+            }
+            self.handle.commit_tx(&self.ctx, tx).wait()?;
+            Ok(out)
+        };
+        let done = run();
+        if done.is_err() {
+            let _ = self.handle.cancel_tx(&self.ctx, tx).wait();
+        }
+        done
     }
 }
 

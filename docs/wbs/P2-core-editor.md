@@ -743,6 +743,7 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
   - Extract: original clip audio muted/unlinked per option; the new audio item aligns to the video start within 0 flicks.
   - Undo identity.
 - **Tests:** unit with synthetic LUFS fixtures, e2e through CLI + ffmpeg verification.
+- **As built (issue #281):** `audio.analyze_loudness{item|items|sequence,in,out}` (a job of kind `analysis` labelled `loudness`, cached in memory by media content hash), `audio.normalize{item|items|mode: master_gain, target|preset, ceiling}` (one undo step; clip and master gain up to the mixer's +24 dB; `limited` reported), `audio.extract{item, link, mute_original, audio_track}` and `media.extract_audio{media, format, name, folder}` (WAV, 32-bit float stereo, into `generated/audio/`; AAC answers `unsupported`), all catalog; the clip menu's Extract audio and Normalize audio ▸ (the four presets only: the custom-target dialog belongs with the Audio settings page, WP-2E.08 #124, which owns the loudness target); the CLI + ffmpeg check `crates/cutweave-cli/tests/loudness_ffmpeg.rs` (skips without the `ffmpeg` feature or an `ffmpeg` binary). Presets are a table in `audio/loudness.rs`; the Audio settings default (`audio.loudness_target`) waits for WP-2E.08. **Not built (needs a decision record):** `export.normalize{target}` (a new field on the export command) and the `MediaAsset.analysis.loudness` field (project format). **Not written:** the Playwright flow (F71 in `docs/user-flows.md` is planned).
 - **Out of scope:** auto-ducking, AI voice enhance (P5).
 
 ### WP-2E.04 — Voiceover recording
@@ -1932,7 +1933,7 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 - **Depends on:** WP-2J.04, WP-2J.05, WP-2J.06, WP-2J.07, WP-2I.06
 - **Size:** S
 - **Executor:** human
-- **Scope:** check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5.
+- **Scope:** check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5. The macOS and Linux numbers come from the real app on the reference machines; the Phase 0 spikes are not re-run there (product owner, 2026-11-29; closed WP-0C.04, 0D.02, 0E.03 and 0F.03).
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
   - A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports with non-developer, (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.

@@ -7,7 +7,8 @@
 // file from its row and from the row's menu, and the file has the preset's size; with
 // Settings > Notifications > Finished exports off, the next export is not announced; an export
 // queued into a folder that is then removed fails, and its row shows the engine's error code
-// before the message (ADR-0038); delete the preset in the dialog and bring
+// before the message (ADR-0038); "Copy error" on that row puts the code and the message on the
+// OS clipboard, which is read back here (#248); delete the preset in the dialog and bring
 // it back with Undo; save, quit and start the app again: the preset is still under "Your
 // presets" and the failed export still shows its code.
 // Needs the FFmpeg engine and the corpus (`just corpus`); without them the flow skips and says
@@ -311,6 +312,20 @@ test.describe("F65 your own export preset, Open file and the notification", () =
       await expectFailure(lost, "output_unwritable");
       await expect(lost.getByRole("button", { name: "Retry export" })).toBeVisible();
       await snapshot(page, info, "failed export with its code");
+
+      // "Copy error" on that row, and the clipboard read back (#248). The clipboard is the OS's,
+      // not a stub, and it starts with something else on it, so nothing here passes on an
+      // untouched clipboard: the app denies the page every permission, and the text lands only
+      // because main writes it over `clipboard:writeText`.
+      await app.evaluate(({ clipboard }) => clipboard.writeText("not copied yet"));
+      await lost.click({ button: "right" });
+      await page
+        .getByRole("menu", { name: "Export actions for lost.mp4" })
+        .getByRole("menuitem", { name: "Copy error" })
+        .click();
+      await expect
+        .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()), BOUND)
+        .toMatch(/^output_unwritable: .*lost\.mp4/);
 
       // Delete the preset in the dialog; Undo brings it back.
       await shortcut(app, "Control+M");

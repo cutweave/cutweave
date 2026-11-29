@@ -2,9 +2,17 @@
 // What the overlay finds to draw handles for (WP-2H.06), and the safe-area data pack.
 import { readFileSync } from "node:fs";
 import type { Project } from "@cutweave/protocol";
-import { describe, expect, it } from "vitest";
+import { mathModuleBytes } from "@cutweave/protocol/test-support/math-wasm";
+import { initMath } from "@cutweave/protocol/wasm";
+import { beforeAll, describe, expect, it } from "vitest";
 import { ASPECT_GUIDES, aspectFrame, platformSafeArea, SAFE_AREA_PACK } from "./guides.ts";
 import { buildScene, unionBounds } from "./scene.ts";
+
+// The placement these checks use is the renderer's own geometry, reached through wasm
+// (issue #180), so the module must be loaded first.
+beforeAll(async () => {
+  await initMath(mathModuleBytes());
+}, 900_000);
 
 const FLICKS = 705_600_000;
 const transform = (over: object = {}) => ({

@@ -200,6 +200,9 @@ export function createCutweaveApi(
     edit: {
       run: (action) => invoke("edit:run", action),
     },
+    clipboard: {
+      writeText: (text) => invoke("clipboard:writeText", text),
+    },
     files: {
       pathForFile: (file) => {
         // A caller-supplied value: only a real `File` goes to Electron, and a failure is "no path".

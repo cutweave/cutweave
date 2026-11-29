@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Handle maths (WP-2H.06): the new values a drag produces, checked against the picture's own
 // geometry (what lands where on the canvas), at several canvases, rotations and flips.
-import { describe, expect, it } from "vitest";
+import { mathModuleBytes } from "@cutweave/protocol/test-support/math-wasm";
+import { initMath } from "@cutweave/protocol/wasm";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   applyAffine,
   type CanvasView,
@@ -27,6 +29,12 @@ import {
   scaleDrag,
   toModelCrop,
 } from "./transformOps.ts";
+
+// The geometry these checks use is the renderer's own, reached through wasm (issue #180), so the
+// module must be loaded first.
+beforeAll(async () => {
+  await initMath(mathModuleBytes());
+}, 900_000);
 
 const canvas: Size = { w: 1920, h: 1080 };
 const pic: Size = { w: 1920, h: 1080 };

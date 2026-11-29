@@ -5,6 +5,7 @@
 
 import { bindingId } from "../keymap/model.ts";
 import type { MenuServices } from "../menus/services.ts";
+import { copyText } from "../menus/surfaces/uiCommands.ts";
 import type { MenuSurfaceDef, MenuTarget } from "../menus/types.ts";
 import { openSettings } from "../settings/settingsStore.ts";
 import { closePalette, paletteStore } from "./paletteStore.ts";
@@ -71,8 +72,9 @@ export function registerPaletteCommands(services: MenuServices): void {
     icon: "copy",
     hidden: true,
     host: true,
+    // The same clipboard path as the other copy rows, so the desktop app's bridge is used (#248).
     run: async (_args, ctx) => {
-      await navigator.clipboard.writeText(rowData(ctx.target).command);
+      await copyText(rowData(ctx.target).command);
     },
   });
   ui.register({

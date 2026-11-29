@@ -13,6 +13,9 @@
 /docs/01-architecture.md            @cutweave/maintainers
 /docs/adr/                          @cutweave/maintainers
 
+# Design system: owned by the product owner (WP-0K.06, 2026-11-29)
+/design/                           @cutweave/maintainers
+
 # Licensing and plugin interfaces: maintainers + legal review
 /LICENSE*                           @cutweave/maintainers @cutweave/legal-review
 /wit/                               @cutweave/maintainers @cutweave/legal-review

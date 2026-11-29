@@ -3,6 +3,8 @@
 // The preview's handles (WP-2H.06): pointer drags and keys become `item.set_props` calls inside one
 // gesture or batch transaction, in canvas units at any preview zoom, keyed at the playhead. The
 // engine and the drawn picture are covered by the user flow (F45); here the engine is a recorder.
+import { mathModuleBytes } from "@cutweave/protocol/test-support/math-wasm";
+import { initMath } from "@cutweave/protocol/wasm";
 import { TooltipProvider } from "@cutweave/ui";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement as h } from "react";
@@ -20,7 +22,9 @@ import { TransformOverlay } from "./TransformOverlay.tsx";
 let zoom = 0.5;
 let engine: FakeEngine;
 
-beforeAll(() => {
+beforeAll(async () => {
+  // The overlay places its handles with the renderer's own geometry, through wasm (issue #180).
+  await initMath(mathModuleBytes());
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -36,7 +40,7 @@ beforeAll(() => {
     const height = box ? 1080 * zoom : 0;
     return { left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0 } as DOMRect;
   };
-});
+}, 900_000);
 
 function load(clip: object = {}, track: object = {}) {
   const project = sampleProject({

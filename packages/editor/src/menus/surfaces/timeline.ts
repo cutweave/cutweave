@@ -5,7 +5,7 @@
 // that exists; a row for a command nobody has registered is left out, so a feature WP only adds
 // its row. Issue #222 added the clip's Color label (`item.set_label_color`) and the marker's
 // Edit… and Convert to chapter (`timeline.update_marker`). Not here yet, for want of a command:
-// Detach audio (`audio.extract`), Group, Compound clip. Match frame (WP-2A.14) opens the clip
+// Group, Compound clip. Match frame (WP-2A.14) opens the clip
 // under the playhead in the Source view. TODO(WP-2C.05): the keyframe menu.
 import type { MarkerId } from "@cutweave/protocol";
 import { formatTimecode } from "@cutweave/timeline";
@@ -76,6 +76,11 @@ const moving = (f: ClipFact): boolean =>
   isMovingPicture(mediaAsset(f.clip.media)?.kind) &&
   (f.clip.freeze ?? null) === null;
 
+/** A clip that has sound: on an audio track, or with an audio stream in its media (WP-2E.03). */
+const hasAudio = (f: ClipFact): boolean =>
+  f.track.kind === "audio" ||
+  (mediaAsset(f.clip.media)?.probe.streams.some((s) => s.kind === "audio") ?? false);
+
 /** A clip's speed as `num/den` text (`1/1` when the document has none). */
 const speedOf = (f: ClipFact): string => `${f.clip.speed?.num ?? 1}/${f.clip.speed?.den ?? 1}`;
 
@@ -91,6 +96,7 @@ export function clipKeys(target: MenuTarget): ContextValues {
     "item.linked": facts.some((f) => f.clip.linked_group !== null),
     "selection.videoCount": facts.filter((f) => f.track.kind === "video").length,
     "item.movingPicture": facts.length > 0 && facts.every(moving),
+    "item.hasAudio": facts.length > 0 && facts.some(hasAudio),
     "clipboard.hasItems": hasClipboardItems(),
   };
 }
@@ -269,6 +275,65 @@ const speedRows: readonly MenuRow[] = [
     args: (ctx) => ({ item: ctx.ids[0], at: playheadOf(ctx) }),
   },
 ];
+// WP-2E.03: Extract audio and Normalize audio ▸ (the loudness presets of `audio.normalize`), for
+// clips that have sound.
+const NORMALIZE_PRESETS = [
+  ["social", "contextMenu.item.normalizeSocial"],
+  ["podcast", "contextMenu.item.normalizePodcast"],
+  ["broadcast", "contextMenu.item.normalizeBroadcast"],
+  ["streaming_music", "contextMenu.item.normalizeStreamingMusic"],
+] as const;
+
+/** Extract audio needs one picture clip whose sound is not already on an audio track. */
+const canExtract = (ctx: MenuContext): boolean => {
+  if (!oneClip(ctx) || ctx.keys["track.locked"] === true) return false;
+  const [fact] = clipFacts(ctx.ids);
+  if (fact === undefined || fact.track.kind === "audio" || (fact.clip.freeze ?? null) !== null) {
+    return false;
+  }
+  const project = docStore.getState().project;
+  return !clipFacts(withPartners(project, ctx.ids)).some((f) => f.track.kind === "audio");
+};
+
+const extractReason = (ctx: MenuContext) =>
+  ctx.keys["track.locked"] === true
+    ? LOCKED
+    : !oneClip(ctx)
+      ? ("contextMenu.reason.oneClip" as const)
+      : ("contextMenu.reason.soundAlreadyOnAudioTrack" as const);
+
+const audioRows: readonly MenuRow[] = [
+  {
+    id: "extract-audio",
+    command: "audio.extract",
+    group: "audio",
+    order: 0,
+    visible: "item.hasAudio",
+    enabledIf: canExtract,
+    reason: extractReason,
+    args: (ctx) => ({ item: ctx.ids[0] }),
+  },
+  {
+    id: "normalize-audio",
+    group: "audio",
+    order: 1,
+    visible: "item.hasAudio",
+    submenu: {
+      label: { key: "contextMenu.item.normalizeAudio" },
+      rows: NORMALIZE_PRESETS.map(([preset, key], order) => ({
+        id: `normalize-${preset}`,
+        command: "audio.normalize",
+        group: "preset",
+        order,
+        label: { key },
+        when: "!track.locked",
+        reason: LOCKED,
+        args: (ctx: MenuContext) => ({ items: ctx.ids, preset }),
+      })),
+    },
+  },
+];
+
 /** Paste attributes reads from the copied clip, which must still be here and not the target. */
 const canPasteAttributes = (ctx: MenuContext): boolean => {
   const source = attributesSource();
@@ -520,6 +585,7 @@ const clipRows: readonly MenuRow[] = [
     args: (ctx) => ({ text: pathOfClip(ctx) ?? "" }),
   },
   ...speedRows,
+  ...audioRows,
 ];
 
 function pathOfClip(ctx: MenuContext): string | null {

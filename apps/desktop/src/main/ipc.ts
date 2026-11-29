@@ -15,6 +15,7 @@ import {
   APP_FOLDERS,
   EDIT_ACTIONS,
   EXPORT_CONTAINERS,
+  MAX_CLIPBOARD_TEXT,
   MAX_NOTICE_BODY,
   MAX_NOTICE_TITLE,
   THEMES,
@@ -117,6 +118,8 @@ export const invokeSchemas = {
     z.strictObject({ frame: z.string().regex(POPOUT_FRAME_NAME), on: z.boolean() }),
   ]),
   "edit:run": z.tuple([z.enum(EDIT_ACTIONS)]),
+  // Plain, bounded text for the OS clipboard; nothing about its shape is trusted beyond that.
+  "clipboard:writeText": z.tuple([z.string().max(MAX_CLIPBOARD_TEXT)]),
   "prefs:get": noArgs,
   "prefs:set": preferenceWrite,
   "prefs:reset": z.tuple([z.array(z.string().refine(isPreferenceKey, "unknown setting")).max(200)]),

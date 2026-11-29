@@ -91,6 +91,123 @@ pub fn quarter_turns(rotation: u16) -> u16 {
     ((u32::from(rotation) % 360 + 45) / 90 % 4) as u16 * 90
 }
 
+/// What settles where a picture lands, in plain numbers: the half of [`LayerGeometry`] that does
+/// not know about decoded frames, texels or mip levels.
+///
+/// The editor's preview overlay needs exactly this half, and it reaches it through the UI's shared
+/// math module ([`cw_layer_place`](../../cutweave_wasm/fn.cw_layer_place.html), issue #180) rather
+/// than by porting [`Placement::place`] to TypeScript, so the handles cannot come to disagree with
+/// the rendered frame about aspect-fit, rotation, crop or clamping.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placement {
+    /// Size of the displayed picture (the coded size after the display rotation), in item pixels.
+    pub display_size: [f64; 2],
+    /// Offset of the anchor from the canvas centre, in canvas units.
+    pub position: [f64; 2],
+    /// Per-axis multiplier on top of aspect-fit.
+    pub scale: [f64; 2],
+    /// Clockwise degrees about the anchor.
+    pub rotation_deg: f64,
+    /// The anchor in item units (`0..1` of the displayed picture).
+    pub anchor: [f64; 2],
+    /// Fractions of the picture cut from each edge: `[left, top, right, bottom]`.
+    pub crop: [f64; 4],
+    /// Mirror about the picture's centre: `[horizontal, vertical]`.
+    pub flip: [bool; 2],
+}
+
+/// Where a [`Placement`] puts its picture on an `output`-sized image.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    /// Aspect-fit factor: canvas pixels per item pixel at scale 1.
+    pub fit: f64,
+    /// Item pixels → output pixels.
+    pub to_output: Affine,
+    /// Output pixels → item pixels.
+    pub from_output: Affine,
+    /// The visible (cropped, then mirrored by the flip) rectangle in item pixels.
+    pub visible: [f64; 4],
+    /// Axis-aligned output-pixel bounds of the visible rectangle (unclipped).
+    pub bounds: [f64; 4],
+    /// Where the anchor lands, in output pixels.
+    pub anchor_at: [f64; 2],
+}
+
+impl Placement {
+    /// Places the picture on a `canvas`-sized sequence frame rendered at `output` size. `None`
+    /// when it cannot be drawn: an empty canvas, output or picture, a non-finite or degenerate
+    /// (zero-scale) transform, or a crop that leaves nothing visible.
+    #[must_use]
+    pub fn place(&self, canvas: [f64; 2], output: [f64; 2]) -> Option<Placed> {
+        let positive = |v: f64| v.is_finite() && v > 0.0;
+        if !([canvas, output, self.display_size].iter().flatten()).all(|&v| positive(v)) {
+            return None;
+        }
+        // The transform is checked here rather than through the affine it produces: `sin_cos` of
+        // an infinite angle is NaN natively but 0 and 1 in the wasm build of the same code, so a
+        // layer with a non-finite rotation would be drawn in the editor and not in the frame.
+        // A crop is not checked: its edges are clamped below, non-finite ones to 0.
+        let finite = self.position.iter().chain(&self.scale).chain(&self.anchor);
+        if !finite.chain([&self.rotation_deg]).all(|v| v.is_finite()) {
+            return None;
+        }
+        let (cw, ch) = (canvas[0], canvas[1]);
+        let display = self.display_size;
+
+        // Item px → canvas px.
+        let fit = (cw / display[0]).min(ch / display[1]);
+        let (kx, ky) = (fit * self.scale[0], fit * self.scale[1]);
+        let (s, c) = self.rotation_deg.to_radians().sin_cos();
+        let (m00, m01, m10, m11) = (c * kx, -s * ky, s * kx, c * ky);
+        let (ax, ay) = (self.anchor[0] * display[0], self.anchor[1] * display[1]);
+        let (px, py) = (cw * (0.5 + self.position[0]), ch * (0.5 + self.position[1]));
+        let to_canvas = [
+            m00,
+            m01,
+            px - m00 * ax - m01 * ay,
+            m10,
+            m11,
+            py - m10 * ax - m11 * ay,
+        ];
+        // Canvas px → output px.
+        let (ox, oy) = (output[0] / cw, output[1] / ch);
+        let to_output = compose_affine(&[ox, 0.0, 0.0, 0.0, oy, 0.0], &to_canvas);
+        if !to_output.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let from_output = invert_affine(&to_output)?;
+        let visible = visible_rect(self.crop, self.flip, display);
+        if visible[2] <= visible[0] || visible[3] <= visible[1] {
+            return None;
+        }
+
+        let corners = [
+            [visible[0], visible[1]],
+            [visible[2], visible[1]],
+            [visible[0], visible[3]],
+            [visible[2], visible[3]],
+        ]
+        .map(|p| apply_affine(&to_output, p));
+        let mut bounds = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for p in corners {
+            bounds = [
+                bounds[0].min(p[0]),
+                bounds[1].min(p[1]),
+                bounds[2].max(p[0]),
+                bounds[3].max(p[1]),
+            ];
+        }
+        Some(Placed {
+            fit,
+            to_output,
+            from_output,
+            visible,
+            bounds,
+            anchor_at: [px * ox, py * oy],
+        })
+    }
+}
+
 /// Where one layer's picture lands in an output image, and how output pixels map back to the
 /// decoded frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -158,23 +275,23 @@ fn texel_map(
 
 /// The crop rectangle of the upright picture (edges clamped to `[0, 1]`, non-finite ones 0),
 /// mirrored into item space by the flip: `[x0, y0, x1, y1]` in item px, empty when the crop
-/// leaves nothing.
-fn visible_rect(layer: &Layer, display_size: [f64; 2]) -> [f64; 4] {
-    let crop = |v: f64| {
+/// leaves nothing. `crop` is `[left, top, right, bottom]`, `flip` is `[horizontal, vertical]`.
+fn visible_rect(crop: [f64; 4], flip: [bool; 2], display_size: [f64; 2]) -> [f64; 4] {
+    let edge = |v: f64| {
         if v.is_finite() {
             v.clamp(0.0, 1.0)
         } else {
             0.0
         }
     };
-    let (left, right) = (crop(layer.crop.left), crop(layer.crop.right));
-    let (top, bottom) = (crop(layer.crop.top), crop(layer.crop.bottom));
-    let (left, right) = if layer.flip.horizontal {
+    let (left, right) = (edge(crop[0]), edge(crop[2]));
+    let (top, bottom) = (edge(crop[1]), edge(crop[3]));
+    let (left, right) = if flip[0] {
         (right, left)
     } else {
         (left, right)
     };
-    let (top, bottom) = if layer.flip.vertical {
+    let (top, bottom) = if flip[1] {
         (bottom, top)
     } else {
         (top, bottom)
@@ -212,67 +329,43 @@ impl LayerGeometry {
         } else {
             [coded.0, coded.1]
         };
-        let (cw, ch) = (f64::from(canvas.0), f64::from(canvas.1));
         let t = &layer.transform;
-
-        // Display px → canvas px.
-        let fit = (cw / display_size[0]).min(ch / display_size[1]);
-        let (kx, ky) = (fit * t.scale.x, fit * t.scale.y);
-        let (s, c) = t.rotation_deg.to_radians().sin_cos();
-        let (m00, m01, m10, m11) = (c * kx, -s * ky, s * kx, c * ky);
-        let (ax, ay) = (t.anchor.x * display_size[0], t.anchor.y * display_size[1]);
-        let (px, py) = (cw * (0.5 + t.position.x), ch * (0.5 + t.position.y));
-        let to_canvas = [
-            m00,
-            m01,
-            px - m00 * ax - m01 * ay,
-            m10,
-            m11,
-            py - m10 * ax - m11 * ay,
-        ];
-        // Canvas px → output px.
-        let (ox, oy) = (f64::from(output.0) / cw, f64::from(output.1) / ch);
-        let to_output = compose_affine(&[ox, 0.0, 0.0, 0.0, oy, 0.0], &to_canvas);
-        if !to_output.iter().all(|v| v.is_finite()) {
-            return None;
+        // The placement itself is shared with the editor's overlay through wasm, so both get the
+        // same aspect-fit, rotation and crop out of the same code.
+        let placed = Placement {
+            display_size,
+            position: [t.position.x, t.position.y],
+            scale: [t.scale.x, t.scale.y],
+            rotation_deg: t.rotation_deg,
+            anchor: [t.anchor.x, t.anchor.y],
+            crop: [
+                layer.crop.left,
+                layer.crop.top,
+                layer.crop.right,
+                layer.crop.bottom,
+            ],
+            flip: [layer.flip.horizontal, layer.flip.vertical],
         }
-        let from_output = invert_affine(&to_output)?;
+        .place(
+            [f64::from(canvas.0), f64::from(canvas.1)],
+            [f64::from(output.0), f64::from(output.1)],
+        )?;
         let to_texel = texel_map(layer, coded, turns, display_size, frame);
-        let visible = visible_rect(layer, display_size);
-        if visible[2] <= visible[0] || visible[3] <= visible[1] {
-            return None;
-        }
 
-        let i = &from_output;
+        let i = &placed.from_output;
         let edge_scale = [i[0].hypot(i[1]), i[3].hypot(i[4])];
-        let j = compose_affine(&to_texel, &from_output);
+        let j = compose_affine(&to_texel, &placed.from_output);
         let footprint = j[0].hypot(j[3]).max(j[1].hypot(j[4]));
 
-        let corners = [
-            [visible[0], visible[1]],
-            [visible[2], visible[1]],
-            [visible[0], visible[3]],
-            [visible[2], visible[3]],
-        ]
-        .map(|p| apply_affine(&to_output, p));
-        let mut bounds = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
-        for p in corners {
-            bounds = [
-                bounds[0].min(p[0]),
-                bounds[1].min(p[1]),
-                bounds[2].max(p[0]),
-                bounds[3].max(p[1]),
-            ];
-        }
         Some(LayerGeometry {
             display_size,
-            to_output,
-            from_output,
+            to_output: placed.to_output,
+            from_output: placed.from_output,
             to_texel,
-            visible,
+            visible: placed.visible,
             edge_scale,
             footprint,
-            bounds,
+            bounds: placed.bounds,
         })
     }
 
@@ -802,6 +895,57 @@ mod tests {
         assert!(g.offscreen((64, 64)));
         t.position = Vec2::new(1.0 - 0.1, 0.0);
         assert!(!geo(&layer((64, 64), 0, t), (64, 64), (64, 64)).offscreen((64, 64)));
+    }
+
+    /// The placement the editor's overlay calls through wasm (issue #180). A non-finite number is
+    /// refused here rather than through the affine it would produce, because `sin_cos` of an
+    /// infinite angle is NaN natively and 0 and 1 in the wasm build of this code: the overlay
+    /// would otherwise draw handles around a picture the renderer leaves out.
+    #[test]
+    fn a_placement_refuses_what_cannot_be_drawn() {
+        let upright = Placement {
+            display_size: [1920.0, 1080.0],
+            position: [0.0, 0.0],
+            scale: [1.0, 1.0],
+            rotation_deg: 0.0,
+            anchor: [0.5, 0.5],
+            crop: [0.0, 0.0, 0.0, 0.0],
+            flip: [false, false],
+        };
+        let canvas = [1920.0, 1080.0];
+        let placed = upright.place(canvas, canvas).expect("drawable");
+        assert_eq!(placed.fit, 1.0);
+        assert_eq!(placed.anchor_at, [960.0, 540.0]);
+        assert_eq!(placed.to_output, AFFINE_IDENTITY);
+        // The renderer's own entry point places the same picture the same way.
+        let g = geo(
+            &layer((1920, 1080), 0, identity()),
+            (1920, 1080),
+            (1920, 1080),
+        );
+        assert_eq!(g.to_output, placed.to_output);
+        assert_eq!(g.visible, placed.visible);
+        assert_eq!(g.bounds, placed.bounds);
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for spoil in [
+                |p: &mut Placement, v: f64| p.rotation_deg = v,
+                |p: &mut Placement, v: f64| p.scale[0] = v,
+                |p: &mut Placement, v: f64| p.position[1] = v,
+                |p: &mut Placement, v: f64| p.anchor[0] = v,
+                |p: &mut Placement, v: f64| p.display_size[1] = v,
+            ] {
+                let mut p = upright;
+                spoil(&mut p, bad);
+                assert!(p.place(canvas, canvas).is_none(), "{p:?}");
+            }
+            assert!(upright.place([bad, 1080.0], canvas).is_none());
+            assert!(upright.place(canvas, [1920.0, bad]).is_none());
+        }
+        // A crop is forgiving instead: its edges are clamped, a non-finite one to no crop at all.
+        let mut wild = upright;
+        wild.crop = [f64::NAN, -2.0, 0.25, f64::INFINITY];
+        let placed = wild.place(canvas, canvas).expect("drawable");
+        assert_eq!(placed.visible, [0.0, 0.0, 1440.0, 1080.0]);
     }
 
     #[test]
