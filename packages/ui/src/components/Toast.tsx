@@ -36,14 +36,20 @@ export interface ToastProviderProps {
   children: ReactNode;
   /** Landmark name for the viewport; F8 moves focus into it. */
   label?: string | undefined;
+  /**
+   * Extra class on the viewport, for a host that puts the stack somewhere of its own. The editor
+   * uses it to place its notices over the preview rather than over the timeline (#301); without
+   * it the stack keeps the design system's bottom-right corner.
+   */
+  viewportClassName?: string | undefined;
 }
 
 /** Mount once near the app root. Renders the fixed viewport that toasts stack in. */
-export function ToastProvider({ children, label }: ToastProviderProps) {
+export function ToastProvider({ children, label, viewportClassName }: ToastProviderProps) {
   return (
     <RadixToast.Provider swipeDirection="right" {...(label ? { label } : {})}>
       {children}
-      <RadixToast.Viewport className="cw-toast-viewport" />
+      <RadixToast.Viewport className={cx("cw-toast-viewport", viewportClassName)} />
     </RadixToast.Provider>
   );
 }
@@ -80,7 +86,9 @@ export interface ToastProps {
 
 /**
  * Transient outcome or job progress. Errors and warnings are announced assertively via Radix `type="foreground"`, others politely; no extra `role`, so nothing is announced twice.
- * Escape dismisses the focused toast. Must render inside a `ToastProvider`.
+ * Escape dismisses the focused toast. A toast nobody has to act on takes no pointer events, so a
+ * click over it reaches what it covers (`data-actionable`, components.css). Must render inside a
+ * `ToastProvider`.
  */
 export function Toast({
   open,
@@ -97,15 +105,26 @@ export function Toast({
   rootRef,
 }: ToastProps) {
   const showCancel = tone === "job" && onCancel !== undefined;
+  const ms = duration ?? AUTO_DISMISS_MS[tone];
+  /**
+   * Whether this toast is one a person has to deal with, which follows from what the toast is
+   * rather than from a flag a caller remembers to pass: it carries actions, it cancels a running
+   * job, or it waits to be dismissed instead of going by itself. Only those keep their pointer
+   * events; a notice that passes on its own lets a click through to what it covers, so finishing
+   * an import no longer eats the next click on the surface underneath (#301). The dismiss button
+   * works either way: a control that is shown has to be clickable.
+   */
+  const actionable = (actions?.length ?? 0) > 0 || showCancel || !Number.isFinite(ms);
   return (
     <RadixToast.Root
       ref={rootRef}
       open={open}
       onOpenChange={onOpenChange}
-      duration={duration ?? AUTO_DISMISS_MS[tone]}
+      duration={ms}
       type={tone === "danger" || tone === "warning" ? "foreground" : "background"}
       className={cx("cw-toast", className)}
       data-tone={tone}
+      data-actionable={actionable ? "true" : "false"}
     >
       <Icon name={TONE_ICON[tone]} size="md" className="cw-toast__icon" />
       <div className="cw-toast__main">

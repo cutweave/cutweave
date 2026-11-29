@@ -12,7 +12,7 @@ Toast is a transient notification that reports the outcome of a command or the p
 Tone, title, message with real values (file names, timecodes), optional actions with their commands, progress and ETA for jobs, and auto-dismiss timing.
 
 **States**
-Success and info auto-dismiss; warning and error persist until dismissed; job toast updates in place and becomes success or error when done; hover/focus pauses dismissal. Appears with `duration-slow` and `easing-enter`, disabled under reduced motion.
+Success and info auto-dismiss; warning and error persist until dismissed; job toast updates in place and becomes success or error when done; hover/focus pauses dismissal. A toast that goes by itself and carries no action takes no pointer events (`data-actionable="false"`), so a click over it reaches the surface underneath; its Dismiss button keeps its own clicks. One that carries actions, cancels a job or waits to be dismissed keeps them all. Where the stack sits is the host's to choose: the default is the bottom-right corner, and the editor places it at the top right of the preview, clear of the timeline. Appears with `duration-slow` and `easing-enter`, disabled under reduced motion.
 
 **Keyboard & accessibility**
 `role="status"` for success, warning and job; `role="alert"` for errors. The icon is always paired with a title, so color is never alone. Actions are reachable via a landmark shortcut; Escape dismisses the focused toast. The progress bar has `role="progressbar"` and values.

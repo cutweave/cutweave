@@ -1365,9 +1365,13 @@
   list-style: none;
   outline: none;
   z-index: var(--z-toast);
+  /* The stack is not a target itself: the gaps between the toasts, and the column above them
+     while fewer are up, would take the clicks of whatever is underneath (#301). */
+  pointer-events: none;
 }
 .cw-toast {
   --tone: var(--text-secondary);
+  pointer-events: auto;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
@@ -1377,6 +1381,16 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-popover);
   color: var(--text-primary);
+}
+/* A notice that goes by itself takes no clicks: the click lands on whatever the toast covers
+   instead of being eaten for five seconds (#301). `data-actionable` comes from what the toast is
+   (Toast.tsx), not from the caller, so nothing can show a notice that still swallows clicks. The
+   buttons inside one take theirs back, since a dismiss button that is drawn has to work. */
+.cw-toast[data-actionable="false"] {
+  pointer-events: none;
+}
+.cw-toast[data-actionable="false"] button {
+  pointer-events: auto;
 }
 .cw-toast[data-tone="success"] {
   --tone: var(--success);

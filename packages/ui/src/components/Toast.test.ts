@@ -162,3 +162,78 @@ describe("Toast", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * #301: a toast over the timeline swallowed the clicks meant for it. Which toasts take pointer
+ * events follows from what the toast is, so a new caller cannot get it wrong: `data-actionable`
+ * is computed here from the props, never passed in. jsdom lays nothing out and has no
+ * `elementFromPoint`, so the attribute and the stylesheet rules that act on it are what these
+ * assert; the hit testing itself is checked in a browser.
+ */
+describe("Toast pointer events", () => {
+  const actionable = () => document.querySelector(".cw-toast")?.getAttribute("data-actionable");
+
+  it.each(["success", "info", "agent"] as const)(
+    "a %s notice that goes by itself takes no clicks",
+    (tone) => {
+      render(h(Harness, { tone, title: "Import finished" }));
+      expect(actionable()).toBe("false");
+    },
+  );
+
+  it("a notice with its own short duration takes no clicks either", () => {
+    render(h(Harness, { tone: "info", title: "Playback not available", duration: 5000 }));
+    expect(actionable()).toBe("false");
+  });
+
+  it("a notice carrying an action keeps them", () => {
+    render(h(Harness, { actions: [{ label: "Show in folder", onClick: () => {} }] }));
+    expect(actionable()).toBe("true");
+  });
+
+  it("a job that can be cancelled keeps them", () => {
+    render(h(Harness, { tone: "job", progress: 20, onCancel: () => {} }));
+    expect(actionable()).toBe("true");
+  });
+
+  it.each(["warning", "danger"] as const)("a %s that waits for a person keeps them", (tone) => {
+    render(h(Harness, { tone, title: "Media missing" }));
+    expect(actionable()).toBe("true");
+  });
+
+  it("a notice that waits for a person keeps them whatever its tone", () => {
+    render(h(Harness, { tone: "success", duration: Number.POSITIVE_INFINITY }));
+    expect(actionable()).toBe("true");
+  });
+
+  it.each(["Retry", "Dismiss"])(
+    "%s on an actionable toast still takes the click",
+    async (button) => {
+      const retry = vi.fn();
+      const onOpen = vi.fn();
+      const user = userEvent.setup();
+      render(
+        h(Harness, {
+          tone: "danger",
+          title: "Generation failed",
+          actions: [{ label: "Retry", onClick: retry }],
+          onOpen,
+        }),
+      );
+      expect(actionable()).toBe("true");
+      await user.click(screen.getByRole("button", { name: button }));
+      // Either one closes the toast; only Retry runs the command behind it.
+      expect(onOpen).toHaveBeenCalledWith(false);
+      expect(retry).toHaveBeenCalledTimes(button === "Retry" ? 1 : 0);
+    },
+  );
+
+  it("the Dismiss button of a click-through notice still closes it", async () => {
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    render(h(Harness, { onOpen }));
+    expect(actionable()).toBe("false");
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onOpen).toHaveBeenCalledWith(false);
+  });
+});
