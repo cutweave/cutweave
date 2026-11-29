@@ -54,7 +54,7 @@ flowchart LR
 
 ## Governance
 
-- **Owner:** a maintainer with design responsibility (until one exists, the tech lead). Token changes require their review (CODEOWNERS on `design/`).
+- **Owner:** the product owner (decided 2026-11-29, WP-0K.06). Token changes require their review (CODEOWNERS on `design/`).
 - **Versioning:**
   - `tokens.json` has a `version`.
   - A renamed or removed token is a breaking change for plugins: deprecate it for one minor release first, with an alias token pointing to the new name.

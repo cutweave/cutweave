@@ -1,6 +1,6 @@
 # ADR-0012: Compositions: TS/JSX transpiled by oxc and run in QuickJS to a scene graph (no headless browser)
 
-- **Status:** Accepted (provisional, 2026-11-22), with conditions from Spike S4b (spikes/s4b-compositions/README.md). It passed transpile (0.14 ms p50), determinism (byte-identical across processes and frame order) and sandbox (35/35 escapes contained). Evaluation of a 200-node fully animated scene missed 1 ms (p50 about 2.6 ms; a realistic lower-third takes 0.025 ms). Conditions for Phase 3:
+- **Status:** Accepted (product owner, 2026-11-29; provisional from 2026-11-22), with conditions from Spike S4b (spikes/s4b-compositions/README.md). It passed transpile (0.14 ms p50), determinism (byte-identical across processes and frame order) and sandbox (35/35 escapes contained). Evaluation of a 200-node fully animated scene missed 1 ms (p50 about 2.6 ms; a realistic lower-third takes 0.025 ms). Conditions for Phase 3: **Final:** accepted as built by the product owner on 2026-11-29; the Phase 3 conditions below still apply to the work that builds on it.
   - build QuickJS with clang;
   - read scene nodes directly from the QuickJS heap (about 5× cheaper than JSON);
   - add a deterministic fuel budget and watchdog;

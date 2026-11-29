@@ -1923,7 +1923,7 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 - **Depends on:** WP-2J.04, WP-2J.05, WP-2J.06, WP-2J.07, WP-2I.06
 - **Size:** S
 - **Executor:** human
-- **Scope:** check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5.
+- **Scope:** check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5. The macOS and Linux numbers come from the real app on the reference machines; the Phase 0 spikes are not re-run there (product owner, 2026-11-29; closed WP-0C.04, 0D.02, 0E.03 and 0F.03).
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
   - A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports with non-developer, (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.

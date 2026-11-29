@@ -1021,18 +1021,18 @@ MyVideo/                    ← project folder (user-chosen location)
 
 | ADR | Decision | Status |
 |---|---|---|
-| 001 | Desktop shell: **Electron + React**; engine as a separate Rust process; preview via SHM → preload addon (Phase 1), moving to GPU shared textures (fully sandboxed). Plan B: GPUI. | **Accepted (provisional)**: S1 on Windows; macOS/Linux confirm in 0C.04 |
+| 001 | Desktop shell: **Electron + React**; engine as a separate Rust process; preview via SHM → preload addon (Phase 1), moving to GPU shared textures (fully sandboxed). Plan B: GPUI. | **Accepted** (product owner, 2026-11-29) |
 | 002 | Single `cutweave` binary, headless-first engine, all clients on one command bus | Accepted |
 | 003 | Media: FFmpeg via `ffmpeg-next` behind `MediaBackend`; CPU upload first, zero-copy later | Proposed: **Spike 3** |
 | 004 | Time unit: flicks (`i64`) | Accepted |
 | 005 | State: single-writer doc actor, `imbl` snapshots, invertible patches; CRDT later | Accepted |
 | 006 | Project format: folder + JSON doc + journal + backups | Accepted |
-| 007 | Text: cosmic-text + own MSDF atlas renderer (Vello rejected for v1) | **Accepted (provisional)**: S4 text, 0.70 ms / 1000 glyphs on iGPU |
+| 007 | Text: swash shaping (cosmic-text not linked, ADR-0048) + own MSDF atlas renderer (Vello rejected for v1) | **Accepted** (product owner, 2026-11-29) |
 | 008 | AI: capability-typed gateway, signed manifest catalog, declarative HTTP and WASM adapters, cloud-first | Accepted |
-| 009 | MCP: rmcp; hybrid catalog (core tools + search/describe/execute/query); attach + headless | **Accepted (provisional)**: S5 passed 3/3 with Claude Code; a second client is pending |
+| 009 | MCP: rmcp; hybrid catalog (core tools + search/describe/execute/query); attach + headless | **Accepted** (product owner, 2026-11-29) |
 | 010 | Plugins: layered L0–L4; wasmtime + WIT; QuickJS compositions; WGSL effects | Accepted |
 | 011 | License: GPL-3.0 core, MIT/Apache SDK/WIT/compose-runtime, plugin exception, DCO | **Accepted** (user, 2026-11-22) |
-| 012 | Compositions: TS/JSX → oxc → QuickJS → scene graph (no headless browser) | **Accepted (provisional)** with S4b conditions: clang build, heap reads, fuel budget, frame-ahead pool |
+| 012 | Compositions: TS/JSX → oxc → QuickJS → scene graph (no headless browser) | **Accepted** (product owner, 2026-11-29) |
 | 013 | UI: React 19 + Zustand + Canvas2D timeline + dockview + schema-driven inspector | Accepted |
 | 014 | Minimum OS: Windows 10 22H2+ / 11, macOS 13+, Ubuntu 22.04+ / Fedora 40+ (X11 and Wayland). Adjust to Electron/wgpu/FFmpeg floor | **Accepted** (product owner, 2026-11-28) |
 | 015 | Wire protocol: `request_id` idempotency, flicks as JSON integers, deterministic-ID test mode (§4.1, §5.1) | Accepted |
@@ -1067,6 +1067,10 @@ MyVideo/                    ← project folder (user-chosen location)
 | 044 | Whether `render_contact_sheet` is a listed MCP tool: not until the standard budget is next decided. Listed it costs 297 tokens and 127 are free; it is a catalog command reached through `cutweave_query` (§14) | **Accepted** (product owner, 2026-11-28) |
 | 045 | A ripple keeps one patch op and one report entry per shifted clip; a compact `shift` op is not built for now, because after #231 and #230 a ripple on P-5K is interactive without a format change. The question returns when timelines of 10,000 clips and more are a goal | **Accepted** (product owner, 2026-11-28): not now |
 | 046 | What happens to the rest of a `view.set` patch when one field names an entity that is gone (#268): an optional `on_missing`, `refuse` (the default) or `drop`. Under `drop` a stale selection, sequence or mark reference is dropped and the rest of the patch applies; a bad value still refuses the whole patch. The result stays `UiState`, and the editor sends `drop` (§5.1, §14) | **Accepted** (product owner, 2026-11-29) |
+| 047 | Normalizing on export (an optional `normalize` target in the export options, reporting the gain it used) and where a loudness reading lives: the app's cache folder by content hash, not a `MediaAsset.analysis` field in the project format (§7, §14) | **Accepted** (product owner, 2026-11-29) |
+| 048 | Text shaping and line breaking use swash, unicode-bidi and icu_segmenter directly; cosmic-text is not linked (it can only set the weight axis, cannot load fonts held as files, and has no dictionary line breaking) | **Accepted** (product owner, 2026-11-29) |
+| 049 | The engine applies each client's transport commands in the order that client sent them, per client and only for the transport family (§9, §14) | **Accepted** (product owner, 2026-11-29) |
+| 050 | A view patch names the project it is for: an optional `project` on `view.set`, refused when that project is not open, so the editor can send a view change at once (§5.1, §14) | **Accepted** (product owner, 2026-11-29) |
 
 ## 24. Open questions (tracked; none block Phase 0)
 

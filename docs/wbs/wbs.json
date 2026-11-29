@@ -1358,7 +1358,7 @@
       "depends": [
         "WP-0K.01"
       ],
-      "scope": "- Name the design owner and add CODEOWNERS for `design/`.\n- Document and script the republish of the design-system artifact from `design/`: tokens, README, logo assets and component specs.\n- Once `packages/ui` exists, switch to syncing from code (`/design-sync`).\n- Edits made on the artifact page are copied back to the repo by PR.",
+      "scope": "- Name the design owner and add CODEOWNERS for `design/`.\n- Document and script the republish of the design-system artifact from `design/`: tokens, README, logo assets and component specs.\n- Once `packages/ui` exists, switch to syncing from code (`/design-sync`).\n- Edits made on the artifact page are copied back to the repo by PR.\n- *Resolved (product owner, 2026-11-29):* the design owner is the product owner, recorded in CODEOWNERS for `design/`. `design/` is the source of truth, so the sync script is dropped; the artifact is republished by hand when it is wanted.",
       "interfaces": "",
       "acceptance": [
         "After a token change merges, running the sync updates the artifact, and its tokens match `design/tokens.json` (a diff script reports zero differences).",
@@ -7402,7 +7402,7 @@
         "WP-2J.06",
         "WP-2J.07"
       ],
-      "scope": "check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5.",
+      "scope": "check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5. The macOS and Linux numbers come from the real app on the reference machines; the Phase 0 spikes are not re-run there (product owner, 2026-11-29; closed WP-0C.04, 0D.02, 0E.03 and 0F.03).",
       "interfaces": "n/a.",
       "acceptance": [
         "A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports with non-developer, (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.",
