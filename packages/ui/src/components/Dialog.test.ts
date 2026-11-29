@@ -210,4 +210,41 @@ describe("Dialog", () => {
       vi.useRealTimers();
     }
   });
+
+  it("with a trigger, leaves the focus where the person put it while it was closing (#269)", () => {
+    vi.useFakeTimers();
+    try {
+      render(h(Harness, {}));
+      const opener = screen.getByRole("button", { name: "Export…" });
+      opener.focus();
+      fireEvent.click(opener);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // Radix hands the focus back to its own Trigger a task after the dialog is off the screen,
+      // by which time the person is in what they clicked instead: that keeps the focus.
+      const elsewhere = screen.getByRole("button", { name: "Outside" });
+      elsewhere.focus();
+      vi.advanceTimersByTime(100);
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("with a trigger, hands the focus back to it when nothing else holds it (#269)", () => {
+    vi.useFakeTimers();
+    try {
+      render(h(Harness, {}));
+      const opener = screen.getByRole("button", { name: "Export…" });
+      opener.focus();
+      fireEvent.click(opener);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      document.body.focus();
+      vi.advanceTimersByTime(100);
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
