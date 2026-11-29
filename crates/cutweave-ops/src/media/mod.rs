@@ -21,6 +21,7 @@
 
 mod analysis;
 pub mod collections;
+mod extract_audio;
 mod find;
 pub mod folders;
 mod frame;
@@ -55,6 +56,9 @@ pub use collections::{
     MediaAddToCollection, MediaAddedToCollection, MediaCreateCollection, MediaDeleteCollection,
     MediaListCollections, MediaListCollectionsOutput, MediaRemoveFromCollection,
     MediaRemovedFromCollection, MediaRenameCollection, MediaSetCollectionFilter,
+};
+pub use extract_audio::{
+    MediaExtractAudio, MediaExtractAudioOutput, SoundFormat, SoundWriter, WrittenSound, sound_label,
 };
 pub use find::{
     Keyed, MAX_FILTER_TEXT_CHARS, Matcher, MediaFilter, MediaSort, MediaSortBy, MediaSortOrder,
@@ -121,7 +125,8 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<MediaList>()?
         .register::<MediaRemove>()?
         .register::<MediaImportImagesAsSlideshow>()?
-        .register::<MediaImportFrame>()?;
+        .register::<MediaImportFrame>()?
+        .register::<MediaExtractAudio>()?;
     folders::register(registry)?;
     tags::register(registry)?;
     collections::register(registry)?;
@@ -402,6 +407,8 @@ pub struct ImportCtx {
     pub events: Option<Arc<dyn AnalysisSink>>,
     /// Renders and stores the frames of `media.import_frame`; `None`: no renderer.
     pub frames: Option<Arc<dyn FrameGrabber>>,
+    /// Decodes and stores the sounds of `media.extract_audio`; `None`: no decoders.
+    pub sounds: Option<Arc<dyn SoundWriter>>,
     /// The frame rate of the sequence the editor shows: what `media.import_sequence` gives a
     /// run when the caller names no `fps` (`None`: 30).
     pub sequence_fps: Option<FrameRate>,
@@ -423,6 +430,7 @@ impl ImportCtx {
             proxies: None,
             events: None,
             frames: None,
+            sounds: None,
             sequence_fps: None,
             project: None,
         }
@@ -432,6 +440,13 @@ impl ImportCtx {
     #[must_use]
     pub fn with_frames(mut self, frames: Arc<dyn FrameGrabber>) -> ImportCtx {
         self.frames = Some(frames);
+        self
+    }
+
+    /// The same context, writing the sounds of `media.extract_audio` through `sounds`.
+    #[must_use]
+    pub fn with_sounds(mut self, sounds: Arc<dyn SoundWriter>) -> ImportCtx {
+        self.sounds = Some(sounds);
         self
     }
 
