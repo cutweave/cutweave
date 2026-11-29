@@ -1867,7 +1867,13 @@ export type ConflictReason =
  *  caller did not say to (`discard_unsaved: true` / `save: false`, ADR-0029). The detail
  *  names the project.
  */
-"unsaved_changes";
+"unsaved_changes" | 
+/**
+ *  A voiceover is being recorded, and the request would move or stop what it is recorded
+ *  against (WP-2E.04, issue #296): the transport is locked until the take stops. Playback
+ *  and the recording carry on.
+ */
+"recording";
 
 /**  The file format of the output. */
 export type Container = 

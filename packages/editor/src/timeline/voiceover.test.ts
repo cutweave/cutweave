@@ -3,8 +3,9 @@
 // `audio.record_start` for the shown sequence at the playhead with the count-in, then takes the
 // playhead back by that count-in and plays, so the timeline is at the clip's position when the
 // count-in ends — which is what the engine assumes when it skips the count-in and the latency at
-// the front of the take. Stopping sends `audio.record_stop`.
-import { MockTransport, type Project, RpcClient } from "@cutweave/protocol";
+// the front of the take. That rewind goes first, because a take locks the transport (issue #296).
+// Stopping sends `audio.record_stop`.
+import { MockTransport, type Project, RpcClient, RpcError } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEngineStore } from "../engine/engineStore.ts";
@@ -76,7 +77,7 @@ function setup(started: Record<string, unknown> = { at: AT, count_in: COUNT_IN }
     seek,
     play,
   });
-  return { host, transport, recording, seek, play, doc };
+  return { host, transport, recording, seek, play, doc, view };
 }
 
 const sent = (t: MockTransport, method: string) =>
@@ -90,7 +91,7 @@ beforeEach(() => {
 describe("recording a voiceover from the toolbar", () => {
   it("records the shown sequence at the playhead, with the count-in", async () => {
     const { host, transport } = current;
-    host.startVoiceover("3s");
+    host.startVoiceover(3);
     await host.settled();
     expect(sent(transport, "audio.record_start")).toEqual([
       { sequence: "seq_1", at: AT, count_in: "3s" },
@@ -99,19 +100,33 @@ describe("recording a voiceover from the toolbar", () => {
 
   it("takes the playhead back by the count-in and plays, so the take lines up", async () => {
     const { host, seek, play } = current;
-    host.startVoiceover("3s");
-    await host.settled();
+    host.startVoiceover(3);
+    // The rewind is sent before the take starts: a take locks the transport (issue #296), so a
+    // seek afterwards would be refused.
     expect(seek).toHaveBeenCalledWith(AT - COUNT_IN);
+    await host.settled();
     expect(play).toHaveBeenCalledTimes(1);
     // The lead-in never goes before the start of the sequence.
-    const near = setup({ at: FLICKS_PER_SECOND, count_in: COUNT_IN });
-    near.host.startVoiceover("3s");
+    const near = setup();
+    near.view.getState().setPlayhead(FLICKS_PER_SECOND);
+    near.host.startVoiceover(3);
     await near.host.settled();
     expect(near.seek).toHaveBeenCalledWith(0);
   });
 
+  it("puts the playhead back when the take never starts", async () => {
+    const { host, transport, seek, play } = setup();
+    transport.handle("audio.record_start", () => {
+      throw new RpcError("permission_denied", "the microphone is not allowed");
+    });
+    host.startVoiceover(3);
+    await host.settled();
+    expect(seek.mock.calls).toEqual([[AT - COUNT_IN], [AT]]);
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it("plays without seeking when there is no count-in", async () => {
-    const { host, seek, play } = setup({ at: AT, count_in: 0 });
+    const { host, seek, play } = setup();
     host.startVoiceover();
     await host.settled();
     expect(seek).not.toHaveBeenCalled();
@@ -120,7 +135,7 @@ describe("recording a voiceover from the toolbar", () => {
 
   it("holds the button while the start is in flight and refuses a second take", async () => {
     const { host, recording, transport } = current;
-    host.startVoiceover("3s");
+    host.startVoiceover(3);
     expect(recording.getState().busy).toBe(true);
     await host.settled();
     expect(recording.getState().busy).toBe(false);
@@ -134,7 +149,7 @@ describe("recording a voiceover from the toolbar", () => {
         device: "mic",
       } as never,
     });
-    host.startVoiceover("3s");
+    host.startVoiceover(3);
     await host.settled();
     expect(sent(transport, "audio.record_start")).toHaveLength(1);
   });
@@ -170,7 +185,7 @@ describe("recording a voiceover from the toolbar", () => {
       recording,
       play,
     });
-    host.startVoiceover("3s");
+    host.startVoiceover(3);
     await host.settled();
     expect(recording.getState().busy).toBe(false);
     expect(play).not.toHaveBeenCalled();
@@ -196,7 +211,7 @@ describe("recording a voiceover from the toolbar", () => {
       t: translator(i18n.t.bind(i18n)),
       recording,
     });
-    host.startVoiceover("3s");
+    host.startVoiceover(3);
     await host.settled();
     expect(sent(transport, "audio.record_start")).toHaveLength(0);
     expect(recording.getState().busy).toBe(false);

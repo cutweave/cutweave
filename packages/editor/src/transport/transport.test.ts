@@ -35,17 +35,20 @@ function setup() {
   const errors: unknown[] = [];
   // `playback.return_to_start` as the transport reads it (off, the default).
   const prefs = { returnToStart: false };
+  // Whether a take is running (issue #296): the tests turn it on and off.
+  const take = { recording: false };
   const transport = new TransportController({
     engine,
     playback,
     view,
     doc,
     returnToStart: () => prefs.returnToStart,
+    recording: () => take.recording,
     onUnsupported: unsupported,
     onError: (e) => errors.push(e),
   });
   const sent = () => mock.requests.map((r) => [r.method, r.params]);
-  return { mock, engine, playback, view, doc, transport, unsupported, errors, sent, prefs };
+  return { mock, engine, playback, view, doc, transport, unsupported, errors, sent, prefs, take };
 }
 
 describe("nextShuttleRate", () => {
@@ -71,6 +74,33 @@ describe("sequenceEnd", () => {
 });
 
 describe("TransportController", () => {
+  it("sends nothing a take would have refused, and everything again once it stops (#296)", async () => {
+    const s = setup();
+    for (const method of ["view.play", "view.pause", "view.seek", "view.set_rate", "view.step"]) {
+      s.mock.handle(method, () => state({}));
+    }
+    s.take.recording = true;
+    // Each of these is `conflict{reason: "recording"}` at the engine while a take runs, so the
+    // editor does not send it: the controls and their keys are unavailable instead.
+    await s.transport.pause();
+    await s.transport.seek(FLICKS);
+    await s.transport.step(1);
+    await s.transport.shuttle("L");
+    await s.transport.playFromStart();
+    await s.transport.toStart();
+    await s.transport.toEnd();
+    expect(s.sent()).toEqual([]);
+    // Playing is not locked: a take wants the transport running.
+    await s.transport.play();
+    expect(s.sent().map(([method]) => method)).toEqual(["view.play"]);
+
+    // The take stops and the transport answers again.
+    s.take.recording = false;
+    await s.transport.pause();
+    await s.transport.step(1);
+    expect(s.sent().map(([method]) => method)).toEqual(["view.play", "view.pause", "view.step"]);
+  });
+
   it("play, pause and toggle send view.play / view.pause and apply the answer", async () => {
     const s = setup();
     s.mock.handle("view.play", () => state({ state: "playing", playing: true, rate: 1 }));

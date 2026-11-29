@@ -6,11 +6,11 @@ import { FLICKS_PER_SECOND } from "@cutweave/timeline";
 import { describe, expect, it } from "vitest";
 import {
   countdown,
-  createRecordingStore,
   levelPercent,
   METER_FLOOR_DB,
   takeClock,
-} from "./recordingStore.ts";
+} from "../timeline/recordingDisplay.ts";
+import { createRecordingStore } from "./recordingStore.ts";
 
 function event(over: Partial<AudioRecording> = {}): AudioRecording {
   return {

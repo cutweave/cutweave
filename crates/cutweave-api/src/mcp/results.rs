@@ -363,6 +363,9 @@ pub fn hint(error: &CmdError) -> &'static str {
             ConflictReason::HistoryTargetModified => {
                 "It was changed since; edit.history (cutweave_query) shows who changed what"
             }
+            ConflictReason::Recording => {
+                "A voiceover is being recorded: audio_record_stop first, or let it run"
+            }
             ConflictReason::UnsavedChanges => {
                 "The user has unsaved changes: ask them to save first; pass discard_unsaved: true only if they agree to lose them"
             }

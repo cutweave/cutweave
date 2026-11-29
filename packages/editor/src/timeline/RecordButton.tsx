@@ -14,14 +14,15 @@
 import { IconButton, ProgressBar, Tooltip } from "@cutweave/ui";
 import { memo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { countdown, levelPercent, takeClock, useRecordingStore } from "../state/recordingStore.ts";
+import { useRecordingStore } from "../state/recordingStore.ts";
 import type { TimelineHost } from "./host.ts";
+import { countdown, levelPercent, takeClock } from "./recordingDisplay.ts";
 
 /**
- * The count-in the record button asks for: three seconds, the 3-2-1 the WBS entry describes.
- * Settings > Audio (WP-2E.08) will own the person's own value.
+ * The count-in the record button asks for, in whole seconds: three, the 3-2-1 the WBS entry
+ * describes. Settings > Audio (WP-2E.08) will own the person's own value.
  */
-export const COUNT_IN = "3s";
+export const COUNT_IN = 3;
 
 /** The countdown, the meter and how long the take is; shown only while a take runs. */
 const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {

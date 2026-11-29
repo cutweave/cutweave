@@ -1439,7 +1439,8 @@
       "original": "Original"
     },
     "unsupportedTitle": "Playback not available",
-    "unsupported": "This engine can't play the timeline yet. You can still edit and move the playhead."
+    "unsupported": "This engine can't play the timeline yet. You can still edit and move the playhead.",
+    "recordingLock": "Locked while a voiceover records. Stop the recording to move the playhead."
   },
   "inspector": {
     "emptyTitle": "Nothing selected",

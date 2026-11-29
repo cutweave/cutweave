@@ -191,6 +191,10 @@ pub enum ConflictReason {
     /// caller did not say to (`discard_unsaved: true` / `save: false`, ADR-0029). The detail
     /// names the project.
     UnsavedChanges,
+    /// A voiceover is being recorded, and the request would move or stop what it is recorded
+    /// against (WP-2E.04, issue #296): the transport is locked until the take stops. Playback
+    /// and the recording carry on.
+    Recording,
 }
 
 impl ConflictReason {
@@ -203,6 +207,7 @@ impl ConflictReason {
             ConflictReason::HistoryTargetModified => "history_target_modified",
             ConflictReason::ItemInGesture => "item_in_gesture",
             ConflictReason::UnsavedChanges => "unsaved_changes",
+            ConflictReason::Recording => "recording",
         }
     }
 }

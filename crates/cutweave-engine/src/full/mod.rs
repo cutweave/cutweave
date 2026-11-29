@@ -311,6 +311,36 @@ fn degrade(inner: &Inner, events: &SubsystemEvents, subsystem: &str, reason: &st
 /// What starts next to the GPU: the caches, audio and the preview ring.
 type Devices = (Caches, Audio, Option<(Box<dyn FrameSink>, ClockWriter)>);
 
+/// The transport commands a take locks out (WP-2E.04, issue #296): everything that would move
+/// the playhead, stop it, change its rate or play something else. A take is recorded against
+/// what the person hears, and the engine anchors it to the clock once, so a seek or a pause in
+/// the middle would leave the clip describing a timeline that no longer ran that way.
+///
+/// `view.play` is not here: a take wants the transport running, and starting it again while it
+/// runs changes nothing. Neither are the view commands that touch nothing but the picture
+/// (`view.set_preview_size`, `view.set_preview_quality`, `view.set_loop`).
+const LOCKED_BY_RECORDING: [&str; 6] = [
+    "view.pause",
+    "view.seek",
+    "view.set_rate",
+    "view.step",
+    "view.play_from_start",
+    "view.set_source",
+];
+
+/// Why a transport command is refused while a voiceover is recorded. The reason is machine
+/// readable (`conflict{reason: "recording"}`), so an agent and the editor both know to stop the
+/// take rather than retry.
+fn locked_by_recording(name: &str) -> CmdError {
+    CmdError::conflict(
+        cutweave_commands::ConflictReason::Recording,
+        format!(
+            "a voiceover is being recorded, so `{name}` is refused until it stops \
+             (`audio.record_stop`); playback and the recording carry on"
+        ),
+    )
+}
+
 /// Media, render, audio and playback for the core engine (see the module docs).
 pub struct FullSubsystems {
     inner: Arc<Inner>,
@@ -1243,6 +1273,15 @@ impl Subsystems for FullSubsystems {
                 "playback is not running (no document is open)",
             )));
         };
+        // A take locks the transport (issue #296): the clip is anchored to the clock once, so
+        // nothing may move or stop what it is being recorded against.
+        if LOCKED_BY_RECORDING.contains(&call.name)
+            && lock(&self.inner.started)
+                .as_ref()
+                .is_some_and(|s| s.recorder.is_recording())
+        {
+            return Some(Err(locked_by_recording(call.name)));
+        }
         // The document watcher follows edits asynchronously; a command right after an edit
         // (insert, then play) must already see the new extent.
         let timing = preview::timing_of(&call.doc.snapshot().doc, self.inner.shown.get());

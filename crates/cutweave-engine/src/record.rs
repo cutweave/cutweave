@@ -176,6 +176,10 @@ pub(crate) struct EngineRecorder {
     seed: Option<u64>,
     /// `CUTWEAVE_AUDIO_INPUT`, or the configured input.
     device: InputDevice,
+    /// A synthetic device the tests inject (one that is unplugged part-way, say); the silent
+    /// input's own default otherwise.
+    #[cfg(test)]
+    fake: Mutex<Option<cutweave_audio::FakeInput>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -210,13 +214,31 @@ impl EngineRecorder {
             events,
             seed,
             device,
+            #[cfg(test)]
+            fake: Mutex::new(None),
         }
+    }
+
+    /// Records from `fake` instead of the silent input's default (tests only).
+    #[cfg(test)]
+    pub(crate) fn set_fake(&self, fake: Option<cutweave_audio::FakeInput>) {
+        *lock(&self.fake) = fake;
     }
 
     /// The output (for its latency) and where to read the playhead, once playback is up.
     pub(crate) fn attach(&self, output: Option<Arc<AudioOutput>>, playhead: Option<PlayheadFn>) {
         *lock(&self.output) = output;
         *lock(&self.playhead) = playhead;
+    }
+
+    /// Whether a take is capturing right now: what locks the transport (issue #296).
+    ///
+    /// A take whose device went away is not capturing any more, so the transport is free again
+    /// at once, even though `audio.record_stop` can still place what was captured.
+    pub(crate) fn is_recording(&self) -> bool {
+        lock(&self.active)
+            .as_ref()
+            .is_some_and(|take| take.input.interrupted().is_none())
     }
 
     /// The document and project folder takes are recorded into from now on.
@@ -386,6 +408,9 @@ impl Recorder for EngineRecorder {
             channels: request
                 .channels
                 .unwrap_or(cutweave_audio::MAX_RECORD_CHANNELS),
+            // Only the tests inject one; the silent input uses its own default otherwise.
+            #[cfg(test)]
+            fake: *lock(&self.fake),
             ..InputConfig::new(self.device.clone())
         };
         let clock = lock(&self.output).as_ref().map(|o| o.clock());
@@ -906,6 +931,67 @@ mod tests {
         assert!(!stopped.anchored, "nothing played: there is no anchor");
         assert_eq!(stopped.at, Time::from_secs(2).unwrap());
         assert_eq!(stopped.source_in, started.latency);
+    }
+
+    #[test]
+    fn the_transport_lock_follows_what_is_capturing() {
+        // What `FullSubsystems::invoke` asks before it refuses a pause, a seek or a shuttle
+        // (issue #296). Every way a take can end must put it back, or the person is left with a
+        // transport that refuses everything.
+        let dir = Temp::new("lock");
+        let rec = recorder(Some(dir.0.clone()));
+        assert!(!rec.is_recording(), "nothing is being recorded");
+        rec.start(request()).unwrap();
+        assert!(rec.is_recording(), "a take locks the transport");
+        rec.stop(true).unwrap();
+        assert!(!rec.is_recording(), "a cancel releases it");
+
+        // A project that closes takes the take with it.
+        rec.start(request()).unwrap();
+        rec.project_closing();
+        assert!(!rec.is_recording(), "a project close releases it");
+
+        // A start that is refused never takes it: this one has no project folder.
+        let untitled = recorder(None);
+        assert!(untitled.start(request()).is_err());
+        assert!(!untitled.is_recording(), "a refused start takes no lock");
+
+        // The engine shutting down drops the recorder, and `invoke` then finds none.
+        let dropped = Temp::new("lock-drop");
+        {
+            let going = recorder(Some(dropped.0.clone()));
+            going.start(request()).unwrap();
+            assert!(going.is_recording());
+        }
+        assert!(dropped.take().is_none(), "and the take went with it");
+    }
+
+    #[test]
+    fn a_device_that_goes_away_releases_the_transport_but_keeps_the_take() {
+        let dir = Temp::new("lock-lost");
+        let rec = EngineRecorder::new(EventBus::new(16), InputDevice::Null, Some(7));
+        rec.set_document(None, Some(dir.0.clone()));
+        let mut request = request();
+        request.device = None;
+        // The silent input, unplugged after a tenth of a second.
+        rec.set_fake(Some(
+            cutweave_audio::FakeInput::of(cutweave_audio::Signal::Silence).unplugged_after(4_800),
+        ));
+        rec.start(request).unwrap();
+        assert!(rec.is_recording());
+        let mut waited = StdDuration::ZERO;
+        while rec.is_recording() && waited < StdDuration::from_secs(10) {
+            std::thread::sleep(StdDuration::from_millis(10));
+            waited += StdDuration::from_millis(10);
+        }
+        assert!(
+            !rec.is_recording(),
+            "a device that went away stops holding the transport"
+        );
+        // The take is still there to be placed, with what it captured.
+        let stopped = rec.stop(false).unwrap();
+        assert!(stopped.path.is_some(), "the take is kept");
+        assert!(stopped.interrupted.is_some());
     }
 
     #[test]

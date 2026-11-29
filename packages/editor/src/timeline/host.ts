@@ -1069,31 +1069,38 @@ export class TimelineHost {
    * count-in ends the timeline is at the position the clip will start at — which is what the
    * engine assumes when it skips the count-in and the latency at the front of the take.
    *
+   * That rewind happens **before** the take starts: a take locks the transport (issue #296), so
+   * a seek afterwards would be refused. `countIn` is in whole seconds, which is both what the
+   * command takes and what the rewind needs.
+   *
    * The take lands on the timeline at [`stopVoiceover`](Self::stopVoiceover); the button, the
    * countdown and the meter follow the `audio.recording` events meanwhile.
    */
-  startVoiceover(countIn?: string): void {
+  startVoiceover(countIn?: number): void {
     const sequence = this.#sequence();
     if (sequence === null) return;
     const recording = this.#deps.recording?.getState();
     if (recording?.live != null) return;
+    const at = this.#deps.view.getState().playhead;
+    const lead = (countIn ?? 0) * FLICKS_PER_SECOND;
+    if (lead > 0) this.#deps.seek?.(Math.max(0, at - lead));
     recording?.setBusy(true);
     this.#oneShot(
       "audio.record_start",
       {
         sequence,
-        at: this.#deps.view.getState().playhead,
-        ...(countIn === undefined ? {} : { count_in: countIn }),
+        at,
+        ...(countIn === undefined ? {} : { count_in: `${countIn}s` }),
       },
-      (output) => {
+      () => {
         recording?.setBusy(false);
-        const started = output as { at?: number; count_in?: number } | null;
-        const at = started?.at ?? this.#deps.view.getState().playhead;
-        const lead = started?.count_in ?? 0;
-        if (lead > 0) this.#deps.seek?.(Math.max(0, at - lead));
         this.#deps.play?.();
       },
-      () => recording?.setBusy(false),
+      () => {
+        recording?.setBusy(false);
+        // Nothing records, so the rewind was for nothing: the playhead goes back where it was.
+        if (lead > 0) this.#deps.seek?.(at);
+      },
     );
   }
 

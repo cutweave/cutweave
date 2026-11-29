@@ -779,8 +779,19 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
     a crash left behind (`cutweave_audio::input::wav::repair` exists and is unit-tested, nothing
     scans `generated/recordings/` on open), and `NSMicrophoneUsageDescription` (no packaging
     configuration exists yet).
-  - **Open question for the owner:** what a pause, a seek or a shuttle during a take should do
-    (see the follow-up below).
+  - **The transport is locked during a take** (issue #296, the owner's answer to the question
+    this work raised). While a take runs the engine refuses `view.pause`, `view.seek`,
+    `view.set_rate`, `view.step`, `view.play_from_start` and `view.set_source` with
+    `conflict{reason: "recording"}`, naming the command and `audio.record_stop`; `view.play` is
+    not refused, because a take wants the transport running. Playback and the recording carry on
+    through the refusal. The editor does not offer what the engine would refuse: the transport
+    bar's go-to-start, step, play/pause and go-to-end buttons are disabled while a take runs,
+    with the hover saying why, and the keys behind them (Space, Shift+Space, J/K/L, the arrows,
+    Home and End) do nothing. Every stop path releases the lock -- a stop, a cancel, a device
+    that goes away (which frees the transport at once while the take stays stoppable), a project
+    that closes and shutdown -- and a start that is refused never takes it. The record button
+    rewinds by the count-in *before* it starts the take, since that seek would otherwise be
+    refused.
 
 ### WP-2E.05 — Audio UI: waveforms, fade and volume handles, mixer panel
 - **Area:** packages/timeline (audio drawing), packages/editor/src/mixer/
