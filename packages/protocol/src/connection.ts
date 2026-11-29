@@ -35,6 +35,20 @@ export interface RpcServerHello {
   readonly actor: string;
   readonly project: ProjectStatus;
   readonly shm?: unknown;
+  /**
+   * Subsystems running in a reduced way (ADR-0051), the state behind the `engine.degraded`
+   * events: a client that connects after one failed learns of it here. Absent when nothing is
+   * degraded, which is the usual case.
+   */
+  readonly degraded?: readonly DegradedSubsystem[];
+}
+
+/** One subsystem running in a reduced way, as `rpc.hello` and `engine.degraded` report it. */
+export interface DegradedSubsystem {
+  /** `gpu`, `audio`, `media`, `cache`, `preview` or `playback`. */
+  readonly subsystem: string;
+  /** What failed, and what the engine does instead. */
+  readonly reason: string;
 }
 
 /** Where and how to reach the engine, as the preload's `engine.getConnection()` reports it. */

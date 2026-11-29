@@ -83,8 +83,9 @@ loom = { version = "0.7.3", features = ["futures"] }
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 
 [workspace.lints.rust]
-# Allowed (with justification) only in cutweave-bridge, cutweave-playback, cutweave-audio and
-# cutweave-media (its FFmpeg FFI module only, ADR-0003).
+# Allowed (with justification) only in cutweave-bridge, cutweave-playback, cutweave-audio,
+# cutweave-media (its FFmpeg FFI module only, ADR-0003) and cutweave-api (the run-file's Windows
+# DACL only, issue #232).
 unsafe_code = "deny"
 missing_docs = "warn"
 # `cutweave_loom`: loom model tests (`RUSTFLAGS="--cfg cutweave_loom" cargo test -p cutweave-commands --test doc_loom`).

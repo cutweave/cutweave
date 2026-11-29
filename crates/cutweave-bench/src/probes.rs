@@ -526,10 +526,19 @@ fn child_spec(ws: &Workspace, scale: &Scale, exe: &Path, tag: &str) -> ChildSpec
 /// full scale, as the app starts it) to an editable empty project over the WebSocket, the
 /// median of `scale.starts`. The engine's share of
 /// `app_start_ms`; Electron's is measured by WP-2J.02.
+///
+/// Since [ADR-0051](../../../../docs/adr/0051-ready-before-the-gpu-device.md) that no longer
+/// includes opening the GPU device, which costs 1.8-2.6 s of its own (issue #232), so
+/// `app_start_engine_device_ms` measures that separately: the spawn to the first `render.frame`
+/// answered, which is the first thing that waits for the device. It is an upper bound on when
+/// the device became available — it also contains the 16-pixel frame it renders, a few
+/// milliseconds — and on a machine with no GPU at all it is when the CPU fallback took over
+/// instead. Informational: no budget names it.
 pub fn engine_start(ws: &Workspace, scale: &Scale, exe: &Path) -> Result<Vec<Metric>, BenchError> {
     let spec = child_spec(ws, scale, exe, "start");
     let mut times = Vec::new();
     let mut ready = Vec::new();
+    let mut device = Vec::new();
     for _ in 0..scale.starts {
         let t0 = Instant::now();
         let engine = ChildEngine::spawn(&spec)?;
@@ -541,13 +550,29 @@ pub fn engine_start(ws: &Workspace, scale: &Scale, exe: &Path) -> Result<Vec<Met
         client.mutate("project.new", json!({"name": "Untitled"}))?;
         times.push(ms(t0));
         ready.push(engine.ready_after.as_secs_f64() * 1000.0);
+        // The renderer is not part of every engine (`--editing` runs none), and a machine
+        // without a GPU still answers, so a failure here only leaves the figure out.
+        match client.call("render.frame", &json!({"t": 0, "max_size": 16})) {
+            Ok(_) => device.push(ms(t0)),
+            Err(e) => eprintln!("no device figure: `render.frame` failed: {e}"),
+        }
     }
     let (s, r) = (summarize(&times), summarize(&ready));
-    Ok(vec![
+    let mut metrics = vec![
         Metric::new("app_start_engine_ms", s.p50, "ms", s.samples),
         Metric::new("app_start_engine_max_ms", s.max, "ms", s.samples),
         Metric::new("app_start_engine_ready_ms", r.p50, "ms", r.samples),
-    ])
+    ];
+    if !device.is_empty() {
+        let d = summarize(&device);
+        metrics.push(Metric::new(
+            "app_start_engine_device_ms",
+            d.p50,
+            "ms",
+            d.samples,
+        ));
+    }
+    Ok(metrics)
 }
 
 /// Idle memory: the engine process opens P-400, its timeline is read once, it idles for

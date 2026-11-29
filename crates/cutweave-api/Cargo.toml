@@ -50,6 +50,19 @@ form_urlencoded = "1.2.3"
 # already in Cargo.lock (xtask, the bench crate and this crate's tests use it).
 toml.workspace = true
 
+# The run-file's Windows permissions (issue #232, `runfile::restrict_to_current_user`): one set
+# of Win32 calls in this process instead of a `whoami` and an `icacls` child process per file,
+# which cost seconds before the engine's ready line on a busy machine. The version the graph
+# already resolves to (cutweave-engine, -playback, -bridge); no crate enters Cargo.lock.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Threading",
+] }
+
 [dev-dependencies]
 tempfile = "3.27.0"
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "io-util", "process", "time"] }

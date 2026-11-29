@@ -12,7 +12,11 @@
 // Test knobs: FAKE_ENGINE_MODE=no-ready | exit-early | crash-after-ready;
 // FAKE_ENGINE_EXIT=<code> prints the protocol's error line and exits with it after the
 // handshake; FAKE_ENGINE_RECOVERY=1 makes a `--project` start report unsaved work to recover;
-// FAKE_ENGINE_SCHEMA_HASH=<h> reports another schema hash (the editor must refuse to edit).
+// FAKE_ENGINE_SCHEMA_HASH=<h> reports another schema hash (the editor must refuse to edit);
+// FAKE_ENGINE_DEGRADED=<subsystem>:<reason> is a subsystem of the running engine working in a
+// reduced way (ADR-0051): `rpc.hello` carries it under `degraded` and it is broadcast as
+// `engine.degraded` just after the ready line, which is how a machine with no usable GPU behaves
+// now that the engine serves instead of exiting 11.
 // Export (WP-1M.08, WP-2G.04): `export.list_presets` (three presets), `export.list_encoders`
 // (FAKE_ENGINE_ENCODERS=h264_nvenc,h264_amf, default one; also `media.capabilities`),
 // `export.resolve_preset`, `export.describe_options`, `export.queue`, `export.enqueue`,
@@ -61,6 +65,14 @@ let project: string | null =
     ? path.join(tmpdir(), "cutweave-fake", "three-clips")
     : null);
 let recoveryPending = project !== null && process.env.FAKE_ENGINE_RECOVERY === "1";
+
+/** `FAKE_ENGINE_DEGRADED=<subsystem>:<reason>`, the one degraded subsystem of this engine. */
+const degraded = (() => {
+  const raw = process.env.FAKE_ENGINE_DEGRADED ?? "";
+  const at = raw.indexOf(":");
+  if (at <= 0) return null;
+  return { subsystem: raw.slice(0, at), reason: raw.slice(at + 1) };
+})();
 
 const input = createInterface({ input: process.stdin });
 let token: string | null = null;
@@ -126,6 +138,8 @@ input.once("line", (line) => {
         `${JSON.stringify({ event: "ready", port: bound, pid: process.pid, version: "fake" })}\n`,
       );
       if (mode === "crash-after-ready") setTimeout(() => process.exit(70), 50);
+      // As the engine does: the subsystem fails after the ready line and says so (ADR-0051).
+      if (degraded !== null) setTimeout(() => broadcast("engine.degraded", degraded), 20);
     }),
   );
 });
@@ -414,6 +428,9 @@ function handle(client: Client, text: string): void {
         project: projectStatus(),
         // The preview frame ring, when one runs (RING.md `RingAnnouncement`).
         ...(preview?.shm() === undefined ? {} : { shm: preview.shm() }),
+        // What failed while this engine was starting (ADR-0051): a client that connects after
+        // the `engine.degraded` event still learns of it.
+        ...(degraded === null ? {} : { degraded: [degraded] }),
       });
       return;
     case "rpc.subscribe": {

@@ -15,7 +15,12 @@ import {
 } from "@cutweave/preferences";
 import type { CacheKind } from "@cutweave/protocol";
 import { Button, TextField } from "@cutweave/ui";
-import { engineStore, useEngineReady } from "../engine/engineStore.ts";
+import {
+  engineDegraded,
+  engineStore,
+  useEngineReady,
+  useEngineStore,
+} from "../engine/engineStore.ts";
 import { refreshProxies } from "../media/proxies.ts";
 import {
   clearCaches,
@@ -281,12 +286,19 @@ const cache: SettingsPageDef = {
 function GpuInfo({ ctx }: { ctx: SettingsContext }) {
   const caps = useCapabilities();
   const { t } = ctx;
+  // No adapter means one of two opposite things (ADR-0051): the device is still opening — which,
+  // now that the ready line does not wait for it, is the usual case for the first second or two
+  // of a launch — or it could not be opened at all, and this is as fast as the machine gets. The
+  // engine reports the second as `engine.degraded{gpu}`, so the supervisor's list tells them
+  // apart. In the app one or the other always arrives; a client of an engine with no renderer at
+  // all (headless, no subsystems) would read "starting" and never move on.
+  const noDevice = useEngineStore(engineDegraded).some((d) => d.subsystem === "gpu");
   const gpu = caps?.gpu;
   const text =
     caps === null
       ? t("settings.performance.reading")
       : gpu === undefined || gpu === null
-        ? t("settings.performance.noGpu")
+        ? t(noDevice ? "settings.performance.noGpu" : "settings.performance.gpuStarting")
         : gpu.software
           ? t("settings.performance.softwareGpu", { name: gpu.name })
           : `${gpu.name} (${gpu.backend})`;

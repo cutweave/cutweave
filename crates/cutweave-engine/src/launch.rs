@@ -392,10 +392,10 @@ pub fn run(
     if let Err(message) = args.check_deterministic_ids() {
         return fail(stdout, "usage", EXIT_USAGE, &message, Value::Null);
     }
-    // The run-file's private file first, on a spare thread: on Windows restricting it starts
-    // `whoami` and `icacls`, which take seconds on a machine busy starting other processes
-    // (issue #224), and a start without a GPU to wait for (headless, `--dev-stub-media`) has
-    // little else to hide them behind. Whatever was not used is removed at the end.
+    // The run-file's private file first, on a spare thread: it makes the folder and the file
+    // and, on Windows, replaces the file's DACL, and a start without a GPU to wait for
+    // (headless, `--dev-stub-media`) has little else to hide that disk work behind (issues
+    // #224, #232). Whatever was not used is removed at the end.
     let run_dir = prepare_run_file(args);
     let log_config = if args.no_log {
         LogConfig::disabled()
