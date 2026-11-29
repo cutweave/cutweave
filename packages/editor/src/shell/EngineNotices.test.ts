@@ -33,6 +33,37 @@ describe("engine status chip", () => {
     act(() => engineStore.setState({ blocked: { kind: "schema-mismatch", engineVersion: "9" } }));
     expect(chip()).toBe("Engine mismatch");
   });
+
+  // ADR-0051: a GPU that cannot be opened leaves the engine serving, so the person edits on and
+  // the chip is where they read why preview and export are slow, for as long as it lasts.
+  it("warns while the engine runs without a subsystem, and says which", () => {
+    mount();
+    const chip = () => document.querySelector(".cw-engine-status");
+    const supervisor = (degraded: { subsystem: string; reason: string }[]) => ({
+      state: "ready",
+      degraded,
+    });
+    act(() =>
+      engineStore.setState({
+        connection: "ready",
+        supervisor: supervisor([
+          { subsystem: "gpu", reason: "no adapter; rendering on the CPU (slow)" },
+        ]),
+      }),
+    );
+    expect(chip()?.textContent).toBe(
+      "No graphics card: preview and export render on the processor, slowly",
+    );
+    expect(chip()?.querySelector("svg")?.getAttribute("data-icon")).toBe("triangle-alert");
+    // Another subsystem is named rather than described: the GPU is the one worth the words.
+    act(() =>
+      engineStore.setState({ supervisor: supervisor([{ subsystem: "audio", reason: "" }]) }),
+    );
+    expect(chip()?.textContent).toBe("Engine running without audio");
+    // Nothing degraded: the usual connected chip, with no warning left behind.
+    act(() => engineStore.setState({ supervisor: supervisor([]) }));
+    expect(chip()?.textContent).toBe("Engine connected");
+  });
 });
 
 describe("engine notices", () => {
