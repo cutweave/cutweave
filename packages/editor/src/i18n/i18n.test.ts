@@ -15,6 +15,9 @@ import {
   UI_COMMAND_IDS,
 } from "../menus/surfaces/index.ts";
 import { CONTEXT_KEYS } from "../menus/when.ts";
+import { commandCatalog } from "../palette/catalog.ts";
+import { menuLabelKey } from "../shell/appMenu.ts";
+import { MENU_LAYOUT, MENU_ORDER } from "../shell/menuLayout.ts";
 import { createI18n, detectLanguage } from "./index.ts";
 import en from "./locales/en.json";
 
@@ -82,6 +85,15 @@ const MENU_IDS: ReadonlySet<string> = new Set([
   "export.row",
 ]);
 const referenced = new Set([...code.matchAll(KEY_LIKE)].map((m) => m[1] as string));
+// The application menus name their texts as data (WP-2H.04b): a menu, a command's `menu` hint and
+// the layout file's own labels are keys the code builds, not literals it contains.
+for (const id of MENU_ORDER) referenced.add(`menu.${id}`);
+for (const c of commandCatalog.getState().commands) {
+  if (c.menu !== undefined) referenced.add(menuLabelKey(c.menu));
+}
+for (const line of Object.values(MENU_LAYOUT).flat()) {
+  if ("label" in line) referenced.add(line.label);
+}
 
 describe("i18n catalog", () => {
   it("has a non-empty string for every key", () => {

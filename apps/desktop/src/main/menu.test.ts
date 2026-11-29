@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { readFileSync } from "node:fs";
 import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
-import type { MenuCommand } from "../shared/api.ts";
+import { MENU_COMMANDS, type MenuCommand, menuCommandName } from "../shared/api.ts";
+import { NATIVE_MENU_COMMANDS } from "../shared/generated/menu.ts";
 import { applicationMenuTemplate, buildMenuTemplate } from "./menu.ts";
 
 function flatten(items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
@@ -62,7 +64,15 @@ describe("applicationMenuTemplate (WP-1M.09)", () => {
   it("keeps the native app menu on macOS, routing accelerators to the renderer", () => {
     const send = vi.fn<(c: MenuCommand) => void>();
     const template = applicationMenuTemplate({ ...deps("darwin"), send });
-    expect(template?.map((m) => m.label)).toEqual(["Cutweave", "&File", "&Edit", "&View", "&Help"]);
+    expect(template?.map((m) => m.label)).toEqual([
+      "Cutweave",
+      "&File",
+      "&Edit",
+      "&Timeline",
+      "&Clip",
+      "&View",
+      "&Help",
+    ]);
     const items = flatten(template ?? []);
     items
       .find((i) => i.accelerator === "Cmd+Shift+Z")
@@ -79,15 +89,55 @@ describe("applicationMenuTemplate (WP-1M.09)", () => {
     expect(send).toHaveBeenCalledWith("settings");
     // macOS needs the edit roles: Cmd+C/V/X/A in text fields go through them.
     expect(items.filter((i) => i.role).map((i) => i.role)).toEqual(
-      expect.arrayContaining([
-        "cut",
-        "copy",
-        "paste",
-        "selectAll",
-        "togglefullscreen",
-        "about",
-        "quit",
-      ]),
+      expect.arrayContaining(["cut", "copy", "paste", "togglefullscreen", "about", "quit"]),
     );
+  });
+
+  it("sends Select all to the editor instead of highlighting the page's text (issue #270)", () => {
+    const send = vi.fn<(c: MenuCommand) => void>();
+    const items = flatten(applicationMenuTemplate({ ...deps("darwin"), send }) ?? []);
+    expect(items.some((i) => i.role === "selectAll")).toBe(false);
+    const item = items.find((i) => i.label === "Select All");
+    // The key is shown and left to reach the page, where the timeline and the fields take it.
+    expect(item).toMatchObject({ accelerator: "CmdOrCtrl+A", registerAccelerator: false });
+    item?.click?.({} as never, undefined, {} as never);
+    expect(send).toHaveBeenCalledWith("selectAll");
+  });
+});
+
+describe("the native menu mirrors the command metadata (WP-2H.04b)", () => {
+  const catalog = JSON.parse(
+    readFileSync(new URL("../../../../schema/commands.json", import.meta.url), "utf8"),
+  ) as { commands: { name: string; menu?: string }[] };
+  const declared = catalog.commands.filter((c) => c.menu !== undefined);
+
+  it("lists exactly the commands that declare a menu", () => {
+    expect([...NATIVE_MENU_COMMANDS].sort()).toEqual(declared.map((c) => c.name).sort());
+  });
+
+  it("puts each command in the menu its metadata names and sends its name", () => {
+    const send = vi.fn<(c: MenuCommand) => void>();
+    const template =
+      applicationMenuTemplate({ platform: "darwin", appName: "Cutweave", isDev: false, send }) ??
+      [];
+    for (const command of declared) {
+      const [menu = ""] = (command.menu ?? "").split("/");
+      const top = template.find((m) => m.label === `&${menu}`);
+      const items = flatten((top?.submenu as MenuItemConstructorOptions[]) ?? []);
+      send.mockClear();
+      const sent = items
+        .filter((i) => i.click !== undefined && i.role === undefined)
+        .map((i) => {
+          i.click?.({} as never, undefined, {} as never);
+          return send.mock.calls.at(-1)?.[0];
+        });
+      expect(sent, command.name).toContain(menuCommandName(command.name as never));
+    }
+  });
+
+  it("allows every name it sends on the menu channel", () => {
+    for (const command of NATIVE_MENU_COMMANDS) {
+      expect(MENU_COMMANDS).toContain(menuCommandName(command));
+    }
   });
 });

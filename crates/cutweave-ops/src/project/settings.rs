@@ -112,6 +112,7 @@ pub struct ProjectSettingsOutput {
 /// never alters what exists: sequences keep their format and clips their length.
 #[command(
     name = "project.set_settings",
+    menu = "File/ProjectSettings",
     summary = "Change project settings (a patch of project.info's settings)",
     undoable,
     mcp = "catalog",

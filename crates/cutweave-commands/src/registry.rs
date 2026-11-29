@@ -33,7 +33,10 @@ use specta::{Types, datatype::DataType};
 use crate::{
     ctx::{Access, QueryCtx},
     error::{CmdError, ResourceKind, decode_params, encode_output},
-    meta::{CommandMeta, CommandSpec, EntryKind, McpExposure, Scope, check_name, check_summary},
+    meta::{
+        CommandMeta, CommandSpec, EntryKind, McpExposure, Scope, check_menu, check_name,
+        check_summary,
+    },
     tx::Tx,
 };
 
@@ -51,6 +54,12 @@ pub trait Described {
     /// `#[command(engine, journaled = false, ...)]`. Read-only entries and `view.*` commands
     /// are never journaled regardless (see [`CommandMeta::is_journaled`]).
     const JOURNALED: bool = true;
+
+    /// Where the command sits in the application menus (`Clip/Split`), set by
+    /// `#[command(menu = "Clip/Split")]`; `None` for a command no menu lists. The editor builds
+    /// its menu bar, and the desktop app its macOS mirror, from this, so a command and its menu
+    /// item cannot drift apart. Only a command may have one: a query reads, it is not chosen.
+    const MENU: Option<&'static str> = None;
 }
 
 /// A document command: mutates the project through a [`Tx`].
@@ -166,6 +175,14 @@ pub enum RegistryError {
         name: String,
         /// `"input"` or `"output"`.
         which: &'static str,
+    },
+    /// A `menu` hint that is malformed, on a query, or already taken by another command.
+    #[error("`{name}`: menu {reason}")]
+    InvalidMenu {
+        /// The entry.
+        name: String,
+        /// What is wrong.
+        reason: String,
     },
     /// A `#[secret]` field that is not a top-level param.
     #[error("`{name}`: secret field `{field}` is not a top-level param")]
@@ -413,6 +430,7 @@ impl Registry {
         self.admit(
             C::SPEC,
             C::JOURNALED,
+            C::MENU,
             EntryKind::Command,
             input_schema::<C>(),
             output_schema::<C::Output>(),
@@ -427,6 +445,7 @@ impl Registry {
         self.admit(
             Q::SPEC,
             Q::JOURNALED,
+            Q::MENU,
             EntryKind::Query,
             input_schema::<Q>(),
             output_schema::<Q::Output>(),
@@ -441,6 +460,7 @@ impl Registry {
         self.admit(
             E::SPEC,
             E::JOURNALED,
+            E::MENU,
             EntryKind::Engine,
             input_schema::<E>(),
             output_schema::<E::Output>(),
@@ -458,6 +478,7 @@ impl Registry {
         &mut self,
         spec: CommandSpec,
         journaled: bool,
+        menu: Option<&'static str>,
         kind: EntryKind,
         mut input: Value,
         output: Value,
@@ -489,6 +510,26 @@ impl Registry {
                 name: name.clone(),
                 reason,
             })?;
+        if let Some(menu) = menu {
+            let invalid = |reason: String| RegistryError::InvalidMenu {
+                name: name.clone(),
+                reason,
+            };
+            if kind == EntryKind::Query {
+                return Err(invalid(
+                    "hints belong on commands: a query only reads, a menu item runs something"
+                        .into(),
+                ));
+            }
+            check_menu(menu).map_err(&invalid)?;
+            // Two commands in one slot would draw two rows with one label.
+            if let Some(other) = self.entries.values().find(|e| e.meta.menu == Some(menu)) {
+                return Err(invalid(format!(
+                    "`{menu}` is already taken by `{}`",
+                    other.meta.name
+                )));
+            }
+        }
         for (which, schema) in [("input", &input), ("output", &output)] {
             if !is_object_schema(schema) {
                 return Err(RegistryError::NotAnObject { name, which });
@@ -511,7 +552,7 @@ impl Registry {
         self.entries.insert(
             spec.name,
             Entry {
-                meta: CommandMeta::new(spec, journaled, input, output),
+                meta: CommandMeta::new(spec, journaled, menu, input, output),
                 runner,
                 validate,
                 ts,

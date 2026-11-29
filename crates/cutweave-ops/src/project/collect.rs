@@ -1096,6 +1096,7 @@ pub struct ProjectCollectOutput {
 /// Agents and headless callers may only collect into folders the user approved.
 #[command(
     name = "project.collect",
+    menu = "File/Collect",
     summary = "Copy the project and all its media into one folder that opens anywhere (a job)",
     engine,
     undoable = false,

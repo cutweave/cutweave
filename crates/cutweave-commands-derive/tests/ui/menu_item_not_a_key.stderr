@@ -1,0 +1,5 @@
+error: the menu item must be an UpperCamelCase word (a string-catalog key), e.g. `AddMarker`
+ --> tests/ui/menu_item_not_a_key.rs:4:82
+  |
+4 | #[command(name = "clip.split", summary = "Split", undoable, mcp = "core", menu = "Clip/Split at playhead", annotations(destructive = ...
+  |                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^

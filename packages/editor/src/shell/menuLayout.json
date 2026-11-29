@@ -1,0 +1,50 @@
+{
+  "comment": "The static part of the application menus (WP-2H.04b): the order of the menus, the order of what each holds, where the separators go, and the few items that are the editor's own and no engine command. Lines name commands by id and nothing else, so a label, a shortcut and whether an item is enabled come from the command and a line cannot make an item that has no command behind it. A catalog command that declares `#[command(menu = \"Clip/Split\")]` and has no line here is listed last in its menu; a line for a catalog command that declares no menu, or another one, lists nothing. `cargo xtask gen` reads this file for the macOS menu; the editor reads it for the menu bar. `dev` lines appear only in a development build of the desktop app.",
+  "menus": {
+    "file": [
+      { "command": "project.new" },
+      { "command": "project.open" },
+      { "recent": true },
+      { "separator": "file-1" },
+      { "command": "project.save" },
+      { "command": "project.save_as" },
+      { "separator": "file-2" },
+      { "command": "export.start" },
+      { "command": "project.collect" },
+      { "command": "project.archive" },
+      { "separator": "file-3" },
+      { "command": "sequences.new" },
+      { "command": "sequences.settings" },
+      { "command": "project.set_settings" },
+      { "command": "app.open_settings" },
+      { "separator": "file-4" },
+      { "command": "app.quit" }
+    ],
+    "edit": [
+      { "command": "edit.undo" },
+      { "command": "edit.redo" },
+      { "workspace": "workspace.open_panel", "panel": "history", "label": "menu.history" },
+      { "separator": "edit-1" },
+      { "command": "edit.text.cut" },
+      { "command": "edit.text.copy" },
+      { "command": "edit.text.paste" },
+      { "command": "edit.text.select_all" }
+    ],
+    "timeline": [{ "command": "track.add" }, { "command": "timeline.add_marker" }],
+    "clip": [{ "command": "clip.split" }, { "command": "item.delete" }],
+    "view": [
+      { "panels": true },
+      { "workspace": "workspace.reset_layout", "label": "workspace.reset" },
+      { "workspace": "workspace.reset_all", "label": "workspace.resetAll" },
+      { "separator": "view-seq" },
+      { "command": "sequences.next" },
+      { "command": "sequences.previous" },
+      { "separator": "view-0" },
+      { "command": "window.toggle_full_screen" },
+      { "separator": "view-1", "dev": true },
+      { "command": "window.reload", "dev": true },
+      { "command": "window.toggle_dev_tools", "dev": true }
+    ],
+    "help": [{ "command": "app.about" }]
+  }
+}

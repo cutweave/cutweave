@@ -89,6 +89,7 @@ pub struct ProjectOpenOutput {
 /// folders the user approved (`Invalid` at `/path` otherwise).
 #[command(
     name = "project.open",
+    menu = "File/Open",
     summary = "Open a project folder or .cutweave file (closes the current project)",
     engine,
     undoable = false,
@@ -133,6 +134,7 @@ pub struct ProjectSaveOutput {
 /// `project.save_as`) and `Unsupported` for a read-only project.
 #[command(
     name = "project.save",
+    menu = "File/Save",
     summary = "Save the open project's committed state to its file",
     engine,
     undoable = false,
@@ -158,6 +160,7 @@ impl EngineCommand for ProjectSave {
 /// project's folder and the folders the user approved (`Invalid` at `/path` otherwise).
 #[command(
     name = "project.save_as",
+    menu = "File/SaveAs",
     summary = "Save the document as a new project folder and continue there",
     engine,
     undoable = false,

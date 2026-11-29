@@ -12,8 +12,13 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { useEngineReady } from "../engine/engineStore.ts";
 import { exportController, useTimelineHasItems } from "../export/useExport.ts";
+import { runCommandById } from "../keymap/dispatch.ts";
 import { openArchiveDialog } from "../media/ArchiveDialog.tsx";
 import { openCollectDialog } from "../media/CollectDialog.tsx";
+import { menuServices } from "../menus/defaults.ts";
+import { evaluateWhen } from "../menus/when.ts";
+import { commandCatalog } from "../palette/catalog.ts";
+import { appPaletteEnv } from "../palette/env.ts";
 import { usePref } from "../prefs/prefsStore.ts";
 import { openProjectSettings } from "../project/projectSettings.ts";
 import { createSequence, openSequenceSettings, showNeighbour } from "../sequences/actions.ts";
@@ -22,14 +27,16 @@ import { redoText, undoText } from "../session/historyLabels.ts";
 import type { ProjectController } from "../session/projectController.ts";
 import { projectFileName, useSessionStore } from "../session/sessionStore.ts";
 import { sessionUiStore, useSessionUiStore } from "../session/sessionUiStore.ts";
-import { isTextEntry } from "../session/useProject.ts";
+import { isTextEntry, projectController } from "../session/useProject.ts";
 import { settingsStore } from "../settings/settingsStore.ts";
+import { viewStore } from "../state/viewStore.ts";
 import { translator } from "../timeline/errors.ts";
 import { useOpenPanels } from "../workspace/dockHost.ts";
 import { useRegisteredPanels } from "../workspace/panelRegistry.ts";
 import {
   type AppCommand,
   type AppMenu,
+  appCommandOfId,
   buildAppMenu,
   commandForKey,
   isEnabled,
@@ -145,6 +152,36 @@ export function runAppCommand(command: AppCommand, deps: AppCommandDeps): void {
   }
 }
 
+/** The commands the page's own listeners run when the native menu sends them (macOS). */
+const NATIVE_HANDLED: ReadonlySet<string> = new Set([
+  "new",
+  "open",
+  "save",
+  "saveAs",
+  "undo",
+  "redo",
+  "export",
+  "settings",
+]);
+
+/**
+ * The commands of the macOS menu that no other listener takes (WP-2H.04b): Select all, and every
+ * catalog command the menus list beyond the first native menu's few. The menu bar's own items
+ * run the same way (`runAppCommand` for what the page owns, the palette's road for the rest).
+ */
+export function useNativeMenuCommands(): void {
+  useEffect(() => {
+    const desktop = desktopFromWindow();
+    if (desktop?.menu === undefined) return;
+    return desktop.menu.onCommand((command) => {
+      if (NATIVE_HANDLED.has(command)) return;
+      const app = command === "selectAll" ? command : appCommandOfId(command);
+      if (app !== undefined) runAppCommand(app, { controller: projectController(), desktop });
+      else runCommandById(command);
+    });
+  }, []);
+}
+
 /** The platform the page runs on, as the menus name it. */
 export function currentMenuPlatform(): MenuPlatform {
   return menuPlatform(typeof navigator === "undefined" ? "" : navigator.platform);
@@ -185,10 +222,18 @@ export function useAppMenus(desktop: DesktopBridge | null = desktopFromWindow())
   // The shortcuts the menus show follow a rebinding at once (WP-2H.05).
   const preset = usePref("shortcuts.preset");
   const rebound = usePref("shortcuts.bindings");
+  // Catalog commands whose `when` clause fails (Delete with nothing selected) are off.
+  const selection = useStore(viewStore, (s) => s.selection);
   return useMemo(() => {
     const translate = translator(t);
+    const keys = appPaletteEnv().keys();
+    const unavailable = commandCatalog
+      .getState()
+      .commands.filter((c) => !evaluateWhen(menuServices.commands.get(c.name)?.when, keys))
+      .map((c) => c.name);
     return buildAppMenu(
       {
+        unavailable,
         platform: currentMenuPlatform(),
         desktop: desktop !== null,
         dev,
@@ -225,6 +270,7 @@ export function useAppMenus(desktop: DesktopBridge | null = desktopFromWindow())
     openPanels,
     preset,
     rebound,
+    selection,
   ]);
 }
 

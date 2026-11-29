@@ -7,6 +7,7 @@ import type {
   PreferenceMap,
   SkippedSetting,
 } from "../../../../packages/preferences/src/index.ts";
+import { NATIVE_MENU_COMMANDS } from "./generated/menu.ts";
 
 /**
  * Lifecycle of the supervised engine process (arch §2, WP-1L.03):
@@ -88,20 +89,50 @@ export interface EngineConnection {
 }
 
 /**
- * Commands the native menu sends to the renderer (validated, allowlisted). Only macOS has a
- * native menu; on Windows and Linux the editor draws its own menu bar (WP-1M.09).
+ * The short names the renderer has always listened for, for the registry commands the first
+ * native menu had. The rest of the registry commands a menu lists go by their registry name.
  */
-export const MENU_COMMANDS = [
-  "undo",
-  "redo",
-  "save",
-  "saveAs",
-  "new",
-  "open",
-  "export",
+export const LEGACY_MENU_NAMES = {
+  "edit.undo": "undo",
+  "edit.redo": "redo",
+  "project.save": "save",
+  "project.save_as": "saveAs",
+  "project.new": "new",
+  "project.open": "open",
+  "export.start": "export",
+} as const;
+
+type ListedCommand = (typeof NATIVE_MENU_COMMANDS)[number];
+
+/** The name a registry command goes by on the `menu:command` channel. */
+export type MenuCommand =
+  | "settings"
+  | "selectAll"
+  | {
+      [K in ListedCommand]: K extends keyof typeof LEGACY_MENU_NAMES
+        ? (typeof LEGACY_MENU_NAMES)[K]
+        : K;
+    }[ListedCommand];
+
+/** The name of a registry command a native menu item sends. */
+export function menuCommandName(command: ListedCommand): MenuCommand {
+  return (
+    command in LEGACY_MENU_NAMES
+      ? LEGACY_MENU_NAMES[command as keyof typeof LEGACY_MENU_NAMES]
+      : command
+  ) as MenuCommand;
+}
+
+/**
+ * Commands the native menu sends to the renderer (validated, allowlisted): the registry commands
+ * the menus list (generated, `shared/generated/menu.ts`), Settings… and Select all. Only macOS has
+ * a native menu; on Windows and Linux the editor draws its own menu bar (WP-1M.09).
+ */
+export const MENU_COMMANDS: readonly MenuCommand[] = [
   "settings",
-] as const;
-export type MenuCommand = (typeof MENU_COMMANDS)[number];
+  "selectAll",
+  ...NATIVE_MENU_COMMANDS.map(menuCommandName),
+];
 
 /** The editor's themes: the OS window-controls overlay follows the one it shows (WP-1M.09). */
 export const THEMES = ["dark", "light"] as const;

@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The application menu model (WP-1M.09): what File, Edit, View and Help hold, which commands are
-// enabled, the shortcut of each, and which key press runs which command. Pure and unit-tested;
-// `AppMenuBar` draws it with `@cutweave/ui`'s `MenuBar` and `useAppShortcuts` listens for the keys.
+// The application menu model (WP-1M.09, WP-2H.04b): what File, Edit, Timeline, Clip, View and
+// Help hold, which commands are enabled, the shortcut of each, and which key press runs which
+// command. Pure and unit-tested; `AppMenuBar` draws it with `@cutweave/ui`'s `MenuBar` and
+// `useAppShortcuts` listens for the keys.
+//
+// Membership comes from the command catalog: a command that says `#[command(menu = "Clip/Split")]`
+// is in the Clip menu with the label `menu.split`, and nothing in this file names it. The layout
+// (`menuLayout.ts`) only orders the menus and holds the few items that are the editor's own (Quit,
+// Panels, About). The palette reads the same catalog, so the two cannot disagree about a command.
 //
 // It holds what the native menu has (apps/desktop `menu.ts`, kept for macOS, where Settings… sits
 // in the app menu), plus Open recent. The shortcuts match Electron's native roles on Windows and Linux:
@@ -21,6 +27,8 @@
 import type { TKey } from "../i18n/index.ts";
 import { isComposing, keymapModelFor } from "../keymap/store.ts";
 import { type KeyCombo, spell, strokeOfEvent } from "../keymap/stroke.ts";
+import { type CatalogCommand, commandCatalog } from "../palette/catalog.ts";
+import { MENU_LAYOUT, MENU_ORDER, type MenuId, type MenuLine } from "./menuLayout.ts";
 
 export type AppCommand =
   | "new"
@@ -93,9 +101,19 @@ export const COMMAND_IDS: Readonly<Record<AppCommand, string>> = {
  * the one the menu shows. A key sequence of two strokes is not a menu accelerator and is left out.
  */
 export function chordsFor(command: AppCommand, platform: MenuPlatform): readonly Chord[] {
+  return chordsOfId(COMMAND_IDS[command], platform);
+}
+
+/** The same for any command id: a catalog command a menu lists has its keys from the keymap too. */
+export function chordsOfId(id: string, platform: MenuPlatform): readonly Chord[] {
   return keymapModelFor(platform)
-    .keysOf(COMMAND_IDS[command])
+    .keysOf(id)
     .filter((combo) => combo.next === undefined);
+}
+
+/** The menu command of a keymap id (`project.save` is `save`), when the page runs it itself. */
+export function appCommandOfId(id: string): AppCommand | undefined {
+  return (Object.keys(COMMAND_IDS) as AppCommand[]).find((c) => COMMAND_IDS[c] === id);
 }
 
 /** How a menu shows a chord: `Ctrl+Shift+S`, `F11` (`⌘` for Ctrl on macOS). */
@@ -213,6 +231,11 @@ export interface AppMenuState {
   readonly recent: readonly { readonly path: string; readonly label: string }[];
   /** File > Export… opens the export dialog (WP-1M.08); off while the timeline is empty. */
   readonly exportAvailable: boolean;
+  /**
+   * Ids of catalog commands whose `when` clause does not hold now (Delete with nothing selected):
+   * their items stay listed, off. Absent means every clause holds.
+   */
+  readonly unavailable?: readonly string[];
   /** Every registered panel, with whether it is open in the current workspace (View > Panels). */
   readonly panels: readonly {
     readonly id: string;
@@ -221,12 +244,20 @@ export interface AppMenuState {
   }[];
 }
 
-export type AppMenuId = "file" | "edit" | "view" | "help";
+export type AppMenuId = MenuId;
 
 export type AppMenuEntry =
   | {
       readonly kind: "command";
       readonly command: AppCommand;
+      readonly label: string;
+      readonly shortcut?: string | undefined;
+      readonly enabled: boolean;
+    }
+  | {
+      /** A catalog command the page runs as the palette does (`clip.split`); only its metadata names it. */
+      readonly kind: "registry";
+      readonly id: string;
       readonly label: string;
       readonly shortcut?: string | undefined;
       readonly enabled: boolean;
@@ -265,101 +296,178 @@ export interface AppMenu {
 /** Translation of a catalog key (`translator(t)`). */
 export type MenuTranslate = (key: TKey, vars?: Readonly<Record<string, string>>) => string;
 
-/** File, Edit, View and Help for `state`. */
-export function buildAppMenu(state: AppMenuState, t: MenuTranslate): AppMenu[] {
-  const { platform } = state;
-  const command = (
-    cmd: AppCommand,
-    label: string,
-    enabled: boolean,
-  ): Extract<AppMenuEntry, { kind: "command" }> => ({
-    kind: "command",
-    command: cmd,
-    label,
-    shortcut: shortcutLabel(cmd, platform),
-    enabled,
-  });
-  const sep = (id: string): AppMenuEntry => ({ kind: "separator", id });
-  const { live, readOnly, recovering, desktop } = state;
+/** The string-catalog key of a menu item: `Clip/Split` is `menu.split`. */
+export function menuLabelKey(menu: string): TKey {
+  const item = menu.slice(menu.indexOf("/") + 1);
+  return `menu.${item.charAt(0).toLowerCase()}${item.slice(1)}` as TKey;
+}
 
-  const file: AppMenuEntry[] = [
-    command("new", t("menu.new"), live),
-    command("open", t("menu.open"), live),
-    {
-      kind: "recent",
-      label: t("menu.openRecent"),
-      enabled: live,
-      emptyLabel: t("topbar.recentEmpty"),
-      items: state.recent,
-    },
-    sep("file-1"),
-    command("save", t("menu.save"), live && !readOnly && !recovering),
-    command("saveAs", t("menu.saveAs"), live && !recovering),
-    sep("file-2"),
-    command("export", t("menu.export"), state.exportAvailable && live),
-    command("collect", t("menu.collect"), live && !recovering),
-    command("archive", t("menu.archive"), live && !recovering),
-    sep("file-3"),
-    // A sequence more, and the settings of the one that shows (WP-2B.03).
-    command("newSequence", t("menu.newSequence"), live && !readOnly && !recovering),
-    command("sequenceSettings", t("menu.sequenceSettings"), live && !recovering),
-    // The settings saved in the project (WP-2H.08), then the app's own.
-    command("projectSettings", t("menu.projectSettings"), live && !recovering),
-    // App preferences (the theme); the engine need not be connected.
-    command("settings", t("menu.settings"), true),
-    sep("file-4"),
-    command("quit", t(platform === "linux" ? "menu.quit" : "menu.exit"), desktop),
-  ];
-  const edit: AppMenuEntry[] = [
-    command("undo", state.undoLabel, live && !readOnly && state.canUndo),
-    command("redo", state.redoLabel, live && !readOnly && state.canRedo),
-    {
-      kind: "workspace",
-      command: "workspace.open_panel",
-      panel: "history",
-      label: t("menu.history"),
-      enabled: true,
-    },
-    sep("edit-1"),
-    command("cut", t("menu.cut"), true),
-    command("copy", t("menu.copy"), true),
-    command("paste", t("menu.paste"), true),
-    command("selectAll", t("menu.selectAll"), true),
-  ];
-  const view: AppMenuEntry[] = [
-    { kind: "panels", label: t("menu.panels"), enabled: true, items: state.panels },
-    {
-      kind: "workspace",
-      command: "workspace.reset_layout",
-      label: t("workspace.reset"),
-      enabled: true,
-    },
-    {
-      kind: "workspace",
-      command: "workspace.reset_all",
-      label: t("workspace.resetAll"),
-      enabled: true,
-    },
-    sep("view-seq"),
-    command("nextSequence", t("menu.nextSequence"), live),
-    command("previousSequence", t("menu.previousSequence"), live),
-    sep("view-0"),
-    command("toggleFullScreen", t("menu.toggleFullScreen"), desktop),
-    ...(desktop && state.dev
-      ? [
-          sep("view-1"),
-          command("reload", t("menu.reload"), true),
-          command("toggleDevTools", t("menu.toggleDevTools"), true),
-        ]
-      : []),
-  ];
-  const help: AppMenuEntry[] = [command("about", t("menu.about", { name: t("app.name") }), true)];
-  return [
-    { id: "file", label: t("menu.file"), items: file },
-    { id: "edit", label: t("menu.edit"), items: edit },
-    { id: "view", label: t("menu.view"), items: view },
-    { id: "help", label: t("menu.help"), items: help },
-  ];
+/** The menu a catalog command is listed in, if it names one. */
+export function menuOf(command: CatalogCommand): AppMenuId | undefined {
+  const top = command.menu?.split("/")[0]?.toLowerCase();
+  return MENU_ORDER.find((id) => id === top);
+}
+
+/** Whether an item of the app's own is enabled, as the menu has always had it. */
+function appEnabled(command: AppCommand, state: AppMenuState): boolean {
+  const { live, readOnly, recovering, desktop } = state;
+  switch (command) {
+    case "new":
+    case "open":
+    case "nextSequence":
+    case "previousSequence":
+      return live;
+    case "save":
+    case "newSequence":
+      return live && !readOnly && !recovering;
+    case "saveAs":
+    case "collect":
+    case "archive":
+    case "sequenceSettings":
+    case "projectSettings":
+      return live && !recovering;
+    case "export":
+      return state.exportAvailable && live;
+    case "undo":
+      return live && !readOnly && state.canUndo;
+    case "redo":
+      return live && !readOnly && state.canRedo;
+    case "quit":
+    case "toggleFullScreen":
+      return desktop;
+    case "cut":
+    case "copy":
+    case "paste":
+    case "selectAll":
+    case "reload":
+    case "toggleDevTools":
+    case "settings":
+    case "about":
+      return true;
+  }
+}
+
+/** The text of an app command whose item is not simply `menu.<name>`. */
+function appLabel(command: AppCommand, state: AppMenuState, t: MenuTranslate): string {
+  switch (command) {
+    case "undo":
+      return state.undoLabel;
+    case "redo":
+      return state.redoLabel;
+    case "quit":
+      return t(state.platform === "linux" ? "menu.quit" : "menu.exit");
+    case "about":
+      return t("menu.about", { name: t("app.name") });
+    default:
+      return t(`menu.${command}` as TKey);
+  }
+}
+
+/**
+ * The menus for `state`, File to Help. Every item is a command: a catalog command that declares
+ * its place with `menu`, or one of the editor's own (`menuLayout.ts`). `catalog` is the command
+ * catalog the palette lists (a test gives its own). A menu with no items is left out.
+ */
+export function buildAppMenu(
+  state: AppMenuState,
+  t: MenuTranslate,
+  catalog: readonly CatalogCommand[] = commandCatalog.getState().commands,
+  layout: Readonly<Record<MenuId, readonly MenuLine[]>> = MENU_LAYOUT,
+): AppMenu[] {
+  const { platform } = state;
+  const unavailable = new Set(state.unavailable ?? []);
+  const byName = new Map(catalog.map((c) => [c.name, c]));
+
+  const itemFor = (id: string, menu: AppMenuId): AppMenuEntry | undefined => {
+    const declared = byName.get(id);
+    const app = appCommandOfId(id);
+    if (declared?.menu !== undefined) {
+      // The metadata decides the menu: a layout line for a command filed elsewhere is ignored.
+      if (menuOf(declared) !== menu) return undefined;
+      if (app !== undefined) {
+        const own = app === "undo" || app === "redo";
+        return {
+          kind: "command",
+          command: app,
+          label: own ? appLabel(app, state, t) : t(menuLabelKey(declared.menu)),
+          shortcut: shortcutLabel(app, platform),
+          enabled: appEnabled(app, state),
+        };
+      }
+      const chord = chordsOfId(id, platform)[0];
+      const changes = declared.undoable && !declared.readOnly;
+      return {
+        kind: "registry",
+        id,
+        label: t(menuLabelKey(declared.menu)),
+        shortcut: chord === undefined ? undefined : chordLabel(chord, platform),
+        enabled:
+          state.live && !state.recovering && !(changes && state.readOnly) && !unavailable.has(id),
+      };
+    }
+    // One of the editor's own: only an id the menu model knows can be listed, and a catalog
+    // command that declares no menu is not put in one from here.
+    if (app === undefined || declared !== undefined) return undefined;
+    return {
+      kind: "command",
+      command: app,
+      label: appLabel(app, state, t),
+      shortcut: shortcutLabel(app, platform),
+      enabled: appEnabled(app, state),
+    };
+  };
+
+  return MENU_ORDER.flatMap((menu): AppMenu[] => {
+    const items: AppMenuEntry[] = [];
+    const listed = new Set<string>();
+    for (const line of layout[menu]) {
+      if (line.dev === true && !(state.desktop && state.dev)) continue;
+      if ("separator" in line) {
+        items.push({ kind: "separator", id: line.separator });
+      } else if ("recent" in line) {
+        items.push({
+          kind: "recent",
+          label: t("menu.openRecent"),
+          enabled: state.live,
+          emptyLabel: t("topbar.recentEmpty"),
+          items: state.recent,
+        });
+      } else if ("panels" in line) {
+        items.push({ kind: "panels", label: t("menu.panels"), enabled: true, items: state.panels });
+      } else if ("workspace" in line) {
+        items.push({
+          kind: "workspace",
+          command: line.workspace,
+          ...(line.panel !== undefined && { panel: line.panel }),
+          label: t(line.label),
+          enabled: true,
+        });
+      } else {
+        const entry = itemFor(line.command, menu);
+        if (entry !== undefined) {
+          items.push(entry);
+          listed.add(line.command);
+        }
+      }
+    }
+    // A command that names this menu and has no line in the layout goes last: declaring the
+    // attribute is all it takes to be listed.
+    for (const command of catalog) {
+      if (listed.has(command.name) || menuOf(command) !== menu) continue;
+      const entry = itemFor(command.name, menu);
+      if (entry !== undefined) items.push(entry);
+    }
+    // A separator with nothing on one side (its neighbours were left out) is not drawn.
+    const tidy: AppMenuEntry[] = [];
+    for (const entry of items) {
+      if (entry.kind === "separator" && (tidy.length === 0 || tidy.at(-1)?.kind === "separator")) {
+        continue;
+      }
+      tidy.push(entry);
+    }
+    if (tidy.at(-1)?.kind === "separator") tidy.pop();
+    return tidy.length === 0 ? [] : [{ id: menu, label: t(`menu.${menu}` as TKey), items: tidy }];
+  });
 }
 
 /** Whether `command` is offered and enabled in `menus` (shortcuts follow the menu). */

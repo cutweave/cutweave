@@ -379,6 +379,7 @@ pub struct ItemDeleteOutput {
 /// `NotFound`; repeated IDs are deleted once; all items must be in one sequence.
 #[command(
     name = "item.delete",
+    menu = "Clip/Delete",
     summary = "Delete items and their linked partners (the main track closes up)",
     undoable,
     mcp = "core",

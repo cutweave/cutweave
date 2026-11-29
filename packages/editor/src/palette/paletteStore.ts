@@ -12,10 +12,17 @@ export interface PaletteState {
   readonly openCount: number;
   /** A row (by key) the row menu asked to run; the palette takes it and clears it. */
   readonly pendingRun: string | null;
+  /**
+   * The pending row was asked for by a menu item: if it needs arguments, its form asks only for
+   * what the context cannot fill (WP-2H.04b).
+   */
+  readonly askOnlyMissing: boolean;
   /** The window it opened in, when that is not the main window (`null`: the main window). */
   readonly window: Window | null;
   setOpen(open: boolean): void;
   requestRun(key: string): void;
+  /** Opens the palette on a row at once: its form when it needs arguments, as a menu item does. */
+  openFor(key: string): void;
   clearRun(): void;
 }
 
@@ -30,14 +37,29 @@ export const paletteStore = createStore<PaletteState>()((set) => ({
   open: false,
   openCount: 0,
   pendingRun: null,
+  askOnlyMissing: false,
   window: null,
   setOpen: (open) =>
     set((s) =>
       open
-        ? { open, openCount: s.openCount + 1, pendingRun: null, window: openingWindow() }
+        ? {
+            open,
+            openCount: s.openCount + 1,
+            pendingRun: null,
+            askOnlyMissing: false,
+            window: openingWindow(),
+          }
         : { open },
     ),
-  requestRun: (key) => set({ pendingRun: key }),
+  requestRun: (key) => set({ pendingRun: key, askOnlyMissing: false }),
+  openFor: (key) =>
+    set((s) => ({
+      open: true,
+      openCount: s.openCount + 1,
+      pendingRun: key,
+      askOnlyMissing: true,
+      window: openingWindow(),
+    })),
   clearRun: () => set({ pendingRun: null }),
 }));
 
