@@ -706,6 +706,224 @@ fn snaps() -> (Value, Value) {
     (json!(out), json!(errors))
 }
 
+/// One placement of [`places`]: a name and the 19 numbers `cw_layer_place` reads.
+struct Place {
+    name: &'static str,
+    /// `[display, position, scale, rotation, anchor, crop, flip, canvas, output]`, flattened.
+    input: [f64; m::PLACEMENT_INPUTS],
+}
+
+/// Builds one case; the defaults are an untransformed, uncropped picture on a 1920×1080 canvas
+/// rendered at its own size.
+fn place(name: &'static str, edit: impl FnOnce(&mut [f64; m::PLACEMENT_INPUTS])) -> Place {
+    let mut input = [
+        1920.0, 1080.0, // display
+        0.0, 0.0, // position
+        1.0, 1.0, // scale
+        0.0, // rotation
+        0.5, 0.5, // anchor
+        0.0, 0.0, 0.0, 0.0, // crop
+        0.0, 0.0, // flip
+        1920.0, 1080.0, // canvas
+        1920.0, 1080.0, // output
+    ];
+    edit(&mut input);
+    Place { name, input }
+}
+
+/// The placement cases the overlay and the renderer could drift apart over (issue #180): aspect
+/// fitting both ways, position and anchor, scale, both rotations, the preview's smaller output,
+/// crop with the flips that mirror it, and every way a layer stops being drawable.
+fn place_cases() -> Vec<Place> {
+    vec![
+        place("1:1", |_| {}),
+        place("pillarbox a square", |p| p[0] = 1080.0),
+        place("letterbox 2.4:1", |p| p[1] = 800.0),
+        place("upscale a small source", |p| {
+            p[0] = 480.0;
+            p[1] = 270.0;
+        }),
+        place("portrait (a 90° display rotation)", |p| {
+            p[0] = 1080.0;
+            p[1] = 1920.0;
+        }),
+        place("position off centre", |p| {
+            p[2] = 0.25;
+            p[3] = -0.5;
+        }),
+        place("half scale about the top-left anchor", |p| {
+            p[2] = -0.5;
+            p[3] = -0.5;
+            p[4] = 0.5;
+            p[5] = 0.5;
+            p[7] = 0.0;
+            p[8] = 0.0;
+        }),
+        place("non-uniform scale", |p| {
+            p[4] = 1.75;
+            p[5] = 0.4;
+        }),
+        place("rotated a quarter turn", |p| p[6] = 90.0),
+        place("rotated 37.5°", |p| p[6] = 37.5),
+        place("rotated past a full turn", |p| p[6] = -765.0),
+        place("rotated about an off-centre anchor", |p| {
+            p[6] = 30.0;
+            p[7] = 0.1;
+            p[8] = 0.9;
+        }),
+        place("a smaller output (the preview ladder)", |p| {
+            p[17] = 960.0;
+            p[18] = 540.0;
+        }),
+        place("a taller canvas than the picture", |p| {
+            p[15] = 1080.0;
+            p[16] = 1920.0;
+            p[17] = 1080.0;
+            p[18] = 1920.0;
+        }),
+        place("cropped on two edges", |p| {
+            p[9] = 0.25;
+            p[12] = 0.5;
+        }),
+        place("cropped and flipped horizontally", |p| {
+            p[9] = 0.25;
+            p[10] = 0.1;
+            p[12] = 0.5;
+            p[13] = 1.0;
+        }),
+        place("cropped and flipped both ways", |p| {
+            p[9] = 0.25;
+            p[10] = 0.1;
+            p[12] = 0.5;
+            p[13] = 1.0;
+            p[14] = 1.0;
+        }),
+        place("crop edges out of range", |p| {
+            p[9] = -2.0;
+            p[10] = f64::NAN;
+            p[11] = 1.5;
+        }),
+        place("offscreen to the right", |p| p[2] = 2.0),
+        place("zero scale on one axis", |p| p[4] = 0.0),
+        place("a non-finite scale", |p| p[5] = f64::NAN),
+        place("a non-finite rotation", |p| p[6] = f64::INFINITY),
+        place("a crop that leaves nothing", |p| {
+            p[9] = 0.6;
+            p[11] = 0.4;
+        }),
+        place("an empty canvas", |p| p[15] = 0.0),
+        place("an empty output", |p| p[18] = 0.0),
+        place("an empty picture", |p| p[1] = 0.0),
+    ]
+}
+
+/// Input numbers for the fixture: JSON has no infinities or NaN, and writing those as `null`
+/// would hand the reader a zero instead, so a non-finite input is written the way JavaScript's
+/// `Number()` reads it back.
+fn reals(values: &[f64]) -> Value {
+    json!(
+        values
+            .iter()
+            .map(
+                |v| match (v.is_finite(), v.is_nan(), v.is_sign_negative()) {
+                    (true, _, _) => json!(v),
+                    (_, true, _) => json!("NaN"),
+                    (_, _, true) => json!("-Infinity"),
+                    _ => json!("Infinity"),
+                }
+            )
+            .collect::<Vec<Value>>()
+    )
+}
+
+/// `cw_layer_place` over [`place_cases`], plus the one call that fails outright: the input buffer
+/// left too short.
+fn places() -> (Value, Value) {
+    let rows: Vec<Value> = place_cases()
+        .into_iter()
+        .map(|case| {
+            m::write_reals(&case.input);
+            let count = m::cw_layer_place();
+            let values = m::numbers();
+            let out = numbers(count);
+            // The renderer's own entry point places an equivalent layer identically, so the
+            // fixture pins the geometry the frame is rendered with, not a parallel copy of it.
+            if count > 0 {
+                assert_eq!(
+                    values[1..21],
+                    layer_geometry_numbers(&case.input),
+                    "{}",
+                    case.name
+                );
+            }
+            json!({ "case": case.name, "in": reals(&case.input), "count": count, "out": out })
+        })
+        .collect();
+    m::write_reals(&[1.0, 1.0]);
+    let short = m::cw_layer_place();
+    let errors =
+        json!([{ "case": "a short input buffer", "count": short, "message": m::output() }]);
+    (json!(rows), errors)
+}
+
+/// The same placement through `LayerGeometry::new`: the 20 numbers `cw_layer_place` returns
+/// between the aspect-fit factor and the anchor's point, which that entry point does not expose.
+#[allow(clippy::cast_sign_loss)]
+fn layer_geometry_numbers(input: &[f64; m::PLACEMENT_INPUTS]) -> Vec<f64> {
+    use cutweave_render::{
+        Crop, Flip, FrameRequest, Layer, LayerTransform, geometry::LayerGeometry,
+    };
+    let size = |w: f64, h: f64| (w as u32, h as u32);
+    let layer = Layer {
+        item: cutweave_model::ItemId::from_u128(1),
+        track: cutweave_model::TrackId::from_u128(2),
+        request: FrameRequest {
+            media: cutweave_model::MediaId::from_u128(3),
+            stream: Some(0),
+            source_time: Time::ZERO,
+            source_size: Some(size(input[0], input[1])),
+            rotation: 0,
+            color: cutweave_model::ColorTags::default(),
+            still: false,
+            proxy: false,
+            drawn_long_edge: None,
+        },
+        transform: LayerTransform {
+            position: Vec2::new(input[2], input[3]),
+            scale: Vec2::new(input[4], input[5]),
+            rotation_deg: input[6],
+            anchor: Vec2::new(input[7], input[8]),
+        },
+        opacity: 1.0,
+        blend: cutweave_render::BlendMode::Normal,
+        crop: Crop {
+            left: input[9],
+            top: input[10],
+            right: input[11],
+            bottom: input[12],
+        },
+        flip: Flip {
+            horizontal: input[13] != 0.0,
+            vertical: input[14] != 0.0,
+        },
+        effects: Vec::new(),
+    };
+    let frame = size(input[0], input[1]);
+    let g = LayerGeometry::new(
+        &layer,
+        size(input[15], input[16]),
+        size(input[17], input[18]),
+        frame,
+    )
+    .expect("the case is drawable");
+    let mut out = Vec::new();
+    out.extend(g.to_output);
+    out.extend(g.from_output);
+    out.extend(g.visible);
+    out.extend(g.bounds);
+    out
+}
+
 fn generate() -> Value {
     let vectors = read_json("docs/spec/keyframes-vectors.json");
     let (easing, easing_sample) = easings(&vectors);
@@ -717,6 +935,7 @@ fn generate() -> Value {
     assert_eq!(usize::try_from(presets_len).unwrap(), m::output().len());
     let invalid = invalids(&vectors);
     let (snap_rows, snap_errors) = snaps();
+    let (place_rows, place_errors) = places();
     assert_eq!(m::cw_anim_live(), 0, "every test handle was freed");
     json!({
         "comment": "Generated by crates/cutweave-wasm/tests/parity.rs from the module's exports run natively; do not edit (CUTWEAVE_BLESS=1 cargo test -p cutweave-wasm --test parity). Times and frames are decimal strings; a failed call is {\"error\": message}.",
@@ -735,6 +954,8 @@ fn generate() -> Value {
         "invalid": invalid,
         "snap": snap_rows,
         "snap_errors": snap_errors,
+        "place": place_rows,
+        "place_errors": place_errors,
     })
 }
 

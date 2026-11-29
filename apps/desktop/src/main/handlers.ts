@@ -73,7 +73,6 @@ export interface HandlerDeps {
     /** Stores the folders; resolves once the engine applied them (or was not running). */
     store(folders: readonly string[]): Promise<void>;
     connectInfo(): AgentConnectInfo;
-    writeClipboard(text: string): void;
   };
   /** The editor's unsaved-changes flag, for the window-close guard. */
   setWindowDirty(dirty: boolean): void;
@@ -113,6 +112,11 @@ export interface HandlerDeps {
   setPopoutOnTop(frame: string, on: boolean): boolean;
   /** `webContents.cut()` and friends on the editor window's focused element. */
   editCommand(action: EditAction): void;
+  /**
+   * `clipboard.writeText`: the only way text from a copy row reaches the OS clipboard (#248).
+   * The text arrives already bounded by the channel's schema.
+   */
+  writeClipboard(text: string): void;
   /** View > Reload and Toggle developer tools: present in unpackaged runs only. */
   dev?:
     | { reload(): void; toggleDevTools(): void; inspectElement(x: number, y: number): void }
@@ -339,6 +343,9 @@ export function createHandlers(deps: HandlerDeps): InvokeHandlers {
     "edit:run": (action) => {
       deps.editCommand(action);
     },
+    "clipboard:writeText": (text) => {
+      deps.writeClipboard(text);
+    },
     "prefs:get": () => deps.prefs.snapshot(),
     "prefs:set": (key, value) => {
       deps.prefs.set(key, value);
@@ -390,7 +397,7 @@ export function createHandlers(deps: HandlerDeps): InvokeHandlers {
     "agents:copySetup": (client) => {
       const setup = deps.agents.connectInfo().setups.find((s) => s.client === client);
       if (setup === undefined) throw new Error("there is no command-line tool to set up");
-      deps.agents.writeClipboard(setup.text);
+      deps.writeClipboard(setup.text);
       return setup.text;
     },
   };

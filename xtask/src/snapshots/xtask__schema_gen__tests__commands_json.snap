@@ -13,6 +13,594 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
+        "description": "Measures loudness: of clips (`item` or `items`; each alone at its own settings, volume keys\nand fades aside) or, without them, of the whole mix over `in`..`out` of `sequence` as the\ntracks have it, before the master gain and limiter. Gives integrated loudness (LUFS), true\npeak (dBTP) and loudness range (LU); silent audio reads null. A picture clip is measured by\nits linked sound. Runs as a background `analysis` job labelled `loudness` and waits for it;\na clip measured before (same media content, range, speed, pan) is answered at once from the\ncache. Read-only: `audio.normalize` is the command that changes gain.",
+        "properties": {
+          "in": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mix range start: flicks, \"2.5s\", \"f:60\" or a timecode (default: 0)."
+          },
+          "item": {
+            "default": null,
+            "description": "One clip.",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "default": null,
+            "description": "Clips to measure.",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "out": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mix range end, exclusive (default: the sequence end)."
+          },
+          "sequence": {
+            "default": null,
+            "description": "Sequence of the mix; optional when the project has one.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "AnalyzeLoudness",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "audio_analyze_loudness",
+      "name": "audio.analyze_loudness",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.analyze_loudness`.",
+        "properties": {
+          "items": {
+            "description": "The clips, in the order asked (with `item` or `items`).",
+            "items": {
+              "additionalProperties": false,
+              "description": "The loudness of one clip, measured alone.",
+              "properties": {
+                "cached": {
+                  "description": "Answered from the cache (no decoding).",
+                  "type": "boolean"
+                },
+                "integrated_lufs": {
+                  "description": "Integrated loudness in LUFS (EBU R 128 / ITU-R BS.1770); null when it is silent (below\nthe −70 LUFS gate).",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "item": {
+                  "description": "The clip measured: the item asked for, or the sound linked to it when that is a picture.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "loudness_range_lu": {
+                  "description": "Loudness range in LU; null when too short or silent.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "media": {
+                  "description": "Its media.",
+                  "pattern": "^med_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "true_peak_dbtp": {
+                  "description": "True peak in dBTP at unity gain; null when silent.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "item",
+                "media",
+                "integrated_lufs",
+                "true_peak_dbtp",
+                "loudness_range_lu",
+                "cached"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "mix": {
+            "additionalProperties": false,
+            "description": "The mix of the range (without `item` and `items`).",
+            "properties": {
+              "in": {
+                "description": "Range start (flicks).",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "integrated_lufs": {
+                "description": "Integrated loudness in LUFS before the master gain and limiter; null when silent.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "loudness_range_lu": {
+                "description": "Loudness range in LU; null when too short or silent.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "out": {
+                "description": "Range end, exclusive.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "sequence": {
+                "description": "The sequence.",
+                "pattern": "^seq_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "true_peak_dbtp": {
+                "description": "True peak in dBTP before the master gain and limiter; null when silent.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "in",
+              "out",
+              "integrated_lufs",
+              "true_peak_dbtp",
+              "loudness_range_lu"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "mix"
+        ],
+        "title": "AnalyzeLoudnessOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Measure the integrated loudness (LUFS) and true peak of clips or of the mix, cached",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Puts the sound of a picture clip on an audio track as its own clip: `{item, link: \"keep\"}`.\nThe new clip has the picture's media, source range, speed, direction, gain, pan and fades\nand starts exactly where the picture does. `link` is `keep` (default: joined to the\npicture's linked group) or `unlink`. `mute_original` (default true) silences the picture's\nown sound. `audio_track` names the target; by default the first unlocked audio track that is\nfree there, else a new one. Fails if the clip is already on an audio track, has no sound or\nis a freeze frame, or already has its sound linked on an audio track. `Locked` if a track\nit would change is locked.",
+        "properties": {
+          "audio_track": {
+            "default": null,
+            "description": "The audio track for the sound.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item": {
+            "description": "The picture clip.",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "description": "Whether the extracted sound stays linked to its picture.",
+                "oneOf": [
+                  {
+                    "const": "keep",
+                    "description": "Linked: they move, trim and delete together (default).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unlink",
+                    "description": "Free of the picture.",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`keep` (default) or `unlink`."
+          },
+          "mute_original": {
+            "default": null,
+            "description": "Silence the picture's own sound (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "title": "AudioExtract",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "audio_extract",
+      "name": "audio.extract",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.extract`.",
+        "properties": {
+          "created_tracks": {
+            "description": "Tracks created by the placement.",
+            "items": {
+              "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+              "pattern": "^trk_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "item": {
+            "description": "The new audio clip.",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "linked_group": {
+            "description": "The group it shares with the picture, with `link: keep`.",
+            "pattern": "^grp_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "muted_original": {
+            "description": "The picture's own sound was muted.",
+            "type": "boolean"
+          },
+          "report": {
+            "additionalProperties": false,
+            "description": "What changed (timeline spec §3.1).",
+            "properties": {
+              "created": {
+                "description": "New items, other than the right halves of splits.",
+                "items": {
+                  "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "created_tracks": {
+                "description": "Tracks created, in creation order.",
+                "items": {
+                  "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "moved": {
+                "description": "Items whose track or start changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose track or start changed (duration and source did not).",
+                  "properties": {
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "start": {
+                      "description": "Its start now.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "track": {
+                      "description": "Its track now.",
+                      "pattern": "^trk_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "track",
+                    "start"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "relinked": {
+                "description": "Items whose link or attachment changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose `linked_group` or `attached_to` changed.",
+                  "properties": {
+                    "attached_to": {
+                      "description": "The item it is attached to now.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "linked_group": {
+                      "description": "Its linked group now.",
+                      "pattern": "^grp_[0-9a-f]{32}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "linked_group",
+                    "attached_to"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "removed": {
+                "description": "Items that no longer exist.",
+                "items": {
+                  "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "replaced": {
+                "description": "Items whose media changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose media changed (`clip.replace`).",
+                  "properties": {
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "media": {
+                      "description": "Its media now.",
+                      "pattern": "^med_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "media"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "split": {
+                "description": "Splits, sorted by `(left, at)`.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A split: `right` is new, `left` keeps its ID; `at` is the cut time before the edit.",
+                  "properties": {
+                    "at": {
+                      "description": "The cut time.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "left": {
+                      "description": "The left half (keeps the original ID).",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "right": {
+                      "description": "The right half (new).",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "left",
+                    "right",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "toggled": {
+                "description": "Items whose `enabled` flag changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose `enabled` flag changed.",
+                  "properties": {
+                    "enabled": {
+                      "description": "Its flag now.",
+                      "type": "boolean"
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "enabled"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "trimmed": {
+                "description": "Items whose duration or source position changed.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "An item whose duration or `source_in` changed (its start may have too).",
+                  "properties": {
+                    "duration": {
+                      "description": "Its duration now.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "item": {
+                      "description": "The item.",
+                      "pattern": "^itm_[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "source_in": {
+                      "description": "Its `source_in` now (`0` for items that play no media).",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "start": {
+                      "description": "Its start now.",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "start",
+                    "duration",
+                    "source_in"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "created",
+              "removed",
+              "split",
+              "moved",
+              "trimmed",
+              "relinked",
+              "replaced",
+              "toggled",
+              "created_tracks"
+            ],
+            "type": "object"
+          },
+          "track": {
+            "description": "The track it is on.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "track",
+          "linked_group",
+          "muted_original",
+          "created_tracks",
+          "report"
+        ],
+        "title": "AudioExtractOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Put the sound of a picture clip on an audio track as its own clip",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
         "description": "Measures the audio of a sequence over a range, mixed as an export would be (track gain, pan,\nmute and solo, the sequence's master gain and limiter from `audio.set_master`; `limiter`\nswitches the limiter for this measurement): sample peak, true peak (dBTP), RMS (dBFS,\nAES17: a sine reads its peak level), integrated loudness (LUFS),\nthe loudest momentary and short-term loudness and the loudness range of the master, and\nthe same levels (without momentary, short-term and range) for every audio track\n(post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before\nit answers, so a long range takes a while.",
         "properties": {
           "in": {
@@ -307,6 +895,365 @@ expression: text
       "secret_fields": [],
       "summary": "Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range",
       "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Normalizes loudness: `{items: [...], target: -14}`, `{item, preset: \"podcast\"}` or, for the\nwhole mix, `{mode: \"master_gain\", preset: \"broadcast\"}`. The target is in LUFS (or a\n`preset`: `social` −14, `podcast` −16, `broadcast` −23, `streaming_music` −14; default −14).\nPer clip, each clip gets one flat gain so its integrated loudness (measured alone, see\n`audio.analyze_loudness`) equals the target; its volume keys are replaced, fades are kept. With\n`master_gain` the sequence's master gain is set so the whole mix meets it. The gain never\ntakes the true peak above `ceiling` (dBTP, default −1) or past the +24 dB limit of the mixer: then it is reduced and the result says `limited`. Silent clips are skipped.\nOne undo step. Needs the media subsystem to measure.\n\nThe clip gain it writes can be up to +24 dB, past the +12 dB that `audio.set_volume` and\n`audio.set_gain` accept: that limit guards a number someone types, while this one is computed\nfrom a measurement and held by the true-peak ceiling (the mixer applies at most +24 dB).",
+        "properties": {
+          "ceiling": {
+            "default": null,
+            "description": "The true-peak ceiling in dBTP the result must not pass (default −1).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "in": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`master_gain` only: the mix range to measure, start (default 0)."
+          },
+          "item": {
+            "default": null,
+            "description": "One clip.",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "default": null,
+            "description": "Clips to normalize each on its own.",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "description": "What the gain is written to.",
+                "oneOf": [
+                  {
+                    "const": "gain_per_clip",
+                    "description": "Each clip's own gain (with `item` or `items`).",
+                    "type": "string"
+                  },
+                  {
+                    "const": "master_gain",
+                    "description": "The sequence's master gain, for the whole mix (without items).",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`gain_per_clip` (default with items) or `master_gain` (default without)."
+          },
+          "out": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`master_gain` only: the mix range end, exclusive (default: the sequence end)."
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "description": "Named loudness targets (the presets of the Normalize dialog).",
+                "oneOf": [
+                  {
+                    "const": "social",
+                    "description": "Social media: −14 LUFS.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "podcast",
+                    "description": "Podcasts and spoken word: −16 LUFS.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "broadcast",
+                    "description": "Broadcast (EBU R 128): −23 LUFS.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "streaming_music",
+                    "description": "Music streaming: −14 LUFS.",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A named target instead of `target`: `social`, `podcast`, `broadcast`, `streaming_music`."
+          },
+          "sequence": {
+            "default": null,
+            "description": "Sequence for `master_gain`; optional when the project has one.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "default": null,
+            "description": "The loudness to reach, in LUFS (`-60..=0`). Not with `preset`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "title": "AudioNormalize",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "audio_normalize",
+      "name": "audio.normalize",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.normalize`.",
+        "properties": {
+          "ceiling_dbtp": {
+            "description": "The true-peak ceiling, in dBTP.",
+            "format": "double",
+            "type": "number"
+          },
+          "items": {
+            "description": "The clips (`gain_per_clip`).",
+            "items": {
+              "additionalProperties": false,
+              "description": "What happened to one clip.",
+              "properties": {
+                "gain_db": {
+                  "description": "The gain now set, in dB; null when skipped.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "item": {
+                  "description": "The clip whose gain was set (the linked sound when a picture clip was given).",
+                  "pattern": "^itm_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "limited": {
+                  "description": "The gain was reduced to keep the true peak under the ceiling (or within the property's\nrange), so the loudness is below the target.",
+                  "type": "boolean"
+                },
+                "measured_lufs": {
+                  "description": "Its integrated loudness before, at unity gain, in LUFS; null when silent.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "resulting_lufs": {
+                  "description": "The loudness the clip now has, in LUFS (the target unless limited); null when skipped.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "skipped": {
+                  "description": "Why nothing was done (`silent`).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "true_peak_dbtp": {
+                  "description": "Its true peak at unity gain in dBTP; null when silent.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "item",
+                "measured_lufs",
+                "true_peak_dbtp",
+                "gain_db",
+                "resulting_lufs",
+                "limited",
+                "skipped"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limited": {
+            "description": "Any gain was reduced.",
+            "type": "boolean"
+          },
+          "master": {
+            "additionalProperties": false,
+            "description": "The master (`master_gain`).",
+            "properties": {
+              "gain_db": {
+                "description": "The master gain now set, in dB; null when skipped.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "limited": {
+                "description": "The gain was reduced (see [`NormalizedClip::limited`]).",
+                "type": "boolean"
+              },
+              "measured_lufs": {
+                "description": "The mix's integrated loudness before the master gain, in LUFS; null when silent.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "resulting_lufs": {
+                "description": "The loudness the mix now has, in LUFS; null when skipped.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "sequence": {
+                "description": "The sequence.",
+                "pattern": "^seq_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "skipped": {
+                "description": "Why nothing was done (`silent`).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "true_peak_dbtp": {
+                "description": "The mix's true peak before the master gain in dBTP; null when silent.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "measured_lufs",
+              "true_peak_dbtp",
+              "gain_db",
+              "resulting_lufs",
+              "limited",
+              "skipped"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "What was written to.",
+            "oneOf": [
+              {
+                "const": "gain_per_clip",
+                "description": "Each clip's own gain (with `item` or `items`).",
+                "type": "string"
+              },
+              {
+                "const": "master_gain",
+                "description": "The sequence's master gain, for the whole mix (without items).",
+                "type": "string"
+              }
+            ]
+          },
+          "target_lufs": {
+            "description": "The target, in LUFS.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mode",
+          "target_lufs",
+          "ceiling_dbtp",
+          "items",
+          "master",
+          "limited"
+        ],
+        "title": "AudioNormalizeOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Set clip or master gain so the loudness meets a LUFS target without passing the true-peak ceiling",
+      "undoable": true,
       "view": false
     },
     {
@@ -12465,7 +13412,7 @@ expression: text
         "properties": {
           "advanced": {
             "default": null,
-            "description": "Fine control (export.describe_options{codec} gives a codec's options as a JSON Schema):\nvideo{rate_control{mode crf|cbr|vbr|cq, crf, bitrate_kbps, max_bitrate_kbps, buffer_kbit},\ngop{keyint|keyint_seconds, keyint_min, bframes, closed_gop, scenecut}, preset, tune,\nprofile, level, pix_fmt, threads}, color{primaries, transfer, matrix, range, tag_only},\naudio{codec, bitrate_kbps, sample_rate, channels}. Impossible combinations fail with\nInvalid and a hint.",
+            "description": "Fine control (export.describe_options{codec} gives a codec's options as a JSON Schema):\nvideo{rate_control{mode crf|cbr|vbr|cq, crf, bitrate_kbps, max_bitrate_kbps, buffer_kbit},\ngop{keyint|keyint_seconds, keyint_min, bframes, closed_gop, scenecut}, preset, tune,\nprofile, level, pix_fmt, threads}, color{primaries, transfer, matrix, range, tag_only},\naudio{codec, bitrate_kbps, sample_rate, channels, limiter, normalize: a LUFS value or \"social\"|\"podcast\"|\"broadcast\"|\"streaming_music\"; the job reports the gain it used}. Impossible combinations fail with\nInvalid and a hint.",
             "properties": {
               "audio": {
                 "type": "object"
@@ -20843,6 +21790,129 @@ expression: text
       "scope": "any",
       "secret_fields": [],
       "summary": "Remove the proxies of video assets (the preview uses the originals again)",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Writes the sound of a video or audio asset as a file and adds it to the bin: `{media,\nformat: \"wav\"}`. The file goes into the project's `generated/audio/` folder, named after the\nnew asset; `format` is `wav` (default, 32-bit float stereo at 48 kHz, as the mixer hears the\nasset) or `aac` (when the engine has an encoder). `name` is the name the bin shows (default:\nthe source's name and \"audio\") and `folder` the bin folder. One undo step removes the asset;\nthe file stays. Fails with `Invalid` while the project has never been saved (it has no folder\nyet: save it first) or when the asset has no sound, and with `Unsupported` on an engine\nwithout decoders.",
+        "properties": {
+          "folder": {
+            "default": null,
+            "description": "Bin folder (default: top level).",
+            "pattern": "^fld_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "anyOf": [
+              {
+                "description": "The file format of an extracted sound.",
+                "oneOf": [
+                  {
+                    "const": "wav",
+                    "description": "Uncompressed WAV (32-bit float, 48 kHz, stereo): exactly what the mixer hears.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "aac",
+                    "description": "AAC in an `.m4a` file; needs an encoder the engine does not have in every build.",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`wav` (default) or `aac`."
+          },
+          "media": {
+            "description": "The video or audio asset.",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "name": {
+            "default": null,
+            "description": "The name the bin shows (default: the source's name and \"audio\").",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "media"
+        ],
+        "title": "MediaExtractAudio",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "media_extract_audio",
+      "name": "media.extract_audio",
+      "namespace": "media",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `media.extract_audio`.",
+        "properties": {
+          "duplicate": {
+            "description": "`true` when the same sound was already in the project and nothing was added.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Length of the sound.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "job_ids": {
+            "description": "Background analysis jobs queued for the new asset (wait with `job.wait`).",
+            "items": {
+              "description": "A job id: `^job_[0-9a-f]{32}$`.",
+              "pattern": "^job_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "media_id": {
+            "description": "The sound's asset; the existing one when the same sound was already in the project.",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the bin shows for it.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path of the file the asset points at.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id",
+          "path",
+          "name",
+          "duration",
+          "duplicate",
+          "job_ids"
+        ],
+        "title": "MediaExtractAudioOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Write the sound of a video or audio asset as a WAV or AAC file and add it to the bin",
       "undoable": false,
       "view": false
     },

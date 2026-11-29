@@ -224,6 +224,13 @@ export type AgentFolderResult =
 export const EDIT_ACTIONS = ["cut", "copy", "paste", "selectAll"] as const;
 export type EditAction = (typeof EDIT_ACTIONS)[number];
 
+/**
+ * The longest text a copy row may put on the clipboard (#248). Generous for what the rows copy
+ * — a path, a timecode, a setting key, the engine's diagnostics — and small enough that a
+ * compromised renderer cannot make main hold a large string for it.
+ */
+export const MAX_CLIPBOARD_TEXT = 64 * 1024;
+
 /** What Help > About shows (WP-1M.09). Versions only; nothing about the user or the machine. */
 export interface AboutInfo {
   readonly name: string;
@@ -509,6 +516,15 @@ export interface CutweaveApi {
   /** Edit > Cut, Copy, Paste, Select all on the focused element (WP-1M.09). */
   readonly edit: {
     run(action: EditAction): Promise<void>;
+  };
+  /**
+   * The OS clipboard, written by main (#248). The copy rows go through here rather than the
+   * page's own `navigator.clipboard`, because the renderer is granted no permission at all
+   * (`ALLOWED_PERMISSIONS` is empty, see SECURITY-MODEL.md) and a clipboard write from the page
+   * is therefore refused. Main takes plain text and nothing else; rejects when it is too long.
+   */
+  readonly clipboard: {
+    writeText(text: string): Promise<void>;
   };
   /**
    * The preferences store (WP-1M.11): `preferences.json` in the user-data folder, owned by main.

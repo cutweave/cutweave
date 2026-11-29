@@ -187,7 +187,7 @@ function fakeSession() {
 }
 
 describe("hardenSession", () => {
-  it("denies every permission request and check", () => {
+  it("denies the permission requests and checks outside the allowlist", () => {
     const { ses, handlers } = fakeSession();
     hardenSession(ses as unknown as Session, ctx());
     for (const permission of [
@@ -278,9 +278,69 @@ describe("hardenSession", () => {
 });
 
 describe("permission policy", () => {
-  it("grants nothing in Phase 1", () => {
-    expect(ALLOWED_PERMISSIONS).toEqual([]);
-    expect(isPermissionAllowed("media", "app://cutweave/", {})).toBe(false);
+  const dev = { devServerOrigin: "http://localhost:5173" };
+
+  // The fuse: pointer lock for the scrubbers is the whole allowlist (arch §18). Anything else
+  // arriving here is a security review item, not a test to update.
+  it("grants pointer lock and nothing else", () => {
+    expect(ALLOWED_PERMISSIONS).toEqual(["pointerLock"]);
+  });
+
+  it("allows pointer lock on the app origin, in dev and packaged alike", () => {
+    expect(isPermissionAllowed("pointerLock", "app://cutweave/", {})).toBe(true);
+    expect(isPermissionAllowed("pointerLock", "app://cutweave/popout.html", {})).toBe(true);
+    expect(isPermissionAllowed("pointerLock", "http://localhost:5173/", dev)).toBe(true);
+  });
+
+  it("refuses pointer lock from any other origin", () => {
+    expect(isPermissionAllowed("pointerLock", "https://example.com/", {})).toBe(false);
+    expect(isPermissionAllowed("pointerLock", "app://cutweave@evil/", {})).toBe(false);
+    expect(isPermissionAllowed("pointerLock", "file:///tmp/x.html", {})).toBe(false);
+    expect(isPermissionAllowed("pointerLock", "", {})).toBe(false);
+    // The dev server is trusted only while a dev policy names it.
+    expect(isPermissionAllowed("pointerLock", "http://localhost:5173/", {})).toBe(false);
+    expect(isPermissionAllowed("pointerLock", "http://localhost:5174/", dev)).toBe(false);
+  });
+
+  it("refuses every other permission, even on the app origin", () => {
+    for (const permission of [
+      "camera",
+      "microphone",
+      "geolocation",
+      "notifications",
+      "media",
+      "midi",
+      "midiSysex",
+      "clipboard-read",
+      "display-capture",
+      "fullscreen",
+      "hid",
+      "idle-detection",
+      "keyboardLock",
+      "openExternal",
+      "serial",
+      "usb",
+      "window-management",
+      "pointerlock",
+    ]) {
+      expect(isPermissionAllowed(permission, "app://cutweave/", {})).toBe(false);
+      expect(isPermissionAllowed(permission, "http://localhost:5173/", dev)).toBe(false);
+    }
+  });
+
+  it("answers the session's request and check handlers the same way", () => {
+    const { ses, handlers } = fakeSession();
+    hardenSession(ses as unknown as Session, ctx());
+    const request = (permission: string, requestingUrl: string) => {
+      const cb = vi.fn();
+      (handlers.request as (...a: unknown[]) => void)(null, permission, cb, { requestingUrl });
+      return cb.mock.calls[0]?.[0];
+    };
+    const check = handlers.check as (...a: unknown[]) => boolean;
+    expect(request("pointerLock", "app://cutweave/")).toBe(true);
+    expect(check(null, "pointerLock", "app://cutweave/")).toBe(true);
+    expect(request("pointerLock", "https://example.com/")).toBe(false);
+    expect(check(null, "camera", "app://cutweave/")).toBe(false);
   });
 });
 

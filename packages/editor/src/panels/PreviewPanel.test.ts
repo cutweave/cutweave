@@ -4,6 +4,8 @@
 // the engine's ring, the JPEG fallback with a banner that says why otherwise, and the overlay.
 // jsdom has no canvas: drawing itself is covered by the presenter tests and the Playwright e2e.
 import { MockTransport, RpcClient } from "@cutweave/protocol";
+import { mathModuleBytes } from "@cutweave/protocol/test-support/math-wasm";
+import { initMath } from "@cutweave/protocol/wasm";
 import { TooltipProvider } from "@cutweave/ui";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement as h } from "react";
@@ -47,13 +49,15 @@ function fakeBridge(attach: object = { ok: true, adapter: "Fake GPU", upload: "w
 
 const surface = () => document.querySelector(".cw-preview__surface");
 
-beforeAll(() => {
+beforeAll(async () => {
+  // The overlay places its handles with the renderer's own geometry, through wasm (issue #180).
+  await initMath(mathModuleBytes());
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
     disconnect() {}
   };
-});
+}, 900_000);
 
 beforeEach(() => {
   viewStore.setState({ ...initialViewState, layouts: {} });

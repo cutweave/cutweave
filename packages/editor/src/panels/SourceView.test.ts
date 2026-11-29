@@ -6,6 +6,8 @@
 // places the asset at the timeline's playhead. jsdom has no canvas: the pictures are covered by
 // the user flow (F31).
 import { type MediaId, MockTransport, RpcClient } from "@cutweave/protocol";
+import { mathModuleBytes } from "@cutweave/protocol/test-support/math-wasm";
+import { initMath } from "@cutweave/protocol/wasm";
 import { TooltipProvider } from "@cutweave/ui";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import axe from "axe-core";
@@ -47,13 +49,15 @@ let mock: MockTransport;
 const sent = () => mock.requests.map((r) => [r.method, r.params]);
 const header = () => screen.queryByTestId("source-header");
 
-beforeAll(() => {
+beforeAll(async () => {
+  // The overlay places its handles with the renderer's own geometry, through wasm (issue #180).
+  await initMath(mathModuleBytes());
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
     disconnect() {}
   };
-});
+}, 900_000);
 
 beforeEach(() => {
   viewStore.setState({ ...initialViewState, layouts: {} });

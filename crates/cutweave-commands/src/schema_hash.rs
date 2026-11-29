@@ -4,4 +4,4 @@
 
 /// Lowercase hex sha256 of the bytes of `schema/commands.json`. The engine reports it in
 /// `rpc.hello`; clients compare it with the one generated into `@cutweave/protocol`.
-pub const SCHEMA_HASH: &str = "ef80dbf31373b9828a3269ca7330c61c0546837053412cdd37b725932db56e0a";
+pub const SCHEMA_HASH: &str = "78eb86911fea6ea881e5890b72279d489694634d497fbb827274d17e8be1bc4e";

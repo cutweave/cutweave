@@ -154,11 +154,61 @@ describe("ViewSync", () => {
   it("adopts view.changed from another client without echoing it", async () => {
     const { transport, store, sync, timers, sets } = setup();
     await sync.restore();
-    transport.emit("view.changed", engineView({ playhead: 42, selection: [] }));
-    expect(store.getState().playhead).toBe(42);
+    // The wire shape of the event: `{view_rev, state}` (`ViewChanged`), not a bare state.
+    transport.emit("view.changed", {
+      view_rev: 3,
+      state: engineView({ playhead: 42, selection: [{ kind: "item", id: "itm_1" as never }] }),
+    });
+    const s = store.getState();
+    expect(s.playhead).toBe(42);
+    expect(s.selection).toEqual([{ kind: "item", id: "itm_1" }]);
     timers.advance(5_000);
     await settle();
     expect(sets()).toHaveLength(0);
+  });
+
+  it("sends its own change again after another client's, so the engine learns of it", async () => {
+    const { transport, store, sync, timers, sets } = setup();
+    await sync.restore();
+    transport.emit("view.changed", { view_rev: 1, state: engineView({ playhead: 42 }) });
+    // The person drags the playhead back where it was: the engine holds 42 and must be told.
+    store.getState().setPlayhead(0);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets()).toHaveLength(1);
+    expect(sets()[0]?.params).toEqual({ patch: { playhead: 0 }, on_missing: "drop" });
+  });
+
+  it("keeps a change of its own that is not sent yet, and takes the rest of the event", async () => {
+    const { transport, store, sync, timers, sets } = setup();
+    await sync.restore();
+    // The person drags the playhead and it waits out the debounce. The engine's state was made
+    // before that drag, so its playhead is older than the editor's; only the selection is news.
+    store.getState().setPlayhead(99);
+    transport.emit("view.changed", {
+      view_rev: 4,
+      state: engineView({ playhead: 0, selection: [{ kind: "item", id: "itm_9" as never }] }),
+    });
+    expect(store.getState().playhead).toBe(99);
+    expect(store.getState().selection).toEqual([{ kind: "item", id: "itm_9" }]);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets()).toHaveLength(1);
+    expect(sets()[0]?.params).toEqual({ patch: { playhead: 99 }, on_missing: "drop" });
+  });
+
+  it("a view.changed without a state changes nothing, and what is pending still goes", async () => {
+    const { transport, store, sync, timers, sets } = setup();
+    await sync.restore();
+    store.getState().setPlayhead(99);
+    // A malformed or unknown event must not be taken for the engine's state: were it adopted,
+    // the pending playhead would be recorded as sent and never leave the editor (issue #276).
+    transport.emit("view.changed", { view_rev: 7 });
+    expect(store.getState().playhead).toBe(99);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets()).toHaveLength(1);
+    expect(sets()[0]?.params).toEqual({ patch: { playhead: 99 }, on_missing: "drop" });
   });
 
   it("keeps the difference when view.set fails and retries it with the next change", async () => {

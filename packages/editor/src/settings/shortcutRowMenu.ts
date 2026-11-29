@@ -4,6 +4,7 @@
 // palette and the keymap name them the same way. What they change is the person's own keys
 // (`shortcuts.bindings`), never the project.
 import type { MenuServices } from "../menus/services.ts";
+import { copyText } from "../menus/surfaces/uiCommands.ts";
 import type { MenuContext, MenuSurfaceDef, MenuTarget } from "../menus/types.ts";
 
 /** What a shortcut row's menu acts on (`MenuTarget.data`). */
@@ -69,8 +70,9 @@ export function registerShortcutRowMenu(services: MenuServices, actions: Shortcu
     icon: "copy",
     hidden: true,
     host: true,
+    // The same clipboard path as the other copy rows, so the desktop app's bridge is used (#248).
     run: async (_args, ctx) => {
-      await navigator.clipboard.writeText(rowData(ctx.target).id);
+      await copyText(rowData(ctx.target).id);
     },
   });
   services.surfaces.register(SHORTCUT_ROW_SURFACE);

@@ -2,7 +2,9 @@
 // `@cutweave/protocol/wasm`: the engine's own time, keyframe and easing math in the UI (WP-2C.06,
 // arch §16). The module is `crates/cutweave-wasm` (a thin C ABI over `cutweave-model`) built for
 // wasm32 by `just wasm`, so the timeline and the inspector convert times, draw curves and sample
-// easings with exactly the engine's bits and no RPC per point. Snapping (WP-2A.07) adds `snap`.
+// easings with exactly the engine's bits and no RPC per point. Snapping (WP-2A.07) adds `snap`;
+// layer placement (issue #180) adds `layer`, `cutweave-render`'s own geometry, so the preview
+// overlay's handles cannot drift from the frame the engine renders.
 //
 //   const math = await initMath();          // once, at startup; rejects on a version mismatch
 //   time.frameToTime(30, { num: 30, den: 1 });           // 705600000
@@ -226,6 +228,65 @@ export interface SnapMath {
   liveIndexes(): number;
 }
 
+/** An affine map `[a, b, c, d, e, f]`: `x' = a x + b y + c`, `y' = d x + e y + f`. */
+export type Affine = readonly [number, number, number, number, number, number];
+
+/** A rectangle `[x0, y0, x1, y1]`. */
+export type Rect = readonly [number, number, number, number];
+
+/**
+ * One layer's placement at a moment: what the renderer's `LayerTransform`, crop and flip say,
+ * with the displayed picture's size already worked out (the coded size after the media's display
+ * rotation). `position` is the anchor's offset from the canvas centre in canvas units, `scale`
+ * multiplies the aspect-fit size, `anchor` and `crop` are fractions of the picture.
+ */
+export interface Placement {
+  /** The displayed picture's size in item pixels. */
+  readonly display: readonly [number, number];
+  readonly position: readonly [number, number];
+  readonly scale: readonly [number, number];
+  /** Clockwise degrees about the anchor. */
+  readonly rotation: number;
+  readonly anchor: readonly [number, number];
+  /** Fractions cut from each edge: `[left, top, right, bottom]`. */
+  readonly crop: Rect;
+  readonly flipH: boolean;
+  readonly flipV: boolean;
+}
+
+/** Where a placement puts its picture on the output. */
+export interface Placed {
+  /** Aspect-fit factor: canvas pixels per item pixel at scale 1. */
+  readonly fit: number;
+  /** Item pixels → output pixels. */
+  readonly toOutput: Affine;
+  /** Output pixels → item pixels. */
+  readonly fromOutput: Affine;
+  /** The visible (cropped, then flipped) rectangle in item pixels. */
+  readonly visible: Rect;
+  /** The output-pixel bounds of that rectangle (unclipped). */
+  readonly bounds: Rect;
+  /** Where the anchor lands, in output pixels. */
+  readonly anchorAt: readonly [number, number];
+}
+
+/**
+ * Layer placement (arch §4.4), the renderer's own `geometry::Placement`: the preview overlay puts
+ * its handles exactly where the engine puts the picture, by the same code (issue #180).
+ */
+export interface LayerMath {
+  /**
+   * Places `p` on a `canvas`-sized sequence frame rendered at `output` size (the canvas itself by
+   * default). `null` when the layer cannot be drawn: an empty canvas, output or picture, a
+   * degenerate or non-finite transform, or a crop that leaves nothing visible.
+   */
+  place(
+    p: Placement,
+    canvas: readonly [number, number],
+    output?: readonly [number, number],
+  ): Placed | null;
+}
+
 /** A loaded math module. */
 export interface MathModule {
   /** The version the module reports (equals `MODULE_VERSION`). */
@@ -234,6 +295,7 @@ export interface MathModule {
   readonly anim: AnimMath;
   readonly easing: EasingMath;
   readonly snap: SnapMath;
+  readonly layer: LayerMath;
   /** Compiled animatables not yet freed (leak checks). */
   liveAnimatables(): number;
 }
@@ -317,6 +379,16 @@ class Raw {
     this.#views();
     const view = new BigInt64Array(this.x.memory.buffer, ptr, n);
     for (let i = 0; i < n; i++) view[i] = big(values[i] as Flicks, what);
+    return n;
+  }
+
+  /** Writes `values` into the aligned bulk real buffer; returns how many. */
+  reals(values: readonly number[]): number {
+    const n = values.length;
+    const ptr = this.x.cw_in_f64(u32(n, "real count")) >>> 0;
+    this.#views();
+    const view = new Float64Array(this.x.memory.buffer, ptr, n);
+    view.set(values);
     return n;
   }
 
@@ -603,6 +675,57 @@ function createSnap(raw: () => Raw): SnapMath {
   };
 }
 
+/** How many numbers a placed layer comes back as (`cw_layer_place`). */
+const PLACED_OUTPUTS = 23;
+
+function createLayer(raw: () => Raw): LayerMath {
+  return {
+    place(p, canvas, output = canvas) {
+      const r = raw();
+      r.reals([
+        p.display[0],
+        p.display[1],
+        p.position[0],
+        p.position[1],
+        p.scale[0],
+        p.scale[1],
+        p.rotation,
+        p.anchor[0],
+        p.anchor[1],
+        p.crop[0],
+        p.crop[1],
+        p.crop[2],
+        p.crop[3],
+        p.flipH ? 1 : 0,
+        p.flipV ? 1 : 0,
+        canvas[0],
+        canvas[1],
+        output[0],
+        output[1],
+      ]);
+      const count = r.x.cw_layer_place();
+      if (count < 0) r.fail();
+      // 0 numbers is the layer saying it cannot be drawn, not a failure.
+      if (count === 0) return null;
+      const v = r.numbers(count);
+      if (count !== PLACED_OUTPUTS) {
+        throw new MathError(`cw_layer_place returned ${count} numbers, ${PLACED_OUTPUTS} expected`);
+      }
+      const six = (at: number): Affine =>
+        [v[at], v[at + 1], v[at + 2], v[at + 3], v[at + 4], v[at + 5]] as Affine;
+      const four = (at: number): Rect => [v[at], v[at + 1], v[at + 2], v[at + 3]] as Rect;
+      return {
+        fit: v[0] as number,
+        toOutput: six(1),
+        fromOutput: six(7),
+        visible: four(13),
+        bounds: four(17),
+        anchorAt: [v[21], v[22]] as readonly [number, number],
+      };
+    },
+  };
+}
+
 /** The marshalling behind each loaded module (for the shared `time`, `anim` and `easing`). */
 const rawOf = new WeakMap<MathModule, Raw>();
 
@@ -614,6 +737,7 @@ function createModule(raw: Raw, version: string): MathModule {
     anim: createAnim(get),
     easing: createEasing(get),
     snap: createSnap(get),
+    layer: createLayer(get),
     liveAnimatables: () => raw.x.cw_anim_live() >>> 0,
   };
   rawOf.set(module, raw);
@@ -705,3 +829,5 @@ export const anim: AnimMath = createAnim(sharedRaw);
 export const easing: EasingMath = createEasing(sharedRaw);
 /** Snapping of the shared module (after `initMath()`). */
 export const snap: SnapMath = createSnap(sharedRaw);
+/** Layer placement of the shared module (after `initMath()`). */
+export const layer: LayerMath = createLayer(sharedRaw);

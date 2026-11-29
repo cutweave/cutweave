@@ -39,7 +39,7 @@ import { openCollection, sidebarUiStore } from "../../media/sidebar.ts";
 import { addShownFrameToBin, pickSlideshow } from "../../media/slideshowCommands.ts";
 import { openTagEditor } from "../../media/TagEditor.tsx";
 import { preferences } from "../../prefs/prefsStore.ts";
-import { desktopFromWindow } from "../../session/desktop.ts";
+import { type DesktopBridge, desktopFromWindow } from "../../session/desktop.ts";
 import { projectController } from "../../session/useProject.ts";
 import { openSettings } from "../../settings/settingsStore.ts";
 import { clearMarks, matchFrame, placeShownSource, setSourceMark } from "../../source/actions.ts";
@@ -76,8 +76,21 @@ function arg<T>(args: unknown): T {
   return (args ?? {}) as T;
 }
 
-/** Puts `text` on the clipboard. The renderer's own async clipboard: the page has the focus. */
-export async function copyText(text: string): Promise<void> {
+/**
+ * Puts `text` on the clipboard: main's clipboard bridge in the desktop app, the page's own async
+ * clipboard everywhere else (#248). The desktop shell denies the renderer every permission, so a
+ * write from the page is refused there and nothing reached the clipboard; in a plain `vite` run
+ * there is no bridge and the page's clipboard is what there is.
+ */
+export async function copyText(
+  text: string,
+  desktop: DesktopBridge | null = desktopFromWindow(),
+): Promise<void> {
+  const bridge = desktop?.clipboard;
+  if (bridge !== undefined) {
+    await bridge.writeText(text);
+    return;
+  }
   await navigator.clipboard.writeText(text);
 }
 

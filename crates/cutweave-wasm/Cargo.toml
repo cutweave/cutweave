@@ -1,6 +1,6 @@
 [package]
 name = "cutweave-wasm"
-description = "Cutweave: the UI's shared math module (time, keyframes, easing), a thin C ABI over cutweave-model for wasm32"
+description = "Cutweave: the UI's shared math module (time, keyframes, easing, layer placement), a thin C ABI over the wasm-safe crates for wasm32"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,6 +16,10 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # Everything the module computes lives here (wasm-clean, arch §3); this crate only marshals.
 cutweave-model = { path = "../cutweave-model" }
+# Layer placement for the preview overlay (issue #180): the renderer's own `geometry::Placement`,
+# so the overlay's handles cannot drift from the rendered frame. Without `gpu` this crate is its
+# pure core, which `cargo xtask check-wasm` keeps compiling for wasm32; it costs ~7 KB gzipped.
+cutweave-render = { path = "../cutweave-render", default-features = false }
 # Animatables and interpolations arrive as their JSON wire form and are parsed by the model's own
 # `from_json`. Already a dependency of cutweave-model.
 serde_json.workspace = true

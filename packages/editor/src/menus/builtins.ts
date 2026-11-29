@@ -23,6 +23,8 @@ export const COMMAND_INFO: readonly CommandInfo[] = [
   { name: "clip.set_speed", label: "contextMenu.command.clipSetSpeed", undoable: true },
   { name: "clip.reverse", label: "contextMenu.command.clipReverse", undoable: true },
   { name: "clip.freeze_frame", label: "contextMenu.command.clipFreezeFrame", undoable: true },
+  { name: "audio.extract", label: "contextMenu.command.audioExtract", undoable: true },
+  { name: "audio.normalize", label: "contextMenu.command.audioNormalize", undoable: true },
   { name: "clip.replace", label: "contextMenu.command.clipReplace", undoable: true },
   {
     name: "item.delete",

@@ -16,8 +16,10 @@ import {
   type Project,
   type SelectionRef,
 } from "@cutweave/protocol";
+import { mathModuleBytes } from "@cutweave/protocol/test-support/math-wasm";
+import { initMath } from "@cutweave/protocol/wasm";
 import { layoutWork, TimelineLayout, type TrackMetrics } from "@cutweave/timeline";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { exportSource } from "../export/exportController.ts";
 import { selectSelectedClips } from "../inspector/clips.ts";
 import { selectMediaUsage } from "../media/cards.ts";
@@ -26,6 +28,12 @@ import { documentHasContent } from "../session/sessionStore.ts";
 import { FLICKS, sec } from "../testing/fixtures.ts";
 import { docWork } from "./docIndex.ts";
 import { selectorWork, selectTimelineModel } from "./selectors.ts";
+
+// The placement these checks use is the renderer's own geometry, reached through wasm
+// (issue #180), so the module must be loaded first.
+beforeAll(async () => {
+  await initMath(mathModuleBytes());
+}, 900_000);
 
 const METRICS: TrackMetrics = { sizes: { sm: 32, md: 48, lg: 72 }, pad: 4, laneRow: 24 };
 

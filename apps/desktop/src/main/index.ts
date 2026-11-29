@@ -625,6 +625,7 @@ if (!app.requestSingleInstanceLock()) {
           return true;
         },
         editCommand: runEditCommand,
+        writeClipboard: (text) => clipboard.writeText(text),
         prefs: {
           snapshot: () => ({ values: prefs.snapshot(), defaults: prefs.defaults() }),
           set: (key, value) => prefs.set(key, value),
@@ -683,7 +684,6 @@ if (!app.requestSingleInstanceLock()) {
                 ? []
                 : clientSetups(cliPath, prefs.get("agents.client_profile"), process.platform),
           }),
-          writeClipboard: (text) => clipboard.writeText(text),
         },
         dev: isDev
           ? {

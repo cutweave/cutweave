@@ -33,7 +33,9 @@
 //! - **Audio.** `codec`, `bitrate_kbps` (lossy codecs), `sample_rate` (44100, 48000, 96000;
 //!   the mix is made at that rate), `channels` (a stereo mix is averaged to mono) and `limiter`
 //!   (WP-2E.02: the master's true-peak limiter on or off for this export; absent, as the
-//!   sequence's master is set, `audio.set_master`, on at −1 dBTP by default).
+//!   sequence's master is set, `audio.set_master`, on at −1 dBTP by default) and `normalize`
+//!   (WP-2E.03, ADR-0047: a LUFS value or a preset; the programme is measured, one gain is
+//!   applied to the master and reported, the true-peak ceiling still holds).
 
 use cutweave_commands::__private::schemars::{Schema, SchemaGenerator, json_schema};
 use cutweave_commands::{
@@ -50,6 +52,7 @@ use super::presets::{
     AudioCodec, Container, PlanRate, PresetWarning, PresetWarningCode, VideoCodec,
 };
 use super::{ExportCtx, ExportHw, PlanAdvanced, PlanOutput};
+use crate::audio::LoudnessTarget;
 
 /// Longest keyframe interval, in frames.
 pub const MAX_KEYINT: u32 = 10_000;
@@ -254,6 +257,13 @@ pub struct AdvancedAudio {
     /// sequence's master is set (`audio.set_master`; on by default).
     #[serde(default)]
     pub limiter: Option<bool>,
+    /// Bring the programme to this loudness (ADR-0047): a LUFS value (`-60..=0`) or a preset
+    /// (`social`, `podcast`, `broadcast`, `streaming_music`). The engine measures the mix, applies
+    /// one gain to the master and reports the gain it used in the job's closing message; the
+    /// true-peak ceiling of the master limiter still holds, and a gain held back by it is reported
+    /// as limited.
+    #[serde(default)]
+    pub normalize: Option<LoudnessTarget>,
 }
 
 /// The tool-list schema of [`AdvancedExportOptions`]: names only. The tool list of an agent is
@@ -262,7 +272,7 @@ pub struct AdvancedAudio {
 fn compact_schema(_: &mut SchemaGenerator) -> Schema {
     json_schema!({
         "type": "object",
-        "description": "Fine control of the encode; export.describe_options{codec} gives the JSON Schema of a codec's options. video{rate_control{mode crf|cbr|vbr|cq, crf, bitrate_kbps, max_bitrate_kbps, buffer_kbit}, gop{keyint|keyint_seconds, keyint_min, bframes, closed_gop, scenecut}, preset, tune, profile, level, pix_fmt, threads}, color{primaries, transfer, matrix, range, tag_only}, audio{codec, bitrate_kbps, sample_rate, channels}",
+        "description": "Fine control of the encode; export.describe_options{codec} gives the JSON Schema of a codec's options. video{rate_control{mode crf|cbr|vbr|cq, crf, bitrate_kbps, max_bitrate_kbps, buffer_kbit}, gop{keyint|keyint_seconds, keyint_min, bframes, closed_gop, scenecut}, preset, tune, profile, level, pix_fmt, threads}, color{primaries, transfer, matrix, range, tag_only}, audio{codec, bitrate_kbps, sample_rate, channels, normalize}",
         "properties": {
             "video": {"type": "object"},
             "color": {"type": "object"},
@@ -332,6 +342,7 @@ pub fn merge(
             sample_rate: r.sample_rate.or(p.sample_rate),
             channels: r.channels.or(p.channels),
             limiter: r.limiter.or(p.limiter),
+            normalize: r.normalize.clone().or_else(|| p.normalize.clone()),
         }),
     };
     Some(AdvancedExportOptions {
@@ -1287,6 +1298,13 @@ fn audio(
     if let Some(on) = a.limiter {
         next.audio_limiter = Some(on);
     }
+    if let Some(target) = &a.normalize {
+        let lufs = target.lufs(&format!("{P}/normalize"))?;
+        #[allow(clippy::cast_possible_truncation)] // -6000..=0 after the check above
+        {
+            next.audio_normalize_centilufs = Some((lufs * 100.0).round() as i32);
+        }
+    }
     if let Some(c) = a.channels {
         next.audio_channels = Some(match c {
             AudioChannels::Mono => 1,
@@ -1551,6 +1569,8 @@ pub fn options_schema(caps: &Caps, container: Container) -> Value {
                     "sample_rate": {"enum": [44100, 48000, 96000],
                             "description": "opus 48000 only; mp3 not 96000"},
                     "channels": {"enum": ["mono", "stereo"]},
+                    "normalize": {"description": "bring the programme to this loudness: LUFS (-60..0) or a preset (social, podcast, broadcast, streaming_music); the engine reports the gain it used",
+                            "oneOf": [{"type": "number"}, {"type": "string", "enum": ["social", "podcast", "broadcast", "streaming_music"]}]},
                     "limiter": {"type": "boolean",
                             "description": "the master's true-peak limiter; default: as the sequence's master is set (on)"}
                 }
@@ -2238,6 +2258,49 @@ mod tests {
         .unwrap();
         assert_eq!(out.advanced.audio_limiter, Some(false));
         assert_eq!(out.audio_codec, AudioCodec::Aac);
+    }
+
+    /// WP-2E.03 (ADR-0047): a normalize target is a LUFS value or a preset, kept in hundredths,
+    /// merged over a preset's own, and refused outside `-60..=0`.
+    #[test]
+    fn a_normalize_target_is_a_number_or_a_preset() {
+        let with = |target: serde_json::Value| AdvancedExportOptions {
+            audio: Some(AdvancedAudio {
+                normalize: Some(serde_json::from_value(target).unwrap()),
+                ..AdvancedAudio::default()
+            }),
+            ..AdvancedExportOptions::default()
+        };
+        for (given, centi) in [
+            (serde_json::json!("podcast"), -1600),
+            (serde_json::json!("broadcast"), -2300),
+            (serde_json::json!(-18.5), -1850),
+        ] {
+            let (out, ..) = run(&with(given), VideoCodec::H264, ExportHw::Off).unwrap();
+            assert_eq!(out.advanced.audio_normalize_centilufs, Some(centi));
+        }
+        let (out, ..) = run(
+            &AdvancedExportOptions::default(),
+            VideoCodec::H264,
+            ExportHw::Off,
+        )
+        .unwrap();
+        assert_eq!(out.advanced.audio_normalize_centilufs, None);
+        for bad in [serde_json::json!(3.0), serde_json::json!(-80)] {
+            let e = run(&with(bad), VideoCodec::H264, ExportHw::Off).unwrap_err();
+            assert!(e.message().contains("between"), "{}", e.message());
+        }
+        // The request's target wins over the preset's.
+        let merged = merge(
+            Some(&with(serde_json::json!("social"))),
+            Some(&with(serde_json::json!("broadcast"))),
+        )
+        .unwrap();
+        assert_eq!(
+            merged.audio.unwrap().normalize.unwrap().lufs("").unwrap(),
+            -23.0
+        );
+        assert!(serde_json::from_value::<LoudnessTarget>(serde_json::json!("loud")).is_err());
     }
 
     #[test]

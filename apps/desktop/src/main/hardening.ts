@@ -22,10 +22,11 @@ import {
 import { isAllowedPopoutNavigation, popoutRefusal } from "./popout.ts";
 
 /**
- * Permissions the editor needs, granted to trusted origins only. Empty: nothing in Phase 1 needs
- * one. Adding an entry is a security review item (SECURITY-MODEL.md).
+ * Permissions the editor needs, granted to trusted origins only. Pointer lock is the one the
+ * Inspector's number scrubbers ask for, so a value drag keeps going past the screen edge (arch
+ * §18). Adding an entry is a security review item (SECURITY-MODEL.md row 13).
  */
-export const ALLOWED_PERMISSIONS: readonly string[] = [];
+export const ALLOWED_PERMISSIONS: readonly string[] = ["pointerLock"];
 
 export function isPermissionAllowed(
   permission: string,

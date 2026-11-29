@@ -237,6 +237,12 @@ pub trait Subsystems: Send + Sync {
         None
     }
 
+    /// Where loudness readings are kept between runs (ADR-0047): a folder of the app's cache.
+    /// `None` (the default): readings are kept in memory only.
+    fn loudness_store(&self) -> Option<Arc<cutweave_cache::LoudnessStore>> {
+        None
+    }
+
     /// A document was installed: at start, after `project.open` / `project.close` /
     /// `project.recover` / `project.discard_recovery` and after saving an untitled document.
     /// `project` is the project folder, `None` for an untitled document.

@@ -42,7 +42,7 @@ use cutweave_commands::{
 use cutweave_jobs::queue::Attach;
 use cutweave_jobs::{JobKind, JobManager};
 use cutweave_model::{SeededGen, Time};
-use cutweave_ops::audio::{LevelsAnalyzer, LevelsCtx};
+use cutweave_ops::audio::{LevelsAnalyzer, LevelsCtx, LoudnessCache, LoudnessCtx};
 use cutweave_ops::export::ExportCtx;
 use cutweave_ops::export::presets::{PresetCtx, PresetStore};
 use cutweave_ops::media::proxy::ProxyCall;
@@ -70,7 +70,7 @@ use crate::frame_import::EngineFrames;
 use crate::full::MediaState;
 use crate::import::{BusAnalysisSink, ImportSink, NoMediaBackend, ctx_for};
 use crate::journal::{IdState, StopReason};
-use crate::levels::EngineLevels;
+use crate::levels::{DiskReadings, EngineAudioEdits, EngineLevels};
 use crate::logging::{self, LogGuard};
 use crate::media_cache::CacheCall;
 use crate::media_caps::CapabilitiesCall;
@@ -80,6 +80,7 @@ use crate::session::{
     self, Deps, ProjectCloseOutput, ProjectOpenOutput, ProjectRecoverOutput, ProjectSaveOutput,
     ProjectStatus, Session, SessionCall, SessionState,
 };
+use crate::sound_import::EngineSounds;
 use crate::subsystems::{
     CoreOnly, EngineLink, SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost,
 };
@@ -229,6 +230,8 @@ pub(crate) struct Core {
     pub(crate) exports: ExportJobs,
     /// The export presets: built-in and the user's (WP-2G.01).
     presets: Arc<PresetStore>,
+    /// The clip loudness readings of `audio.analyze_loudness`, by content hash (WP-2E.03).
+    loudness: std::sync::OnceLock<Arc<LoudnessCache>>,
     /// The installed plugins and their contributions (WP-3B.01): discovered at start,
     /// reloaded with [`EngineHandle::reload_plugins`].
     plugins: SharedRegistry,
@@ -355,6 +358,51 @@ impl Core {
         Ok(self.reply(output))
     }
 
+    /// `audio.get_levels` decodes and mixes the range on this (non-async) thread, like
+    /// `job.wait` blocks it; the document of the moment is measured.
+    fn levels(&self, ctx: &ActorCtx, name: &str, params: Value) -> Result<Reply, CmdError> {
+        let mut call = LevelsCtx {
+            snapshot: self.doc()?.snapshot(),
+            analyzer: self.deps.subsystems.export_services().map(|services| {
+                Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
+            }),
+        };
+        let output =
+            self.deps
+                .registry
+                .invoke_engine_json(name, params, &mut call, ctx.access())?;
+        Ok(self.reply(output))
+    }
+
+    /// `audio.analyze_loudness` and `audio.normalize` (WP-2E.03): they measure in a job and wait
+    /// for it on this (non-async) thread, like `audio.get_levels`; normalize writes its gains in
+    /// one transaction on a connection of its own, so it is one undo step.
+    fn loudness(&self, ctx: &ActorCtx, name: &str, params: Value) -> Result<Reply, CmdError> {
+        let handle = self.doc()?;
+        let mut call = LoudnessCtx {
+            snapshot: handle.snapshot(),
+            analyzer: self.deps.subsystems.export_services().map(|services| {
+                Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
+            }),
+            jobs: self.deps.jobs.clone(),
+            cache: Arc::clone(self.loudness.get_or_init(|| {
+                Arc::new(match self.deps.subsystems.loudness_store() {
+                    Some(store) => LoudnessCache::with_storage(Arc::new(DiskReadings::new(store))),
+                    None => LoudnessCache::new(),
+                })
+            })),
+            edits: Some(Arc::new(EngineAudioEdits::new(
+                handle,
+                ctx_for(ctx.actor(), self.next_conn()),
+            ))),
+        };
+        let output =
+            self.deps
+                .registry
+                .invoke_engine_json(name, params, &mut call, ctx.access())?;
+        Ok(self.reply(output))
+    }
+
     // ----- engine commands ---------------------------------------------------------------------
 
     /// Runs an engine command whose context is not the doc actor's.
@@ -386,16 +434,10 @@ impl Core {
             return self.export(ctx, name, params);
         }
         if context == TypeId::of::<LevelsCtx>() {
-            // `audio.get_levels` decodes and mixes the range on this (non-async) thread, like
-            // `job.wait` blocks it; the document of the moment is measured.
-            let mut call = LevelsCtx {
-                snapshot: self.doc()?.snapshot(),
-                analyzer: self.deps.subsystems.export_services().map(|services| {
-                    Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
-                }),
-            };
-            let output = registry.invoke_engine_json(name, params, &mut call, ctx.access())?;
-            return Ok(self.reply(output));
+            return self.levels(ctx, name, params);
+        }
+        if context == TypeId::of::<LoudnessCtx>() {
+            return self.loudness(ctx, name, params);
         }
         if context == TypeId::of::<VisualCall>() {
             return self.visual(ctx, name, params);
@@ -586,6 +628,17 @@ impl Core {
                     .collect(),
             }
         });
+        // `media.extract_audio` decodes an asset into the project's folder.
+        let sounds = Arc::new(EngineSounds {
+            snapshot: handle.snapshot(),
+            sources: self
+                .deps
+                .subsystems
+                .export_services()
+                .map(|services| services.sources),
+            project_root: session.project_root().map(Path::to_path_buf),
+            seed: self.deps.seed,
+        });
         let sink = ImportSink::new(handle, ctx_for(ctx.actor(), self.next_conn()));
         let prober = self
             .deps
@@ -604,6 +657,7 @@ impl Core {
             .with_analysis(analyzer)
             .with_events(bus)
             .with_frames(frames)
+            .with_sounds(sounds)
             .with_sequence_fps(sequence_fps)
             .with_project(project);
         if let Some(proxies) = self.deps.subsystems.proxy_service() {
@@ -1485,6 +1539,7 @@ impl Engine {
             session: RwLock::new(None),
             exports: Core::new_exports(&deps, config.jobs.export_slots),
             presets: Arc::new(PresetStore::open(config.presets_dir.clone())),
+            loudness: std::sync::OnceLock::new(),
             plugins: SharedRegistry::new(plugins),
             free_space: config
                 .free_space

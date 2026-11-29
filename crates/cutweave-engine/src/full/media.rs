@@ -172,6 +172,8 @@ pub(crate) struct Caches {
     pub(crate) db: Option<Arc<CacheDb>>,
     pub(crate) thumbs: Option<Arc<ThumbCache>>,
     pub(crate) waveforms: Option<Arc<WaveformCache>>,
+    /// Loudness readings by content hash (ADR-0047), beside the waveforms.
+    pub(crate) loudness: Option<Arc<cutweave_cache::LoudnessStore>>,
 }
 
 impl Caches {
@@ -217,10 +219,13 @@ impl Caches {
         let waveforms = Some(Arc::new(WaveformCache::new(root.join("waveforms"))));
         (
             Caches {
-                root: Some(root),
                 db,
                 thumbs,
                 waveforms,
+                loudness: Some(Arc::new(cutweave_cache::LoudnessStore::new(
+                    root.join("loudness"),
+                ))),
+                root: Some(root),
             },
             problem,
         )
