@@ -733,6 +733,7 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
   - Extract: original clip audio muted/unlinked per option; the new audio item aligns to the video start within 0 flicks.
   - Undo identity.
 - **Tests:** unit with synthetic LUFS fixtures, e2e through CLI + ffmpeg verification.
+- **As built (first part, issue #281):** `audio.analyze_loudness{item|items|sequence,in,out}` (a job of kind `analysis` labelled `loudness`, cached in memory by media content hash, not yet in `MediaAsset.analysis`), `audio.normalize{item|items|mode: master_gain, target|preset, ceiling}` (one undo step; a clip's gain goes up to the mixer's +24 dB, the master's to +24 dB; `limited` reported) and `audio.extract{item, link, mute_original, audio_track}`, all catalog. Presets are a table in `audio/loudness.rs`; the Audio settings default waits for WP-2E.08. **Not built yet:** `export.normalize{target}` (a new field on the export command), `media.extract_audio` (writes a file and imports it), the `MediaAsset.analysis` cache field, the context-menu items and the CLI + ffmpeg end-to-end check.
 - **Out of scope:** auto-ducking, AI voice enhance (P5).
 
 ### WP-2E.04 — Voiceover recording

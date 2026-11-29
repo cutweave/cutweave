@@ -150,6 +150,44 @@ export type AgentConnection = {
 	last_command_at: WallTime | null,
 };
 
+/**
+ *  Measures loudness: of clips (`item` or `items`; each alone at its own settings, volume keys
+ *  and fades aside) or, without them, of the whole mix over `in`..`out` of `sequence` as the
+ *  tracks have it, before the master gain and limiter. Gives integrated loudness (LUFS), true
+ *  peak (dBTP) and loudness range (LU); silent audio reads null. A picture clip is measured by
+ *  its linked sound. Runs as a background `analysis` job labelled `loudness` and waits for it;
+ *  a clip measured before (same media content, range, speed, pan) is answered at once from the
+ *  cache. Read-only: `audio.normalize` is the command that changes gain.
+ */
+export type AnalyzeLoudness = {
+	/**  One clip. */
+	item?: ItemId | null,
+	/**  Clips to measure. */
+	items?: ItemId[] | null,
+	/**  Sequence of the mix; optional when the project has one. */
+	sequence?: SequenceId | null,
+} & ({
+	/**  Mix range start: flicks, "2.5s", "f:60" or a timecode (default: 0). */
+	in?: TimeInput | null,
+} & {
+	/**  Mix range start: flicks, "2.5s", "f:60" or a timecode (default: 0). */
+	start?: TimeInput | null,
+}) & ({
+	/**  Mix range end, exclusive (default: the sequence end). */
+	out?: TimeInput | null,
+} & {
+	/**  Mix range end, exclusive (default: the sequence end). */
+	end?: TimeInput | null,
+});
+
+/**  Result of `audio.analyze_loudness`. */
+export type AnalyzeLoudnessOutput = {
+	/**  The clips, in the order asked (with `item` or `items`). */
+	items: ClipLoudness[],
+	/**  The mix of the range (without `item` and `items`). */
+	mix: MixLoudness | null,
+};
+
 /**  A reference to a text animation (3C fills this in; always `None` until then). */
 export type AnimRef = {
 	/**  The animation's ID. */
@@ -223,6 +261,43 @@ export type AudioCodec =
 /**  Opus. */
 "opus";
 
+/**
+ *  Puts the sound of a picture clip on an audio track as its own clip: `{item, link: "keep"}`.
+ *  The new clip has the picture's media, source range, speed, direction, gain, pan and fades
+ *  and starts exactly where the picture does. `link` is `keep` (default: joined to the
+ *  picture's linked group) or `unlink`. `mute_original` (default true) silences the picture's
+ *  own sound. `audio_track` names the target; by default the first unlocked audio track that is
+ *  free there, else a new one. Fails if the clip is already on an audio track, has no sound or
+ *  is a freeze frame, or already has its sound linked on an audio track. `Locked` if a track
+ *  it would change is locked.
+ */
+export type AudioExtract = {
+	/**  The picture clip. */
+	item: ItemId,
+	/**  `keep` (default) or `unlink`. */
+	link?: ExtractLink | null,
+	/**  Silence the picture's own sound (default true). */
+	mute_original?: boolean | null,
+	/**  The audio track for the sound. */
+	audio_track?: TrackId | null,
+};
+
+/**  Result of `audio.extract`. */
+export type AudioExtractOutput = {
+	/**  The new audio clip. */
+	item: ItemId,
+	/**  The track it is on. */
+	track: TrackId,
+	/**  The group it shares with the picture, with `link: keep`. */
+	linked_group: GroupId | null,
+	/**  The picture's own sound was muted. */
+	muted_original: boolean,
+	/**  Tracks created by the placement. */
+	created_tracks: TrackId[],
+	/**  What changed (timeline spec §3.1). */
+	report: EditReport,
+};
+
 /**  Format of the main audio stream. */
 export type AudioInfo = {
 	/**  Samples per second. */
@@ -247,6 +322,61 @@ export type AudioLevels = {
 	lufs_integrated?: number | null,
 	/**  Short-term loudness (3 s window) over the range (with `loudness`). */
 	lufs_short_term?: LoudnessPoint[],
+};
+
+/**
+ *  Normalizes loudness: `{items: [...], target: -14}`, `{item, preset: "podcast"}` or, for the
+ *  whole mix, `{mode: "master_gain", preset: "broadcast"}`. The target is in LUFS (or a
+ *  `preset`: `social` −14, `podcast` −16, `broadcast` −23, `streaming_music` −14; default −14).
+ *  Per clip, each clip gets one flat gain so its integrated loudness (measured alone, see
+ *  `audio.analyze_loudness`) equals the target; its volume keys are replaced, fades are kept. With
+ *  `master_gain` the sequence's master gain is set so the whole mix meets it. The gain never
+ *  takes the true peak above `ceiling` (dBTP, default −1) or past the +24 dB limit of the mixer: then it is reduced and the result says `limited`. Silent clips are skipped.
+ *  One undo step. Needs the media subsystem to measure.
+ */
+export type AudioNormalize = {
+	/**  One clip. */
+	item?: ItemId | null,
+	/**  Clips to normalize each on its own. */
+	items?: ItemId[] | null,
+	/**  The loudness to reach, in LUFS (`-60..=0`). Not with `preset`. */
+	target?: number | null,
+	/**  A named target instead of `target`: `social`, `podcast`, `broadcast`, `streaming_music`. */
+	preset?: LoudnessPreset | null,
+	/**  `gain_per_clip` (default with items) or `master_gain` (default without). */
+	mode?: NormalizeMode | null,
+	/**  The true-peak ceiling in dBTP the result must not pass (default −1). */
+	ceiling?: number | null,
+	/**  Sequence for `master_gain`; optional when the project has one. */
+	sequence?: SequenceId | null,
+} & ({
+	/**  `master_gain` only: the mix range to measure, start (default 0). */
+	in?: TimeInput | null,
+} & {
+	/**  `master_gain` only: the mix range to measure, start (default 0). */
+	start?: TimeInput | null,
+}) & ({
+	/**  `master_gain` only: the mix range end, exclusive (default: the sequence end). */
+	out?: TimeInput | null,
+} & {
+	/**  `master_gain` only: the mix range end, exclusive (default: the sequence end). */
+	end?: TimeInput | null,
+});
+
+/**  Result of `audio.normalize`. */
+export type AudioNormalizeOutput = {
+	/**  What was written to. */
+	mode: NormalizeMode,
+	/**  The target, in LUFS. */
+	target_lufs: number,
+	/**  The true-peak ceiling, in dBTP. */
+	ceiling_dbtp: number,
+	/**  The clips (`gain_per_clip`). */
+	items: NormalizedClip[],
+	/**  The master (`master_gain`). */
+	master: NormalizedMaster | null,
+	/**  Any gain was reduced. */
+	limited: boolean,
 };
 
 /**  Audio properties of an item (arch §4.2 `audio{…}`, v1 subset). */
@@ -809,6 +939,25 @@ export type ClipFreezeFrameOutput = {
 	duration: Duration,
 	/**  What changed (timeline spec §3.1). */
 	report: EditReport,
+};
+
+/**  The loudness of one clip, measured alone. */
+export type ClipLoudness = {
+	/**  The clip measured: the item asked for, or the sound linked to it when that is a picture. */
+	item: ItemId,
+	/**  Its media. */
+	media: MediaId,
+	/**
+	 *  Integrated loudness in LUFS (EBU R 128 / ITU-R BS.1770); null when it is silent (below
+	 *  the −70 LUFS gate).
+	 */
+	integrated_lufs: number | null,
+	/**  True peak in dBTP at unity gain; null when silent. */
+	true_peak_dbtp: number | null,
+	/**  Loudness range in LU; null when too short or silent. */
+	loudness_range_lu: number | null,
+	/**  Answered from the cache (no decoding). */
+	cached: boolean,
 };
 
 /**
@@ -2323,6 +2472,13 @@ export type ExportedFile = {
 	/**  Length of the file. */
 	duration: Duration,
 };
+
+/**  Whether the extracted sound stays linked to its picture. */
+export type ExtractLink = 
+/**  Linked: they move, trim and delete together (default). */
+"keep" | 
+/**  Free of the picture. */
+"unlink";
 
 /**
  *  A fade at one end of a clip. A zero duration is no fade. Fades are measured on the clip as
@@ -4600,6 +4756,17 @@ export type LoudnessPoint = {
 	lufs: number | null,
 };
 
+/**  Named loudness targets (the presets of the Normalize dialog). */
+export type LoudnessPreset = 
+/**  Social media: −14 LUFS. */
+"social" | 
+/**  Podcasts and spoken word: −16 LUFS. */
+"podcast" | 
+/**  Broadcast (EBU R 128): −23 LUFS. */
+"broadcast" | 
+/**  Music streaming: −14 LUFS. */
+"streaming_music";
+
 /**  The loudness target of a preset (applied by the mixer once WP-2G.05 lands). */
 export type LoudnessSpec = {
 	/**  Integrated loudness target in LUFS (for example -14). */
@@ -5874,6 +6041,22 @@ export type MissingReason =
 /**  The pin itself is not a valid plugin id and version. */
 "invalid_pin";
 
+/**  The loudness of the mix over a range. */
+export type MixLoudness = {
+	/**  The sequence. */
+	sequence: SequenceId,
+	/**  Range start (flicks). */
+	in: Time,
+	/**  Range end, exclusive. */
+	out: Time,
+	/**  Integrated loudness in LUFS before the master gain and limiter; null when silent. */
+	integrated_lufs: number | null,
+	/**  True peak in dBTP before the master gain and limiter; null when silent. */
+	true_peak_dbtp: number | null,
+	/**  Loudness range in LU; null when too short or silent. */
+	loudness_range_lu: number | null,
+};
+
 /**
  *  The master bus of a sequence (ADR-0034): its gain before the limiter, and the limiter. Both
  *  are exported, unlike the monitoring volume (`view.set{master_gain}`), which only changes what
@@ -5928,6 +6111,52 @@ export type NamedStyle = {
 	description: string,
 	/**  The style. */
 	style: TextStyle,
+};
+
+/**  What the gain is written to. */
+export type NormalizeMode = 
+/**  Each clip's own gain (with `item` or `items`). */
+"gain_per_clip" | 
+/**  The sequence's master gain, for the whole mix (without items). */
+"master_gain";
+
+/**  What happened to one clip. */
+export type NormalizedClip = {
+	/**  The clip whose gain was set (the linked sound when a picture clip was given). */
+	item: ItemId,
+	/**  Its integrated loudness before, at unity gain, in LUFS; null when silent. */
+	measured_lufs: number | null,
+	/**  Its true peak at unity gain in dBTP; null when silent. */
+	true_peak_dbtp: number | null,
+	/**  The gain now set, in dB; null when skipped. */
+	gain_db: number | null,
+	/**  The loudness the clip now has, in LUFS (the target unless limited); null when skipped. */
+	resulting_lufs: number | null,
+	/**
+	 *  The gain was reduced to keep the true peak under the ceiling (or within the property's
+	 *  range), so the loudness is below the target.
+	 */
+	limited: boolean,
+	/**  Why nothing was done (`silent`). */
+	skipped: string | null,
+};
+
+/**  What happened to the master gain. */
+export type NormalizedMaster = {
+	/**  The sequence. */
+	sequence: SequenceId,
+	/**  The mix's integrated loudness before the master gain, in LUFS; null when silent. */
+	measured_lufs: number | null,
+	/**  The mix's true peak before the master gain in dBTP; null when silent. */
+	true_peak_dbtp: number | null,
+	/**  The master gain now set, in dB; null when skipped. */
+	gain_db: number | null,
+	/**  The loudness the mix now has, in LUFS; null when skipped. */
+	resulting_lufs: number | null,
+	/**  The gain was reduced (see [`NormalizedClip::limited`]). */
+	limited: boolean,
+	/**  Why nothing was done (`silent`). */
+	skipped: string | null,
 };
 
 /**  What to do when a folder's name is already taken where it goes. */
