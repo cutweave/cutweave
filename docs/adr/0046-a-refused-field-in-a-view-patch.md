@@ -31,7 +31,10 @@ panel layout, more than `MAX_SOURCE_MARKS` assets. Those are client bugs, not ra
 the call is the right answer for them.
 
 `view.set` is a listed MCP core tool (`view_set`), so any change to its schema is the MCP surface.
-The standard tool list has 127 tokens free of its 8,000 ([ADR-0044](0044-listing-render-contact-sheet.md)).
+The standard tool list is close to its 8,000-token budget: 111 tokens free in the generated
+reference when this was written, 333 in the test registry (the figure of 127 in
+[ADR-0044](0044-listing-render-contact-sheet.md) and in `mcp_core.toml`'s comment is that
+decision's own measurement and has moved since; the budget test is the live number).
 
 ## Decision drivers
 
@@ -56,8 +59,9 @@ The standard tool list has 127 tokens free of its 8,000 ([ADR-0044](0044-listing
    it would set `#sent` from the engine's state rather than from what it sent). The editor sends
    `on_missing: "drop"`; agents and the CLI get today's strictness unless they ask for leniency.
    Costs one field in `view_set`'s listed schema — validation-only under
-   [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md), so roughly 25 of the 127 free tokens;
-   the `mcp_core.toml` budget test decides it exactly.
+   [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md), so a few dozen tokens; the
+   `mcp_core.toml` budget test decides it exactly. As built it came to 18 tokens on the standard
+   list (7,907 of 8,000 with `render_frame`) and 201 on the described list (15,170 of 16,000).
 2. **A per-field refusal list in the result.** `view.set` answers `{state, refused: [{field, code,
    message}]}` instead of `UiState`. The most explicit, and it reads the same for every client. It
    changes the output shape of a core tool (and so `view.get`'s and `view.set`'s shapes stop
@@ -85,15 +89,19 @@ working.
 
 If the listed-schema budget test shows the field does not fit the standard list, the fallback is
 option 3 for the three reference fields rather than spending the budget decided in ADR-0041 and
-ADR-0044. That fallback is a second decision and is not taken without asking.
+ADR-0044. That fallback is a second decision and is not taken without asking. As built the field
+fitted, so the fallback was not needed.
 
 **Pass criteria:** a patch carrying a playhead, a zoom and a selection naming a deleted clip applies
 the playhead and the zoom and keeps the surviving part of the selection when `on_missing` is
 `"drop"`, and changes nothing when it is absent or `"refuse"`; a zoom out of range refuses the whole
 patch either way; `view.set`'s answer reports the state that was applied, so `viewSync` keeps its
 `active_sequence` retry without a second call; the standard, full, minimal and described tool lists
-stay within their budgets; F61's paste-on-another-track step passes with `viewSync` flushing on the
-leading edge.
+stay within their budgets.
+
+One criterion is deliberately left for #253, which is where the leading-edge flush belongs and is
+still with the owner: that F61's paste-on-another-track step passes with `viewSync` flushing on the
+leading edge of its debounce. This ADR removes the reason that flush broke; it does not make it.
 
 ## Consequences
 
