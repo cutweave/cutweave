@@ -19,6 +19,12 @@ const SOURCES = [
   "crates/cutweave-wasm/Cargo.toml",
   "crates/cutweave-model/src",
   "crates/cutweave-model/Cargo.toml",
+  // The renderer's layer placement is in the module too (issue #180), with the command crate it
+  // depends on, so a change to the geometry is never checked against a stale binary.
+  "crates/cutweave-render/src",
+  "crates/cutweave-render/Cargo.toml",
+  "crates/cutweave-commands/src",
+  "crates/cutweave-commands/Cargo.toml",
   "Cargo.toml",
   "Cargo.lock",
 ];

@@ -4,9 +4,11 @@
 //! to `wasm32-unknown-unknown`, without an RPC per curve point.
 //!
 //! This crate holds no math of its own: every result comes from `cutweave-model` (time and
-//! timecode, arch §4.1; keyframes and easing, `docs/spec/keyframes.md`). It only marshals values
-//! across a small C ABI that needs no `wasm-bindgen`: `just wasm` builds it with plain
-//! `cargo build --target wasm32-unknown-unknown --profile wasm`, and the hand-written loader in
+//! timecode, arch §4.1; keyframes and easing, `docs/spec/keyframes.md`) or from `cutweave-render`
+//! (layer placement, arch §4.4): the preview overlay puts its handles where the renderer puts the
+//! picture by calling the renderer's own code, not a port of it (issue #180). This crate only
+//! marshals values across a small C ABI that needs no `wasm-bindgen`: `just wasm` builds it with
+//! plain `cargo build --target wasm32-unknown-unknown --profile wasm`, and the loader in
 //! `@cutweave/protocol/wasm` wraps it.
 //!
 //! # The ABI
@@ -33,6 +35,8 @@
 //!   [`cw_in`] is not 8-aligned), for tens of thousands of snap candidates without JSON.
 //! - **Snap indexes** ([`cw_snap_index_new`]) hold the candidates of a sequence by handle;
 //!   [`cw_snap`] snaps a time against one and leaves the target in the number buffer.
+//! - **Bulk reals in.** [`cw_in_f64`] hands out an aligned `f64` buffer, which [`cw_layer_place`]
+//!   reads one layer's placement from.
 
 use std::{cell::RefCell, fmt::Display};
 
@@ -41,6 +45,7 @@ use cutweave_model::{
     PropSpec, Rounding, ShortestAngle, SnapIndex, SnapKind, SnapKinds, SnapOptions, Time,
     TimeInput, Timecode, ValueRange, ValueType, Vec2, sample_times,
 };
+use cutweave_render::geometry::Placement;
 use serde_json::Value;
 
 /// What a failed call that returns a time or a frame returns: never a valid value, since times
@@ -69,6 +74,7 @@ thread_local! {
     static NUMBERS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static ANIMS: RefCell<Vec<Option<Entry>>> = const { RefCell::new(Vec::new()) };
     static INPUT_I64: RefCell<Vec<i64>> = const { RefCell::new(Vec::new()) };
+    static INPUT_F64: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static SNAPS: RefCell<Vec<Option<SnapIndex>>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -810,6 +816,81 @@ export! {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Layer placement (arch §4.4)
+// ---------------------------------------------------------------------------------------------
+
+/// How many `f64` one placement is: see [`cw_layer_place`].
+pub const PLACEMENT_INPUTS: usize = 19;
+
+/// How many `f64` a placed layer leaves in the number buffer: see [`cw_layer_place`].
+pub const PLACED_OUTPUTS: usize = 23;
+
+export! {
+    /// The bulk real input buffer, resized to `n` `f64`s (zeroed): aligned, so the caller can view
+    /// it as a `Float64Array` and write a placement's numbers directly.
+    fn cw_in_f64(n: u32) -> *mut f64 {
+        INPUT_F64.with_borrow_mut(|buf| {
+            buf.clear();
+            buf.resize(size(n), 0.0);
+            buf.as_mut_ptr()
+        })
+    }
+}
+
+export! {
+    /// Places one layer's picture, the renderer's way (`cutweave_render::geometry::Placement`).
+    ///
+    /// The [`PLACEMENT_INPUTS`] numbers of the bulk real buffer are, in order: the displayed
+    /// picture's size (2), the position (2), the scale (2), the clockwise rotation in degrees (1),
+    /// the anchor (2), the crop as `[left, top, right, bottom]` (4), the flips as 0 or 1
+    /// (horizontal, vertical), the canvas size (2) and the output size (2).
+    ///
+    /// Returns [`PLACED_OUTPUTS`] with the number buffer holding, in order: the aspect-fit factor
+    /// (1), item px → output px (6), its inverse (6), the visible rectangle in item px (4), its
+    /// output-px bounds (4) and where the anchor lands in output px (2). Returns 0 and leaves the
+    /// number buffer empty when the layer cannot be drawn (an empty canvas, output or picture, a
+    /// degenerate or non-finite transform, or a crop that leaves nothing), or -1 with the message
+    /// in the output buffer when the input buffer is too short.
+    fn cw_layer_place() -> i32 {
+        count_reply(place_call())
+    }
+}
+
+fn place_call() -> Res<usize> {
+    let v = INPUT_F64.with_borrow(|buf| {
+        buf.get(..PLACEMENT_INPUTS)
+            .map(<[f64]>::to_vec)
+            .ok_or_else(|| {
+                Fail(format!(
+                    "a placement is {PLACEMENT_INPUTS} numbers; call cw_in_f64 first"
+                ))
+            })
+    })?;
+    let placement = Placement {
+        display_size: [v[0], v[1]],
+        position: [v[2], v[3]],
+        scale: [v[4], v[5]],
+        rotation_deg: v[6],
+        anchor: [v[7], v[8]],
+        crop: [v[9], v[10], v[11], v[12]],
+        // Any non-zero number is the flip on, so a caller need not send exactly 1.
+        flip: [v[13] != 0.0, v[14] != 0.0],
+    };
+    let Some(placed) = placement.place([v[15], v[16]], [v[17], v[18]]) else {
+        fill_numbers(Vec::clear);
+        return Ok(0);
+    };
+    Ok(fill_numbers(|out| {
+        out.push(placed.fit);
+        out.extend(placed.to_output);
+        out.extend(placed.from_output);
+        out.extend(placed.visible);
+        out.extend(placed.bounds);
+        out.extend(placed.anchor_at);
+    }))
+}
+
+// ---------------------------------------------------------------------------------------------
 // Native callers
 // ---------------------------------------------------------------------------------------------
 
@@ -830,6 +911,15 @@ pub fn write_input<const N: usize>(parts: [&str; N]) -> [u32; N] {
 /// buffer.
 pub fn write_bulk(values: &[i64]) {
     INPUT_I64.with_borrow_mut(|buf| {
+        buf.clear();
+        buf.extend_from_slice(values);
+    });
+}
+
+/// For native callers, what the loader does with [`cw_in_f64`]: writes `values` into the bulk
+/// real buffer.
+pub fn write_reals(values: &[f64]) {
+    INPUT_F64.with_borrow_mut(|buf| {
         buf.clear();
         buf.extend_from_slice(values);
     });

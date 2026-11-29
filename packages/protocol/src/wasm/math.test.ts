@@ -26,6 +26,7 @@ import {
   type MathModule,
   MathVersionError,
   math,
+  type Placement,
   SNAP_KINDS,
   type SnapKindName,
   time,
@@ -68,6 +69,9 @@ interface Fixture {
     results: [string, number, string, number][];
   }[];
   snap_errors: { case: string; t?: string | Failed; handle?: number; message?: string }[];
+  /** `in`: a non-finite input is its JavaScript name, which JSON cannot hold as a number. */
+  place: { case: string; in: (number | string)[]; count: number; out: number[] | Failed }[];
+  place_errors: { case: string; count: number; message: string }[];
 }
 
 interface VectorRow {
@@ -668,6 +672,55 @@ describe("snapping (WP-2A.07)", () => {
     const got = index.snap(10 * F + 5, [0], { pxPerSecond: 100, enabled: [] });
     expect(got).toEqual({ t: 10 * F, target: null, probe: 0 });
     index.free();
+  });
+});
+
+describe("layer placement (issue #180)", () => {
+  /** A placement read back from a fixture row's 19 input numbers. */
+  const placementOf = (v: number[]): Placement => ({
+    display: [v[0] as number, v[1] as number],
+    position: [v[2] as number, v[3] as number],
+    scale: [v[4] as number, v[5] as number],
+    rotation: v[6] as number,
+    anchor: [v[7] as number, v[8] as number],
+    crop: [v[9] as number, v[10] as number, v[11] as number, v[12] as number],
+    flipH: v[13] !== 0,
+    flipV: v[14] !== 0,
+  });
+
+  it("gives the renderer's own placement for every case, bit for bit", () => {
+    const mismatches: string[] = [];
+    for (const row of fixture.place) {
+      const v = row.in.map(Number);
+      const got = m.layer.place(
+        placementOf(v),
+        [v[15] as number, v[16] as number],
+        [v[17] as number, v[18] as number],
+      );
+      // The fixture is the native run: 0 numbers is a layer that cannot be drawn.
+      const want =
+        row.count === 0
+          ? null
+          : {
+              fit: (row.out as number[])[0],
+              toOutput: (row.out as number[]).slice(1, 7),
+              fromOutput: (row.out as number[]).slice(7, 13),
+              visible: (row.out as number[]).slice(13, 17),
+              bounds: (row.out as number[]).slice(17, 21),
+              anchorAt: (row.out as number[]).slice(21, 23),
+            };
+      if (JSON.stringify(got) !== JSON.stringify(want)) {
+        mismatches.push(`${row.case}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+    expect(fixture.place.length).toBeGreaterThan(20);
+    expect(fixture.place.some((r) => r.count === 0)).toBe(true);
+  });
+
+  it("keeps a short input buffer a failure, not a silent zero (the native guard)", () => {
+    expect(fixture.place_errors[0]?.count).toBe(-1);
+    expect(fixture.place_errors[0]?.message).toContain("cw_in_f64");
   });
 });
 
