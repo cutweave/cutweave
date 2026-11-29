@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// @vitest-environment jsdom
+// WP-2E.04: the timeline toolbar's record button, its 3-2-1 countdown and its level meter. The
+// button goes through the host (which sends the commands); everything it shows comes from the
+// `audio.recording` events the engine sends while a take runs.
+
+import type { AudioRecording } from "@cutweave/protocol";
+import { FLICKS_PER_SECOND } from "@cutweave/timeline";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { createElement as h } from "react";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "../i18n/index.ts";
+import { recordingStore } from "../state/recordingStore.ts";
+import type { TimelineHost } from "./host.ts";
+import { COUNT_IN, RecordButton } from "./RecordButton.tsx";
+
+afterEach(() => {
+  cleanup();
+  act(() => {
+    recordingStore.setState({ live: null, busy: false });
+  });
+});
+
+function event(over: Partial<AudioRecording> = {}): AudioRecording {
+  return {
+    state: "recording",
+    level: [null, null],
+    at: 0,
+    duration: 0,
+    device: "Built-in Microphone",
+    ...over,
+  } as AudioRecording;
+}
+
+function mount(live = true) {
+  const host = {
+    startVoiceover: vi.fn(),
+    stopVoiceover: vi.fn(),
+  } as unknown as TimelineHost;
+  render(h(I18nextProvider, { i18n }, h(RecordButton, { host, live })));
+  return host;
+}
+
+const button = () => screen.getByRole("button", { name: /^(Record a voiceover|Stop recording)/ });
+
+describe("the record button", () => {
+  it("starts a take with the default count-in and stops the one that runs", () => {
+    const host = mount();
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    act(() => button().click());
+    expect(host.startVoiceover).toHaveBeenCalledWith(COUNT_IN);
+    // The engine's first event turns the button into Stop.
+    act(() => recordingStore.getState().apply(event({ state: "count_in" })));
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    act(() => button().click());
+    expect(host.stopVoiceover).toHaveBeenCalledTimes(1);
+    expect(host.startVoiceover).toHaveBeenCalledTimes(1);
+  });
+
+  it("is off without a sequence and while a start or stop is in flight", () => {
+    mount(false);
+    expect((button() as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    mount();
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+    act(() => recordingStore.getState().setBusy(true));
+    expect((button() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("counts 3, 2, 1 while the count-in runs and then shows the level and the length", () => {
+    mount();
+    expect(screen.queryByRole("status")).toBe(null);
+    expect(screen.queryByRole("progressbar")).toBe(null);
+    for (const left of [3, 2, 1]) {
+      act(() =>
+        recordingStore
+          .getState()
+          .apply(event({ state: "count_in", count_in_left: left * FLICKS_PER_SECOND })),
+      );
+      expect(screen.getByRole("status").textContent).toBe(String(left));
+    }
+    // Nothing of the take is on the meter yet: the countdown is the whole status.
+    expect(screen.queryByRole("progressbar")).toBe(null);
+    act(() =>
+      recordingStore.getState().apply(event({ level: [-3, -6], duration: 65 * FLICKS_PER_SECOND })),
+    );
+    expect(screen.queryByRole("status")).toBe(null);
+    const meter = screen.getByRole("progressbar", { name: "Input level" });
+    expect(meter.getAttribute("aria-valuenow")).toBe("95");
+    expect(screen.getByRole("timer", { name: "Recorded so far" }).textContent).toBe("1:05");
+  });
+
+  it("says so when the microphone stops, and the take can still be placed", () => {
+    const host = mount();
+    act(() => recordingStore.getState().apply(event({ state: "interrupted" })));
+    expect(screen.getByRole("alert").textContent).toBe("The microphone stopped");
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    act(() => button().click());
+    expect(host.stopVoiceover).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes idle when the take ends", () => {
+    mount();
+    act(() => recordingStore.getState().apply(event()));
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    act(() => recordingStore.getState().apply(event({ state: "stopped" })));
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("progressbar")).toBe(null);
+  });
+});

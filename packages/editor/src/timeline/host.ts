@@ -46,6 +46,7 @@ import type { TKey } from "../i18n/index.ts";
 import type { DraggedMedia } from "../media/dragStore.ts";
 import { insertDurationFor } from "../media/insertDuration.ts";
 import type { DocStore } from "../state/docStore.ts";
+import type { RecordingStore } from "../state/recordingStore.ts";
 import { selectActiveSequenceId, selectInOut, selectTimelineModel } from "../state/selectors.ts";
 import type { ToastStore } from "../state/toastStore.ts";
 import type { ViewStore } from "../state/viewStore.ts";
@@ -174,6 +175,13 @@ export interface TimelineHostDeps {
   readonly linkAv?: () => boolean;
   /** "Height of new tracks" in pixels for `track.set_height`; `null`: the engine's default. */
   readonly newTrackHeight?: () => number | null;
+  /**
+   * The voiceover being recorded (WP-2E.04): the button's busy flag and what a stop forgets.
+   * Without it the record button is idle and the commands still work.
+   */
+  readonly recording?: StoreApi<Pick<RecordingStore, "live" | "busy" | "setBusy" | "clear">>;
+  /** Starts playback with a take (`transport.play`); without it recording leaves it alone. */
+  readonly play?: () => void;
 }
 
 /** The labels of gesture undo steps. */
@@ -214,6 +222,8 @@ const COMMAND_FAILED: Readonly<Record<string, TKey>> = {
   "track.set": "timeline.failed.track",
   "track.add": "timeline.failed.track",
   "clip.replace": "timeline.failed.replace",
+  "audio.record_start": "timeline.failed.record",
+  "audio.record_stop": "timeline.failed.record",
 };
 
 /** The toast title when a keyframe edit from a key or a double-click is refused. */
@@ -1050,6 +1060,61 @@ export class TimelineHost {
     this.#oneShot("timeline.clear_in_out", { sequence });
   }
 
+  /**
+   * Records a voiceover (WP-2E.04): the engine opens the input device and writes the take into
+   * the project; the clip will start at the playhead, after `countIn` of metering.
+   *
+   * "Records while the timeline plays": the take is sung against the mix the person hears, so
+   * the transport runs with it. The playhead goes back by the count-in first, so that when the
+   * count-in ends the timeline is at the position the clip will start at — which is what the
+   * engine assumes when it skips the count-in and the latency at the front of the take.
+   *
+   * The take lands on the timeline at [`stopVoiceover`](Self::stopVoiceover); the button, the
+   * countdown and the meter follow the `audio.recording` events meanwhile.
+   */
+  startVoiceover(countIn?: string): void {
+    const sequence = this.#sequence();
+    if (sequence === null) return;
+    const recording = this.#deps.recording?.getState();
+    if (recording?.live != null) return;
+    recording?.setBusy(true);
+    this.#oneShot(
+      "audio.record_start",
+      {
+        sequence,
+        at: this.#deps.view.getState().playhead,
+        ...(countIn === undefined ? {} : { count_in: countIn }),
+      },
+      (output) => {
+        recording?.setBusy(false);
+        const started = output as { at?: number; count_in?: number } | null;
+        const at = started?.at ?? this.#deps.view.getState().playhead;
+        const lead = started?.count_in ?? 0;
+        if (lead > 0) this.#deps.seek?.(Math.max(0, at - lead));
+        this.#deps.play?.();
+      },
+      () => recording?.setBusy(false),
+    );
+  }
+
+  /** Stops the take and puts it on its audio track (`cancel`: throws it away). */
+  stopVoiceover(cancel = false): void {
+    const recording = this.#deps.recording?.getState();
+    recording?.setBusy(true);
+    this.#oneShot(
+      "audio.record_stop",
+      { cancel },
+      () => {
+        recording?.setBusy(false);
+        recording?.clear();
+      },
+      () => {
+        recording?.setBusy(false);
+        recording?.clear();
+      },
+    );
+  }
+
   /** Adds a track of `kind` (the engine places it: video on top, audio below). */
   addTrack(kind: "video" | "audio"): void {
     const sequence = this.#sequence();
@@ -1289,14 +1354,23 @@ export class TimelineHost {
   }
 
   /** Runs one command after the panel's earlier engine work; a refusal is a toast. */
-  #oneShot(name: string, args: unknown, done?: (output: unknown) => void): void {
+  #oneShot(
+    name: string,
+    args: unknown,
+    done?: (output: unknown) => void,
+    failed?: (error: unknown) => void,
+  ): void {
     void this.#queue.run(async () => {
       const rpc = this.#rpc();
-      if (rpc === null) return;
+      if (rpc === null) {
+        failed?.(null);
+        return;
+      }
       try {
         const out = await (rpc.call.bind(rpc) as unknown as Call)(name, args);
         done?.(out);
       } catch (error) {
+        failed?.(error);
         this.#notify(COMMAND_FAILED[name] ?? FAILED_TITLE.move, error);
       }
     });

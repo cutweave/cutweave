@@ -1961,6 +1961,11 @@
     "emptyBody": "Drag a clip from Media onto a track to start cutting.",
     "canvasLabel": "Timeline",
     "split": "Split at playhead",
+    "record": "Record a voiceover",
+    "recordStop": "Stop recording",
+    "recordLevel": "Input level",
+    "recordElapsed": "Recorded so far",
+    "recordLost": "The microphone stopped",
     "history": {
       "move": "Move clip",
       "trim": "Trim clip",
@@ -1996,7 +2001,8 @@
       "keyframeDelete": "Keyframe not deleted",
       "keyframeAdd": "Keyframe not added",
       "keyframeCopy": "Keyframes not copied",
-      "keyframePaste": "Keyframes not pasted"
+      "keyframePaste": "Keyframes not pasted",
+      "record": "Voiceover not recorded"
     },
     "rename": {
       "label": "Track name",
