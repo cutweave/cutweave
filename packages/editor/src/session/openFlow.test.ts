@@ -123,7 +123,7 @@ describe("File > Open with unsaved changes", () => {
       order.push("open");
       return opened;
     });
-    projectController().setBeforeLeave(async () => {
+    projectController().setFlushView(async () => {
       await new Promise((r) => setTimeout(r, 5));
       order.push("view");
     });
@@ -132,7 +132,7 @@ describe("File > Open with unsaved changes", () => {
   });
 
   it("opens all the same when the view could not be sent", async () => {
-    projectController().setBeforeLeave(() => Promise.reject(new Error("gone")));
+    projectController().setFlushView(() => Promise.reject(new Error("gone")));
     expect(await projectController().open("C:\\p\\Other")).toBe(true);
     expect(opens()).toEqual([{ path: "C:\\p\\Other" }]);
   });

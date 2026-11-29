@@ -54,13 +54,23 @@ function textFieldFocused(): boolean {
   return el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA";
 }
 
-/** The commands that replace the open project with another (or none). */
-const LEAVING: ReadonlySet<string> = new Set(["project.open", "project.close", "project.new"]);
+/**
+ * The commands the view mirror is flushed before: the ones that replace the open project with
+ * another (or none), and the ones that write it out. A save must put what is on screen in the
+ * file, so a view change still on its way cannot be left out of it (issue #274).
+ */
+const FLUSH_VIEW: ReadonlySet<string> = new Set([
+  "project.open",
+  "project.close",
+  "project.new",
+  "project.save",
+  "project.save_as",
+]);
 
 export class ProjectController {
   readonly #deps: ProjectControllerDeps;
   #offs: (() => void)[] = [];
-  #beforeLeave: (() => Promise<void>) | null = null;
+  #flushView: (() => Promise<void>) | null = null;
 
   constructor(deps: ProjectControllerDeps) {
     this.#deps = deps;
@@ -152,16 +162,18 @@ export class ProjectController {
   }
 
   /**
-   * What runs before this app leaves the open project (issue #233): the app passes the view
-   * sync's `leave`, so the view changes still waiting are saved with the project being left.
+   * What runs before this app saves the open project or leaves it (issue #233, issue #274): the
+   * app passes the view sync's `leave`, so the view changes still waiting go to the engine first
+   * and the file keeps them.
    */
-  setBeforeLeave(hook: (() => Promise<void>) | null): void {
-    this.#beforeLeave = hook;
+  setFlushView(hook: (() => Promise<void>) | null): void {
+    this.#flushView = hook;
   }
 
   /** A command over the editor's connection (results are cast by each flow). */
   async #call(name: string, input: object): Promise<unknown> {
-    if (LEAVING.has(name)) await this.#beforeLeave?.().catch(() => undefined);
+    // A failed flush never stops the command: the project is still saved, or still left.
+    if (FLUSH_VIEW.has(name)) await this.#flushView?.().catch(() => undefined);
     return this.#send(name, input);
   }
 

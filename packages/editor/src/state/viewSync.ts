@@ -33,6 +33,14 @@ export const VIEW_SYNC_DEBOUNCE_MS = 500;
  */
 export const ACTIVE_SEQUENCE_RETRIES = 3;
 
+/**
+ * How many sends `settle` will make before it gives up waiting for the mirror to be quiet
+ * (WP-2A.14, issue #274). Two is the ordinary worst case — one for the send already on its way,
+ * one for the change made while it was — and the third is there for a field the engine dropped;
+ * a field it keeps dropping must not hold a save forever.
+ */
+export const SETTLE_ROUNDS = 3;
+
 export interface ViewSyncTimers {
   setTimeout(callback: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
@@ -200,7 +208,7 @@ export class ViewSync {
     this.#watch();
   }
 
-  /** Stops mirroring; a change still waiting for its timer is flushed first. */
+  /** Stops mirroring; anything still waiting is sent first. */
   async stop(): Promise<void> {
     this.#unsubscribe?.();
     this.#unsubscribe = null;
@@ -208,19 +216,37 @@ export class ViewSync {
     this.#offChanged = null;
     for (const off of this.#offProject) off();
     this.#offProject = [];
-    if (this.#timer !== null) {
-      this.#cancelTimer();
-      await this.flush();
-    }
+    if (this.#sent !== null) await this.settle();
   }
 
   /**
-   * Before this app leaves the project (opens another, closes it, makes a new one): what is
-   * still waiting for its timer is sent now, so the project keeps it as it does on quit.
+   * Before this app leaves the project (opens another, closes it, makes a new one) and before it
+   * saves: everything still waiting is sent now and the engine has it before the caller goes on,
+   * so what the project keeps is what is on screen (issue #233, issue #274).
    */
   async leave(): Promise<void> {
     if (this.#sent === null) return;
-    await this.flush();
+    await this.settle();
+  }
+
+  /**
+   * Sends every view change still waiting and comes back only once the engine has them all.
+   *
+   * `flush` alone is not enough for a caller that must not go on without them. A change made
+   * while a send was already on its way is not part of that send, and `flush` hands it to the
+   * next debounce instead — half a second away, which a save beats. That is how a marked out
+   * point could be left out of a saved project while the in point, sent a moment earlier, was
+   * kept (issue #274). So each round here sends what is left, until nothing is waiting.
+   */
+  async settle(): Promise<void> {
+    for (let round = 0; round < SETTLE_ROUNDS; round += 1) {
+      await this.flush();
+      const waiting =
+        this.#timer !== null ||
+        this.#flushing !== null ||
+        diffView(this.#sent, mirrored(this.#store.getState())) !== null;
+      if (!waiting) return;
+    }
   }
 
   /** Sends what changed since the last flush now. */
