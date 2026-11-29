@@ -27,7 +27,7 @@ import {
   shownTrail,
 } from "./actions.ts";
 
-function setup(project: Project = nested(), edit: boolean = true) {
+function setup(project: Project = nested()) {
   const transport = new MockTransport();
   const engine = createEngineStore();
   engine.setState({ rpc: new RpcClient(transport) });
@@ -36,7 +36,7 @@ function setup(project: Project = nested(), edit: boolean = true) {
   const view = createViewStore();
   const toasts = createToastStore();
   const offShown = bindShownSequence(view, doc);
-  const offTrail = edit ? bindCompoundTrail(view, doc) : () => {};
+  const offTrail = bindCompoundTrail(view, doc);
   const deps: CompoundDeps = {
     engine,
     doc,
