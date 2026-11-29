@@ -766,10 +766,33 @@ export async function dropCard(
  */
 export async function movePlayhead(page: Page, seconds: number): Promise<void> {
   const g = await timelineGeometry(page);
-  await page.mouse.click(xAt(g, sec(seconds)) + 0.5, rulerY(g));
+  const x = xAt(g, sec(seconds)) + 0.5;
+  const y = rulerY(g);
+  await timelineUncovered(page, x, y);
+  await page.mouse.click(x, y);
   await expect
     .poll(async () => (await editorCall<{ playhead: number }>(page, "view.get")).playhead)
     .toBe(sec(seconds));
+}
+
+/**
+ * Waits until `(x, y)` is really over the timeline's canvas. Toasts stack in the bottom-right
+ * corner, where the right-hand end of the ruler and of the lanes is, and a click there goes to
+ * the toast — as it would for a person. A step that means to land on the timeline waits for
+ * them to pass; it fails saying so if something stays (a warning toast never goes by itself).
+ */
+export async function timelineUncovered(page: Page, x: number, y: number): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (point) =>
+            document.elementFromPoint(point.x, point.y)?.closest(".cw-timeline__canvas") !== null,
+          { x, y },
+        ),
+      { message: `something covers the timeline at (${Math.round(x)}, ${Math.round(y)})` },
+    )
+    .toBe(true);
 }
 
 /**

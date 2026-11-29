@@ -410,7 +410,10 @@ export class ViewSync {
       // name this editor holds stay wrong: every project change is a `project.opened` or
       // `project.closed`, events of one source arrive in order, and a subscriber that falls
       // behind is closed and resyncs (rpc.md), which restores the view and the name with it.
-      if (isWrongProject(error)) return;
+      if (isWrongProject(error)) {
+        console.warn("[probe] wrong_project refusal", this.#projectPath, JSON.stringify(patch));
+        return;
+      }
       this.#onError(error); // `#sent` is unchanged: the next change retries the difference
       // The sequence shown is sent again on its own, a few times (see ACTIVE_SEQUENCE_RETRIES).
       if (
