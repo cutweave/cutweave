@@ -11,6 +11,9 @@
 //!   over a range, measured by the engine ([`levels`]).
 //! * [`AudioSetMaster`] (`audio.set_master`, WP-2E.02b, ADR-0034): a sequence's master gain and
 //!   limiter, saved in `Sequence.mix` and exported ([`master`]).
+//! * [`AudioListDevices`], [`AudioRecordStart`], [`AudioRecordStop`] (WP-2E.04): recording a
+//!   voiceover from an input device onto an audio track, and the `audio.recording` event the
+//!   level meter reads ([`record`]).
 //!
 //! Fades are stored on the clip as durations and curves (`audio.fade_in`, `audio.fade_out`).
 //! They are measured on the clip as placed, so trimming keeps their length. The commands keep
@@ -22,12 +25,20 @@ use cutweave_model::{Clip, Duration, Fade, FadeCurve, ItemId, Project, PropId, T
 
 pub mod levels;
 pub mod master;
+pub mod record;
 
 pub use levels::{
     GetLevels, GetLevelsOutput, LevelReading, LevelsAnalyzer, LevelsCtx, LevelsMeasured,
     LevelsRequest, TrackLevels,
 };
 pub use master::{AudioSetMaster, AudioSetMasterOutput, LimiterChange, MasterLimiter, update_mix};
+pub use record::{
+    AudioEvent, AudioInputDevice, AudioListDevices, AudioListDevicesOutput, AudioRecordStart,
+    AudioRecordStartOutput, AudioRecordStop, AudioRecordStopOutput, AudioRecording, EVENTS,
+    MAX_COUNT_IN_SECS, MAX_LATENCY_MS, RecordCtx, RecordPlacement, RecordRequest, RecordSteps,
+    Recorder, RecordingBatch, RecordingPlaced, RecordingState, RecordingStarted, RecordingStopped,
+    place_recording, recording_name,
+};
 
 use crate::{
     item::{ItemProps, ItemSetProps, ItemSetPropsOutput, KeyedProp},
@@ -49,7 +60,10 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<AudioSetPan>()?
         .register::<AudioSetGain>()?
         .register::<AudioSetMaster>()?
-        .register::<GetLevels>()?;
+        .register::<GetLevels>()?
+        .register::<AudioListDevices>()?
+        .register::<AudioRecordStart>()?
+        .register::<AudioRecordStop>()?;
     Ok(())
 }
 
