@@ -21,6 +21,12 @@ export interface SupervisorStatus {
   readonly message?: string;
   readonly recovery?: EngineRecoveryView;
   readonly lastError?: { readonly code: string; readonly message: string };
+  /**
+   * Subsystems of the running engine working in a reduced way (ADR-0051): a GPU that could not
+   * be opened above all, since the engine now serves without waiting for the device instead of
+   * failing to start. The engine is ready; this is a warning, not a block.
+   */
+  readonly degraded?: readonly { readonly subsystem: string; readonly reason: string }[];
 }
 
 /** Why editing is off: the engine is gone for good, or it speaks another schema. */
@@ -95,9 +101,20 @@ export type EngineIndicator =
   | "none"
   | "connecting"
   | "ready"
+  | "degraded"
   | "reconnecting"
   | "stopped"
   | "mismatch";
+
+/** One shared empty list, so a selector reading it does not change identity every render. */
+const NOTHING_DEGRADED: readonly { readonly subsystem: string; readonly reason: string }[] = [];
+
+/** The subsystems the supervisor reports as degraded; empty when the engine is whole. */
+export function engineDegraded(
+  state: EngineStoreState,
+): readonly { readonly subsystem: string; readonly reason: string }[] {
+  return state.supervisor?.degraded ?? NOTHING_DEGRADED;
+}
 
 export function engineIndicator(state: EngineStoreState): EngineIndicator {
   if (state.blocked?.kind === "schema-mismatch") return "mismatch";
@@ -107,7 +124,8 @@ export function engineIndicator(state: EngineStoreState): EngineIndicator {
     case "none":
       return "none";
     case "ready":
-      return "ready";
+      // A connected engine missing a subsystem still edits, so it stays a status, not a block.
+      return engineDegraded(state).length > 0 ? "degraded" : "ready";
     case "reconnecting":
       return "reconnecting";
     case "failed":

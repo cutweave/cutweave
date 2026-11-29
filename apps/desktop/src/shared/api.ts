@@ -41,6 +41,19 @@ export interface EngineErrorInfo {
   readonly panic?: { readonly message: string; readonly location?: string };
 }
 
+/**
+ * One subsystem of a **running** engine working in a reduced way, as `engine.degraded{subsystem,
+ * reason}` and `rpc.hello`'s `degraded` report it (ADR-0051). Since the ready line no longer
+ * waits for the GPU device, a machine that cannot open one arrives here rather than as exit 11,
+ * so this is how the person is told the renderer is on the CPU instead of nothing at all.
+ */
+export interface EngineDegraded {
+  /** `gpu`, `audio`, `media`, `cache`, `preview` or `playback`. */
+  readonly subsystem: string;
+  /** What failed, and what the engine does instead. */
+  readonly reason: string;
+}
+
 /** Journal recovery main ran after a supervised restart (no prompt; arch §17). */
 export interface EngineRecovery {
   /** The project document that was reopened. */
@@ -69,6 +82,11 @@ export interface EngineStatus {
   readonly recovery?: EngineRecovery;
   /** While `crashed`: the backoff before the next start, in ms. */
   readonly restartInMs?: number;
+  /**
+   * Subsystems of the running engine that work in a reduced way (ADR-0051), the GPU above all.
+   * The engine is `ready`: this is a warning to show, not a failure. Absent when there is none.
+   */
+  readonly degraded?: readonly EngineDegraded[];
 }
 
 /** How the renderer reaches the engine. The token never leaves the preload closure's callers. */

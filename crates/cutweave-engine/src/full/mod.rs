@@ -16,11 +16,11 @@
 //!   ones when a document is attached; scrub frames of the preview use them.
 //! - **Render** ([`gpu`]): a wgpu device per `EngineConfig::gpu` (`auto`: the best adapter,
 //!   honouring `CUTWEAVE_GPU`; `software`: WARP / lavapipe), opened on its own thread while the
-//!   rest starts. One compositor serves `render.frame` and export (its lock is the GPU budget), a
-//!   second one preview. A GPU that fails within [`GPU_START_WAIT`] exits a `Gui` engine with
-//!   code 11; otherwise (headless, or a device still opening) the engine falls back to the
-//!   software adapter, then to the CPU reference renderer, and says so with
-//!   `engine.degraded{subsystem: "gpu"}`. A device lost for good is reported the same way.
+//!   rest starts, which no engine waits for (ADR-0051). One compositor serves `render.frame` and
+//!   export (its lock is the GPU budget), a second one preview. A GPU that cannot be opened
+//!   leaves the engine serving: it falls back to the software adapter, then to the CPU reference
+//!   renderer, and says so with `engine.degraded{subsystem: "gpu"}`. A device lost for good is
+//!   reported the same way.
 //! - **Audio** ([`audio`]): the mixer over the current document's clips, on the output
 //!   `EngineConfig::audio` names (`CUTWEAVE_AUDIO` picks the device); when the device fails the
 //!   mixer plays on the null clock and `engine.degraded{subsystem: "audio"}` is sent.
@@ -92,7 +92,7 @@ use serde_json::Value;
 pub use audio::AudioMode;
 use frames::DecodePolicy;
 pub use frames::MediaFrames;
-pub use gpu::{GPU_START_WAIT, RENDER_WAIT};
+pub use gpu::RENDER_WAIT;
 pub use media::{BackendProbe, CurrentDoc, MediaFile, MediaState, total_ram};
 
 use self::audio::{Audio, AudioFeed, LivePcm, TargetedAudio};
@@ -464,7 +464,6 @@ impl FullSubsystems {
             GpuConfig::Auto => AdapterChoice::from_env_or(AdapterChoice::Auto),
         };
         let late = Arc::new(LateGpu::new());
-        let gui = host.mode == EngineMode::Gui;
         let (inner, events, gpu) = (
             Arc::clone(&self.inner),
             host.events.clone(),
@@ -481,9 +480,11 @@ impl FullSubsystems {
                         "the GPU did not open"
                     );
                 });
+                // The engine is already serving (ADR-0051), so a failure is reported from here
+                // rather than failing the start: the software adapter, then the CPU, and
+                // `engine.degraded{gpu}` either way, which the desktop app surfaces.
                 let opened = match opened {
                     Ok(opened) => Some(opened),
-                    Err(reason) if gui && gpu.fail_start(&reason) => return,
                     Err(reason) => {
                         let software = (choice != AdapterChoice::Software)
                             .then(|| gpu::open(&AdapterChoice::Software).ok())
@@ -1010,33 +1011,15 @@ impl Subsystems for FullSubsystems {
     }
 
     fn start(&self, host: &SubsystemHost) -> Result<(), SubsystemError> {
-        // The GPU device takes most of the start (about a second for the driver, far more on a
-        // fresh user profile or a busy machine): it opens on its own thread while the caches,
-        // audio and the ring start here, and the start waits for it only until
-        // `GPU_START_WAIT` after it began to open (`gpu` module docs).
+        // The GPU device costs 1.8-2.6 s whatever the backend and adapter (issue #232), which
+        // was most of an engine start, so nothing here waits for it (ADR-0051): it opens on its
+        // own thread while the caches, audio and the ring start, and whoever needs a device
+        // waits for it then (`gpu` module docs). The start therefore fails only on the devices
+        // that are quick to open, or if the GPU thread cannot be started at all.
         let mut phases = Phases::new();
         let (gpu, gpu_thread) = self.spawn_gpu(host)?;
         phases.mark("gpu_spawn");
-        let rest = self.start_devices(host, &mut phases);
-        // The window counts from the GPU thread's start: the devices above ran inside it.
-        let waited = gpu.wait_start(if host.mode == EngineMode::Gui {
-            GPU_START_WAIT
-        } else {
-            std::time::Duration::ZERO
-        });
-        phases.mark("gpu_wait");
-        let failed = match (rest, waited) {
-            (Ok(devices), Ok(())) => Ok(devices),
-            (Err(e), _) => Err(e),
-            (Ok(devices), Err(reason)) => {
-                drop(devices);
-                Err(SubsystemError {
-                    kind: SubsystemKind::Gpu,
-                    message: reason,
-                })
-            }
-        };
-        let (caches, audio, ring) = match failed {
+        let (caches, audio, ring) = match self.start_devices(host, &mut phases) {
             Ok(devices) => devices,
             Err(e) => {
                 *lock(&self.inner.ring) = None;
@@ -1290,6 +1273,10 @@ impl Subsystems for FullSubsystems {
             .media
             .as_ref()
             .map(|backend| backend.capabilities())
+    }
+
+    fn degraded(&self) -> Vec<(String, String)> {
+        lock(&self.inner.degraded).clone()
     }
 
     fn gpu_adapter(&self) -> Option<crate::media_caps::GpuAdapterInfo> {

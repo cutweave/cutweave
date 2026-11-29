@@ -55,6 +55,12 @@ impl RpcBackend for EngineHandle {
             // The preview ring of the playback subsystem (WP-1I.05): its announcement JSON
             // `{name, epoch, layout_version, mapping_size}` (the client also takes an object).
             shm: EngineHandle::preview_ring(self),
+            // What `engine.degraded` reported before this client connected (ADR-0051): a GPU
+            // that could not be opened above all, since nothing waits for the device any more.
+            degraded: EngineHandle::degraded(self)
+                .into_iter()
+                .map(|(subsystem, reason)| rpc::DegradedSubsystem { subsystem, reason })
+                .collect(),
         })
     }
 

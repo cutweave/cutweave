@@ -289,12 +289,57 @@ fn render_frame_and_imports_use_the_full_engine() {
     engine.shutdown();
 }
 
+/// ADR-0051: the engine serves before the GPU device is open. A command that needs no device
+/// answers at once, and `render.frame`, which does need one, waits for the device and then
+/// renders — rather than failing because the device is not there yet. The device is the real
+/// one (`Auto`), so the wait is the 1.8-2.6 s the driver costs (issue #232); on a machine with
+/// no adapter at all the same call falls back to the CPU reference renderer and still works,
+/// which is why the frame, not the adapter, is what this asserts.
+#[test]
+fn a_command_that_needs_the_gpu_waits_for_it_while_the_rest_of_the_engine_already_serves() {
+    let t = TempDir::new("late-gpu");
+    let (fake, clip) = fake_clip(t.path(), "a.mp4", FakeBackend::new());
+    let config = full_config(t.path(), AudioMode::FromEngine).with_media(Arc::new(fake));
+    let full = FullSubsystems::new(config);
+    let handle = full.handle();
+    let mut config = engine_config(t.path(), EngineMode::Headless, Box::new(full));
+    config.gpu = cutweave_engine::GpuConfig::Auto;
+    let engine = Engine::start(config).unwrap();
+    let conn = agent(&engine);
+    // The engine is serving: editing works whether or not the device is open. The document
+    // this builds is the proof — `build_timeline` runs commands and queries throughout.
+    let settled_at_ready = handle.gpu_settled();
+    let (_, item, _) = build_timeline(&conn, &clip);
+    println!("the GPU was open when the engine reported ready: {settled_at_ready}");
+
+    // Now something that needs the device. It waits for it (`RENDER_WAIT`) and renders.
+    let began = std::time::Instant::now();
+    let frame = call(
+        &conn,
+        "render.frame",
+        json!({ "t": "1s", "max_size": 64, "format": "png" }),
+    )
+    .unwrap();
+    assert_eq!(frame["mime"], "image/png");
+    assert_eq!(frame["items_visible"][0]["item"], item, "{frame}");
+    // Whatever it rendered on, the device has settled by the time the frame came back: the
+    // frame waited for it instead of failing.
+    assert!(
+        handle.gpu_settled(),
+        "the frame came back while the GPU was still opening (waited {:?})",
+        began.elapsed()
+    );
+    drop(conn);
+    engine.shutdown();
+}
+
 /// Acceptance 2: cold start to ready (subsystems up, server bound, run-file written) with an
 /// empty project, as the app runs it: `Gui` mode, the best GPU, the default audio output, the
 /// preview ring, FFmpeg when built with it. Budget 1.5 s (arch §19: 2.5 s for the whole app).
 ///
-/// A measurement for an idle machine (the GPU driver dominates it: about a second here), not a
-/// gate: next to the whole workspace's tests the driver alone takes longer. Run it alone:
+/// A measurement for an idle machine, not a gate: next to the whole workspace's tests it takes
+/// longer. Since ADR-0051 it no longer contains the GPU driver (issue #232: the device opens in
+/// the background and `app_start_engine_device_ms` measures it). Run it alone:
 /// `cargo nextest run -p cutweave-engine --features ffmpeg --run-ignored only -E 'test(cold_start)'`.
 #[test]
 #[ignore = "timing on an idle machine; run alone (see the doc comment)"]

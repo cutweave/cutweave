@@ -632,7 +632,8 @@
     },
     "performance": {
       "reading": "Reading…",
-      "noGpu": "None in use (the CPU draws, or the graphics card is still starting)",
+      "noGpu": "None: the processor draws the preview and exports, slowly",
+      "gpuStarting": "Starting up — the processor draws until it is ready",
       "softwareGpu": "{{name}} (software rendering)",
       "noneFound": "None found"
     },
@@ -2063,6 +2064,9 @@
       "none": "Engine not connected",
       "connecting": "Connecting",
       "ready": "Engine connected",
+      "degraded": "Engine running with less",
+      "degradedGpu": "No graphics card: preview and export render on the processor, slowly",
+      "degradedOther": "Engine running without {{subsystems}}",
       "reconnecting": "Reconnecting",
       "stopped": "Engine stopped",
       "mismatch": "Engine mismatch"
