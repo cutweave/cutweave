@@ -1003,6 +1003,71 @@ fn view_commands_change_the_session_view_state_and_notify_the_others() {
     engine.shutdown();
 }
 
+/// Issue #253 / ADR-0050: only the engine knows which project is open, so a `view.set` that
+/// names the project it was built for is refused once the engine has left that project. Tested
+/// here, against a running engine with two real projects, because this refusal is what the
+/// editor's leading-edge flush rests on.
+#[test]
+fn a_view_patch_for_a_project_that_is_no_longer_open_is_refused_whole() {
+    let t = TempDir::new("view-project");
+    let a = empty_project(t.path(), "A");
+    let b = empty_project(t.path(), "B");
+    let engine = Engine::start(headless(t.path())).unwrap();
+    let conn = engine.handle().connect(&agent("cli")).unwrap();
+
+    let opened = must(&conn, "project.open", json!({ "path": path_str(&a) }));
+    let a_path = opened["project"]["path"].as_str().unwrap().to_owned();
+    // A's view, as the person left it.
+    must(
+        &conn,
+        "view.set",
+        json!({"patch": {"playhead": "1s", "zoom": 250.0}, "project": a_path}),
+    );
+
+    let opened = must(&conn, "project.open", json!({ "path": path_str(&b) }));
+    let b_path = opened["project"]["path"].as_str().unwrap().to_owned();
+    assert_ne!(a_path, b_path);
+    let before = must(&conn, "view.get", json!({}));
+
+    // The patch A's view had in flight arrives now, naming A: refused whole, with a conflict
+    // that no value error and no missing reference can be mistaken for.
+    let err = conn
+        .call(Call::new(
+            "view.set",
+            json!({
+                "patch": {"playhead": "7s", "zoom": 32.0},
+                "on_missing": "drop",
+                "project": a_path,
+            }),
+        ))
+        .unwrap_err();
+    assert_eq!(err.code(), "conflict");
+    assert!(
+        matches!(&err, CmdError::Conflict { reason, .. } if *reason == ConflictReason::WrongProject),
+        "{err:?}"
+    );
+    assert_eq!(
+        must(&conn, "view.get", json!({})),
+        before,
+        "nothing of B's view changed"
+    );
+
+    // Naming B, the project that is open, is an ordinary patch.
+    let after = must(
+        &conn,
+        "view.set",
+        json!({"patch": {"playhead": "3s"}, "project": b_path}),
+    );
+    assert_eq!(after["playhead"], 3 * 705_600_000_i64);
+
+    // And A still has its own view: the refused patch reached neither B's state nor A's file.
+    must(&conn, "project.open", json!({ "path": path_str(&a) }));
+    let a_view = must(&conn, "view.get", json!({}));
+    assert_eq!(a_view["playhead"], 705_600_000_i64);
+    assert_eq!(a_view["zoom"], 250.0);
+    engine.shutdown();
+}
+
 // ----- recovery and autosave -------------------------------------------------------------------
 
 /// Leaves `n` unsaved renames in the journal of `folder` (an engine shut down without saving).

@@ -2495,6 +2495,12 @@ expression: catalog.tools_json()
               "drop",
               null
             ]
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

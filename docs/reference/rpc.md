@@ -93,7 +93,7 @@ A failed call answers `{"jsonrpc":"2.0","id":…,"error":{"code":…,"message":�
 | -32603 | `internal` | A bug or panic in the engine | `msg` |
 | -32001 | `not_found` | An ID does not exist | `kind`, `id` |
 | -32002 | `locked` | A locked track or item, or another connection's transaction | `kind`, `id`, `by?`, `tx?` |
-| -32003 | `conflict` | `stale_rev` (with `current_rev`), `request_id_reused`, `history_target_modified`, `item_in_gesture` (with `holder` and `retry_after_ms`; see below) | `reason`, `current_rev?`, `retry_after_ms?`, `holder?`, `detail` |
+| -32003 | `conflict` | `stale_rev` (with `current_rev`), `request_id_reused`, `history_target_modified`, `item_in_gesture` (with `holder` and `retry_after_ms`; see below), `unsaved_changes` (an open or close that would drop unsaved work, ADR-0029), `wrong_project` (a `view.set` for a project that is not open, ADR-0050) | `reason`, `current_rev?`, `retry_after_ms?`, `holder?`, `detail` |
 | -32004 | `forbidden` | The credential lacks the scope (UI-only commands from an agent token) | `scope`, `msg` |
 | -32005 | `unsupported` | A valid request this engine cannot do (a missing subsystem, the engine shutting down) | `msg` |
 

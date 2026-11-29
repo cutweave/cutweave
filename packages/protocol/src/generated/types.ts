@@ -1686,7 +1686,13 @@ export type ConflictReason =
  *  caller did not say to (`discard_unsaved: true` / `save: false`, ADR-0029). The detail
  *  names the project.
  */
-"unsaved_changes";
+"unsaved_changes" | 
+/**
+ *  The request named a project (`view.set{project}`) that is not the one open, so it was
+ *  meant for a project the engine has left and is refused whole (ADR-0050, issue #253).
+ *  The detail names the project that was asked for and the one that is open.
+ */
+"wrong_project";
 
 /**  The file format of the output. */
 export type Container = 
@@ -9832,8 +9838,8 @@ export type ViewSelect = {
 
 /**
  *  Merges a partial update into the view state: present fields replace the current value,
- *  absent ones are kept. Nothing is applied if any field carries an invalid value. Not
- *  undoable; never changes the document.
+ *  absent ones are kept. Nothing is applied if any field carries an invalid value, or if
+ *  `project` names a project that is not open. Not undoable; never changes the document.
  */
 export type ViewSet = {
 	/**  The fields to change. */
@@ -9844,6 +9850,13 @@ export type ViewSet = {
 	 *  comes back says what was applied.
 	 */
 	on_missing?: OnMissing | null,
+	/**
+	 *  The project this patch is for, as a `.cutweave` document path (`project.status`'s
+	 *  `path`). A patch for a project that is no longer open is refused whole, with
+	 *  `conflict` (`reason` `wrong_project`); absent, the patch is applied to whatever is
+	 *  open.
+	 */
+	project?: string | null,
 };
 
 /**  Chooses the sequence the editor shows (WP-2B.01). Not undoable; never changes the project. */

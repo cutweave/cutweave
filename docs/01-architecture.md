@@ -303,7 +303,7 @@ impl Command for SplitItem {
 - **Envelope & idempotency:**
   - Every command call carries a client-generated `request_id` (UUIDv7) and an optional `expected_rev`.
   - The engine journals `request_id` with each applied transaction and deduplicates repeats within a 10-minute window: a repeat returns the original result. After an engine restart, clients resend unacknowledged requests safely.
-- **`view` namespace** covers playhead, zoom, selection, panel state and preview quality. It is **not undoable and not journaled**; it persists separately in `.cutweave/ui-state.json`.
+- **`view` namespace** covers playhead, zoom, selection, panel state and preview quality. It is **not undoable and not journaled**; it persists separately in `.cutweave/ui-state.json`. A `view.set` patch may name the project it is for (`project`, the document path `project.status` reports): one that names a project which is not open is refused whole with `Conflict{reason: wrong_project}`, distinct from a value error and from `on_missing`'s `NotFound`, so a client can tell "too late" from "wrong" ([ADR-0050](adr/0050-a-view-patch-names-the-project-it-is-for.md)). The editor names it in every patch and mirrors a view change at once rather than on a trailing debounce.
 - **Deterministic test mode:** `--deterministic-ids <seed>` replaces UUIDv7 generation with a seeded sequence. Parity tests (CLI = MCP = RPC) and golden tests can then byte-compare saved project documents.
 - **Error semantics (decided in WP-1B.01):**
   - `Locked{kind,id,by,tx}` means the target is *user-locked* (locked track or item).
