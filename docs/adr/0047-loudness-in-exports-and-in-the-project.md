@@ -1,6 +1,6 @@
 # ADR-0047: Normalizing on export, and whether a loudness reading is saved with the project
 
-- **Status:** Proposed
+- **Status:** Accepted (product owner, 2026-11-29); built under WP-2E.03
 - **Date:** 2026-11-29
 - **Deciders:** Product owner (WP-2E.03, issue #281)
 - **Supersedes:** none
@@ -75,11 +75,23 @@ C. **Cache it outside the project**, in the app's own cache folder beside the pr
 
 ## Decision
 
-_Pending the product owner._ My recommendation is **option 1** for the export (one call, the
-behaviour an agent would expect, and additive as ADR-0040 settled) and **option C** for the reading
-(the restart cost goes away without putting derived data in the project format or risking a stale
-number). Option A is the WBS's letter, but a loudness figure is not project content: it is something
-we can always recompute, and `cutweave-cache` already exists for exactly that kind of value.
+**Option 1 for the export, option C for the reading** (product owner, 2026-11-29).
+
+The export commands gain an optional `normalize` target (a preset name or a LUFS value). The engine
+measures the programme, applies one gain to the mix and reports the gain it used, keeping the
+existing `limited` behaviour when the true-peak ceiling binds. A normalized export is therefore one
+call for a person, an agent and the CLI alike, and the gain is always reported rather than silent.
+
+A loudness reading is cached in the app's own cache folder, keyed by the content hash, beside the
+proxies and the frame cache — not in the project file. It survives a restart, the project format does
+not grow a field, and a reading can never be stale: a changed file has a different hash and is
+measured again. It does not travel with the project to another machine, which for a number we can
+always recompute is the right trade.
+
+`MediaAsset.analysis` is therefore **not** added, and the WBS entry's mention of it is superseded by
+this decision.
+
+**Decided by:** the product owner, 2026-11-29.
 
 **Pass criteria:** an export asked for a target produces a file a third-party meter reads at that
 target ± 0.5 LU with true peak at or below the ceiling, and reports the gain it used; asking for a
