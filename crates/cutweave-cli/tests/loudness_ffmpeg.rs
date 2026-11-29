@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 //! WP-2E.03 end to end through the `cutweave` binary, checked with FFmpeg's own `ebur128`:
-//! a quiet (about −30 LUFS) tone is imported into a saved project, measured with
+//! a quiet (about −33 LUFS) tone is imported into a saved project, measured with
 //! `audio.analyze_loudness`, and normalized to −14 LUFS with `audio.normalize`. Then FFmpeg
 //! measures the source file again with the gain the CLI wrote applied (`volume=<gain>dB`) and
 //! must read −14 LUFS ± 0.5 LU with a true peak at or under −1 dBTP, and must agree with the
@@ -126,12 +126,13 @@ fn a_quiet_tone_is_normalized_to_minus_14_lufs_as_ffmpeg_measures_it() {
     let made = Command::new(&ffmpeg)
         .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
         .arg("sine=frequency=440:sample_rate=48000:duration=4")
-        .args(["-af", "volume=-26dB", "-ac", "2"])
+        .args(["-af", "volume=-11dB", "-ac", "2"])
         .arg(&tone)
         .status()
         .expect("run ffmpeg");
     assert!(made.success());
 
+    // (ffmpeg's `sine` source is at 1/8 amplitude, -18 dBFS: -11 dB more, and two channels, give about -33 LUFS.)
     // A saved project, one new sequence, the tone on its audio track.
     let project = dir.path().join("proj");
     let project_arg = project.to_str().expect("utf8");
@@ -174,6 +175,7 @@ fn a_quiet_tone_is_normalized_to_minus_14_lufs_as_ffmpeg_measures_it() {
         .as_f64()
         .expect("a loudness");
     let (source_lufs, _) = ebur128(&ffmpeg, &tone, "");
+    eprintln!("CLI measured {measured} LUFS; FFmpeg ebur128 reads the file at {source_lufs} LUFS");
     assert!(
         (measured - source_lufs).abs() <= 0.5,
         "the CLI measured {measured} LUFS, FFmpeg {source_lufs}"
@@ -188,6 +190,9 @@ fn a_quiet_tone_is_normalized_to_minus_14_lufs_as_ffmpeg_measures_it() {
     assert_eq!(normalized["limited"], json!(false), "{normalized}");
     let gain = normalized["items"][0]["gain_db"].as_f64().expect("a gain");
     let (lufs, true_peak) = ebur128(&ffmpeg, &tone, &format!("volume={gain}dB"));
+    eprintln!(
+        "normalize wrote {gain} dB; FFmpeg reads {lufs} LUFS and a {true_peak} dBTP true peak after it"
+    );
     assert!(
         (lufs + 14.0).abs() <= 0.5,
         "FFmpeg reads {lufs} LUFS after {gain} dB, want -14 +- 0.5"
