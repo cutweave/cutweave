@@ -1006,10 +1006,12 @@ impl Compositor {
     ) -> Result<RenderedFrame, RenderError> {
         let (width, height) = quality.output_size(base);
         let target = Target::rgba8(width, height);
+        // A compound clip decodes nothing, so it has no proxy to ask for: only the layers that do
+        // decode a frame decide whether the scene needs the quality applied.
         if scene
             .layers
             .iter()
-            .all(|l| l.request.proxy == quality.use_proxies)
+            .all(|l| l.inner.is_some() || l.request.proxy == quality.use_proxies)
         {
             return self.render(scene, source, target);
         }

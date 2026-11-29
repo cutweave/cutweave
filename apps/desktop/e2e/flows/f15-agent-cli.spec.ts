@@ -3,7 +3,10 @@
 // the engine the app runs (through its run-file, as the actor `agent:cli`), adds a clip and trims
 // it. The UI shows each change live, and Ctrl+Z in the UI undoes it. An agent opening another
 // project switches the window to it, each project keeping its own view: a zoom the person made
-// comes back with the project (issue #253 is the last half second before the switch).
+// comes back with the project. The last half second before the switch is no longer lost
+// (issue #253, ADR-0050), but the window is too short to drive from here: a `cutweave` run takes
+// longer to reach the engine than the interval it would have to land inside, so what proves it is
+// at the engine (`cutweave-ops`, `cutweave-engine`) and in `viewSync.test.ts`.
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -137,10 +140,9 @@ test.describe("F15 an agent edits while the UI is open", () => {
       await expect(mediaCards(page)).toHaveCount(0);
 
       // The person zooms the second project's timeline out, and an agent takes the window away
-      // from under them: the zoom is the project's, and is still there when it comes back. A
-      // change made in the last half second before an agent's open is still lost, because the
-      // engine swaps without the editor's `leave()` and nothing flushes first (issue #253):
-      // this covers the path, not that window.
+      // from under them: the zoom is the project's, and is still there when it comes back. This
+      // covers the path; the race of a change made in the moment before the open is covered at
+      // the engine and in `viewSync.test.ts` (see the file header, issue #253).
       const wide = (await timelineGeometry(page)).pxPerSec;
       await timelineTools(page).getByRole("button", { name: "Zoom out", exact: true }).click();
       await expect.poll(async () => (await timelineGeometry(page)).pxPerSec).toBeLessThan(wide);

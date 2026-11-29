@@ -37,18 +37,34 @@ function setup() {
   const prefs = { returnToStart: false };
   // Whether a take is running (issue #296): the tests turn it on and off.
   const take = { recording: false };
+  // The project a view patch is for (ADR-0050); no project is open by default.
+  const open = { project: null as string | null };
   const transport = new TransportController({
     engine,
     playback,
     view,
     doc,
+    project: () => open.project,
     returnToStart: () => prefs.returnToStart,
     recording: () => take.recording,
     onUnsupported: unsupported,
     onError: (e) => errors.push(e),
   });
   const sent = () => mock.requests.map((r) => [r.method, r.params]);
-  return { mock, engine, playback, view, doc, transport, unsupported, errors, sent, prefs, take };
+  return {
+    mock,
+    engine,
+    playback,
+    view,
+    doc,
+    transport,
+    unsupported,
+    errors,
+    sent,
+    prefs,
+    take,
+    open,
+  };
 }
 
 describe("nextShuttleRate", () => {
@@ -250,6 +266,19 @@ describe("TransportController", () => {
     s.transport.toggleMute();
     s.transport.setVolume(0.3);
     expect(s.view.getState().muted).toBe(false);
+  });
+
+  // ADR-0050: the gain is view state like any other, so its patch says which project it is for;
+  // the engine refuses one that arrives after another project has opened.
+  it("the gain patch names the open project", async () => {
+    const s = setup();
+    s.open.project = "/projects/A/A.cutweave";
+    s.transport.setVolume(0.4);
+    await vi.waitFor(() =>
+      expect(s.sent()).toEqual([
+        ["view.set", { patch: { master_gain: 0.4 }, project: "/projects/A/A.cutweave" }],
+      ]),
+    );
   });
 
   it("attach() moves the view's playhead with playback.state", () => {

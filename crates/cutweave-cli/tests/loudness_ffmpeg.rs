@@ -13,8 +13,9 @@
 //! or `PATH`, docs/dev/ffmpeg.md). Nothing is downloaded and no media is committed: the tone is
 //! generated at test time.
 
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 
 use serde_json::{Value, json};
 
@@ -198,4 +199,233 @@ fn a_quiet_tone_is_normalized_to_minus_14_lufs_as_ffmpeg_measures_it() {
         "FFmpeg reads {lufs} LUFS after {gain} dB, want -14 +- 0.5"
     );
     assert!(true_peak <= -1.0, "true peak {true_peak} dBTP passes -1");
+}
+
+// ----- the export and the cache folder (ADR-0047) ----------------------------------------------
+
+/// A `cutweave engine --headless` child on `run_dir` with its caches in `cache_dir`, killed on
+/// drop.
+struct Engine {
+    child: Child,
+}
+
+impl Engine {
+    fn start(run_dir: &Path, root: &str, cache_dir: &Path) -> Engine {
+        let mut child = Command::new(BIN)
+            .args([
+                "engine",
+                "--headless",
+                "--port",
+                "0",
+                "--no-log",
+                "--allow-root",
+            ])
+            .arg(root)
+            .arg("--cache-dir")
+            .arg(cache_dir)
+            .arg("--run-dir")
+            .arg(run_dir)
+            .env_remove("CUTWEAVE_DETERMINISTIC_IDS")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("spawn engine");
+        let mut line = String::new();
+        BufReader::new(child.stdout.take().expect("stdout"))
+            .read_line(&mut line)
+            .expect("ready line");
+        let ready: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line}"));
+        assert_eq!(ready["event"], "ready", "{line}");
+        Engine { child }
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// One `exec` step against the engine on `run_dir`: the exit code, stdout and stderr as JSON.
+fn attached(run_dir: &str, step: &Value) -> (Option<i32>, Value, Value) {
+    let step = step.to_string();
+    let out = cutweave(&["exec", &step, "--run-dir", run_dir]);
+    let json = |bytes: &[u8]| serde_json::from_slice(bytes).unwrap_or(Value::Null);
+    (out.status.code(), json(&out.stdout), json(&out.stderr))
+}
+
+fn attached_ok(run_dir: &str, step: &Value) -> Value {
+    let (code, out, err) = attached(run_dir, step);
+    assert_eq!(code, Some(0), "{step}: {err}");
+    out["output"].clone()
+}
+
+/// A new project in the engine on `run_dir`: its ids (`sequence`, `audio_track`, ...).
+fn new_project(run_dir: &str) -> Value {
+    attached_ok(
+        run_dir,
+        &json!({"cmd": "project.new", "args": {"name": "export"}}),
+    )
+}
+
+/// `file` imported and placed at 0 on the audio track of the project `ids`: the clip.
+fn place_file(run_dir: &str, ids: &Value, file: &Path) -> Value {
+    let imported = attached_ok(
+        run_dir,
+        &json!({"cmd": "media.import", "args": {"paths": [file.to_str().expect("utf8")]}}),
+    );
+    assert_eq!(imported["failed"], json!([]), "{imported}");
+    let placed = attached_ok(
+        run_dir,
+        &json!({"cmd": "timeline.insert", "args": {
+            "sequence": ids["sequence"], "track": ids["audio_track"],
+            "media": imported["media_ids"][0], "at": 0}}),
+    );
+    placed["clips"][0].clone()
+}
+
+/// Exports the sequence to `out` (with `normalize` when given), waits for the job and returns
+/// its closing message; `None` when this machine cannot export (the reason is on stderr).
+fn export(
+    run_dir: &str,
+    sequence: &Value,
+    out: &Path,
+    normalize: Option<&Value>,
+) -> Option<String> {
+    let mut params = json!({
+        "sequence": sequence, "path": out.to_str().expect("utf8"), "hw": "off",
+    });
+    if let Some(target) = normalize {
+        params["advanced"] = json!({"audio": {"normalize": target}});
+    }
+    let (code, started, err) = attached(run_dir, &json!({"cmd": "export.start", "args": params}));
+    if code != Some(0) {
+        eprintln!("skipped the export half: export.start answered {err}");
+        return None;
+    }
+    let job = started["output"]["job_id"].clone();
+    let done = attached_ok(
+        run_dir,
+        &json!({"cmd": "job.wait", "args": {"job_id": job, "timeout_ms": 120_000}}),
+    );
+    let info = &done;
+    if info["state"] != "succeeded" {
+        eprintln!("skipped the export half: the export job ended {info}");
+        return None;
+    }
+    Some(
+        info["progress"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+    )
+}
+
+#[test]
+fn an_export_asked_for_a_target_is_measured_at_that_target_and_the_reading_is_cached() {
+    if !cfg!(feature = "ffmpeg") {
+        eprintln!("skipped: cutweave-cli was built without the `ffmpeg` feature (no decoders)");
+        return;
+    }
+    let Some(ffmpeg) = ffmpeg() else {
+        eprintln!("skipped: no `ffmpeg` in $FFMPEG_DIR/bin or on the PATH");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().to_str().expect("utf8").to_owned();
+    let tone = dir.path().join("tone.wav");
+    let made = Command::new(&ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+        .arg("sine=frequency=440:sample_rate=48000:duration=4")
+        .args(["-af", "volume=-11dB", "-ac", "2"])
+        .arg(&tone)
+        .status()
+        .expect("run ffmpeg");
+    assert!(made.success());
+    let cache = dir.path().join("cache");
+    // Each engine has a run folder of its own, so the second never meets the first's run-file.
+    let run_folder = |name: &str| {
+        let run = dir.path().join(name);
+        std::fs::create_dir_all(&run).expect("run dir");
+        run
+    };
+    let (run1, run2) = (run_folder("run1"), run_folder("run2"));
+    let (run_dir, run_dir2) = (
+        run1.to_str().expect("utf8").to_owned(),
+        run2.to_str().expect("utf8").to_owned(),
+    );
+
+    // First engine: measure the clip (a decode pass), then export asking for -14 LUFS.
+    let first = {
+        let _engine = Engine::start(&run1, &root, &cache);
+        let ids = new_project(&run_dir);
+        let sequence = ids["sequence"].clone();
+        let clip = place_file(&run_dir, &ids, &tone);
+        let analysed = attached_ok(
+            &run_dir,
+            &json!({"cmd": "audio.analyze_loudness", "args": {"items": [clip]}}),
+        );
+        assert_eq!(analysed["items"][0]["cached"], json!(false), "{analysed}");
+        let measured = analysed["items"][0]["integrated_lufs"]
+            .as_f64()
+            .expect("lufs");
+
+        let out = dir.path().join("normalized.mp4");
+        if let Some(message) = export(&run_dir, &sequence, &out, Some(&json!(-14))) {
+            eprintln!("export closing message: {message}");
+            assert!(message.contains("normalized to -14 LUFS"), "{message}");
+            assert!(
+                message.contains(" dB"),
+                "the gain it used is reported: {message}"
+            );
+            let (lufs, true_peak) = ebur128(&ffmpeg, &out, "");
+            eprintln!("the exported file reads {lufs} LUFS and a {true_peak} dBTP true peak");
+            assert!(
+                (lufs + 14.0).abs() <= 0.5,
+                "the exported file reads {lufs} LUFS, want -14 +- 0.5"
+            );
+            assert!(true_peak <= -1.0, "true peak {true_peak} dBTP passes -1");
+
+            // A target the ceiling forbids still exports, and says it was limited: a tone near
+            // -14 LUFS asked for -1 LUFS would peak above the -1 dBTP ceiling.
+            let louder = dir.path().join("louder.wav");
+            let made = Command::new(&ffmpeg)
+                .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+                .arg("sine=frequency=440:sample_rate=48000:duration=4")
+                .args(["-af", "volume=5dB", "-ac", "2"])
+                .arg(&louder)
+                .status()
+                .expect("run ffmpeg");
+            assert!(made.success());
+            attached_ok(
+                &run_dir,
+                &json!({"cmd": "item.delete", "args": {"items": [clip]}}),
+            );
+            place_file(&run_dir, &ids, &louder);
+            let limited = dir.path().join("limited.mp4");
+            let message = export(&run_dir, &sequence, &limited, Some(&json!(-1)))
+                .expect("the first export worked, so this one does");
+            eprintln!("limited export closing message: {message}");
+            assert!(message.contains("limited"), "{message}");
+            let (lufs, true_peak) = ebur128(&ffmpeg, &limited, "");
+            eprintln!("the limited file reads {lufs} LUFS and a {true_peak} dBTP true peak");
+            assert!(lufs < -1.2, "stopped short of the target: {lufs}");
+            assert!(lufs > -3.0, "but went right up to the ceiling: {lufs}");
+            assert!(true_peak <= -0.5, "true peak {true_peak} dBTP");
+        }
+        measured
+    };
+
+    // A second engine on the same cache folder: the reading comes from disk, no decode pass.
+    let _engine = Engine::start(&run2, &root, &cache);
+    let ids = new_project(&run_dir2);
+    let clip = place_file(&run_dir2, &ids, &tone);
+    let again = attached_ok(
+        &run_dir2,
+        &json!({"cmd": "audio.analyze_loudness", "args": {"items": [clip]}}),
+    );
+    eprintln!("after a restart: {again}");
+    assert_eq!(again["items"][0]["cached"], json!(true), "{again}");
+    assert_eq!(again["items"][0]["integrated_lufs"].as_f64(), Some(first));
 }

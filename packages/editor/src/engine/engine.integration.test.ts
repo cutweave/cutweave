@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The editor against a REAL headless engine (the demo path of WP-1M.02): an edit made on the
 // engine shows up in the timeline panel's data, and the view state round-trips through
-// `view.set` / `view.get`. Skips with a message when the engine binary cannot be built here.
-import type { RpcClient } from "@cutweave/protocol";
+// `view.set` / `view.get` (at once, then the rest of the burst when the interval ends: ADR-0050).
+// Skips with a message when the engine binary cannot be built here.
+import type { RpcClient, UiState } from "@cutweave/protocol";
 import {
   type EngineHandle,
   resolveEngineBinary,
@@ -139,16 +140,30 @@ describe("editor stores against the real engine", () => {
     expect(stores.doc.getState().project).toEqual(snapshot.project);
   });
 
-  live("the view round-trips through view.set (debounced) and view.get", async () => {
+  live("the view round-trips through view.set and view.get, at once then throttled", async () => {
+    // The leading edge (ADR-0050): the first change of a burst is on its way without an interval
+    // to wait out, so the engine has the playhead after one round trip rather than one interval.
     stores.view.getState().setPlayhead(1_411_200_000);
+    const engineView = async (ready: (ui: UiState) => boolean) => {
+      let ui = await rpc.call("view.get", {});
+      const deadline = Date.now() + 5_000;
+      while (!ready(ui) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        ui = await rpc.call("view.get", {});
+      }
+      return ui;
+    };
+    expect((await engineView((ui) => ui.playhead !== 0)).playhead).toBe(1_411_200_000);
+
+    // The rest of a burst is throttled, not dropped: what is changed while that send is on its
+    // way follows when the interval ends, and the engine ends up with the newest state.
     stores.view.getState().setZoom(240);
     stores.view.getState().switchWorkspace("long-form");
-    let ui = await rpc.call("view.get", {});
-    const deadline = Date.now() + 5_000;
-    while (ui.playhead !== 1_411_200_000 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-      ui = await rpc.call("view.get", {});
-    }
+    const ui = await engineView(
+      (v) =>
+        v.zoom === 240 &&
+        (v.panel_layout as { workspaceId?: string } | null)?.workspaceId === "long-form",
+    );
     expect(ui.playhead).toBe(1_411_200_000);
     expect(ui.zoom).toBe(240);
     expect(ui.panel_layout).toMatchObject({ v: 1, workspaceId: "long-form" });

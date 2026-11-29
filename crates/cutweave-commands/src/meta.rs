@@ -14,6 +14,7 @@ pub const NAMESPACES: &[&str] = &[
     "timeline",
     "item",
     "clip",
+    "compound",
     "text",
     "caption",
     "transcript",
@@ -41,6 +42,34 @@ pub const NAMESPACES: &[&str] = &[
 /// Longest accepted `summary`. Summaries are MCP tool descriptions and count against the
 /// tool-list budget (arch §14), so detail belongs in the doc comment (the schema description).
 pub const MAX_SUMMARY_CHARS: usize = 100;
+
+/// The application menus a command can appear in (WP-2H.04b), in the order the menu bar draws
+/// them. Help is not here: its one item, About, is not an engine command.
+pub const MENUS: &[&str] = &["File", "Edit", "Timeline", "Clip", "View"];
+
+/// Why a `menu` hint is not acceptable.
+///
+/// The grammar is `Menu/Item`: `Menu` is one of [`MENUS`] and `Item` is an upper-camel-case word
+/// (`Timeline/AddMarker`). The item is a key, not the text shown: the editor looks the label up
+/// in its string catalog (`menu.addMarker`), so no user-visible wording lives in the engine.
+pub fn check_menu(menu: &str) -> Result<(), String> {
+    let Some((top, item)) = menu.split_once('/') else {
+        return Err("must be `Menu/Item`, e.g. `Clip/Split`".into());
+    };
+    if !MENUS.contains(&top) {
+        return Err(format!("unknown menu `{top}`; known: {}", MENUS.join(", ")));
+    }
+    let mut chars = item.chars();
+    let upper_camel = chars.next().is_some_and(|c| c.is_ascii_uppercase())
+        && chars.all(|c| c.is_ascii_alphanumeric());
+    if !upper_camel {
+        return Err(
+            "the item must be an UpperCamelCase word (a string-catalog key), e.g. `AddMarker`"
+                .into(),
+        );
+    }
+    Ok(())
+}
 
 /// Why a name is not a valid command name.
 ///
@@ -212,6 +241,11 @@ pub struct CommandMeta {
     pub annotations: Annotations,
     /// Top-level params marked `#[secret]`.
     pub secret_fields: &'static [&'static str],
+    /// Where the command sits in the application menus (`Clip/Split`), from
+    /// `#[command(menu = ...)]`; serialized only when set, so the MCP tool list and every other
+    /// command's catalog entry stay as they were.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub menu: Option<&'static str>,
     /// `false` for an engine command that opted out of the journal
     /// ([`Described::JOURNALED`](crate::Described::JOURNALED)); serialized only then.
     #[serde(skip_serializing_if = "is_true")]
@@ -235,6 +269,7 @@ impl CommandMeta {
     pub(crate) fn new(
         spec: CommandSpec,
         journaled: bool,
+        menu: Option<&'static str>,
         input_schema: Value,
         output_schema: Value,
     ) -> CommandMeta {
@@ -248,6 +283,7 @@ impl CommandMeta {
             mcp: spec.mcp,
             annotations: spec.annotations,
             secret_fields: spec.secret_fields,
+            menu,
             journaled,
             rust_type: spec.rust_type,
             input_schema,
@@ -306,6 +342,31 @@ mod tests {
         }
         let err = check_name("widget.spin").unwrap_err();
         assert!(err.contains("unknown namespace `widget`"), "{err}");
+    }
+
+    #[test]
+    fn menu_grammar() {
+        for ok in [
+            "Clip/Split",
+            "File/SaveAs",
+            "Timeline/AddMarker",
+            "Edit/Undo",
+        ] {
+            assert_eq!(check_menu(ok), Ok(()), "{ok}");
+        }
+        for bad in [
+            "Clip",
+            "clip/Split",
+            "Help/About",
+            "Clip/split",
+            "Clip/",
+            "Clip/Split clip",
+            "Clip/Split/More",
+            "Clip/Split-at",
+            "",
+        ] {
+            assert!(check_menu(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

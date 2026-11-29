@@ -1358,7 +1358,7 @@
       "depends": [
         "WP-0K.01"
       ],
-      "scope": "- Name the design owner and add CODEOWNERS for `design/`.\n- Document and script the republish of the design-system artifact from `design/`: tokens, README, logo assets and component specs.\n- Once `packages/ui` exists, switch to syncing from code (`/design-sync`).\n- Edits made on the artifact page are copied back to the repo by PR.",
+      "scope": "- Name the design owner and add CODEOWNERS for `design/`.\n- Document and script the republish of the design-system artifact from `design/`: tokens, README, logo assets and component specs.\n- Once `packages/ui` exists, switch to syncing from code (`/design-sync`).\n- Edits made on the artifact page are copied back to the repo by PR.\n- *Resolved (product owner, 2026-11-29):* the design owner is the product owner, recorded in CODEOWNERS for `design/`. `design/` is the source of truth, so the sync script is dropped; the artifact is republished by hand when it is wanted.",
       "interfaces": "",
       "acceptance": [
         "After a token change merges, running the sync updates the artifact, and its tokens match `design/tokens.json` (a diff script reports zero differences).",
@@ -4590,7 +4590,7 @@
       "title": "Compound clip UI: create, enter, breadcrumb",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 443
+        "line": 453
       },
       "phase": "P2",
       "epic": "2B",
@@ -4624,7 +4624,7 @@
       "title": "Spec: keyframe and easing model",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 462
+        "line": 472
       },
       "phase": "P2",
       "epic": "2C",
@@ -4656,7 +4656,7 @@
       "title": "Interpolation core",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 481
+        "line": 491
       },
       "phase": "P2",
       "epic": "2C",
@@ -4688,7 +4688,7 @@
       "title": "Keyframe and property commands (with retiming rules)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 499
+        "line": 509
       },
       "phase": "P2",
       "epic": "2C",
@@ -4723,7 +4723,7 @@
       "title": "Render: transform, crop, opacity, flip, core blend modes",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 522
+        "line": 532
       },
       "phase": "P2",
       "epic": "2C",
@@ -4760,7 +4760,7 @@
       "title": "Timeline keyframe lanes and curve editor",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 542
+        "line": 552
       },
       "phase": "P2",
       "epic": "2C",
@@ -4797,7 +4797,7 @@
       "title": "Shared wasm module: keyframe, easing, time and snapping math",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 560
+        "line": 570
       },
       "phase": "P2",
       "epic": "2C",
@@ -4833,7 +4833,7 @@
       "title": "Bezier graph editor panel",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 579
+        "line": 589
       },
       "phase": "P2",
       "epic": "2C",
@@ -4868,7 +4868,7 @@
       "title": "Layouts for several clips: side by side, top and bottom, picture in picture, grids",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 597
+        "line": 607
       },
       "phase": "P2",
       "epic": "2C",
@@ -4909,7 +4909,7 @@
       "title": "Speed model, reverse, freeze frame, source time mapping",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 633
+        "line": 643
       },
       "phase": "P2",
       "epic": "2D",
@@ -4951,7 +4951,7 @@
       "title": "Audio for speed and reverse (pitch-preserving)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 656
+        "line": 666
       },
       "phase": "P2",
       "epic": "2D",
@@ -4987,7 +4987,7 @@
       "title": "Fades, keyframed volume, pan",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 679
+        "line": 689
       },
       "phase": "P2",
       "epic": "2E",
@@ -5024,7 +5024,7 @@
       "title": "Track buses, master limiter, meters",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 697
+        "line": 707
       },
       "phase": "P2",
       "epic": "2E",
@@ -5056,7 +5056,7 @@
       "title": "Loudness normalization and extract audio",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 717
+        "line": 727
       },
       "phase": "P2",
       "epic": "2E",
@@ -5100,7 +5100,7 @@
       "title": "Voiceover recording",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 739
+        "line": 749
       },
       "phase": "P2",
       "epic": "2E",
@@ -5145,7 +5145,7 @@
       "title": "Audio UI: waveforms, fade and volume handles, mixer panel",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 758
+        "line": 768
       },
       "phase": "P2",
       "epic": "2E",
@@ -5182,7 +5182,7 @@
       "title": "Auto-ducking (sidechain from voice tracks)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 776
+        "line": 786
       },
       "phase": "P2",
       "epic": "2E",
@@ -5216,7 +5216,7 @@
       "title": "Basic voice effects (offline DSP)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 797
+        "line": 807
       },
       "phase": "P2",
       "epic": "2E",
@@ -5254,7 +5254,7 @@
       "title": "Settings: Audio page (output and input devices, buffer, recording, loudness target)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 816
+        "line": 826
       },
       "phase": "P2",
       "epic": "2E",
@@ -5293,7 +5293,7 @@
       "title": "Proxy generation pipeline and policy",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 837
+        "line": 847
       },
       "phase": "P2",
       "epic": "2F",
@@ -5347,7 +5347,7 @@
       "title": "Proxy-aware preview/export source selection",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 857
+        "line": 867
       },
       "phase": "P2",
       "epic": "2F",
@@ -5388,7 +5388,7 @@
       "title": "Relink missing media (hash-based) and media bin UI for health",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 875
+        "line": 885
       },
       "phase": "P2",
       "epic": "2F",
@@ -5451,7 +5451,7 @@
       "title": "Collect and archive",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 895
+        "line": 905
       },
       "phase": "P2",
       "epic": "2F",
@@ -5489,7 +5489,7 @@
       "title": "Image and image-sequence import, still duration defaults",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 916
+        "line": 926
       },
       "phase": "P2",
       "epic": "2F",
@@ -5535,7 +5535,7 @@
       "title": "Media tags, ratings, notes and collections: model, commands, filter",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 938
+        "line": 948
       },
       "phase": "P2",
       "epic": "2F",
@@ -5583,7 +5583,7 @@
       "title": "Media tags, ratings and notes in the bin UI",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 958
+        "line": 968
       },
       "phase": "P2",
       "epic": "2F",
@@ -5615,7 +5615,7 @@
       "title": "Collections and the bin sidebar",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 973
+        "line": 983
       },
       "phase": "P2",
       "epic": "2F",
@@ -5648,7 +5648,7 @@
       "title": "Media folders: model, commands and migration (ADR-0020)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 987
+        "line": 997
       },
       "phase": "P2",
       "epic": "2F",
@@ -5698,7 +5698,7 @@
       "title": "Media folders in the bin: browse, organize, drag and drop",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1014
+        "line": 1024
       },
       "phase": "P2",
       "epic": "2F",
@@ -5748,7 +5748,7 @@
       "title": "Import folders with their structure",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1037
+        "line": 1047
       },
       "phase": "P2",
       "epic": "2F",
@@ -5784,7 +5784,7 @@
       "title": "Export preset system (L0 data) and built-in presets",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1060
+        "line": 1070
       },
       "phase": "P2",
       "epic": "2G",
@@ -5828,7 +5828,7 @@
       "title": "Codecs: HEVC, AV1, ProRes, GIF, audio-only, sequences",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1085
+        "line": 1095
       },
       "phase": "P2",
       "epic": "2G",
@@ -5865,7 +5865,7 @@
       "title": "Background export queue",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1106
+        "line": 1116
       },
       "phase": "P2",
       "epic": "2G",
@@ -5902,7 +5902,7 @@
       "title": "Export ranges, marker sets, file collisions and disk check",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1126
+        "line": 1136
       },
       "phase": "P2",
       "epic": "2G",
@@ -5934,7 +5934,7 @@
       "title": "Export dialog and queue panel",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1142
+        "line": 1152
       },
       "phase": "P2",
       "epic": "2G",
@@ -5989,7 +5989,7 @@
       "title": "Advanced export controls",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1167
+        "line": 1177
       },
       "phase": "P2",
       "epic": "2G",
@@ -6022,7 +6022,7 @@
       "title": "Dockable workspace, Short-form/Long-form layouts, i18n scaffold",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1190
+        "line": 1200
       },
       "phase": "P2",
       "epic": "2H",
@@ -6072,7 +6072,7 @@
       "title": "Schema-driven inspector renderer",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1220
+        "line": 1230
       },
       "phase": "P2",
       "epic": "2H",
@@ -6122,7 +6122,7 @@
       "title": "Inspector wiring: video, clip info, track, keyframes",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1240
+        "line": 1250
       },
       "phase": "P2",
       "epic": "2H",
@@ -6155,7 +6155,7 @@
       "title": "Inspector wiring: audio, speed and sequence",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1258
+        "line": 1268
       },
       "phase": "P2",
       "epic": "2H",
@@ -6190,7 +6190,7 @@
       "title": "Command palette and registry-driven menus",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1271
+        "line": 1281
       },
       "phase": "P2",
       "epic": "2H",
@@ -6228,7 +6228,7 @@
       "title": "Keymap engine, shortcut editor, NLE and CapCut presets",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1295
+        "line": 1306
       },
       "phase": "P2",
       "epic": "2H",
@@ -6280,7 +6280,7 @@
       "title": "Preview overlays: transform handles, crop, safe areas, grid",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1323
+        "line": 1334
       },
       "phase": "P2",
       "epic": "2H",
@@ -6323,7 +6323,7 @@
       "title": "UX design review gate (human)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1346
+        "line": 1357
       },
       "phase": "P2",
       "epic": "2H",
@@ -6361,7 +6361,7 @@
       "title": "Project settings: `project.set_settings` and File > Project settings…",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1359
+        "line": 1370
       },
       "phase": "P2",
       "epic": "2H",
@@ -6398,7 +6398,7 @@
       "title": "Settings: Appearance page (interface scale, density, reduce motion)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1377
+        "line": 1388
       },
       "phase": "P2",
       "epic": "2H",
@@ -6434,7 +6434,7 @@
       "title": "Settings: Playback page (preview quality, proxies, scrub audio, loop)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1396
+        "line": 1407
       },
       "phase": "P2",
       "epic": "2H",
@@ -6472,7 +6472,7 @@
       "title": "History panel: every undo step, who made it, go back to any step",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1412
+        "line": 1423
       },
       "phase": "P2",
       "epic": "2H",
@@ -6509,7 +6509,7 @@
       "title": "Context-menu framework: host, surfaces, command-derived items, keyboard and touch, contributions",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1440
+        "line": 1451
       },
       "phase": "P2",
       "epic": "2H",
@@ -6560,7 +6560,7 @@
       "title": "Context menus for today's surfaces: bin, preview, timeline basics, inspector, chrome",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1467
+        "line": 1478
       },
       "phase": "P2",
       "epic": "2H",
@@ -6610,7 +6610,7 @@
       "title": "Detached panels I: popout windows, the shell and the layout",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1495
+        "line": 1506
       },
       "phase": "P2",
       "epic": "2H",
@@ -6646,7 +6646,7 @@
       "title": "Detached panels II: every panel works in its own window",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1543
+        "line": 1554
       },
       "phase": "P2",
       "epic": "2H",
@@ -6683,7 +6683,7 @@
       "title": "Core tool set: mapping, annotations and completion (~30 tools)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1580
+        "line": 1591
       },
       "phase": "P2",
       "epic": "2I",
@@ -6734,7 +6734,7 @@
       "title": "Visual tools: contact sheet, filmstrip, waveform image",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1606
+        "line": 1617
       },
       "phase": "P2",
       "epic": "2I",
@@ -6786,7 +6786,7 @@
       "title": "Checkpoints: edit.checkpoint / edit.restore",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1634
+        "line": 1645
       },
       "phase": "P2",
       "epic": "2I",
@@ -6831,7 +6831,7 @@
       "title": "Optimistic concurrency: expected_rev everywhere",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1653
+        "line": 1664
       },
       "phase": "P2",
       "epic": "2I",
@@ -6884,7 +6884,7 @@
       "title": "Tool profiles, change notifications and tools/list budget",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1671
+        "line": 1682
       },
       "phase": "P2",
       "epic": "2I",
@@ -6915,7 +6915,7 @@
       "title": "Scripted-agent e2e: YouTube edit and 9:16 short via MCP only",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1698
+        "line": 1709
       },
       "phase": "P2",
       "epic": "2I",
@@ -6958,7 +6958,7 @@
       "title": "Ready for tool search: always-loaded tools, the instructions as a map, words a user would say",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1728
+        "line": 1739
       },
       "phase": "P2",
       "epic": "2I",
@@ -6989,7 +6989,7 @@
       "title": "Discovery and results that stay small: search detail levels, describe several, concise reads",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1747
+        "line": 1758
       },
       "phase": "P2",
       "epic": "2I",
@@ -7020,7 +7020,7 @@
       "title": "Agent evaluation: measure how a model uses the tools, on demand",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1765
+        "line": 1776
       },
       "phase": "P2",
       "epic": "2I",
@@ -7053,7 +7053,7 @@
       "title": "The command line with a skill, as a second way in for agents with a shell",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1793
+        "line": 1804
       },
       "phase": "P2",
       "epic": "2I",
@@ -7082,7 +7082,7 @@
       "title": "Benchmark fixtures and Rust criterion suite",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1811
+        "line": 1822
       },
       "phase": "P2",
       "epic": "2J",
@@ -7139,7 +7139,7 @@
       "title": "UI benchmarks: timeline pan/zoom and UI command RTT",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1828
+        "line": 1839
       },
       "phase": "P2",
       "epic": "2J",
@@ -7173,7 +7173,7 @@
       "title": "Playback, scrub and A/V sync benchmarks",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1843
+        "line": 1854
       },
       "phase": "P2",
       "epic": "2J",
@@ -7215,7 +7215,7 @@
       "title": "CI benchmark gate and trend dashboard",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1858
+        "line": 1869
       },
       "phase": "P2",
       "epic": "2J",
@@ -7256,7 +7256,7 @@
       "title": "Crash-injection harness: 20 forced crashes, no data loss",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1874
+        "line": 1885
       },
       "phase": "P2",
       "epic": "2J",
@@ -7300,7 +7300,7 @@
       "title": "Dogfood edit A: 10-min YouTube video with B-roll (human)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1892
+        "line": 1903
       },
       "phase": "P2",
       "epic": "2J",
@@ -7340,7 +7340,7 @@
       "title": "Dogfood edit B: 9:16 short with manual reframe, music and fades (human)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1907
+        "line": 1918
       },
       "phase": "P2",
       "epic": "2J",
@@ -7378,7 +7378,7 @@
       "title": "M2 exit review (human)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1921
+        "line": 1932
       },
       "phase": "P2",
       "epic": "2J",
@@ -7402,7 +7402,7 @@
         "WP-2J.06",
         "WP-2J.07"
       ],
-      "scope": "check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5.",
+      "scope": "check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5. The macOS and Linux numbers come from the real app on the reference machines; the Phase 0 spikes are not re-run there (product owner, 2026-11-29; closed WP-0C.04, 0D.02, 0E.03 and 0F.03).",
       "interfaces": "n/a.",
       "acceptance": [
         "A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports with non-developer, (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.",
@@ -7416,7 +7416,7 @@
       "title": "Background render cache (smart pre-render while idle)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1934
+        "line": 1945
       },
       "phase": "P2",
       "epic": "2J",

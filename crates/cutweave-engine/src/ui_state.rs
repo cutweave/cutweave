@@ -61,6 +61,9 @@ impl UiStateStore {
     #[must_use]
     pub fn open(layout: &ProjectLayout, doc: &Project, writable: bool) -> UiStateStore {
         let path = layout.ui_state_file();
+        // The project this view is of, as the engine names it to clients, so a `view.set` can
+        // name it back (ADR-0050).
+        let project = Some(layout.document.to_string_lossy().into_owned());
         let mut warnings = Vec::new();
         let ctx = match fs::read(&path) {
             Ok(bytes) => match serde_json::from_slice(&bytes) {
@@ -84,6 +87,7 @@ impl UiStateStore {
                 ViewCtx::new(doc.clone())
             }
         };
+        let ctx = ctx.with_project(project);
         UiStateStore {
             path,
             meta_dir: layout.meta_dir(),

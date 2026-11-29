@@ -190,6 +190,8 @@ export interface RunEnv {
 export interface FormPlan {
   readonly schema: JsonSchema;
   readonly prefilled: Readonly<Record<string, unknown>>;
+  /** Ask only for what the context cannot fill (a menu item opened it, WP-2H.04b). */
+  readonly onlyMissing?: boolean;
 }
 
 /**

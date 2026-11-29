@@ -430,7 +430,8 @@ fn delete_refuses_a_referenced_sequence() {
     let (mut h, p) = H::project();
     let out = h.ok("sequence.create", json!({"name": "Inner"}));
     let inner: SequenceId = id(&out["sequence"]);
-    // Compound clips have no command yet (WP-2B.04): the reference is built by hand.
+    // An asset on its own is enough to hold the sequence down, with no clip playing it; the
+    // commands that make one are covered in `compound.rs` (WP-2B.04).
     let mut doc = h.doc();
     let asset = cutweave_model::MediaAsset::sequence_ref(MediaId::from_u128(77), inner);
     doc.media.insert(asset.id, asset);

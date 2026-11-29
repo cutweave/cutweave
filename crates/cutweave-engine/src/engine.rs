@@ -70,7 +70,7 @@ use crate::frame_import::EngineFrames;
 use crate::full::MediaState;
 use crate::import::{BusAnalysisSink, ImportSink, NoMediaBackend, ctx_for};
 use crate::journal::{IdState, StopReason};
-use crate::levels::{EngineAudioEdits, EngineLevels};
+use crate::levels::{DiskReadings, EngineAudioEdits, EngineLevels};
 use crate::logging::{self, LogGuard};
 use crate::media_cache::CacheCall;
 use crate::media_caps::CapabilitiesCall;
@@ -84,6 +84,7 @@ use crate::sound_import::EngineSounds;
 use crate::subsystems::{
     CoreOnly, EngineLink, SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost,
 };
+use crate::transport_order::TransportQueues;
 
 /// Mixed into the `--deterministic-ids` seed for job ids: a stream separate from the
 /// document's, so job timing never shifts document ids (WP-1D.07).
@@ -231,7 +232,7 @@ pub(crate) struct Core {
     /// The export presets: built-in and the user's (WP-2G.01).
     presets: Arc<PresetStore>,
     /// The clip loudness readings of `audio.analyze_loudness`, by content hash (WP-2E.03).
-    loudness: Arc<LoudnessCache>,
+    loudness: std::sync::OnceLock<Arc<LoudnessCache>>,
     /// The installed plugins and their contributions (WP-3B.01): discovered at start,
     /// reloaded with [`EngineHandle::reload_plugins`].
     plugins: SharedRegistry,
@@ -239,6 +240,9 @@ pub(crate) struct Core {
     free_space: crate::export::FreeSpaceProbe,
     /// The run-file, once the server runs (its `shm` follows the preview ring).
     run_file: Mutex<Option<PathBuf>>,
+    /// One queue per connection for the transport commands, so the engine applies a client's
+    /// transport commands in the order that client sent them (ADR-0049).
+    pub(crate) transport: TransportQueues,
 }
 
 fn state_code(s: SessionState) -> u8 {
@@ -371,7 +375,12 @@ impl Core {
                 Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
             }),
             jobs: self.deps.jobs.clone(),
-            cache: Arc::clone(&self.loudness),
+            cache: Arc::clone(self.loudness.get_or_init(|| {
+                Arc::new(match self.deps.subsystems.loudness_store() {
+                    Some(store) => LoudnessCache::with_storage(Arc::new(DiskReadings::new(store))),
+                    None => LoudnessCache::new(),
+                })
+            })),
             edits: Some(Arc::new(EngineAudioEdits::new(
                 handle,
                 ctx_for(ctx.actor(), self.next_conn()),
@@ -414,6 +423,22 @@ impl Core {
                 .registry
                 .invoke_engine_json(name, params, &mut call, ctx.access())?;
         Ok(self.reply(output))
+    }
+
+    /// Whether `name` is one of the transport commands, the family the engine applies in the
+    /// order each client sent them (ADR-0049). The playback subsystem owns the family, so it
+    /// names its engine-command context ([`Subsystems::transport_context`]) and every command
+    /// registered against that context belongs to it: nothing here has to keep a list of names
+    /// that a new transport command could fall off.
+    pub(crate) fn is_transport(&self, name: &str) -> bool {
+        let Some(family) = self.deps.subsystems.transport_context() else {
+            return false;
+        };
+        self.deps
+            .registry
+            .get(name)
+            .and_then(cutweave_commands::Entry::engine_context)
+            == Some(family)
     }
 
     /// Runs an engine command whose context is not the doc actor's.
@@ -1546,7 +1571,7 @@ impl Engine {
             approved_roots: RwLock::new(config.allowed_roots.clone()),
             start_root: first.project_root().map(Path::to_path_buf),
             connections: Connections::default(),
-            runtime: rt,
+            runtime: rt.clone(),
             state: AtomicU8::new(0),
             next_conn: AtomicU64::new(FIRST_CONN),
             stopping: AtomicBool::new(false),
@@ -1554,13 +1579,14 @@ impl Engine {
             session: RwLock::new(None),
             exports: Core::new_exports(&deps, config.jobs.export_slots),
             presets: Arc::new(PresetStore::open(config.presets_dir.clone())),
-            loudness: Arc::new(LoudnessCache::new()),
+            loudness: std::sync::OnceLock::new(),
             plugins: SharedRegistry::new(plugins),
             free_space: config
                 .free_space
                 .clone()
                 .unwrap_or_else(|| Arc::new(crate::export::disk::free_space)),
             run_file: Mutex::new(None),
+            transport: TransportQueues::new(rt),
             deps,
         });
         core.install_first(first);

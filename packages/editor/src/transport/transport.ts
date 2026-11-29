@@ -65,6 +65,13 @@ export interface TransportDeps {
    * off when left out.
    */
   readonly returnToStart?: () => boolean;
+  /**
+   * The open project's document path, or `null` for an untitled document: the master gain goes
+   * in a `view.set`, and a view patch names the project it is for, so one that arrives after
+   * another project has opened is refused rather than setting that project's gain (ADR-0050).
+   * Nothing is named when this is left out.
+   */
+  readonly project?: () => string | null;
   /** The engine has no transport commands (the first `not_found`). */
   readonly onUnsupported?: () => void;
   readonly onError?: (error: unknown) => void;
@@ -354,9 +361,13 @@ export class TransportController {
       return;
     }
     const { masterGain, muted } = this.#deps.view.getState();
+    const project = this.#deps.project?.() ?? null;
     this.#gainInFlight = true;
     rpc
-      .call("view.set", { patch: { master_gain: muted ? 0 : masterGain } })
+      .call("view.set", {
+        patch: { master_gain: muted ? 0 : masterGain },
+        ...(project !== null && { project }),
+      })
       .catch((error: unknown) => this.#deps.onError?.(error))
       .finally(() => {
         this.#gainInFlight = false;

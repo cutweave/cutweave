@@ -3,7 +3,9 @@
 // corpus clip on the timeline, then the transport like a person drives it: Space plays and
 // pauses, J/K/L shuttle, the arrows and the step buttons move one frame, Go to start / Go to end,
 // Home and End reach the edges of the sequence, Shift+Space plays from the start (issue #272),
-// mute and unmute. The timecode and the preview frames move while playing and hold still when
+// mute and unmute. Two transport keys pressed one after the other take effect in that order,
+// with nothing awaited in between (ADR-0049, issue #275).
+// The timecode and the preview frames move while playing and hold still when
 // paused; stepping away and back shows the same picture (frames are rendered per frame, arch §8).
 //
 // The engine renders every frame (FFmpeg decode, the wgpu compositor) into the preview ring the
@@ -89,10 +91,16 @@ async function settled<T>(read: () => Promise<T>): Promise<T> {
   return value as T;
 }
 
-/** Keys go to the page (the keymap), not to a focused control. */
-async function press(page: Page, key: string): Promise<void> {
+/**
+ * Keys go to the page (the keymap), not to a focused control. Several keys are pressed one
+ * after the other with nothing waited for in between, as a person pressing them quickly does:
+ * the engine applies the transport commands they send in the order they were sent (ADR-0049).
+ */
+async function press(page: Page, ...keys: string[]): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press(key);
+  for (const key of keys) {
+    await page.keyboard.press(key);
+  }
 }
 
 test.describe("F13 preview and transport", () => {
@@ -206,19 +214,24 @@ test.describe("F13 preview and transport", () => {
       await expect.poll(() => timecodeFrames(page)).toBe(clipFrames - 1);
       await snapshot(page, info, "at the end");
 
-      // Home and End reach the edges of the sequence from the keyboard (issue #272). The
-      // engine's own playhead settles before the next key, so one seek is never still on its
-      // way when the next command arrives.
-      await press(page, "Home");
-      await expect(timecode(page)).toHaveText("00:00:00:00");
-      await expect.poll(() => enginePlayhead(page)).toBe(0);
-      await press(page, "End");
+      // Home and End reach the edges of the sequence from the keyboard (issue #272), and the
+      // order they were pressed in is the order the engine applies them in (ADR-0049, issue
+      // #275): nothing waits for the first seek to land, so End's seek is sent while Home's
+      // may still be on its way, and the playhead must end up at the end rather than at 0.
+      await press(page, "Home", "End");
       await expect.poll(() => timecodeFrames(page)).toBe(clipFrames - 1);
       await expect.poll(() => enginePlayhead(page)).toBe(clipFrames - 1);
+      // The other way round, to show it is the order and not which key happens to win.
+      await press(page, "End", "Home");
+      await expect(timecode(page)).toHaveText("00:00:00:00");
+      await expect.poll(() => enginePlayhead(page)).toBe(0);
 
-      // Shift+Space plays from the start: from the last frame the timecode is back near 0 and
-      // running on from there (one `view.play_from_start`, never a seek and then a play).
-      await press(page, "Shift+Space");
+      // End and then Shift+Space, with nothing awaited in between: the keys that found the
+      // race (#275). Shift+Space plays from the start, so if the engine ran the play before
+      // End's seek the seek would land afterwards and playback would run on from the end
+      // instead. The timecode is back near 0 and running on from there (one
+      // `view.play_from_start`, never a seek and then a play).
+      await press(page, "End", "Shift+Space");
       await expect(pause).toBeVisible();
       await expect.poll(() => timecodeFrames(page), { timeout: 20_000 }).toBeLessThan(300);
       await expect.poll(() => timecodeFrames(page), { timeout: 20_000 }).toBeGreaterThan(10);

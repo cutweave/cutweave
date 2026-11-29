@@ -127,7 +127,7 @@ At about 6 parallel agents, that is roughly 40 weeks of pure execution. Serial d
   - Voiceover recording, extract audio.
 - **Media:** proxies (auto policy + manual), relink, collect & archive, image and image-sequence support, still duration defaults, **media bin folders, tags and smart collections**, project settings, and the settings pages for editing, timeline, playback, audio and appearance ([settings catalog](reference/settings.md)).
 - **Export:**
-  - Presets: YouTube 1080p/4K, YouTube Shorts, Instagram Reels, Stories and feed, TikTok, X (with dated platform limits and safe areas), GIF, audio-only, ProRes. HEVC/AV1.
+  - Presets: YouTube 1080p/4K, YouTube Shorts, Instagram Reels, Stories and feed, TikTok, X (with dated platform limits and safe areas), ProRes. HEVC/AV1. GIF, audio-only, image-sequence and single-frame export move to Phase 7 (product owner, 2026-11-29).
   - **Advanced controls:** bitrate mode (CBR/VBR/CRF), GOP, color tags, audio codec and bitrate.
   - Background export queue; export a range or a marker set.
 - **Background render cache** for heavy segments (smart pre-render while idle).
@@ -275,6 +275,7 @@ At about 6 parallel agents, that is roughly 40 weeks of pure execution. Serial d
 - **Design:** high-contrast theme (7:1) added to `design/tokens.json`; logo and wordmark refined by a designer; design-system artifact re-synced from code.
 - **Quality:** crash-free session rate ≥ 99.5% **measured only among opted-in beta users** (self-hosted, privacy-preserving crash reporting, n ≥ 2,000 sessions; no counting for users who did not opt in), a fuzzing campaign, a soak-test matrix, accessibility audit (WCAG 2.2 AA for UI chrome), i18n (en plus ≥ 6 languages, RTL check).
 - **Performance:** every architecture §19 budget is green in CI; memory profiling on long projects.
+- **Export formats (moved from Phase 2):** GIF, audio-only files, PNG/JPEG sequences and single frames (WP-2G.02b) (product owner, 2026-11-29).
 - **Docs:**
   - User guide and "coming from CapCut" guide.
   - Plugin SDK reference, MCP/agent guide and auto-generated command reference.

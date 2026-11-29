@@ -22,6 +22,8 @@
 //! - [`journal`] (WP-1C.02): the append-only command journal written before every
 //!   acknowledgement, and crash recovery from it.
 //! - [`ui_state`] (WP-1C.04): persistence of the `view` namespace state.
+//! - `transport_order` (ADR-0049): the per-connection queue that makes the engine apply a
+//!   client's transport commands in the order that client sent them.
 //! - [`autosave`] (WP-1C.03): idle and periodic autosave of the committed revision, rotating
 //!   backups and the project file events.
 
@@ -55,6 +57,7 @@ pub mod session;
 mod sound_import;
 mod startup;
 pub mod subsystems;
+mod transport_order;
 pub mod ui_state;
 pub mod visual;
 
@@ -77,6 +80,7 @@ pub use subsystems::{
     CoreOnly, DEGRADED_EVENT, EngineLink, METERS_EVENT, REVERSE_SLOW_EVENT, SUBSYSTEM_EVENTS,
     SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost, SubsystemKind, Subsystems,
 };
+pub use transport_order::Pending;
 
 /// Returns the crate name.
 #[must_use]

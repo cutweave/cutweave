@@ -557,6 +557,10 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "sequence.set_format" => (2, sequence_set_format(p)),
         "sequence.set_background" => (2, sequence_set_background(p)),
         "sequence.list" => (1, sequence_list()),
+        "sequence.insert_as_compound" => (2, sequence_insert_as_compound(p)),
+        "sequence.references" => (1, sequence_references(p)),
+        "compound.create" => (edits.div_ceil(2), compound_create(p)),
+        "compound.break_apart" => (edits.div_ceil(3), compound_break_apart(p)),
         "track.add" => (2, track_add(p)),
         "track.remove" => (1, track_remove(p)),
         "track.set" => (2, track_set(p)),
@@ -1919,6 +1923,65 @@ fn sequence_delete(p: &Pools) -> BoxedStrategy<Value> {
         .prop_map(|sequence| json!({"sequence": sequence}))
         .boxed();
     mix(valid.clone(), valid)
+}
+
+// ----- compound clips (WP-2B.04) -------------------------------------------------------------
+//
+// These are the commands that create or retarget a `sequence_ref`, so the harness running them
+// against random documents is what checks that no command ever leaves a cycle behind: every
+// success is validated, and `Invariant::CompoundCycle` would fail that check.
+
+fn sequence_insert_as_compound(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(p.seqs.clone()),
+        one_of(p.track_ids()),
+        0..300_i64,
+        option::weighted(0.3, select(MODES.to_vec())),
+        option::weighted(0.2, any::<bool>()),
+    )
+        .prop_map(|(sequence, track, at, mode, link)| {
+            json!({"sequence": sequence, "track": track, "at": format!("f:{at}"),
+                   "mode": mode, "link": link})
+        })
+        .boxed();
+    let invalid = (one_of(p.seqs.clone()), fresh::<TrackId>())
+        .prop_map(|(sequence, track)| json!({"sequence": sequence, "track": track, "at": "f:-1"}))
+        .boxed();
+    mix(valid, invalid)
+}
+
+fn sequence_references(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = one_of(p.seqs.clone())
+        .prop_map(|sequence| json!({"sequence": sequence}))
+        .boxed();
+    mix(valid.clone(), valid)
+}
+
+fn compound_create(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        vec(one_of(p.item_ids()), 1..=4),
+        option::weighted(0.3, name()),
+    )
+        .prop_map(|(items, name)| json!({"items": items, "name": name}))
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"items": []})),
+        fresh::<ItemId>().prop_map(|item| json!({"items": [item]})),
+        (vec(one_of(p.item_ids()), 1..=2), bad_name())
+            .prop_map(|(items, name)| json!({"items": items, "name": name})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
+fn compound_break_apart(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = one_of(p.item_ids())
+        .prop_map(|item| json!({"item": item}))
+        .boxed();
+    let invalid = fresh::<ItemId>()
+        .prop_map(|item| json!({"item": item}))
+        .boxed();
+    mix(valid, invalid)
 }
 
 fn sequence_set_background(p: &Pools) -> BoxedStrategy<Value> {

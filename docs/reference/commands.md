@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (191 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (196 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -34,6 +34,8 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | clip | `clip.slip` | Show an earlier or later part of a clip's media without moving the clip | command, undoable | catalog |
 | clip | `clip.split` | Split a clip (and its linked partners) at a timeline time | command, undoable | core |
 | clip | `clip.trim` | Trim the start or end edge of a clip (linked partners follow; the main track closes up) | command, undoable, idempotent | core |
+| compound | `compound.break_apart` | Put a compound clip's items back on the timeline and remove the clip | command, undoable, destructive | catalog |
+| compound | `compound.create` | Replace the selected items with one clip playing a new sequence of them | command, undoable, destructive | catalog |
 | edit | `edit.begin_tx` | Open a transaction (batch, gesture or proposal) that commits as one undo step | engine | catalog |
 | edit | `edit.cancel_tx` | Cancel your open transaction and roll back its changes | engine | catalog |
 | edit | `edit.checkpoint` | Save a restore point of the committed document (cheap; optional name) | engine | core |
@@ -156,7 +158,9 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | sequence | `sequence.create_from_media` | Add a sequence holding the given assets in order | command, undoable | catalog |
 | sequence | `sequence.delete` | Delete a sequence (not the last one, not while a compound clip uses it) | command, undoable, destructive | catalog |
 | sequence | `sequence.duplicate` | Copy a sequence (new IDs, shared media), for another platform | command, undoable | catalog |
+| sequence | `sequence.insert_as_compound` | Place a sequence on a timeline as a compound clip | command, undoable | catalog |
 | sequence | `sequence.list` | List the sequences (and the aspect presets on request) | query | catalog |
+| sequence | `sequence.references` | List the compound clips that play a sequence | query | catalog |
 | sequence | `sequence.rename` | Rename a sequence | command, undoable, idempotent | catalog |
 | sequence | `sequence.set_background` | Fill a sequence's background with a color, a blur of the picture, an image or nothing | command, undoable, idempotent | catalog |
 | sequence | `sequence.set_format` | Change a sequence's size, frame rate, sample rate or background | command, undoable, destructive, idempotent | core |
@@ -193,6 +197,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | track | `track.set_gain` | Set an audio track's gain in dB (keyed at the playhead when keyframed) | command, undoable, idempotent | catalog |
 | track | `track.set_height` | Set a track's row height in the timeline (a saved UI hint) | command, undoable, idempotent | catalog |
 | track | `track.set_magnetic` | Make a video track the magnetic main track (gap-free from 0), or turn the magnet off | command, undoable, idempotent | catalog |
+| view | `view.enter_compound` | Show the sequence a compound clip plays | engine, view, idempotent | catalog |
 | view | `view.get` | Get the UI view state (playhead, zoom, selection, ...) | engine, view, idempotent | core |
 | view | `view.select` | Select, add, remove or toggle entities in the selection | engine, view | catalog |
 | view | `view.set` | Update the UI view state (partial merge; not undoable) | engine, view, idempotent | core |

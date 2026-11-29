@@ -44,7 +44,10 @@
 //! queries accept only `open_world`); `view` (a `view.*` command: engine-run, never undoable,
 //! never journaled); `engine` (a command run against engine state, e.g. `edit.undo`, via
 //! `EngineCommand`); `journaled = false` (a non-undoable engine command that is never
-//! journaled because nothing it changes is replayed, e.g. `job.cancel`). Field attributes:
+//! journaled because nothing it changes is replayed, e.g. `job.cancel`); `menu = "Clip/Split"`
+//! (WP-2H.04b: where the application menus list the command, `File`, `Edit`, `Timeline`, `Clip`
+//! or `View`, then an UpperCamelCase item key whose label the editor looks up; commands only).
+//! Field attributes:
 //! `#[secret]`, and `#[ui(...)]` (render hints for the schema-driven inspector, see below).
 //!
 //! ## `#[ui(...)]` (WP-2H.02)
@@ -80,6 +83,7 @@ const NAMESPACES: &[&str] = &[
     "timeline",
     "item",
     "clip",
+    "compound",
     "text",
     "caption",
     "transcript",
@@ -103,6 +107,9 @@ const NAMESPACES: &[&str] = &[
     "edit",
     "view",
 ];
+
+/// The application menus a command can name (mirrors `cutweave_commands::MENUS`).
+const MENUS: &[&str] = &["File", "Edit", "Timeline", "Clip", "View"];
 
 /// Longest summary (mirrors `cutweave_commands::MAX_SUMMARY_CHARS`).
 const MAX_SUMMARY_CHARS: usize = 100;
@@ -202,6 +209,7 @@ struct Args {
     view: Option<Span>,
     engine: Option<Span>,
     journaled: Option<LitBool>,
+    menu: Option<LitStr>,
     annotations: Option<Span>,
     destructive: Option<LitBool>,
     idempotent: Option<LitBool>,
@@ -256,7 +264,8 @@ fn parse_args(kind: Kind, args: TokenStream) -> syn::Result<Args> {
                 let v = flag_value(&meta)?;
                 set_once(&mut out.journaled, v, &meta, "journaled")
             }
-            ("undoable" | "view" | "engine" | "journaled", Kind::Query) => Err(meta.error(
+            ("menu", Kind::Command) => set_once(&mut out.menu, meta.value()?.parse()?, &meta, "menu"),
+            ("undoable" | "view" | "engine" | "journaled" | "menu", Kind::Query) => Err(meta.error(
                 format!("queries are read-only: `{key}` only applies to #[command]"),
             )),
             ("annotations", _) => {
@@ -267,7 +276,7 @@ fn parse_args(kind: Kind, args: TokenStream) -> syn::Result<Args> {
                 "unknown #[{}] argument `{key}`; expected `name`, `summary`, `mcp`, `scope`, {}`annotations(...)`",
                 kind.attr(),
                 if kind == Kind::Command {
-                    "`undoable`, `view`, `engine`, `journaled`, "
+                    "`undoable`, `view`, `engine`, `journaled`, `menu`, "
                 } else {
                     ""
                 }
@@ -332,6 +341,31 @@ fn check_name(lit: &LitStr) -> syn::Result<String> {
     Ok(namespace.to_owned())
 }
 
+/// Mirrors `cutweave_commands::check_menu`.
+fn check_menu(lit: &LitStr) -> syn::Result<()> {
+    let menu = lit.value();
+    let err = |msg: String| syn::Error::new(lit.span(), msg);
+    let Some((top, item)) = menu.split_once('/') else {
+        return Err(err("menu must be `Menu/Item`, e.g. \"Clip/Split\"".into()));
+    };
+    if !MENUS.contains(&top) {
+        return Err(err(format!(
+            "unknown menu `{top}`; known: {}",
+            MENUS.join(", ")
+        )));
+    }
+    let mut chars = item.chars();
+    let upper_camel = chars.next().is_some_and(|c| c.is_ascii_uppercase())
+        && chars.all(|c| c.is_ascii_alphanumeric());
+    if !upper_camel {
+        return Err(err(
+            "the menu item must be an UpperCamelCase word (a string-catalog key), e.g. `AddMarker`"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 fn check_summary(lit: &LitStr) -> syn::Result<()> {
     let summary = lit.value();
     let chars = summary.chars().count();
@@ -364,6 +398,7 @@ struct Spec {
     idempotent: bool,
     open_world: bool,
     journaled: bool,
+    menu: TokenStream2,
 }
 
 #[allow(clippy::too_many_lines)] // one linear list of contract rules
@@ -433,6 +468,7 @@ fn resolve(kind: Kind, args: Args) -> syn::Result<Spec> {
             idempotent: true,
             open_world,
             journaled: true,
+            menu: quote!(::core::option::Option::None),
         });
     }
 
@@ -508,6 +544,12 @@ fn resolve(kind: Kind, args: Args) -> syn::Result<Spec> {
         }
         _ => true,
     };
+    let menu = if let Some(lit) = &args.menu {
+        check_menu(lit)?;
+        quote!(::core::option::Option::Some(#lit))
+    } else {
+        quote!(::core::option::Option::None)
+    };
     Ok(Spec {
         name,
         summary,
@@ -530,6 +572,7 @@ fn resolve(kind: Kind, args: Args) -> syn::Result<Spec> {
         idempotent: args.idempotent.is_some_and(|b| b.value),
         open_world,
         journaled,
+        menu,
     })
 }
 
@@ -813,6 +856,7 @@ fn expand_item(kind: Kind, args: TokenStream, item: syn::Item) -> syn::Result<To
         idempotent,
         open_world,
         journaled,
+        menu,
     } = spec;
     // Errors about a missing `impl Command` point at the struct name.
     let register = quote_spanned!(ident.span()=> registry.#register::<#ident>());
@@ -846,6 +890,7 @@ fn expand_item(kind: Kind, args: TokenStream, item: syn::Item) -> syn::Result<To
                 rust_type: #rust_type,
             };
             const JOURNALED: bool = #journaled;
+            const MENU: ::core::option::Option<&'static str> = #menu;
         }
 
         impl ::cutweave_commands::Registrable for #ident {
@@ -866,6 +911,7 @@ mod tests {
     fn mirrors_the_runtime_contract() {
         assert_eq!(NAMESPACES, cutweave_commands::NAMESPACES);
         assert_eq!(MAX_SUMMARY_CHARS, cutweave_commands::MAX_SUMMARY_CHARS);
+        assert_eq!(MENUS, cutweave_commands::MENUS);
     }
 
     #[test]

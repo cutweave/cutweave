@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | `ref-win-dgpu` | **Owned** (verified) | Maintainer laptop, RTX 3080 Laptop | product owner | done |
 | `ref-win-igpu` | **Interim, owned**, deviates from plan | Same laptop, adapter forced to AMD Radeon (Vega 8) | product owner | Intel Xe machine recommended, see §3 |
-| `ref-mac-m1` | **TBD** (not purchased) | Apple Silicon M1, 16 GB | TBD owner=product owner | due=2026-12-06 |
+| `ref-mac-m1` | **TBD** (not purchased; the owner's work Mac may serve for checks, to be confirmed, 2026-11-29) | Apple Silicon M1, 16 GB | TBD owner=product owner | due=2026-12-06 |
 | `ref-linux-x11` | **TBD** (not purchased) | One Linux mini PC, Xorg session | TBD owner=product owner | due=2026-12-06 |
 | `ref-linux-wayland` | **TBD** (same box as `ref-linux-x11`) | Same mini PC, Wayland session | TBD owner=product owner | due=2026-12-06 |
 | `min-win10`, `min-mac13`, `min-ubuntu2204` | VMs, see §4 | hosted on the machines above | product owner | with host |

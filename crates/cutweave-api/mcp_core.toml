@@ -287,6 +287,10 @@ name = "clip"
 purpose = "edit one clip: split, trim, ripple, roll, slip, slide, speed, reverse, freeze, replace"
 
 [[namespace]]
+name = "compound"
+purpose = "compound clips: pack a selection into its own sequence, break one apart, enter it"
+
+[[namespace]]
 name = "edit"
 purpose = "undo, redo, history, checkpoints and transactions"
 

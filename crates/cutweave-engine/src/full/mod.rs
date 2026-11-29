@@ -1264,6 +1264,10 @@ impl Subsystems for FullSubsystems {
         }
     }
 
+    fn transport_context(&self) -> Option<TypeId> {
+        Some(TypeId::of::<Transport>())
+    }
+
     fn invoke(&self, call: SubsystemCall<'_>) -> Option<Result<Value, CmdError>> {
         if call.context != TypeId::of::<Transport>() {
             return None;
@@ -1349,6 +1353,12 @@ impl Subsystems for FullSubsystems {
 
     fn preview_ring_name(&self) -> Option<String> {
         lock(&self.inner.ring).as_ref().map(|a| a.name.clone())
+    }
+
+    fn loudness_store(&self) -> Option<Arc<cutweave_cache::LoudnessStore>> {
+        lock(&self.inner.started)
+            .as_ref()
+            .and_then(|s| s.caches.loudness.clone())
     }
 
     fn media_state(&self) -> Option<MediaState> {

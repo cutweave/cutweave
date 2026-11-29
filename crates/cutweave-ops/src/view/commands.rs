@@ -31,8 +31,8 @@ impl EngineCommand for ViewGet {
 }
 
 /// Merges a partial update into the view state: present fields replace the current value,
-/// absent ones are kept. Nothing is applied if any field carries an invalid value. Not
-/// undoable; never changes the document.
+/// absent ones are kept. Nothing is applied if any field carries an invalid value, or if
+/// `project` names a project that is not open. Not undoable; never changes the document.
 #[command(
     name = "view.set",
     summary = "Update the UI view state (partial merge; not undoable)",
@@ -47,12 +47,20 @@ pub struct ViewSet {
     /// whole patch, `drop` leaves that one reference out and applies the rest. The state that
     /// comes back says what was applied.
     pub on_missing: Option<OnMissing>,
+    /// The project this patch is for, as a `.cutweave` document path (`project.status`'s
+    /// `path`). A patch for a project that is no longer open is refused whole, with
+    /// `conflict` (`reason` `wrong_project`); absent, the patch is applied to whatever is
+    /// open.
+    pub project: Option<String>,
 }
 
 impl EngineCommand for ViewSet {
     type Context = ViewCtx;
     type Output = UiState;
     fn run(&self, ctx: &mut ViewCtx) -> Result<UiState, CmdError> {
+        // Before anything is validated: a patch for a project the engine has left says nothing
+        // about this one, and whether its values happen to be valid here is beside the point.
+        ctx.check_project(self.project.as_deref())?;
         ctx.apply_patch(&self.patch, self.on_missing.unwrap_or_default())?;
         Ok(ctx.state().clone())
     }

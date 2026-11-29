@@ -8,18 +8,18 @@ ADRs record architectural decisions in [MADR](https://adr.github.io/madr/) style
 
 | ADR | Decision | Status | Decided by |
 |---|---|---|---|
-| [0001](0001-desktop-shell.md) | Desktop shell: Electron + React, separate Rust engine, preview via SHM; GPUI plan B | Proposed | Spike S1 (WP-0C.04, WP-0J.02) |
+| [0001](0001-desktop-shell.md) | Desktop shell: Electron + React, separate Rust engine, preview via SHM; GPUI plan B | Accepted | Product owner (2026-11-29) |
 | [0002](0002-single-binary-headless-engine.md) | Single `cutweave` binary, headless-first engine, one command bus | Accepted | n/a (2026-11-22) |
 | [0003](0003-media-backend-ffmpeg.md) | Media: FFmpeg via `ffmpeg-next` behind `MediaBackend`; hardware decode where exact, CPU upload, proxies for long GOPs | Accepted with fallback | Spike S3 (WP-0E.01, WP-0E.02 on Windows); macOS and Linux pending (0E.03) |
 | [0004](0004-flicks-time-unit.md) | Time unit: flicks (`i64`) | Accepted | n/a (2026-11-22) |
 | [0005](0005-doc-actor-persistent-snapshots-patches.md) | State: single-writer doc actor, `imbl` snapshots, invertible patches; CRDT later | Accepted | n/a (2026-11-22) |
 | [0006](0006-project-format.md) | Project format: folder + JSON doc + journal + backups | Accepted | n/a (2026-11-22) |
-| [0007](0007-text-rendering.md) | Text: cosmic-text + swash + MSDF; Vello variant | Proposed | Spike S4 (WP-0F.03) |
+| [0007](0007-text-rendering.md) | Text: cosmic-text + swash + MSDF; Vello variant | Accepted | Product owner (2026-11-29) |
 | [0008](0008-ai-gateway.md) | AI: capability-typed gateway, signed catalog, declarative HTTP and WASM adapters, cloud-first | Accepted | n/a (2026-11-22) |
-| [0009](0009-mcp-server.md) | MCP: `rmcp`, hybrid catalog, attach + headless | Proposed | Spike S5 (WP-0H.03) |
+| [0009](0009-mcp-server.md) | MCP: `rmcp`, hybrid catalog, attach + headless | Accepted | Product owner (2026-11-29) |
 | [0010](0010-layered-plugin-system.md) | Plugins: layered L0-L4; wasmtime + WIT; QuickJS compositions; WGSL effects | Accepted | n/a (2026-11-22) |
 | [0011](0011-licensing.md) | License: GPL-3.0 core, MIT/Apache SDK/WIT/compose-runtime, plugin exception, DCO | Accepted | Product owner (2026-11-22) |
-| [0012](0012-compositions-runtime.md) | Compositions: TS/JSX → oxc → QuickJS → scene graph | Proposed | Spike S4b (WP-0G.02) |
+| [0012](0012-compositions-runtime.md) | Compositions: TS/JSX → oxc → QuickJS → scene graph | Accepted | Product owner (2026-11-29) |
 | [0013](0013-ui-stack.md) | UI: React 19 + Zustand + Canvas2D timeline + dockview + schema-driven inspector | Accepted | n/a (2026-11-22) |
 | [0014](0014-min-os.md) | Minimum supported OS versions | Accepted | Product owner (2026-11-28) |
 | [0015](0015-wire-protocol.md) | Wire protocol: `request_id` idempotency, flicks as JSON integers, deterministic IDs | Accepted | n/a (2026-11-22) |
@@ -54,3 +54,7 @@ ADRs record architectural decisions in [MADR](https://adr.github.io/madr/) style
 | [0044](0044-listing-render-contact-sheet.md) | Whether `render_contact_sheet` is a listed MCP tool: it is not (as built in WP-2I.02). Listed it costs 1,186 bytes (297 tokens) and 511 bytes (127 tokens) are free, and honest tightening of the other descriptions recovers about 95 bytes; it stays a catalog command reached through `cutweave_query` until the standard budget is next decided (with ADR-0041) | Accepted | Product owner (2026-11-28) |
 | [0045](0045-a-compact-form-for-a-ripple.md) | A ripple keeps one patch op and one report entry per shifted clip: no compact `shift` op for now. After #231 and #230 a ripple on P-5K is interactive without a format change; the question returns when timelines of 10,000 clips and more are a goal | Accepted (product owner, 2026-11-28): not now | Issues #231, #230 |
 | [0046](0046-a-refused-field-in-a-view-patch.md) | What happens to the rest of a `view.set` patch when one field names an entity that is gone: `view.set` gains an optional `on_missing` (`refuse`, the default and today's behaviour, or `drop`), the editor sends `drop` and reconciles with the state the engine answers with, and value errors still refuse the whole patch; the fallback, if the listed schema has no room, is to drop stale references always | Accepted (product owner, 2026-11-29) | Issue #268 |
+| [0047](0047-loudness-in-exports-and-in-the-project.md) | Normalizing on export: an optional `normalize` target on the export commands, which reports the gain it used; a loudness reading is cached in the app's cache folder by content hash, so `MediaAsset.analysis` is not added to the project format | Accepted (product owner, 2026-11-29) | WP-2E.03, issue #281 |
+| [0048](0048-text-shaping-without-cosmic-text.md) | Text shaping uses swash, unicode-bidi and icu_segmenter directly; cosmic-text is not linked | Accepted | Product owner (2026-11-29) |
+| [0049](0049-the-order-of-transport-commands.md) | The engine applies each client's transport commands in the order that client sent them, per client and confined to the transport family, so two fast keystrokes cannot reorder and nothing waits behind a document edit | Accepted (product owner, 2026-11-29) | Issue #275 |
+| [0050](0050-a-view-patch-names-the-project-it-is-for.md) | A view patch names the project it is for: `view.set` takes an optional `project` and the engine refuses a patch for a project that is not open, which lets the editor flush on the leading edge and closes #253 | Accepted (product owner, 2026-11-29) | Issue #253 |

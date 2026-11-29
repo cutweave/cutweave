@@ -191,6 +191,10 @@ pub enum ConflictReason {
     /// caller did not say to (`discard_unsaved: true` / `save: false`, ADR-0029). The detail
     /// names the project.
     UnsavedChanges,
+    /// The request named a project (`view.set{project}`) that is not the one open, so it was
+    /// meant for a project the engine has left and is refused whole (ADR-0050, issue #253).
+    /// The detail names the project that was asked for and the one that is open.
+    WrongProject,
     /// A voiceover is being recorded, and the request would move or stop what it is recorded
     /// against (WP-2E.04, issue #296): the transport is locked until the take stops. Playback
     /// and the recording carry on.
@@ -207,6 +211,7 @@ impl ConflictReason {
             ConflictReason::HistoryTargetModified => "history_target_modified",
             ConflictReason::ItemInGesture => "item_in_gesture",
             ConflictReason::UnsavedChanges => "unsaved_changes",
+            ConflictReason::WrongProject => "wrong_project",
             ConflictReason::Recording => "recording",
         }
     }

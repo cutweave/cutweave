@@ -306,6 +306,7 @@ pub const MAX_HISTORY_STEPS: u32 = 100;
 /// detail names them) or the result would be invalid; nothing changes then.
 #[command(
     name = "edit.undo",
+    menu = "Edit/Undo",
     summary = "Undo your last change, or another actor's (`actor`; `*` = anyone's latest)",
     engine,
     undoable = false,
@@ -347,6 +348,7 @@ impl EngineCommand for Undo {
 /// undo.
 #[command(
     name = "edit.redo",
+    menu = "Edit/Redo",
     summary = "Redo the last undone change of yours, or of another actor (`actor`; `*` = anyone)",
     engine,
     undoable = false,
