@@ -406,14 +406,13 @@ export class ViewSync {
     } catch (error) {
       // Refused because another project had opened by the time it arrived: that is what naming
       // the project is for, and nothing is wrong. The patch belonged to the project before, so
-      // it is not tried again; `#reload` has dropped what it was built from anyway. Nor can the
-      // name this editor holds stay wrong: every project change is a `project.opened` or
-      // `project.closed`, events of one source arrive in order, and a subscriber that falls
-      // behind is closed and resyncs (rpc.md), which restores the view and the name with it.
-      if (isWrongProject(error)) {
-        console.warn("[probe] wrong_project refusal", this.#projectPath, JSON.stringify(patch));
-        return;
-      }
+      // it is not tried again; `#reload` has dropped what it was built from anyway.
+      //
+      // Only then, though. A refusal with no project change behind it means the name this
+      // editor sent was wrong, and then every patch it sends is refused and the engine's view
+      // quietly stops following the person — worse than the race this replaces. So that one is
+      // reported like any other failure rather than shrugged off.
+      if (isWrongProject(error) && project !== this.#project) return;
       this.#onError(error); // `#sent` is unchanged: the next change retries the difference
       // The sequence shown is sent again on its own, a few times (see ACTIVE_SEQUENCE_RETRIES).
       if (

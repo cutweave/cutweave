@@ -233,10 +233,7 @@ describe("TransportController", () => {
     s.transport.setVolume(0.4);
     await vi.waitFor(() =>
       expect(s.sent()).toEqual([
-        [
-          "view.set",
-          { patch: { master_gain: 0.4 }, project: "/projects/A/A.cutweave" },
-        ],
+        ["view.set", { patch: { master_gain: 0.4 }, project: "/projects/A/A.cutweave" }],
       ]),
     );
   });

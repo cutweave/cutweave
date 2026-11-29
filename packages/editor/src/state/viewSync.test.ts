@@ -341,7 +341,7 @@ describe("diffView and panel layout", () => {
   it("the sequence shown is restored, and a new choice goes to the engine at once (WP-2B.03)", async () => {
     const a = "seq_a" as SequenceId;
     const b = "seq_b" as SequenceId;
-    const { store, sync, sets, timers, transport } = setup(engineView({ active_sequence: a }));
+    const { store, sync, sets, transport } = setup(engineView({ active_sequence: a }));
     await sync.restore(null);
     expect(store.getState().activeSequence).toBe(a);
     expect(sets()).toHaveLength(0);
@@ -771,6 +771,10 @@ describe("diffView and panel layout", () => {
         open = path;
         transport.emit("project.opened", { name: path, path });
       },
+      /** The same, with the event lost: what a stale name in the editor would look like. */
+      silentlyOpens(path: string): void {
+        open = path;
+      },
     };
   }
 
@@ -858,6 +862,20 @@ describe("diffView and panel layout", () => {
     store.getState().setPlayhead(7);
     await settle();
     expect(engine.views[projectB]?.playhead).toBe(7);
+  });
+
+  it("reports a wrong-project refusal that no project change explains", async () => {
+    const engine = projectEngine(projectA);
+    const { store, errors, restore } = syncOn(engine, projectA);
+    await restore();
+    // The engine says this patch is for a project it does not have open, and no `project.opened`
+    // or `project.closed` came: the name this editor is sending is wrong, every patch after it
+    // will be refused too, and nobody would ever hear about it if this were swallowed.
+    engine.silentlyOpens(projectB);
+    store.getState().setPlayhead(42);
+    await settle();
+    expect(errors).toHaveLength(1);
+    expect(isWrongProject(errors[0])).toBe(true);
   });
 
   it("tells the three refusals of view.set apart by code and reason, never by message", () => {
