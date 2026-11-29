@@ -146,14 +146,19 @@ export function Dialog({
             }
           }}
           onCloseAutoFocus={(event) => {
+            // This runs a task after the dialog left the screen (Radix defers it), so the person
+            // can have focused something else by then — a menu right-clicked on the panel
+            // underneath. What has the focus keeps it; only focus nothing holds goes back to the
+            // opener. The rule is the same whoever would hand the focus back, so it is settled
+            // here before either path does: Radix restores to its own Trigger (issue #269), and
+            // a dialog opened by app state has none, so this restores to the opener (issue #266).
+            if (!focusIsLoose(openerRef.current?.ownerDocument)) {
+              event.preventDefault();
+              return;
+            }
             // Radix only restores focus to its own Trigger; cover dialogs opened by app state.
             if (trigger) return;
             event.preventDefault();
-            // This runs a task after the dialog left the screen (Radix defers it), so the person
-            // can have focused something else by then — a menu right-clicked on the panel
-            // underneath. What has the focus keeps it; only focus nothing holds comes back
-            // (issue #266).
-            if (!focusIsLoose(openerRef.current?.ownerDocument)) return;
             openerRef.current?.focus();
           }}
           onKeyDown={handleKeyDown}
