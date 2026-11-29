@@ -128,6 +128,32 @@ describe("ViewSync", () => {
     expect(sync.waiting).toBe(false);
   });
 
+  // What the leading edge costs on the wire. A gesture that changes the view every 16 ms for two
+  // seconds (the pace of F61's hand-paced drag) sends one patch at once and then at most one per
+  // interval — five, not a hundred and twenty-five — and the engine ends up with where the
+  // gesture ended, not with a step on the way there.
+  it("a two-second gesture at 60 Hz costs the first patch plus one per interval", async () => {
+    const { store, sync, timers, sets } = setup();
+    await sync.restore(null);
+    for (let ms = 0; ms < 2_000; ms += 16) {
+      store.getState().setPlayhead(ms * 1_000);
+      await settle();
+      timers.advance(16);
+      await settle();
+    }
+    // Four: one at once and one per interval the gesture lasted, so two a second.
+    expect(sets()).toHaveLength(4);
+    expect(sets().length).toBeLessThanOrEqual(1 + 2_000 / VIEW_SYNC_DEBOUNCE_MS);
+    // The gesture ends, and the last state goes with the interval.
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets()).toHaveLength(5);
+    expect(sets().at(-1)?.params).toEqual({
+      patch: { playhead: 1_984_000 },
+      on_missing: "drop",
+    });
+  });
+
   it("mirrors zoom, scroll, selection and the panel layout", async () => {
     const { store, sync, timers, sets } = setup();
     await sync.restore(null);
@@ -536,9 +562,13 @@ describe("diffView and panel layout", () => {
     );
     await sync.restore(null);
     expect(store.getState().sourceMarks).toEqual({ [b]: { in: 10, out: null } });
+    const before = sets().length;
     store.getState().setSourceMarks(a, { in: 100, out: 400 });
     await settle();
-    expect(sync.waiting).toBe(false);
+    // At once: no interval had to pass for the mark to be on its way. (`waiting` stays true
+    // here, and rightly: this engine answers every `view.set` with the view it started with,
+    // so as far as the editor can tell the mark has not been taken yet.)
+    expect(sets()).toHaveLength(before + 1);
     expect(sets().at(-1)?.params).toEqual({
       patch: { source_marks: { [a]: { in: 100, out: 400 } } },
       on_missing: "drop",
