@@ -70,7 +70,7 @@ use crate::frame_import::EngineFrames;
 use crate::full::MediaState;
 use crate::import::{BusAnalysisSink, ImportSink, NoMediaBackend, ctx_for};
 use crate::journal::{IdState, StopReason};
-use crate::levels::{EngineAudioEdits, EngineLevels};
+use crate::levels::{DiskReadings, EngineAudioEdits, EngineLevels};
 use crate::logging::{self, LogGuard};
 use crate::media_cache::CacheCall;
 use crate::media_caps::CapabilitiesCall;
@@ -231,7 +231,7 @@ pub(crate) struct Core {
     /// The export presets: built-in and the user's (WP-2G.01).
     presets: Arc<PresetStore>,
     /// The clip loudness readings of `audio.analyze_loudness`, by content hash (WP-2E.03).
-    loudness: Arc<LoudnessCache>,
+    loudness: std::sync::OnceLock<Arc<LoudnessCache>>,
     /// The installed plugins and their contributions (WP-3B.01): discovered at start,
     /// reloaded with [`EngineHandle::reload_plugins`].
     plugins: SharedRegistry,
@@ -385,7 +385,12 @@ impl Core {
                 Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
             }),
             jobs: self.deps.jobs.clone(),
-            cache: Arc::clone(&self.loudness),
+            cache: Arc::clone(self.loudness.get_or_init(|| {
+                Arc::new(match self.deps.subsystems.loudness_store() {
+                    Some(store) => LoudnessCache::with_storage(Arc::new(DiskReadings::new(store))),
+                    None => LoudnessCache::new(),
+                })
+            })),
             edits: Some(Arc::new(EngineAudioEdits::new(
                 handle,
                 ctx_for(ctx.actor(), self.next_conn()),
@@ -1534,7 +1539,7 @@ impl Engine {
             session: RwLock::new(None),
             exports: Core::new_exports(&deps, config.jobs.export_slots),
             presets: Arc::new(PresetStore::open(config.presets_dir.clone())),
-            loudness: Arc::new(LoudnessCache::new()),
+            loudness: std::sync::OnceLock::new(),
             plugins: SharedRegistry::new(plugins),
             free_space: config
                 .free_space

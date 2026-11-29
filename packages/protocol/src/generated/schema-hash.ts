@@ -1,3 +1,3 @@
 // @generated — do not edit; run cargo xtask gen
 /** sha256 of `schema/commands.json`; compare with the engine's `rpc.hello`. */
-export const SCHEMA_HASH = "04b8e5bdf7ccb1c5984daa231aed755a5195214a8ee4fd436e900259291c794d";
+export const SCHEMA_HASH = "2123eaadb58703d6fa503f36a2f81038fbfa5f9fb88e421919e7fe576c826c4f";

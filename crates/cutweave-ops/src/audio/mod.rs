@@ -35,7 +35,7 @@ pub mod normalize;
 pub use extract::{AudioExtract, AudioExtractOutput, ExtractLink};
 pub use loudness::{
     AnalyzeLoudness, AnalyzeLoudnessOutput, AudioEdits, ClipLoudness, LoudnessCache, LoudnessCtx,
-    LoudnessPreset, MixLoudness,
+    LoudnessPreset, LoudnessStorage, LoudnessTarget, MixLoudness,
 };
 pub use normalize::{AudioNormalize, AudioNormalizeOutput, NormalizeMode, plan_gain};
 

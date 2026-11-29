@@ -272,7 +272,7 @@ pub struct ExportStart {
     /// video{rate_control{mode crf|cbr|vbr|cq, crf, bitrate_kbps, max_bitrate_kbps, buffer_kbit},
     /// gop{keyint|keyint_seconds, keyint_min, bframes, closed_gop, scenecut}, preset, tune,
     /// profile, level, pix_fmt, threads}, color{primaries, transfer, matrix, range, tag_only},
-    /// audio{codec, bitrate_kbps, sample_rate, channels}. Impossible combinations fail with
+    /// audio{codec, bitrate_kbps, sample_rate, channels, limiter, normalize: a LUFS value or "social"|"podcast"|"broadcast"|"streaming_music"; the job reports the gain it used}. Impossible combinations fail with
     /// Invalid and a hint.
     pub advanced: Option<AdvancedExportOptions>,
 }
@@ -342,6 +342,10 @@ pub struct PlanAdvanced {
     /// master is set (`Sequence.mix`, on by default).
     #[serde(default)]
     pub audio_limiter: Option<bool>,
+    /// The loudness the programme is brought to, in hundredths of a LUFS (ADR-0047): the engine
+    /// measures the mix, applies one gain to the master and reports it. Absent: no change.
+    #[serde(default)]
+    pub audio_normalize_centilufs: Option<i32>,
 }
 
 impl Default for PlanOutput {

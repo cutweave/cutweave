@@ -26,6 +26,9 @@
 //! WP-3A.02 keeps the font scan's index in `cache.sqlite` too ([`CacheDb`] is the `IndexStore` of
 //! `cutweave-text`; table `font_index`, migration 4).
 //!
+//! ADR-0047 adds loudness readings ([`LoudnessStore`]): one small file per clip range and content
+//! hash, so a measurement is paid once per file, not once per session.
+//!
 //! The cache is disposable: everything in it can be rebuilt from the media, so a damaged or
 //! too-new database is moved aside ([`CacheDb::open_or_reset`]) rather than repaired.
 
@@ -34,6 +37,7 @@ mod disk;
 mod error;
 mod font_index;
 mod frame_cache;
+mod loudness_cache;
 pub mod proxy;
 mod thumbs;
 mod waveform;
@@ -44,6 +48,7 @@ pub use db::{CacheDb, CacheUsage, Eviction, SCHEMA_VERSION};
 pub use disk::{DiskCache, DiskEntry, DiskKind};
 pub use error::CacheError;
 pub use frame_cache::{FrameCache, FrameCacheStats, FrameKey};
+pub use loudness_cache::LoudnessStore;
 pub use thumbs::{
     Filmstrip, FilmstripManifest, FilmstripSpec, MediaRef, PrefetchSpec, Thumb, ThumbCache,
     ThumbConfig, submit_prefetch,

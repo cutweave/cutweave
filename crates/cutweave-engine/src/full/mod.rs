@@ -1260,6 +1260,12 @@ impl Subsystems for FullSubsystems {
         lock(&self.inner.ring).as_ref().map(|a| a.name.clone())
     }
 
+    fn loudness_store(&self) -> Option<Arc<cutweave_cache::LoudnessStore>> {
+        lock(&self.inner.started)
+            .as_ref()
+            .and_then(|s| s.caches.loudness.clone())
+    }
+
     fn media_state(&self) -> Option<MediaState> {
         let started = lock(&self.inner.started);
         let started = started.as_ref()?;

@@ -37,6 +37,14 @@ export type AdvancedAudio = {
 	 *  sequence's master is set (`audio.set_master`; on by default).
 	 */
 	limiter?: boolean | null,
+	/**
+	 *  Bring the programme to this loudness (ADR-0047): a LUFS value (`-60..=0`) or a preset
+	 *  (`social`, `podcast`, `broadcast`, `streaming_music`). The engine measures the mix, applies
+	 *  one gain to the master and reports the gain it used in the job's closing message; the
+	 *  true-peak ceiling of the master limiter still holds, and a gain held back by it is reported
+	 *  as limited.
+	 */
+	normalize?: LoudnessTarget | null,
 };
 
 /**  The audio codec of an export. */
@@ -2415,7 +2423,7 @@ export type ExportStart = {
 	 *  video{rate_control{mode crf|cbr|vbr|cq, crf, bitrate_kbps, max_bitrate_kbps, buffer_kbit},
 	 *  gop{keyint|keyint_seconds, keyint_min, bframes, closed_gop, scenecut}, preset, tune,
 	 *  profile, level, pix_fmt, threads}, color{primaries, transfer, matrix, range, tag_only},
-	 *  audio{codec, bitrate_kbps, sample_rate, channels}. Impossible combinations fail with
+	 *  audio{codec, bitrate_kbps, sample_rate, channels, limiter, normalize: a LUFS value or "social"|"podcast"|"broadcast"|"streaming_music"; the job reports the gain it used}. Impossible combinations fail with
 	 *  Invalid and a hint.
 	 */
 	advanced?: AdvancedExportOptions | null,
@@ -4776,6 +4784,13 @@ export type LoudnessSpec = {
 	/**  Integrated loudness target in LUFS (for example -14). */
 	target_lufs: number,
 };
+
+/**  A loudness target for an export: LUFS, or the name of a preset. */
+export type LoudnessTarget = 
+/**  A loudness in LUFS (`-60..=0`). */
+number | null | 
+/**  `social`, `podcast`, `broadcast` or `streaming_music`. */
+LoudnessPreset;
 
 /**  A marker on a sequence (sequence time) or an item (item-relative time). */
 export type Marker = {

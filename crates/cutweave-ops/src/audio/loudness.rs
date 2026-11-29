@@ -21,7 +21,10 @@
 //! hash and everything that changes what it sounds like (source range, speed, direction, pan,
 //! sample rate), so a repeat is answered from memory without a job and an edit that does not
 //! change the sound (moving the clip, trimming the track) still hits. The cache is the engine's
-//! and is not saved with the project: a reopened project measures again once.
+//! and is not saved with the project. With a [`LoudnessStorage`] (the engine gives it one in
+//! the app's cache folder, ADR-0047) a reading also survives a restart: the key holds the content
+//! hash, so a changed file is measured again rather than trusted, and a storage that is missing,
+//! unwritable or holds a damaged entry only means the reading is measured again, never an error.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -143,11 +146,55 @@ pub struct LoudnessCtx {
     pub edits: Option<Arc<dyn AudioEdits>>,
 }
 
+/// Where readings are kept between runs of the app (ADR-0047): the engine's cache folder. Both
+/// calls are best effort: a `get` that finds nothing usable answers `None`, and a `put` that
+/// cannot write does nothing.
+pub trait LoudnessStorage: Send + Sync {
+    /// The reading stored under `key`, if an intact one is.
+    fn get(&self, key: &str) -> Option<LevelReading>;
+
+    /// Stores `reading` under `key`.
+    fn put(&self, key: &str, reading: &LevelReading);
+}
+
+/// A loudness target for an export: LUFS, or the name of a preset.
+#[wire]
+#[serde(untagged)]
+pub enum LoudnessTarget {
+    /// A loudness in LUFS (`-60..=0`).
+    Lufs(f64),
+    /// `social`, `podcast`, `broadcast` or `streaming_music`.
+    Preset(LoudnessPreset),
+}
+
+impl LoudnessTarget {
+    /// The target in LUFS.
+    ///
+    /// # Errors
+    /// `Invalid` at `pointer` when a number is outside `-60..=0`.
+    pub fn lufs(&self, pointer: &str) -> Result<f64, CmdError> {
+        match self {
+            LoudnessTarget::Preset(p) => Ok(p.lufs()),
+            LoudnessTarget::Lufs(l) if (TARGET_RANGE_LUFS.0..=TARGET_RANGE_LUFS.1).contains(l) => {
+                Ok(*l)
+            }
+            LoudnessTarget::Lufs(_) => Err(CmdError::invalid(
+                pointer,
+                format!(
+                    "the target must be between {} and {} LUFS",
+                    TARGET_RANGE_LUFS.0, TARGET_RANGE_LUFS.1
+                ),
+            )),
+        }
+    }
+}
+
 /// Loudness readings of clips, by a key that holds the media's content hash (see the module
 /// docs).
 #[derive(Default)]
 pub struct LoudnessCache {
     entries: Mutex<HashMap<String, LevelReading>>,
+    storage: Option<Arc<dyn LoudnessStorage>>,
 }
 
 impl std::fmt::Debug for LoudnessCache {
@@ -163,17 +210,41 @@ impl LoudnessCache {
         LoudnessCache::default()
     }
 
-    fn get(&self, key: &str) -> Option<LevelReading> {
-        let entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
-        entries.get(key).copied()
+    /// An empty cache that also keeps its readings in `storage` and looks there on a miss.
+    #[must_use]
+    pub fn with_storage(storage: Arc<dyn LoudnessStorage>) -> LoudnessCache {
+        LoudnessCache {
+            entries: Mutex::new(HashMap::new()),
+            storage: Some(storage),
+        }
     }
 
-    fn put(&self, key: String, reading: LevelReading) {
+    fn get(&self, key: &str) -> Option<LevelReading> {
+        let held = {
+            let entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
+            entries.get(key).copied()
+        };
+        if held.is_some() {
+            return held;
+        }
+        let stored = self.storage.as_ref()?.get(key)?;
+        self.remember(key.to_owned(), stored);
+        Some(stored)
+    }
+
+    fn remember(&self, key: String, reading: LevelReading) {
         let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         if entries.len() >= CACHE_CAPACITY {
             entries.clear();
         }
         entries.insert(key, reading);
+    }
+
+    fn put(&self, key: String, reading: LevelReading) {
+        if let Some(storage) = &self.storage {
+            storage.put(&key, &reading);
+        }
+        self.remember(key, reading);
     }
 
     /// How many readings are kept.

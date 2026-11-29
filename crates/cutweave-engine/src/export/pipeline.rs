@@ -64,7 +64,9 @@ use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, PoisonError};
 use std::time::{Duration as StdDuration, Instant};
 
-use cutweave_audio::{BusGraph, LimiterConfig, MasterParams, Mixdown, mixdown_with};
+use cutweave_audio::{
+    BusGraph, LimiterConfig, MasterParams, Mixdown, analyze_levels, mixdown_with, to_db,
+};
 use cutweave_jobs::{CancelToken, JobError, JobProgress, error_code};
 use cutweave_media::{
     AudioChunk, AudioEncodeSpec, CancelCheck, EncodeSpec, EncodeSummary, Encoder, HwEncode,
@@ -72,6 +74,8 @@ use cutweave_media::{
     VideoAdvanced, VideoEncodeSpec, VideoFrame, encode_with_fallback,
 };
 use cutweave_model::{ColorTags, Project, Rounding, SampleRate, SequenceId, Time};
+use cutweave_model::{MAX_MASTER_GAIN_DB, MIN_MASTER_GAIN_DB};
+use cutweave_ops::audio::plan_gain;
 use cutweave_ops::export::offline::{describe as describe_offline, offline_media};
 use cutweave_ops::export::presets::{AudioCodec, PlanRate, VideoCodec};
 use cutweave_ops::export::{ExportHw, ExportPlan, ExportQuality};
@@ -298,7 +302,7 @@ impl From<ExportError> for Stop {
 }
 
 /// What an export wrote.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ExportSummary {
     /// What the encoder wrote.
     pub encoded: EncodeSummary,
@@ -313,6 +317,46 @@ pub struct ExportSummary {
     pub frames_missing_media: u32,
     /// Audio clips whose source failed (silent in the mix).
     pub audio_source_errors: u64,
+    /// What `advanced.audio.normalize` did (ADR-0047); `None` when the export asked for no
+    /// target.
+    pub normalized: Option<Normalized>,
+}
+
+/// The gain an export applied to bring its programme to a loudness target (ADR-0047): always
+/// reported, never silent.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Normalized {
+    /// The loudness asked for, in LUFS.
+    pub target_lufs: f64,
+    /// The programme's integrated loudness before the gain (with the sequence's own master gain),
+    /// in LUFS; `None` when it is silent (nothing was changed).
+    pub measured_lufs: Option<f64>,
+    /// The gain added to the master, in dB (0 when silent).
+    pub gain_db: f64,
+    /// The gain asked for more than the true-peak ceiling or the master's range allows, so the
+    /// programme ends below the target.
+    pub limited: bool,
+}
+
+impl Normalized {
+    fn describe(&self) -> String {
+        match self.measured_lufs {
+            None => format!(
+                "asked for {} LUFS but the programme is silent, so the gain was left alone",
+                self.target_lufs
+            ),
+            Some(measured) if self.limited => format!(
+                "limited: asked for {} LUFS; measured {measured:.1} LUFS and added {:+.2} dB, \
+                 the most the true-peak ceiling and the master's range allow, so the programme \
+                 stays below the target",
+                self.target_lufs, self.gain_db
+            ),
+            Some(measured) => format!(
+                "normalized to {} LUFS: measured {measured:.1} LUFS and added {:+.2} dB",
+                self.target_lufs, self.gain_db
+            ),
+        }
+    }
 }
 
 impl ExportSummary {
@@ -340,6 +384,9 @@ impl ExportSummary {
                  offline\" slate)",
                 self.frames_missing_media
             );
+        }
+        if let Some(normalized) = &self.normalized {
+            let _ = write!(msg, "; {}", normalized.describe());
         }
         if self.audio_source_errors > 0 {
             let _ = write!(
@@ -534,6 +581,72 @@ struct AudioFeed {
     head: usize,
     /// Samples pushed so far (output sample index).
     pushed: i64,
+    /// What `advanced.audio.normalize` did, when it was asked for.
+    normalized: Option<Normalized>,
+}
+
+/// Measures the programme the export is about to mix and adds one gain to the master so its
+/// integrated loudness meets `target` (ADR-0047). The measurement is the mix as it will be heard
+/// (tracks, pan, the sequence's own master gain) before the limiter, over the export's range; the
+/// gain is held to what keeps the true peak under the master's ceiling and inside the master's
+/// range (`limited`). A silent programme is left alone.
+fn normalize_master(
+    services: &ExportServices,
+    doc: &Project,
+    segments: &[cutweave_render::AudioSegment],
+    buses: &mut BusGraph,
+    range: std::ops::Range<Time>,
+    rate: SampleRate,
+    target: f64,
+) -> Result<Normalized, ExportError> {
+    let mut probe = buses.clone();
+    probe.set_master(MasterParams {
+        limiter: Some(false),
+        ..probe.master()
+    });
+    let report = analyze_levels(
+        &services.sources.audio(doc),
+        segments,
+        &probe,
+        range,
+        rate,
+        LimiterConfig::default(),
+    )
+    .map_err(|e| failed(format!("cannot measure the loudness to normalize: {e}")))?;
+    let levels = report.master;
+    if !levels.integrated.is_finite() {
+        return Ok(Normalized {
+            target_lufs: target,
+            measured_lufs: None,
+            gain_db: 0.0,
+            limited: false,
+        });
+    }
+    let master = buses.master();
+    let current = if master.gain_db.is_nan() {
+        0.0
+    } else {
+        master.gain_db
+    };
+    let peak = to_db(f64::from(levels.true_peak[0].max(levels.true_peak[1])));
+    let ceiling = master.ceiling_dbtp.unwrap_or(-1.0);
+    let plan = plan_gain(
+        levels.integrated,
+        peak.is_finite().then_some(peak),
+        target,
+        ceiling,
+        (MIN_MASTER_GAIN_DB - current, MAX_MASTER_GAIN_DB - current),
+    );
+    buses.set_master(MasterParams {
+        gain_db: current + plan.gain_db,
+        ..master
+    });
+    Ok(Normalized {
+        target_lufs: target,
+        measured_lufs: Some(levels.integrated),
+        gain_db: plan.gain_db,
+        limited: plan.limited,
+    })
 }
 
 impl AudioFeed {
@@ -550,12 +663,28 @@ impl AudioFeed {
         // the limiter for this export only.
         let segments = evaluate_audio(doc, plan.sequence, plan.start, end)
             .map_err(|e| failed(format!("cannot evaluate the audio: {e}")))?;
-        let buses = export_buses(
+        let mut buses = export_buses(
             doc,
             plan.sequence,
             &segments,
             plan.output.advanced.audio_limiter,
         );
+        let normalized = plan
+            .output
+            .advanced
+            .audio_normalize_centilufs
+            .map(|centi| {
+                normalize_master(
+                    services,
+                    doc,
+                    &segments,
+                    &mut buses,
+                    plan.start..end,
+                    rate,
+                    f64::from(centi) / 100.0,
+                )
+            })
+            .transpose()?;
         let mix = mixdown_with(
             &services.sources.audio(doc),
             &segments,
@@ -572,6 +701,7 @@ impl AudioFeed {
             chunk: Vec::new(),
             head: 0,
             pushed: 0,
+            normalized,
         })
     }
 
@@ -894,6 +1024,7 @@ impl EncodeSide<'_> {
 struct Pushed {
     missing: u32,
     audio_source_errors: u64,
+    normalized: Option<Normalized>,
 }
 
 /// One complete pass: renders and mixes everything from frame 0 into `sink` (fresh decoders,
@@ -969,6 +1100,7 @@ fn push_everything(
     Ok(Pushed {
         missing,
         audio_source_errors: side.audio.mix.source_errors(),
+        normalized: side.audio.normalized.clone(),
     })
 }
 
@@ -1111,6 +1243,7 @@ pub fn run_export(
         failed_encoder,
         frames_missing_media: pushed.missing,
         audio_source_errors: pushed.audio_source_errors,
+        normalized: pushed.normalized,
     };
     let elapsed = started.elapsed().as_secs_f64();
     tracing::info!(
