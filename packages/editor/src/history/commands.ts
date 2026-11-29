@@ -4,6 +4,7 @@
 // Redo buttons' menu (`chrome.history`, menus/surfaces/chrome.ts). They go in the same tables as every other
 // command, so the palette and the keymap (WP-2H.05) list them too.
 import type { MenuServices } from "../menus/services.ts";
+import { copyText } from "../menus/surfaces/uiCommands.ts";
 import type { MenuSurfaceDef, MenuTarget } from "../menus/types.ts";
 import { openPanel } from "../workspace/dockHost.ts";
 import { goToStep } from "./historyFeed.ts";
@@ -49,8 +50,9 @@ export function registerHistoryCommands(services: MenuServices): void {
     icon: "copy",
     hidden: true,
     host: true,
+    // The same clipboard path as the other copy rows, so the desktop app's bridge is used (#248).
     run: async (_args, ctx) => {
-      await navigator.clipboard.writeText(rowData(ctx).label);
+      await copyText(rowData(ctx).label);
     },
   });
   ui.register({

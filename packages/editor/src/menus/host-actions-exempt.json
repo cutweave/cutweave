@@ -19,7 +19,7 @@
     },
     {
       "id": "host.copy_text",
-      "reason": "Copy path, Copy timecode, Copy value, Copy setting key, Copy message and Copy diagnostics put a line of text on the OS clipboard through the renderer. It is the person's clipboard, not project state; an agent reads the same facts from the project, so it has nothing to call."
+      "reason": "Copy path, Copy timecode, Copy value, Copy setting key, Copy message and Copy diagnostics put a line of text on the OS clipboard through `clipboard:writeText`, which main validates and writes itself. It is the person's clipboard, not project state; an agent reads the same facts from the project, so it has nothing to call."
     },
     {
       "id": "host.reveal_path",
@@ -43,15 +43,15 @@
     },
     {
       "id": "palette.copy_id",
-      "reason": "Copy command id in the command palette's row menu writes the command's id (`clip.split`) to the OS clipboard through the page's clipboard API. It is the person's clipboard, not project state."
+      "reason": "Copy command id in the command palette's row menu writes the command's id (`clip.split`) to the OS clipboard through `clipboard:writeText`, which main validates. It is the person's clipboard, not project state."
     },
     {
       "id": "history.copy_label",
-      "reason": "Copy label in the History panel's row menu writes the step's name (\"Split clip\") to the OS clipboard through the page's clipboard API. It is the person's clipboard, not project state."
+      "reason": "Copy label in the History panel's row menu writes the step's name (\"Split clip\") to the OS clipboard through `clipboard:writeText`, which main validates. It is the person's clipboard, not project state."
     },
     {
       "id": "shortcuts.copy_id",
-      "reason": "Copy command id in the shortcut editor's row menu writes the command's id (`clip.split`) to the OS clipboard through the page's clipboard API. It is the person's clipboard, not project state."
+      "reason": "Copy command id in the shortcut editor's row menu writes the command's id (`clip.split`) to the OS clipboard through `clipboard:writeText`, which main validates. It is the person's clipboard, not project state."
     },
     {
       "id": "host.inspect_element",
