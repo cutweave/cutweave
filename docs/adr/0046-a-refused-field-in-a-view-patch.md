@@ -1,6 +1,6 @@
 # ADR-0046: What happens to the rest of a view patch when one field is refused
 
-- **Status:** Proposed
+- **Status:** Accepted (product owner, 2026-11-29); built under issue #268
 - **Date:** 2026-11-29
 - **Deciders:** Product owner (issue #268)
 - **Supersedes:** none
@@ -72,10 +72,20 @@ The standard tool list has 127 tokens free of its 8,000 ([ADR-0044](0044-listing
 
 ## Decision
 
-_Pending the product owner._ The recommendation is **option 1**: `on_missing` as an optional
-parameter, defaulting to today's refusal, with the editor sending `"drop"`. If the listed-schema
-budget test shows the field does not fit the standard list, the fallback is option 3 for the three
-reference fields rather than spending the budget decided in ADR-0041 and ADR-0044.
+**Option 1.** `view.set` gains an optional `on_missing`, `"refuse"` (the default, and today's
+behaviour) or `"drop"`. Under `"drop"` a reference the project does not hold is dropped rather than
+refusing the call: `selection` keeps the IDs that exist, `source_marks` skips entries for media that
+is gone, and `active_sequence` naming a sequence that is gone leaves the current one. Value errors
+refuse the whole patch under either setting. The result stays `UiState`. The editor sends `"drop"`
+and reconciles what it believes the engine holds with the state the engine answers with, so a
+dropped field is sent again with the next change and the `ACTIVE_SEQUENCE_RETRIES` path keeps
+working.
+
+**Decided by:** the product owner, 2026-11-29.
+
+If the listed-schema budget test shows the field does not fit the standard list, the fallback is
+option 3 for the three reference fields rather than spending the budget decided in ADR-0041 and
+ADR-0044. That fallback is a second decision and is not taken without asking.
 
 **Pass criteria:** a patch carrying a playhead, a zoom and a selection naming a deleted clip applies
 the playhead and the zoom and keeps the surviving part of the selection when `on_missing` is
