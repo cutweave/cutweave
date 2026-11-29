@@ -1,0 +1,5 @@
+error: unknown menu `Help`; known: File, Edit, Timeline, Clip, View
+ --> tests/ui/bad_menu.rs:4:82
+  |
+4 | #[command(name = "clip.split", summary = "Split", undoable, mcp = "core", menu = "Help/About", annotations(destructive = false))]
+  |                                                                                  ^^^^^^^^^^^^

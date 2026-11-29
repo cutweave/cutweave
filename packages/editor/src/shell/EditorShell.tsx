@@ -23,6 +23,7 @@ import { useProjectWiring, useWindowTitle } from "../session/useProject.ts";
 import { useTransportWiring } from "../transport/useTransport.ts";
 import { useSuggestShortForm } from "../workspace/suggestShortForm.ts";
 import { AboutDialog } from "./AboutDialog.tsx";
+import { useNativeMenuCommands } from "./appCommands.ts";
 import { EngineNotices } from "./EngineNotices.tsx";
 import { ProjectDialogs, ReadOnlyBanner } from "./ProjectDialogs.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
@@ -90,6 +91,7 @@ function Shell() {
   useSuggestShortForm();
   // Ctrl/Cmd+K opens the command palette (WP-2H.04).
   useKeymapDispatcher();
+  useNativeMenuCommands();
 
   return (
     <TooltipProvider>

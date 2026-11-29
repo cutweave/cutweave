@@ -5776,6 +5776,7 @@
       "kind": "command",
       "mcp": "core",
       "mcp_tool": "clip_split",
+      "menu": "Clip/Split",
       "name": "clip.split",
       "namespace": "clip",
       "output_schema": {
@@ -7714,6 +7715,7 @@
       "kind": "engine",
       "mcp": "core",
       "mcp_tool": "edit_redo",
+      "menu": "Edit/Redo",
       "name": "edit.redo",
       "namespace": "edit",
       "output_schema": {
@@ -7983,6 +7985,7 @@
       "kind": "engine",
       "mcp": "core",
       "mcp_tool": "edit_undo",
+      "menu": "Edit/Undo",
       "name": "edit.undo",
       "namespace": "edit",
       "output_schema": {
@@ -12833,6 +12836,7 @@
       "kind": "engine",
       "mcp": "core",
       "mcp_tool": "export_start",
+      "menu": "File/Export",
       "name": "export.start",
       "namespace": "export",
       "output_schema": {
@@ -13989,6 +13993,7 @@
       "kind": "command",
       "mcp": "core",
       "mcp_tool": "item_delete",
+      "menu": "Clip/Delete",
       "name": "item.delete",
       "namespace": "item",
       "output_schema": {
@@ -26716,6 +26721,7 @@
       "kind": "engine",
       "mcp": "catalog",
       "mcp_tool": "project_archive",
+      "menu": "File/Archive",
       "name": "project.archive",
       "namespace": "project",
       "output_schema": {
@@ -27070,6 +27076,7 @@
       "kind": "engine",
       "mcp": "catalog",
       "mcp_tool": "project_collect",
+      "menu": "File/Collect",
       "name": "project.collect",
       "namespace": "project",
       "output_schema": {
@@ -27968,6 +27975,7 @@
       "kind": "command",
       "mcp": "catalog",
       "mcp_tool": "project_new",
+      "menu": "File/New",
       "name": "project.new",
       "namespace": "project",
       "output_schema": {
@@ -28038,6 +28046,7 @@
       "kind": "engine",
       "mcp": "core",
       "mcp_tool": "project_open",
+      "menu": "File/Open",
       "name": "project.open",
       "namespace": "project",
       "output_schema": {
@@ -28470,6 +28479,7 @@
       "kind": "engine",
       "mcp": "catalog",
       "mcp_tool": "project_save",
+      "menu": "File/Save",
       "name": "project.save",
       "namespace": "project",
       "output_schema": {
@@ -28526,6 +28536,7 @@
       "kind": "engine",
       "mcp": "catalog",
       "mcp_tool": "project_save_as",
+      "menu": "File/SaveAs",
       "name": "project.save_as",
       "namespace": "project",
       "output_schema": {
@@ -28924,6 +28935,7 @@
       "kind": "command",
       "mcp": "catalog",
       "mcp_tool": "project_set_settings",
+      "menu": "File/ProjectSettings",
       "name": "project.set_settings",
       "namespace": "project",
       "output_schema": {
@@ -35711,6 +35723,7 @@
       "kind": "command",
       "mcp": "core",
       "mcp_tool": "timeline_add_marker",
+      "menu": "Timeline/AddMarker",
       "name": "timeline.add_marker",
       "namespace": "timeline",
       "output_schema": {
@@ -46156,6 +46169,7 @@
       "kind": "command",
       "mcp": "core",
       "mcp_tool": "track_add",
+      "menu": "Timeline/AddTrack",
       "name": "track.add",
       "namespace": "track",
       "output_schema": {

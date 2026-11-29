@@ -41,6 +41,12 @@ export interface CatalogCommand {
   /** A `view.*` query or selection call: not listed. */
   readonly view: boolean;
   readonly inputSchema: JsonSchema;
+  /**
+   * Where the application menus list it (`Clip/Split`, from `#[command(menu = ...)]`): the menu
+   * and an item key whose label is `menu.<item>` in the string catalog. The menu bar, and the
+   * macOS mirror of it, are built from these.
+   */
+  readonly menu?: string;
 }
 
 interface RawCommand {
@@ -52,6 +58,7 @@ interface RawCommand {
   readonly view: boolean;
   readonly annotations: { readonly destructiveHint: boolean; readonly readOnlyHint: boolean };
   readonly input_schema: JsonSchema;
+  readonly menu?: string;
 }
 
 function fromRaw(c: RawCommand): CatalogCommand {
@@ -65,6 +72,7 @@ function fromRaw(c: RawCommand): CatalogCommand {
     hidden: c.mcp === "hidden",
     view: c.view,
     inputSchema: c.input_schema,
+    ...(c.menu !== undefined && { menu: c.menu }),
   };
 }
 

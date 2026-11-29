@@ -111,6 +111,7 @@ pub struct TrackAddOutput {
 /// tracks at the bottom, unless `index` says otherwise.
 #[command(
     name = "track.add",
+    menu = "Timeline/AddTrack",
     summary = "Add an empty video or audio track to a sequence",
     undoable,
     mcp = "core",

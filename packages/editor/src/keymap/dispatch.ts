@@ -54,6 +54,14 @@ function run(binding: KeyBinding): void {
   void runBinding(binding).catch(report);
 }
 
+/**
+ * Runs a command by id the way its key would: the palette's road, so a menu item, a key and a
+ * palette row can never do three different things. Failures are shown as a toast.
+ */
+export function runCommandById(command: string): void {
+  run({ id: command, command, context: "global", keys: [], unverified: false, fixed: false });
+}
+
 /** Mount once (the shell): runs the global bindings no other listener owns. */
 export function useKeymapDispatcher(): void {
   useEffect(() => {

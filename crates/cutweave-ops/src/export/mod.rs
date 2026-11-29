@@ -241,6 +241,7 @@ pub struct ExportedFile {
 /// `allow_offline` is true (such clips then show a "media offline" slate and are silent).
 #[command(
     name = "export.start",
+    menu = "File/Export",
     summary = "Export a sequence to a video file (H.264, HEVC, AV1, ProRes) as a background job; returns job_id",
     engine,
     undoable = false,

@@ -584,6 +584,7 @@ pub struct ProjectArchiveOutput {
 /// Agents and headless callers may only archive into folders the user approved.
 #[command(
     name = "project.archive",
+    menu = "File/Archive",
     summary = "Bundle the project, its media and a checked file list into a folder or a zip (a job)",
     engine,
     undoable = false,

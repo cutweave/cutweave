@@ -127,6 +127,7 @@ pub struct ClipSplitOutput {
 /// sample grid, for audio clips not linked to video). `Locked` if a track involved is locked.
 #[command(
     name = "clip.split",
+    menu = "Clip/Split",
     summary = "Split a clip (and its linked partners) at a timeline time",
     undoable,
     mcp = "core",

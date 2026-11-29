@@ -77,6 +77,7 @@ pub struct ProjectNewOutput {
 /// param.
 #[command(
     name = "project.new",
+    menu = "File/New",
     summary = "Initialize an empty project with one sequence (V1 + A1)",
     undoable,
     mcp = "catalog",
