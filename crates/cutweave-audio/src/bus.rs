@@ -663,6 +663,7 @@ mod tests {
             reverse: false,
             speed: (1, 1),
             sample_rate: SampleRate::HZ_48_000,
+            enclosing: Vec::new(),
         };
         let g = BusGraph::from_segments(&[seg(2, -6.0), seg(1, 0.0), seg(2, -3.0)]);
         assert_eq!(g.buses().len(), 2);

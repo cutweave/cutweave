@@ -719,3 +719,62 @@ fn preview_equals_export_bit_for_bit() {
         assert!(scene.layers.len() == 3, "{frame}: {:?}", scene.layers.len());
     }
 }
+
+/// A compound clip draws its inner layers to their own canvas and places that canvas like a
+/// picture: with the inner canvas the size of the outer one, two layers inside one compound clip
+/// are the same two layers on the outer timeline (WP-2B.04 acceptance). The inner scene's
+/// transparent background lets the outer background show through, as it does for the flat layers.
+#[test]
+fn a_compound_clip_renders_like_its_layers_flattened() {
+    use crate::frame::PixelFormat;
+    use crate::scene::BackgroundNode;
+    let _serial = serial();
+    let Some(mut c) = compositor() else { return };
+    let src = SyntheticSource::new()
+        .with(
+            MediaId::from_u128(10),
+            TestCard::new(
+                W,
+                H,
+                Pattern::ColorBars,
+                PixelFormat::Nv12,
+                bt709(ColorRange::Limited),
+            ),
+        )
+        .with(
+            MediaId::from_u128(12),
+            TestCard {
+                alpha: Alpha::RampX,
+                ..TestCard::new(
+                    W,
+                    H,
+                    Pattern::Sweep,
+                    PixelFormat::Rgba8,
+                    ColorTags::default(),
+                )
+            },
+        );
+    let mut below = layer(1, 10, (W, H));
+    below.transform.scale = Vec2::new(0.8, 0.8);
+    let mut above = layer(2, 12, (W, H));
+    above.transform.scale = Vec2::new(0.6, 0.6);
+    above.transform.rotation_deg = 12.0;
+    above.opacity = 0.8;
+    let layers = vec![below, above];
+
+    let flat = scene(W, H, background(), layers.clone());
+    let mut inner = scene(W, H, background(), layers);
+    inner.background_node = Some(BackgroundNode::Transparent);
+    let mut compound = layer(3, 99, (W, H));
+    compound.inner = Some(Box::new(inner));
+    let nested = scene(W, H, background(), vec![compound]);
+
+    let target = Target::rgba8(W, H);
+    let want = render(&mut c, &flat, &src, target);
+    let got = render(&mut c, &nested, &src, target);
+    let cmp = compare(&got, &want, OutputTransfer::Srgb);
+    assert!(
+        cmp.max_abs_diff <= 1,
+        "compound differs from the flattened layers: {cmp}"
+    );
+}

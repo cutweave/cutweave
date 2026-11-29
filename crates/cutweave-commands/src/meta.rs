@@ -14,6 +14,7 @@ pub const NAMESPACES: &[&str] = &[
     "timeline",
     "item",
     "clip",
+    "compound",
     "text",
     "caption",
     "transcript",

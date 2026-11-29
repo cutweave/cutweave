@@ -224,6 +224,17 @@ impl Speed {
         ))
     }
 
+    /// The timeline span that plays a media span `m`: `m ÷ speed`, the inverse of
+    /// [`Speed::source`] up to its rounding. It puts a nested sequence's own times back on the
+    /// outer timeline (compound clips, WP-2B.04).
+    #[must_use]
+    pub fn timeline(self, m: i64) -> i64 {
+        saturate(div_round(
+            i128::from(m) * i128::from(self.den),
+            i128::from(self.num),
+        ))
+    }
+
     /// The longest timeline span (at least 0) whose media span fits in `room` flicks:
     /// `source(len) <= room`.
     #[must_use]

@@ -611,6 +611,7 @@ mod tests {
             crop: Crop::default(),
             flip: Flip::default(),
             effects: Vec::new(),
+            inner: None,
         };
         let mut scene = SceneDescription {
             sequence: SequenceId::from_u128(1),

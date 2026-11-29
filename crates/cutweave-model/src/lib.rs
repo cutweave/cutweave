@@ -25,6 +25,7 @@
 mod animate;
 mod assets;
 mod collection;
+mod compound;
 mod custom;
 mod folder;
 mod id;
@@ -65,6 +66,7 @@ pub use collection::{
     MediaFilter, RATINGS, collection_name_key, collection_name_problem, fold, note_problem,
     tag_key, tag_problem, tags_problem,
 };
+pub use compound::{CompoundEdgeError, CompoundRef, MAX_COMPOUND_DEPTH, MAX_COMPOUND_SCENES};
 pub use custom::{
     Custom, Extra, NAMESPACE_PATTERN, NamespaceError, canonical_json_pretty, is_valid_namespace,
 };

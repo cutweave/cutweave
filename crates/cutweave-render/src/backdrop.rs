@@ -140,6 +140,8 @@ fn fill_layer(request: &FrameRequest, crop: Crop, flip: Flip, transform: LayerTr
         crop,
         flip,
         effects: Vec::new(),
+        // A background fill always draws a decoded picture, never a nested sequence.
+        inner: None,
     }
 }
 
