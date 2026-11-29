@@ -88,6 +88,19 @@ not grow a field, and a reading can never be stale: a changed file has a differe
 measured again. It does not travel with the project to another machine, which for a number we can
 always recompute is the right trade.
 
+**Where the field sits (as built).** The target is `advanced.audio.normalize` on the export options,
+beside the limiter, rather than a top-level `normalize` key on each command. Presets already carry
+`advanced`, so one definition serves `export.start`, `export.enqueue` and the presets themselves —
+which means a preset can carry its own target, so "Podcast" can mean −16 LUFS without the caller
+repeating it. The cost is discoverability: an agent meets it through the field description and
+`export.describe_options` rather than a top-level key. Accepted as the better trade; a top-level
+alias stays available as a small follow-up if agent use shows it is needed.
+
+**A caveat worth recording:** the true-peak ceiling is held on the mix before encoding, and a lossy
+encoder can overshoot it. Measured on an AAC export, about 0.3 dB (a file asked for −1 dBTP measured
+−0.7 dBTP). So the ceiling is a guarantee about what we hand the encoder, not about every encoded
+file; the CLI test asserts ≤ −0.5 dBTP for that reason.
+
 `MediaAsset.analysis` is therefore **not** added, and the WBS entry's mention of it is superseded by
 this decision.
 
