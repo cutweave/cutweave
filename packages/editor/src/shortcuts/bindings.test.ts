@@ -256,6 +256,22 @@ describe("the timeline's keys", () => {
     expect(byCommand.get("timeline.mark_in")?.combos.map((c) => c.key)).toEqual(["I"]);
     expect(byCommand.get("timeline.mark_out")?.combos.map((c) => c.key)).toEqual(["O"]);
   });
+
+  // Issue #270: the command existed with no key at all, so Ctrl+A fell through to the browser and
+  // highlighted the whole window's text. Settings > Keyboard shortcuts reads this same list.
+  it("lists Select all clips on Ctrl+A, and the timeline matches it", () => {
+    const keysOf = (platform: MenuPlatform): string => {
+      const listed = listBindings(platform).find((b) => b.id === "timeline.select_all");
+      return listed === undefined ? "" : bindingKeysText(listed, platform);
+    };
+    expect(keysOf("windows")).toBe("Ctrl+A");
+    expect(keysOf("linux")).toBe("Ctrl+A");
+    expect(keysOf("mac")).toBe("⌘+A");
+    expect(timelineActionOf(event("a", { ctrlKey: true }))).toBe("select_all");
+    expect(timelineActionOf(event("A", { ctrlKey: true }))).toBe("select_all");
+    // On its own A is nothing: only the modifier makes it Select all.
+    expect(timelineActionOf(event("a"))).toBeNull();
+  });
 });
 
 describe("the media bin's keys", () => {

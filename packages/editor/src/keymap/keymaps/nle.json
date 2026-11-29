@@ -167,6 +167,10 @@
       "keys": ["Mod+D"]
     },
     {
+      "command": "timeline.select_all",
+      "keys": ["Mod+A"]
+    },
+    {
       "command": "timeline.cancel",
       "keys": ["Escape"]
     },

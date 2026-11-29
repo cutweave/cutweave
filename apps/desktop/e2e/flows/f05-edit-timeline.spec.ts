@@ -76,6 +76,25 @@ async function colourCount(
   );
 }
 
+/** The selection as the engine's view has it. */
+const selection = async (page: Page) =>
+  (await editorCall<{ selection: { kind: string; id: string }[] }>(page, "view.get")).selection;
+
+/** The text the window itself highlights, as a web page would on Ctrl+A (issue #270). */
+const pageText = (page: Page): Promise<string> =>
+  page.evaluate(() => document.getSelection()?.toString() ?? "");
+
+/** The focused field's text and the part of it that is selected. */
+const fieldText = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLInputElement | null;
+    return {
+      value: el?.value ?? null,
+      start: el?.selectionStart ?? null,
+      end: el?.selectionEnd ?? null,
+    };
+  });
+
 test.describe("F5 edit on the timeline", () => {
   test.skip(!hasRealEngine, "cutweave-engine-serve is not built");
 
@@ -214,6 +233,17 @@ test.describe("F5 edit on the timeline", () => {
         ]);
       await editorCaughtUp(page);
       await snapshot(page, info, "split in three");
+
+      // Ctrl+A on the timeline selects every clip of the sequence, and highlights none of the
+      // window's text as a web page would (issue #270). One clip and its sound are selected
+      // first, so the count has to change for the key to have done it.
+      g = await timelineGeometry(page);
+      await page.mouse.click(xAt(g, sec(4.5)), laneY(g, "V1"));
+      await expect.poll(async () => (await selection(page)).length).toBe(2);
+      await shortcut(app, "Control+A");
+      await expect.poll(async () => (await selection(page)).length).toBe(6);
+      expect(await pageText(page)).toBe("");
+      await snapshot(page, info, "every clip selected");
 
       // Delete: click the middle clip and press Delete. Its audio goes with it; no ripple.
       g = await timelineGeometry(page);
@@ -392,7 +422,12 @@ test.describe("F5 edit on the timeline", () => {
       at = await onName("V1");
       await page.mouse.dblclick(at.x, at.y);
       await expect(field).toBeFocused();
-      await page.keyboard.press("Control+A");
+      // The same Ctrl+A in a text field is still the field's own Select all (issue #270): the
+      // name is selected, and the highlight reaches no further — the window reports a field's
+      // selection as its own, so what it highlights is exactly the name.
+      await shortcut(app, "Control+A");
+      await expect.poll(() => fieldText(page)).toEqual({ value: "V1", start: 0, end: 2 });
+      expect(await pageText(page)).toBe("V1");
       await page.keyboard.type("   ");
       await page.keyboard.press("Enter");
       await expect(

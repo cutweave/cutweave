@@ -130,6 +130,32 @@ describe("the global dispatcher", () => {
     frame.remove();
   });
 
+  // Issue #270: Ctrl+A outside a text field used to reach the browser, which highlighted the
+  // whole window's text. The field keeps its own Select all; nowhere else does the press carry on.
+  it("spends Ctrl+A outside a text field, and leaves it to the field it is pressed in", () => {
+    renderHook(() => useKeymapDispatcher());
+    const press = (target: EventTarget) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "a",
+        code: "KeyA",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press(document.body)).toBe(true);
+    const input = document.createElement("input");
+    document.body.append(input);
+    expect(press(input)).toBe(false);
+    input.remove();
+    const note = document.createElement("textarea");
+    document.body.append(note);
+    expect(press(note)).toBe(false);
+    note.remove();
+  });
+
   it("takes nothing from an input method that is composing, and nothing from a held key", () => {
     renderHook(() => useKeymapDispatcher());
     fireEvent.keyDown(window, ctrl("k", { isComposing: true }));
