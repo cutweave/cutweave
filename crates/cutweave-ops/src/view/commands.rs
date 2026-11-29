@@ -9,7 +9,7 @@
 use cutweave_commands::{CmdError, EngineCommand, command, wire};
 use cutweave_model::{SequenceId, TimeInput};
 
-use super::state::{SelectMode, SelectionRef, UiState, ViewCtx, ViewPatch};
+use super::state::{OnMissing, SelectMode, SelectionRef, UiState, ViewCtx, ViewPatch};
 
 /// Returns the current view state: playhead, zoom, scroll, selection, panel layout, preview
 /// quality, master gain and the source marks (in and out per media asset).
@@ -31,8 +31,8 @@ impl EngineCommand for ViewGet {
 }
 
 /// Merges a partial update into the view state: present fields replace the current value,
-/// absent ones are kept. Nothing is applied if any field is invalid. Not undoable; never
-/// changes the document.
+/// absent ones are kept. Nothing is applied if any field carries an invalid value. Not
+/// undoable; never changes the document.
 #[command(
     name = "view.set",
     summary = "Update the UI view state (partial merge; not undoable)",
@@ -43,13 +43,17 @@ impl EngineCommand for ViewGet {
 pub struct ViewSet {
     /// The fields to change.
     pub patch: ViewPatch,
+    /// What a reference the project does not have costs: `refuse` (the default) refuses the
+    /// whole patch, `drop` leaves that one reference out and applies the rest. The state that
+    /// comes back says what was applied.
+    pub on_missing: Option<OnMissing>,
 }
 
 impl EngineCommand for ViewSet {
     type Context = ViewCtx;
     type Output = UiState;
     fn run(&self, ctx: &mut ViewCtx) -> Result<UiState, CmdError> {
-        ctx.apply_patch(&self.patch)?;
+        ctx.apply_patch(&self.patch, self.on_missing.unwrap_or_default())?;
         Ok(ctx.state().clone())
     }
 }

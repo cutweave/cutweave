@@ -47900,15 +47900,39 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Merges a partial update into the view state: present fields replace the current value,\nabsent ones are kept. Nothing is applied if any field is invalid. Not undoable; never\nchanges the document.",
+        "description": "Merges a partial update into the view state: present fields replace the current value,\nabsent ones are kept. Nothing is applied if any field carries an invalid value. Not\nundoable; never changes the document.",
         "properties": {
+          "on_missing": {
+            "anyOf": [
+              {
+                "description": "What `view.set` does with a reference in the patch that the project does not have\n(ADR-0046, issue #268).",
+                "oneOf": [
+                  {
+                    "const": "refuse",
+                    "description": "The call is refused and nothing of the patch is applied.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "drop",
+                    "description": "That reference is dropped and the rest of the patch is applied.",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What a reference the project does not have costs: `refuse` (the default) refuses the\nwhole patch, `drop` leaves that one reference out and applies the rest. The state that\ncomes back says what was applied."
+          },
           "patch": {
             "additionalProperties": false,
             "description": "The fields to change.",
             "properties": {
               "active_sequence": {
                 "default": null,
-                "description": "The sequence to show; must exist.",
+                "description": "The sequence to show; must exist (with `on_missing` `drop`, one that does not leaves the\ncurrent one as it was).",
                 "pattern": "^seq_[0-9a-f]{32}$",
                 "type": [
                   "string",
@@ -48007,7 +48031,7 @@
               },
               "selection": {
                 "default": null,
-                "description": "New selection (replaces the whole selection; every ID must exist).",
+                "description": "New selection (replaces the whole selection; every ID must exist unless `on_missing` is\n`drop`, which keeps the ones that do).",
                 "items": {
                   "description": "One selected entity, by ID (never by index).",
                   "oneOf": [
@@ -48097,7 +48121,7 @@
               "source_marks": {
                 "additionalProperties": false,
                 "default": null,
-                "description": "Source marks per media asset (must exist): each entry replaces that asset's marks, and\nan entry with neither `in` nor `out` clears them. Other assets keep theirs.",
+                "description": "Source marks per media asset (must exist, or be skipped with `on_missing` `drop`): each\nentry replaces that asset's marks, and an entry with neither `in` nor `out` clears them.\nOther assets keep theirs.",
                 "patternProperties": {
                   "^med_[0-9a-f]{32}$": {
                     "additionalProperties": false,

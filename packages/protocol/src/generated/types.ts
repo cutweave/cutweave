@@ -5938,6 +5938,16 @@ export type OnConflict =
 "rename";
 
 /**
+ *  What `view.set` does with a reference in the patch that the project does not have
+ *  (ADR-0046, issue #268).
+ */
+export type OnMissing = 
+/**  The call is refused and nothing of the patch is applied. */
+"refuse" | 
+/**  That reference is dropped and the rest of the patch is applied. */
+"drop";
+
+/**
  *  What to do when an item would overlap another one on its target track: the P1 `overlap`
  *  param, an alias of the placement `mode` (spec INV-40). `reject` fails with `Invalid`
  *  (default on free tracks); `new_track` places on a new track of the same kind directly above
@@ -9496,7 +9506,10 @@ export type ViewPatch = {
 	zoom?: number | null,
 	/**  New scroll offset. */
 	scroll?: Scroll | null,
-	/**  New selection (replaces the whole selection; every ID must exist). */
+	/**
+	 *  New selection (replaces the whole selection; every ID must exist unless `on_missing` is
+	 *  `drop`, which keeps the ones that do).
+	 */
 	selection?: SelectionRef[] | null,
 	/**  New panel layout (opaque JSON, replaces the whole value). */
 	panel_layout?: unknown | null,
@@ -9504,11 +9517,15 @@ export type ViewPatch = {
 	preview_quality?: PreviewQuality | null,
 	/**  New master gain (linear, `0..=4`). */
 	master_gain?: number | null,
-	/**  The sequence to show; must exist. */
+	/**
+	 *  The sequence to show; must exist (with `on_missing` `drop`, one that does not leaves the
+	 *  current one as it was).
+	 */
 	active_sequence?: SequenceId | null,
 	/**
-	 *  Source marks per media asset (must exist): each entry replaces that asset's marks, and
-	 *  an entry with neither `in` nor `out` clears them. Other assets keep theirs.
+	 *  Source marks per media asset (must exist, or be skipped with `on_missing` `drop`): each
+	 *  entry replaces that asset's marks, and an entry with neither `in` nor `out` clears them.
+	 *  Other assets keep theirs.
 	 */
 	source_marks?: { [key in MediaId]: SourceMarksInput } | null,
 };
@@ -9523,12 +9540,18 @@ export type ViewSelect = {
 
 /**
  *  Merges a partial update into the view state: present fields replace the current value,
- *  absent ones are kept. Nothing is applied if any field is invalid. Not undoable; never
- *  changes the document.
+ *  absent ones are kept. Nothing is applied if any field carries an invalid value. Not
+ *  undoable; never changes the document.
  */
 export type ViewSet = {
 	/**  The fields to change. */
 	patch: ViewPatch,
+	/**
+	 *  What a reference the project does not have costs: `refuse` (the default) refuses the
+	 *  whole patch, `drop` leaves that one reference out and applies the rest. The state that
+	 *  comes back says what was applied.
+	 */
+	on_missing?: OnMissing | null,
 };
 
 /**  Chooses the sequence the editor shows (WP-2B.01). Not undoable; never changes the project. */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! WP-1C.04: the `view` namespace through the registry: contract (schema, annotations, flags),
-//! partial-merge and validation semantics, tolerant (de)serialization of `ui-state.json`.
+//! partial-merge and validation semantics, what `on_missing` does with a reference the project
+//! does not have (ADR-0046), tolerant (de)serialization of `ui-state.json`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
@@ -10,7 +11,7 @@ use cutweave_model::{
     SampleRate, SeededGen, Sequence, SequenceFormat, SequenceId, Time, Track, TrackId, TrackKind,
 };
 use cutweave_ops::view::{
-    PreviewQuality, SelectionRef, UI_STATE_VERSION, UiState, ViewCtx, ViewPatch,
+    OnMissing, PreviewQuality, SelectionRef, UI_STATE_VERSION, UiState, ViewCtx, ViewPatch,
 };
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -318,7 +319,7 @@ fn set_doc_drops_stale_selection() {
         ]),
         ..ViewPatch::default()
     };
-    ctx.apply_patch(&sel).unwrap();
+    ctx.apply_patch(&sel, OnMissing::Refuse).unwrap();
     ctx.take_event();
     assert!(!ctx.set_doc(&doc));
     let mut smaller = doc;
@@ -465,6 +466,157 @@ fn source_marks_merge_per_asset_and_validate() {
     assert!(ctx.state().source_marks.is_empty());
 }
 
+// Issue #268 / ADR-0046: a reference that went stale between the client reading its own store
+// and the engine seeing the patch must not take the playhead, the zoom and the scroll with it.
+// `on_missing` is how a client asks for that; without it nothing changes.
+#[test]
+fn on_missing_drop_keeps_the_rest_of_the_patch() {
+    let (doc, ids) = fixture();
+    let registry = registry();
+    let gone = ItemId::from_u128(0x99);
+    let patch = json!({"playhead": secs(1), "zoom": 250.0, "selection": [
+        item(ids.a), item(gone), item(ids.b),
+    ]});
+
+    // Refused by default, and when asked for by name: nothing of the patch lands.
+    for params in [
+        json!({"patch": patch}),
+        json!({"patch": patch, "on_missing": "refuse"}),
+    ] {
+        let mut ctx = ViewCtx::new(doc.clone());
+        let err = call(&registry, &mut ctx, "view.set", params).unwrap_err();
+        assert!(matches!(err, CmdError::NotFound { .. }), "{err:?}");
+        assert_eq!(ctx.state(), &UiState::initial());
+        assert_eq!(ctx.rev(), 0);
+    }
+
+    // Dropped: the playhead and the zoom land, and the clips that exist keep their order.
+    let mut ctx = ViewCtx::new(doc.clone());
+    let s = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": patch, "on_missing": "drop"}),
+    )
+    .unwrap();
+    assert_eq!(s.playhead, secs(1));
+    assert_eq!(s.zoom, 250.0);
+    assert_eq!(
+        s.selection,
+        vec![
+            SelectionRef::Item { id: ids.a },
+            SelectionRef::Item { id: ids.b }
+        ]
+    );
+    // What was applied is what comes back, so a client learns from the answer alone.
+    assert_eq!(&s, ctx.state());
+
+    // A bad value is a client bug, not a race: it still refuses the whole patch either way.
+    for on_missing in ["refuse", "drop"] {
+        let mut ctx = ViewCtx::new(doc.clone());
+        let err = call(
+            &registry,
+            &mut ctx,
+            "view.set",
+            json!({"patch": {"playhead": secs(1), "zoom": 1e12}, "on_missing": on_missing}),
+        )
+        .unwrap_err();
+        match err {
+            CmdError::Invalid { path, .. } => assert_eq!(path, "/patch/zoom"),
+            e => panic!("{e:?}"),
+        }
+        assert_eq!(ctx.state(), &UiState::initial());
+    }
+
+    // `view.select` stays strict: it has nothing else in hand to lose.
+    let mut ctx = ViewCtx::new(doc);
+    let err = call(
+        &registry,
+        &mut ctx,
+        "view.select",
+        json!({"ids": [item(gone)]}),
+    )
+    .unwrap_err();
+    assert!(matches!(err, CmdError::NotFound { .. }), "{err:?}");
+}
+
+#[test]
+fn on_missing_drop_skips_marks_and_keeps_the_sequence_on_show() {
+    let (doc, ids) = fixture();
+    let registry = registry();
+    let mut ctx = ViewCtx::new(doc.clone());
+    let media = ids.media.to_string();
+    let removed = MediaId::from_u128(0x77).to_string();
+    let no_sequence = SequenceId::from_u128(0x78);
+
+    // The sequence on show, and a mark, both set the strict way first.
+    call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {
+            "active_sequence": ids.sequence,
+            "source_marks": {media.clone(): {"in": secs(1)}},
+        }}),
+    )
+    .unwrap();
+
+    // Marks for media that is gone are skipped; the asset that is still there gets its marks,
+    // and so does the playhead sent along with them.
+    let s = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {
+            "playhead": secs(3),
+            "source_marks": {
+                removed.clone(): {"in": secs(2)},
+                media.clone(): {"in": secs(2), "out": secs(4)},
+            },
+        }, "on_missing": "drop"}),
+    )
+    .unwrap();
+    assert_eq!(s.playhead, secs(3));
+    assert_eq!(s.source_marks.len(), 1);
+    assert_eq!(s.source_marks[&ids.media].mark_out, Some(secs(4)));
+
+    // Bad mark values still refuse the whole patch under `drop`.
+    let err = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {
+            "playhead": secs(9),
+            "source_marks": {media.clone(): {"in": secs(5), "out": secs(2)}},
+        }, "on_missing": "drop"}),
+    )
+    .unwrap_err();
+    assert!(matches!(err, CmdError::Invalid { .. }), "{err:?}");
+    assert_eq!(ctx.state().playhead, secs(3));
+
+    // A sequence that does not exist leaves the one on show as it was; the rest of the patch
+    // still lands, which is what lets `viewSync` see from the answer that it must try again.
+    let s = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {"zoom": 64.0, "active_sequence": no_sequence}, "on_missing": "drop"}),
+    )
+    .unwrap();
+    assert_eq!(s.zoom, 64.0);
+    assert_eq!(s.active_sequence, Some(ids.sequence));
+    // Refusal is still the default for it.
+    let err = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {"active_sequence": no_sequence}}),
+    )
+    .unwrap_err();
+    assert!(matches!(err, CmdError::NotFound { .. }), "{err:?}");
+    assert_eq!(ctx.state().active_sequence, Some(ids.sequence));
+}
+
 fn arb_patch(ids: [ItemId; 2]) -> impl Strategy<Value = ViewPatch> {
     (
         proptest::option::of(0i64..1_000_000_000_000),
@@ -532,7 +684,7 @@ proptest! {
         let (doc, _) = fixture();
         let mut ctx = ViewCtx::new(doc.clone());
         for p in &patches {
-            ctx.apply_patch(p).unwrap();
+            ctx.apply_patch(p, OnMissing::Refuse).unwrap();
         }
         let text = serde_json::to_string(&ctx.to_json()).unwrap();
         let (back, warnings) = ViewCtx::from_json(&serde_json::from_str(&text).unwrap(), doc);
@@ -549,7 +701,7 @@ proptest! {
         let (doc, _) = fixture();
         let mut ctx = ViewCtx::new(doc);
         let before = ctx.state().clone();
-        ctx.apply_patch(&p).unwrap();
+        ctx.apply_patch(&p, OnMissing::Refuse).unwrap();
         let after = ctx.state();
         if p.zoom.is_none() { prop_assert_eq!(after.zoom, before.zoom); }
         if p.master_gain.is_none() { prop_assert_eq!(after.master_gain, before.master_gain); }

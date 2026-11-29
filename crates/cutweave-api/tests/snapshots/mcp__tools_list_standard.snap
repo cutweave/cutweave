@@ -2484,6 +2484,17 @@ expression: catalog.tools_json()
                 }
               }
             }
+          },
+          "on_missing": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "refuse",
+              "drop",
+              null
+            ]
           }
         },
         "required": [
