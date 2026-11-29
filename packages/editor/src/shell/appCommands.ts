@@ -62,6 +62,18 @@ export interface AppCommandDeps {
 
 const ignore = (): undefined => undefined;
 
+/**
+ * Cut, Copy, Paste and Select all: main runs them on the focused element, as the native edit
+ * roles do; the page alone (plain `vite` dev) can still cut, copy and select.
+ */
+function runEditCommand(
+  command: "cut" | "copy" | "paste" | "selectAll",
+  desktop: DesktopBridge | null,
+): void {
+  if (desktop?.edit !== undefined) void desktop.edit.run(command).catch(ignore);
+  else activeDocument().execCommand(command);
+}
+
 /** Runs one menu command. */
 export function runAppCommand(command: AppCommand, deps: AppCommandDeps): void {
   const { controller, desktop } = deps;
@@ -101,14 +113,19 @@ export function runAppCommand(command: AppCommand, deps: AppCommandDeps): void {
     case "quit":
       void desktop?.app?.quit().catch(ignore);
       return;
+    case "selectAll":
+      // Select all is a text field's. Cut, Copy and Paste reach the timeline because the window
+      // turns them into clipboard events the panel listens for; nothing of the kind exists for
+      // Select all, so away from a field it would only highlight the window's own text, as on a
+      // web page (issue #270). The menu bar puts the focus back before a command runs, so this is
+      // the field the person was in; the timeline's and the bin's own Select all is on the key.
+      if (!isTextEntry(activeDocument().activeElement)) return;
+      runEditCommand(command, desktop);
+      return;
     case "cut":
     case "copy":
     case "paste":
-    case "selectAll":
-      // Main runs them on the focused element, as the native edit roles do; the page alone
-      // (plain `vite` dev) can still cut, copy and select.
-      if (desktop?.edit !== undefined) void desktop.edit.run(command).catch(ignore);
-      else activeDocument().execCommand(command);
+      runEditCommand(command, desktop);
       return;
     case "toggleFullScreen":
       void desktop?.window?.toggleFullScreen?.().catch(ignore);

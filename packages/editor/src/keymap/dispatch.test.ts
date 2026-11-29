@@ -7,6 +7,7 @@ import { cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closePalette, paletteStore } from "../palette/paletteStore.ts";
 import "../palette/index.ts";
+import { binKeyAction } from "../panels/binKeys.ts";
 import { preferences } from "../prefs/prefsStore.ts";
 import { addPopoutWindow, removePopoutWindow, resetWindowRegistry } from "../shell/windows.ts";
 import { useKeymapDispatcher } from "./dispatch.ts";
@@ -154,6 +155,35 @@ describe("the global dispatcher", () => {
     document.body.append(note);
     expect(press(note)).toBe(false);
     note.remove();
+  });
+
+  // The bin and the timeline own that key where they have the focus, and their own listeners sit
+  // under this one: the dispatcher must never take the press before the panel does.
+  it("leaves Ctrl+A to a panel that owns it: the bin selects its tiles", () => {
+    renderHook(() => useKeymapDispatcher());
+    const panel = document.createElement("div");
+    const tile = document.createElement("div");
+    tile.tabIndex = 0;
+    panel.append(tile);
+    document.body.append(panel);
+    // The media panel's own handler, as `MediaPanel.tsx` has it.
+    let selectedAll = 0;
+    panel.addEventListener("keydown", (event) => {
+      if (binKeyAction(event) !== "selectAll") return;
+      selectedAll += 1;
+      event.preventDefault();
+    });
+    const press = new KeyboardEvent("keydown", {
+      key: "a",
+      code: "KeyA",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    tile.dispatchEvent(press);
+    expect(selectedAll).toBe(1);
+    expect(press.defaultPrevented).toBe(true);
+    panel.remove();
   });
 
   it("takes nothing from an input method that is composing, and nothing from a held key", () => {

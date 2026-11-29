@@ -296,6 +296,14 @@ describe("the media bin's keys", () => {
     // A plain key ignores Shift, as before: Shift+Arrow still moves.
     expect(binKeyAction(event("ArrowRight", { shiftKey: true }))).toBe("moveNext");
   });
+
+  // Issue #270: in the bin, away from a text field, the fields' Select all key selects every
+  // tile. Nothing may take the press before the panel does.
+  it("takes Ctrl+A as the bin's own Select all", () => {
+    expect(binKeyAction(event("a", { ctrlKey: true }))).toBe("selectAll");
+    expect(binKeyAction(event("A", { ctrlKey: true }))).toBe("selectAll");
+    expect(binKeyAction(event("a"))).toBeNull();
+  });
 });
 
 describe("every key handler in the editor is accounted for", () => {

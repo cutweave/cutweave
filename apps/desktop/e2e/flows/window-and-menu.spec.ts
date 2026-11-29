@@ -35,6 +35,7 @@ import {
   movePlayhead,
   sequence,
   timecode,
+  timelineCanvas,
   timelineGeometry,
   timelineTools,
   viewSettled,
@@ -557,6 +558,19 @@ test.describe("F18 window and menu", () => {
         undoName ?? "",
       );
       await page.keyboard.press("Escape");
+
+      // Away from a field, Select all has no text to act on, and the window's own text is never
+      // the answer (issue #270): with the timeline focused neither the item nor the key
+      // highlights anything (the key selects the clips instead, flow F5). On macOS the item is
+      // Electron's native `selectAll` role, which main owns, so only the key is pressed there.
+      const highlighted = () => page.evaluate(() => document.getSelection()?.toString() ?? "");
+      await timelineCanvas(page).locator("canvas").focus();
+      if (process.platform !== "darwin") {
+        await chooseMenu(page, app, "Edit", "Select all");
+        expect(await highlighted()).toBe("");
+      }
+      await page.keyboard.press("Control+A");
+      expect(await highlighted()).toBe("");
     } finally {
       await close();
     }
