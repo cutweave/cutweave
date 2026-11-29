@@ -409,6 +409,27 @@ fn playback_follows_the_manual_clock_and_keeps_the_view_playhead() {
     assert_eq!(stepped["t"], json!(SEC - 3 * full_support::FRAME_30));
     let view = call(&conn, "view.get", json!({})).unwrap();
     assert_eq!(view["playhead"], stepped["t"]);
+
+    // From near the end, `view.play_from_start` answers playing at 0 and goes on from there
+    // (issue #272): one command, so no state in between says stopped at 0 or playing at the end.
+    call(&conn, "view.seek", json!({ "t": "1.9s" })).unwrap();
+    let started = call(&conn, "view.play_from_start", json!({})).unwrap();
+    assert_eq!(
+        (started["playing"].clone(), started["t"].clone()),
+        (json!(true), json!(0)),
+        "{started}"
+    );
+    let before = delivered(&handle);
+    clocks.advance(full_support::FRAME_30);
+    eventually("the frame after the start", || {
+        (delivered(&handle) > before).then_some(())
+    });
+    let on = handle.playback_state().unwrap();
+    assert!(on.playing, "{on:?}");
+    assert_eq!(on.t.flicks(), full_support::FRAME_30, "{on:?}");
+    let paused = call(&conn, "view.pause", json!({})).unwrap();
+    assert_eq!(paused["t"], json!(full_support::FRAME_30));
+
     let size = call(
         &conn,
         "view.set_preview_size",

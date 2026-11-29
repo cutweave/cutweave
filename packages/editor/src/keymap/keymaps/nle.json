@@ -111,6 +111,10 @@
       "keys": ["Space"]
     },
     {
+      "command": "transport.play_from_start",
+      "keys": ["Shift+Space"]
+    },
+    {
       "command": "transport.reverse",
       "keys": ["J"]
     },
@@ -129,6 +133,14 @@
     {
       "command": "transport.step_forward",
       "keys": ["ArrowRight"]
+    },
+    {
+      "command": "transport.to_start",
+      "keys": ["Home"]
+    },
+    {
+      "command": "transport.to_end",
+      "keys": ["End"]
     },
     {
       "command": "source.back",

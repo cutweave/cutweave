@@ -34,6 +34,27 @@ impl EngineCommand for ViewPlay {
     }
 }
 
+/// Rewinds to the start of what plays and plays forward at normal speed, in one step (the
+/// editor's Shift+Space). It is one command rather than a seek followed by a play so that the
+/// playhead is never seen at the start while playback is still stopped. With nothing to play it
+/// rewinds and stays stopped, as `view.play` does. Returns the playback state.
+#[command(
+    name = "view.play_from_start",
+    summary = "Rewind to the start and play",
+    view,
+    mcp = "catalog",
+    annotations(destructive = false, idempotent = true)
+)]
+pub struct ViewPlayFromStart {}
+
+impl EngineCommand for ViewPlayFromStart {
+    type Context = Transport;
+    type Output = PlaybackState;
+    fn run(&self, transport: &mut Transport) -> Result<PlaybackState, CmdError> {
+        Ok(transport.play_from_start())
+    }
+}
+
 /// Pauses on the current position (K); the frame refines to full quality.
 #[command(
     name = "view.pause",
@@ -294,6 +315,7 @@ impl EngineCommand for ViewSetLoop {
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry
         .register::<ViewPlay>()?
+        .register::<ViewPlayFromStart>()?
         .register::<ViewPause>()?
         .register::<ViewSeek>()?
         .register::<ViewSetRate>()?

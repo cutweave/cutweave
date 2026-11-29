@@ -109,6 +109,13 @@ export const KEY_COMMANDS: readonly KeyCommand[] = [
     "shortcuts.playback.togglePlayHelp",
   ),
   cmd(
+    "transport.play_from_start",
+    "playback",
+    "playback",
+    "shortcuts.playback.playFromStart",
+    "shortcuts.playback.playFromStartHelp",
+  ),
+  cmd(
     "transport.reverse",
     "playback",
     "playback",
@@ -142,6 +149,23 @@ export const KEY_COMMANDS: readonly KeyCommand[] = [
     "playback",
     "shortcuts.playback.stepForward",
     "shortcuts.playback.stepForwardHelp",
+  ),
+  // The transport bar's go-to buttons, which had no key of their own (issue #272). They are the
+  // palette's `transport.to_start` and `transport.to_end`; the bin keeps Home and End for its
+  // own first and last tile, which its own handler takes first.
+  cmd(
+    "transport.to_start",
+    "playback",
+    "playback",
+    "shortcuts.playback.toStart",
+    "shortcuts.playback.toStartHelp",
+  ),
+  cmd(
+    "transport.to_end",
+    "playback",
+    "playback",
+    "shortcuts.playback.toEnd",
+    "shortcuts.playback.toEndHelp",
   ),
   cmd("source.back", "playback", "source", "shortcuts.source.back", "shortcuts.source.backHelp"),
   cmd(
