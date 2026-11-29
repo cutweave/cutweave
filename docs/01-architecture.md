@@ -1027,7 +1027,7 @@ MyVideo/                    ← project folder (user-chosen location)
 | 004 | Time unit: flicks (`i64`) | Accepted |
 | 005 | State: single-writer doc actor, `imbl` snapshots, invertible patches; CRDT later | Accepted |
 | 006 | Project format: folder + JSON doc + journal + backups | Accepted |
-| 007 | Text: swash shaping (cosmic-text not linked, ADR-0047) + own MSDF atlas renderer (Vello rejected for v1) | **Accepted** (product owner, 2026-11-29) |
+| 007 | Text: swash shaping (cosmic-text not linked, ADR-0048) + own MSDF atlas renderer (Vello rejected for v1) | **Accepted** (product owner, 2026-11-29) |
 | 008 | AI: capability-typed gateway, signed manifest catalog, declarative HTTP and WASM adapters, cloud-first | Accepted |
 | 009 | MCP: rmcp; hybrid catalog (core tools + search/describe/execute/query); attach + headless | **Accepted** (product owner, 2026-11-29) |
 | 010 | Plugins: layered L0–L4; wasmtime + WIT; QuickJS compositions; WGSL effects | Accepted |
@@ -1067,7 +1067,7 @@ MyVideo/                    ← project folder (user-chosen location)
 | 044 | Whether `render_contact_sheet` is a listed MCP tool: not until the standard budget is next decided. Listed it costs 297 tokens and 127 are free; it is a catalog command reached through `cutweave_query` (§14) | **Accepted** (product owner, 2026-11-28) |
 | 045 | A ripple keeps one patch op and one report entry per shifted clip; a compact `shift` op is not built for now, because after #231 and #230 a ripple on P-5K is interactive without a format change. The question returns when timelines of 10,000 clips and more are a goal | **Accepted** (product owner, 2026-11-28): not now |
 | 046 | What happens to the rest of a `view.set` patch when one field names an entity that is gone (#268): an optional `on_missing`, `refuse` (the default) or `drop`. Under `drop` a stale selection, sequence or mark reference is dropped and the rest of the patch applies; a bad value still refuses the whole patch. The result stays `UiState`, and the editor sends `drop` (§5.1, §14) | **Accepted** (product owner, 2026-11-29) |
-| 047 | Text shaping and line breaking use swash, unicode-bidi and icu_segmenter directly; cosmic-text is not linked (it can only set the weight axis, cannot load fonts held as files, and has no dictionary line breaking) | **Accepted** (product owner, 2026-11-29) |
+| 048 | Text shaping and line breaking use swash, unicode-bidi and icu_segmenter directly; cosmic-text is not linked (it can only set the weight axis, cannot load fonts held as files, and has no dictionary line breaking) | **Accepted** (product owner, 2026-11-29) |
 
 ## 24. Open questions (tracked; none block Phase 0)
 

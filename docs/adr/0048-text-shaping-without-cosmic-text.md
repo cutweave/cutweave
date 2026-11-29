@@ -1,4 +1,4 @@
-# ADR-0047: Text shaping uses swash directly, without cosmic-text
+# ADR-0048: Text shaping uses swash directly, without cosmic-text
 
 - **Status:** Accepted (product owner, 2026-11-29); built in WP-3A.03 (#267)
 - **Date:** 2026-11-29
