@@ -174,10 +174,12 @@ fn range(
             "the source position must not be negative",
         ));
     }
-    let bounded = media
-        .probe
-        .duration
-        .filter(|_| media.kind != MediaKind::Image);
+    // A compound clip's length is the inner sequence's, not a probed one (WP-2B.04).
+    let bounded = match media.kind {
+        MediaKind::SequenceRef => crate::compound::compound_duration(doc, media.id),
+        MediaKind::Image => None,
+        _ => media.probe.duration,
+    };
     let whole_frames = |flicks: i64| -> Result<Duration, CmdError> {
         let frames = rate.time_to_frame(time(flicks), Rounding::Floor);
         if frames < 1 {
@@ -257,9 +259,17 @@ fn plan(cmd: &TimelineInsert, doc: &Project, ids: &mut dyn Ids) -> Result<Planne
         in_sequence(a, "/audio_track")?;
     }
     check_editable_kind("/track", track.kind)?;
-    if media.kind == MediaKind::SequenceRef {
-        return Err(CmdError::unsupported(
-            "compound clips (sequence media) cannot be inserted yet",
+    // A compound clip puts one sequence inside another (WP-2B.04): the reference must not close
+    // a loop or nest too deep, whichever command places it.
+    if let Some(inner) = doc.compound_target(cmd.media) {
+        crate::compound::check_edge("/media", doc, cmd.sequence, inner)?;
+    } else if media.kind == MediaKind::SequenceRef {
+        return Err(CmdError::invalid(
+            "/media",
+            format!(
+                "media `{}` is a compound clip whose sequence is gone; there is nothing to play",
+                cmd.media
+            ),
         ));
     }
     if !track.kind.accepts(media.kind) {
@@ -320,12 +330,14 @@ fn plan(cmd: &TimelineInsert, doc: &Project, ids: &mut dyn Ids) -> Result<Planne
             Slot::Existing(track.id)
         }
     };
-    let audio =
-        if track.kind == TrackKind::Video && cmd.link != Some(false) && has_audio_stream(media) {
-            audio_slot(&mut e, cmd.audio_track, at, end, mode)
-        } else {
-            None
-        };
+    // A compound clip has sound when the sequence it plays has any (WP-2B.04), which is the
+    // same question an audio stream answers for a file.
+    let sound = has_audio_stream(media) || crate::compound::compound_has_audio(doc, media.id);
+    let audio = if track.kind == TrackKind::Video && cmd.link != Some(false) && sound {
+        audio_slot(&mut e, cmd.audio_track, at, end, mode)
+    } else {
+        None
+    };
 
     let group = audio.map(|_| e.mint::<GroupId>(ids));
     let mut clips = Vec::new();

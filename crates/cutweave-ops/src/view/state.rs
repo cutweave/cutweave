@@ -478,6 +478,12 @@ impl ViewCtx {
         Value::Object(map)
     }
 
+    /// The document the view state is checked against.
+    #[must_use]
+    pub fn doc(&self) -> &Project {
+        &self.doc
+    }
+
     /// The current state.
     #[must_use]
     pub fn state(&self) -> &UiState {

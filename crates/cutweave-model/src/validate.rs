@@ -144,6 +144,19 @@ pub enum Invariant {
         /// The sequences on the cycle; the first is repeated at the end.
         cycle: Vec<SequenceId>,
     },
+    /// One frame of this sequence would draw more nested sequences than compound clips allow
+    /// (arch §4.3): they multiply, so depth alone does not bound what a frame costs.
+    #[error(
+        "a frame of sequence `{sequence}` would draw {scenes} nested sequences; the limit is          {limit}"
+    )]
+    CompoundTooWide {
+        /// The sequence whose frame costs too much.
+        sequence: SequenceId,
+        /// How many nested canvases one of its frames would need.
+        scenes: u32,
+        /// The limit, `MAX_COMPOUND_SCENES`.
+        limit: u32,
+    },
     /// A linked group with items in two sequences.
     #[error("linked group `{group}` has items in sequences `{first}` and `{second}`")]
     LinkedGroupSpansSequences {
@@ -383,6 +396,7 @@ impl Project {
             check_custom(&path, &sequence.custom, &mut out);
         }
         self.check_compound_cycles(&mut out);
+        self.check_compound_width(&mut out);
         self.check_linked_groups(&mut out);
         dedup_linked_groups(&mut out);
         out
@@ -780,21 +794,35 @@ impl Project {
         check_props(path, clip, out);
     }
 
-    fn check_compound_cycles(&self, out: &mut Vec<Invariant>) {
-        let mut edges: BTreeMap<SequenceId, BTreeSet<SequenceId>> = BTreeMap::new();
-        for (key, sequence) in &self.sequences {
-            let targets = edges.entry(*key).or_default();
-            for track in sequence.tracks.values() {
-                for item in track.items.iter() {
-                    let target = item
-                        .media()
-                        .and_then(|m| self.media.get(&m))
-                        .and_then(|m| m.sequence)
-                        .filter(|s| self.sequences.contains_key(s));
-                    targets.extend(target);
-                }
+    /// A document must not be able to make one frame cost an unbounded amount: compound clips
+    /// multiply, so depth alone does not bound the work (see
+    /// [`MAX_COMPOUND_SCENES`](crate::MAX_COMPOUND_SCENES)). Reported per sequence, so the
+    /// message names the timeline to fix.
+    ///
+    /// Says nothing about a document that already has a cycle: the cost of a sequence on one is
+    /// unbounded, so the walk returns its ceiling, and calling that "too wide" would be a
+    /// second, misleading name for the one fault `check_compound_cycles` has already reported.
+    fn check_compound_width(&self, out: &mut Vec<Invariant>) {
+        if out
+            .iter()
+            .any(|v| matches!(v, Invariant::CompoundCycle { .. }))
+        {
+            return;
+        }
+        let limit = u32::try_from(crate::MAX_COMPOUND_SCENES).unwrap_or(u32::MAX);
+        for (sequence, scenes) in self.compound_scene_costs() {
+            if scenes > crate::MAX_COMPOUND_SCENES {
+                out.push(Invariant::CompoundTooWide {
+                    sequence,
+                    scenes: u32::try_from(scenes).unwrap_or(u32::MAX),
+                    limit,
+                });
             }
         }
+    }
+
+    fn check_compound_cycles(&self, out: &mut Vec<Invariant>) {
+        let edges = self.compound_edges();
         let mut state: BTreeMap<SequenceId, Visit> = BTreeMap::new();
         let mut stack = Vec::new();
         for start in edges.keys() {

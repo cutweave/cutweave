@@ -628,6 +628,27 @@ test.describe("F18 window and menu", () => {
       const edit = page.getByRole("menu", { name: "Edit" });
       await expect(edit).toBeVisible();
       await expect(item(edit, "Cut")).toBeVisible();
+      // The bar reads File, Edit, Timeline, Clip, View, Help (WP-2H.04b): the arrows walk through
+      // the two menus the commands' metadata adds, each opening as the one before closes.
+      await expect(bar.getByRole("menuitem")).toHaveText([
+        "File",
+        "Edit",
+        "Timeline",
+        "Clip",
+        "View",
+        "Help",
+      ]);
+      await page.keyboard.press("ArrowRight");
+      const timeline = page.getByRole("menu", { name: "Timeline" });
+      await expect(timeline).toBeVisible();
+      await expect(page.getByRole("menu", { name: "Edit" })).toHaveCount(0);
+      await expect(item(timeline, "Add track…")).toBeVisible();
+      await expect(item(timeline, "Add marker")).toBeVisible();
+      await page.keyboard.press("ArrowRight");
+      const clip = page.getByRole("menu", { name: "Clip" });
+      await expect(clip).toBeVisible();
+      await expect(item(clip, "Split at playhead")).toBeVisible();
+      await expect(item(clip, "Delete")).toBeVisible();
       await page.keyboard.press("ArrowRight");
       await expect(page.getByRole("menu", { name: "View" })).toBeVisible();
       await page.keyboard.press("Escape");
@@ -652,6 +673,16 @@ test.describe("F18 window and menu", () => {
       await expect(about).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(about).toBeHidden();
+
+      // The new menus have letters of their own, and none that another menu used: Alt+T and Alt+C.
+      await page.keyboard.press("Alt+T");
+      await expect(page.getByRole("menu", { name: "Timeline" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await page.keyboard.press("Alt+C");
+      await expect(page.getByRole("menu", { name: "Clip" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
 
       // Alt+V, Enter: full screen from the keyboard alone.
       // View opens on Panels (WP-2H.01), then Reset layout and Reset all workspaces.
