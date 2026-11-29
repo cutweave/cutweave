@@ -21,10 +21,12 @@ import {
   breakApartReason,
   type CompoundClip,
   compoundClip,
+  fitReason,
+  fittedEnd,
   playsSequence,
   validTrail,
 } from "./model.ts";
-import { BREAK_APART_REASON, describeCompoundRefusal } from "./reasons.ts";
+import { BREAK_APART_REASON, describeCompoundRefusal, FIT_REASON } from "./reasons.ts";
 
 export interface CompoundDeps {
   readonly engine: StoreApi<EngineStoreState>;
@@ -131,6 +133,40 @@ export async function breakApart(
     return true;
   } catch (error) {
     refused(deps, "compoundClip.failed.breakApart", error);
+    return false;
+  }
+}
+
+/**
+ * Makes a compound clip as long as the sequence it plays (issue #303): one `clip.trim` of its end
+ * edge, so it is one undo step and the linked sound follows. There is no command of its own for
+ * it, and none is needed. A clip that cannot be fitted without moving something else, or that is
+ * retimed, is not sent: the person is told why.
+ */
+export async function fitToContents(
+  item: string,
+  deps: CompoundDeps = compoundDeps(),
+): Promise<boolean> {
+  const rpc = deps.engine.getState().rpc;
+  if (rpc === null) return false;
+  const project = deps.doc.getState().project;
+  const end = fittedEnd(project, item);
+  const why = end === null ? "notCompound" : fitReason(project, item);
+  if (why !== null || end === null) {
+    deps.toasts.getState().push({
+      tone: "warning",
+      title: deps.t("compoundClip.failed.fit"),
+      message: deps.t(
+        why === "notCompound" || why === null ? "compoundClip.reason.notCompound" : FIT_REASON[why],
+      ),
+    });
+    return false;
+  }
+  try {
+    await rpc.call("clip.trim", { item: item as ItemId, edge: "end", to: end });
+    return true;
+  } catch (error) {
+    refused(deps, "compoundClip.failed.fit", error);
     return false;
   }
 }

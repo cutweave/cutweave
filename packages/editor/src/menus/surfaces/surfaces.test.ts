@@ -457,6 +457,27 @@ describe("the clip menu", () => {
     }
   });
 
+  it("Fit to contents is offered on a compound clip, and says why when it cannot be done (issue #303)", () => {
+    expect(menuFor("timeline.clip", { ids: [C1] }).items.map((i) => i.label)).not.toContain(
+      "Fit to contents",
+    );
+    // The clip is as long as its sequence: nothing to fit.
+    docStore.setState({ project: withCompound() });
+    const fitted = menuFor("timeline.clip", { ids: [CC] }).item("Fit to contents");
+    expect(fitted.disabled).toBe(true);
+    expect(fitted.disabledReason).toBe("It already plays exactly the sequence inside it.");
+    // Retimed: the sequence's length is not the clip's.
+    docStore.setState({ project: withCompound({ speed: { num: 2, den: 1 } }) });
+    expect(menuFor("timeline.clip", { ids: [CC] }).item("Fit to contents").disabledReason).toBe(
+      "Its speed or a freeze frame changes how long the sequence takes. Set the speed back to normal first.",
+    );
+    // Shorter than its sequence on a free track: it can be fitted.
+    docStore.setState({ project: withCompound({ duration: 5 * F }) });
+    expect(
+      menuFor("timeline.clip", { ids: [CC] }).item("Fit to contents").disabled,
+    ).toBeUndefined();
+  });
+
   it("Enter compound clip shows the sequence and leaves the way back (WP-2B.05)", async () => {
     docStore.setState({ project: withCompound() });
     await menuFor("timeline.clip", { ids: [CC] }).choose("Enter compound clip");

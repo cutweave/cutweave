@@ -6,7 +6,7 @@
 // `host-actions-exempt.json`.
 import type { PlayingQualityChoice } from "@cutweave/preferences";
 import type { CollectionId, FolderId, MediaId, SelectionRef } from "@cutweave/protocol";
-import { enterCompound, leaveCompound } from "../../compound/actions.ts";
+import { enterCompound, fitToContents, leaveCompound } from "../../compound/actions.ts";
 import { engineStore } from "../../engine/engineStore.ts";
 import { exportController } from "../../export/useExport.ts";
 import { i18n } from "../../i18n/index.ts";
@@ -593,6 +593,18 @@ export const UI_COMMANDS: readonly UiCommand[] = [
     run: async (args, ctx) => {
       const item = arg<{ item?: string }>(args).item ?? ctx.ids[0];
       if (item !== undefined) await enterCompound(item);
+    },
+  },
+  {
+    // Issue #303: the clip keeps its length when the sequence inside changes; this is the
+    // explicit way to make it the sequence's length (one `clip.trim` of its end edge).
+    id: "compound.fit",
+    label: "compoundClip.fit.label",
+    icon: "arrow-left-right",
+    when: "item.compound",
+    run: async (args, ctx) => {
+      const item = arg<{ item?: string }>(args).item ?? ctx.ids[0];
+      if (item !== undefined) await fitToContents(item);
     },
   },
   {

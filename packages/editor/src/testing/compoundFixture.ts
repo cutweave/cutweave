@@ -89,3 +89,22 @@ export function nested(edit: object = {}, locked = false): Project {
     },
   } as unknown as Project;
 }
+
+/** `project` with the sequence inside `itm_c` ending at `seconds` (its last clip is lengthened). */
+export function withInnerEnd(project: Project, seconds: number): Project {
+  const inner = project.sequences[INNER];
+  const track = (inner?.tracks as Record<string, Track> | undefined)?.trk_x;
+  const last = (track?.items as Record<string, { start: number }> | undefined)?.itm_d;
+  if (inner === undefined || track === undefined || last === undefined) throw new Error("fixture");
+  const items = {
+    ...track.items,
+    itm_d: { ...last, duration: sec(seconds) - last.start },
+  };
+  return {
+    ...project,
+    sequences: {
+      ...project.sequences,
+      [INNER]: { ...inner, tracks: { trk_x: { ...track, items } } },
+    },
+  } as unknown as Project;
+}

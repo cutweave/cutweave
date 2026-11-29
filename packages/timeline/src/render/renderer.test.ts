@@ -229,6 +229,37 @@ describe("clips and tracks", () => {
     );
   });
 
+  it("marks a compound clip whose sequence ends elsewhere, apart from the layers badge (issue #303)", () => {
+    const build = (extra: Partial<TimelineItem>) =>
+      setup({
+        fps: { num: 24, den: 1 },
+        tracks: [track("V")],
+        items: [clip("a", "V", 0, 4, extra)],
+      });
+    const draws = (extra: Partial<TimelineItem>) => {
+      const s = build(extra);
+      s.draw();
+      return {
+        triangles: s.rec.named("closePath").length,
+        marigold: s.rec.named("fill").some((c) => c.fillStyle === "var(--marigold)"),
+        layers: s.rec.named("roundRect").length,
+        x: s.rec.named("fillText").find((c) => c.args[0] === "clip a")?.args[1] as number,
+      };
+    };
+    const plain = draws({ compound: true });
+    const shorter = draws({ compound: true, innerLength: "shorter" });
+    const longer = draws({ compound: true, innerLength: "longer" });
+    // A compound alone has the layers and no mark; a length mark is one more filled shape in the
+    // accent, the layers stay as they were, and the label makes room for it.
+    expect(plain.marigold).toBe(false);
+    for (const marked of [shorter, longer]) {
+      expect(marked.marigold).toBe(true);
+      expect(marked.triangles).toBe(plain.triangles + 1);
+      expect(marked.layers).toBe(plain.layers);
+      expect(marked.x - plain.x).toBe(th.space2 + th.space1);
+    }
+  });
+
   it("dims the clips of muted and hidden tracks", () => {
     const bodyAlpha = (extra: Partial<TimelineTrack>) => {
       const { rec, draw } = setup({

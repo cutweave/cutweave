@@ -5,13 +5,17 @@
 import type { Project, SequenceId, Track } from "@cutweave/protocol";
 import { describe, expect, it } from "vitest";
 import { selectMediaCards } from "../media/cards.ts";
-import { DEEP, INNER, nested, OUTER } from "../testing/compoundFixture.ts";
+import { selectTimelineModel } from "../state/selectors.ts";
+import { DEEP, INNER, nested, OUTER, withInnerEnd } from "../testing/compoundFixture.ts";
 import { FLICKS, sampleProject, sec } from "../testing/fixtures.ts";
 import {
   breakApartReason,
   compoundClip,
   compoundLength,
   countsOfKey,
+  fitReason,
+  fittedEnd,
+  lengthMismatch,
   playsSequence,
   referenceCounts,
   referenceKey,
@@ -203,5 +207,97 @@ describe("the bin's card for a compound clip", () => {
       sequences: { ...project.sequences, [INNER]: { ...inner, name: "Intro" } },
     } as Project;
     expect(selectMediaCards(renamed).find((c) => c.id === ("med_c" as never))?.name).toBe("Intro");
+  });
+});
+
+describe("a compound clip and the length of what it plays (issue #303)", () => {
+  const at = (seconds: number, edit: object = {}) => withInnerEnd(nested(edit), seconds);
+
+  it("has no mismatch while the clip is as long as its sequence, however it is drawn", () => {
+    expect(lengthMismatch(nested(), "itm_c")).toBeNull();
+    expect(lengthMismatch(nested(), "itm_v")).toBeNull();
+  });
+
+  it("says shorter when the sequence ends before the clip, longer when it runs past it", () => {
+    expect(lengthMismatch(at(2), "itm_c")).toBe("shorter");
+    expect(lengthMismatch(at(5), "itm_c")).toBe("longer");
+    expect(lengthMismatch(at(3), "itm_c")).toBeNull();
+  });
+
+  it("reads the clip's own start and speed: a trimmed clip is fitted from its in-point", () => {
+    // 3 s of sequence, played from 1 s in: 2 s are left to play.
+    expect(lengthMismatch(nested({ source_in: sec(1), duration: sec(2) }), "itm_c")).toBeNull();
+    // At double speed those 2 s take one.
+    expect(
+      lengthMismatch(
+        nested({ source_in: sec(1), duration: sec(1), speed: { num: 2, den: 1 } }),
+        "itm_c",
+      ),
+    ).toBeNull();
+  });
+
+  it("fits to the end the sequence gives", () => {
+    expect(fittedEnd(at(5), "itm_c")).toBe(sec(6) + sec(5));
+  });
+
+  it("can be fitted when nothing is in the way, longer or shorter", () => {
+    expect(fitReason(at(2), "itm_c")).toBeNull();
+    expect(fitReason(at(5), "itm_c")).toBeNull();
+  });
+
+  it("says why it cannot: already fitted, retimed, locked", () => {
+    expect(fitReason(nested(), "itm_c")).toBe("fits");
+    expect(fitReason(at(5, { speed: { num: 2, den: 1 } }), "itm_c")).toBe("retimed");
+    expect(fitReason(at(5, { freeze: { at_source: 0 } }), "itm_c")).toBe("retimed");
+    const locked = withInnerEnd(nested({}, true), 5);
+    expect(fitReason(locked, "itm_c")).toBe("locked");
+  });
+
+  it("refuses to push a neighbour and to ripple a magnetic track, instead of moving other clips", () => {
+    const project = at(6); // the clip would end at 12 s
+    const outer = project.sequences[OUTER];
+    const track = (outer?.tracks as Record<string, Track> | undefined)?.trk_v;
+    if (outer === undefined || track === undefined) throw new Error("fixture");
+    const neighbour = {
+      ...(track.items as Record<string, object>).itm_c,
+      id: "itm_n",
+      start: sec(10),
+    };
+    const build = (extra: object) =>
+      ({
+        ...project,
+        sequences: {
+          ...project.sequences,
+          [OUTER]: {
+            ...outer,
+            tracks: {
+              ...outer.tracks,
+              trk_v: { ...track, ...extra, items: { ...track.items, itm_n: neighbour } },
+            },
+          },
+        },
+      }) as unknown as Project;
+    expect(fitReason(build({}), "itm_c")).toBe("neighbour");
+    // Shorter is no collision on a free track, but a magnetic track would close the gap.
+    expect(fitReason(withInnerEnd(build({}), 2), "itm_c")).toBeNull();
+    expect(fitReason(withInnerEnd(build({ magnetic: true }), 2), "itm_c")).toBe("ripple");
+  });
+});
+
+describe("the timeline's mark follows the length of the sequence inside (issue #303)", () => {
+  const markOf = (project: Project) =>
+    selectTimelineModel(project, OUTER)?.items.find((i) => i.id === "itm_c")?.innerLength;
+
+  it("appears when the inner sequence is edited to another length and goes when it is fitted again", () => {
+    const fitted = nested();
+    expect(markOf(fitted)).toBeUndefined();
+    expect(markOf(withInnerEnd(fitted, 2))).toBe("shorter");
+    expect(markOf(withInnerEnd(fitted, 5))).toBe("longer");
+    expect(markOf(withInnerEnd(fitted, 3))).toBeUndefined();
+  });
+
+  it("is still drawn for a compound clip: the layers badge does not depend on it", () => {
+    const item = selectTimelineModel(nested(), OUTER)?.items.find((i) => i.id === "itm_c");
+    expect(item?.compound).toBe(true);
   });
 });

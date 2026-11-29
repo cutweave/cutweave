@@ -15,7 +15,7 @@ import {
   panelLayoutFrom,
   panelLayoutOf,
 } from "../state/viewStore.ts";
-import { DEEP, INNER, nested, OUTER } from "../testing/compoundFixture.ts";
+import { DEEP, INNER, nested, OUTER, withInnerEnd } from "../testing/compoundFixture.ts";
 import { sampleProject } from "../testing/fixtures.ts";
 import {
   bindCompoundTrail,
@@ -23,6 +23,7 @@ import {
   type CompoundDeps,
   createCompound,
   enterCompound,
+  fitToContents,
   leaveCompound,
   shownTrail,
 } from "./actions.ts";
@@ -360,5 +361,41 @@ describe("the saved way in", () => {
       compoundTrail: "nope",
     };
     expect(panelLayoutFrom(stored)?.compoundTrail).toEqual([]);
+  });
+});
+
+describe("fitToContents (issue #303)", () => {
+  it("is one clip.trim of the end edge to the sequence's end", async () => {
+    const s = setup(withInnerEnd(nested(), 5));
+    s.transport.handle("clip.trim", () => ({}));
+    expect(await fitToContents("itm_c", s.deps)).toBe(true);
+    expect(s.sent()).toEqual([["clip.trim", { item: "itm_c", edge: "end", to: 705_600_000 * 11 }]]);
+    s.off();
+  });
+
+  it.each([
+    ["it already fits", nested(), "compoundClip.fit.fits"],
+    [
+      "it is retimed",
+      withInnerEnd(nested({ speed: { num: 2, den: 1 } }), 5),
+      "compoundClip.fit.retimed",
+    ],
+    ["its track is locked", withInnerEnd(nested({}, true), 5), "compoundClip.reason.locked"],
+  ])("sends nothing and says why when %s", async (_name, project, reason) => {
+    const s = setup(project);
+    expect(await fitToContents("itm_c", s.deps)).toBe(false);
+    expect(s.sent()).toEqual([]);
+    expect(s.toasts.getState().notices.at(-1)).toMatchObject({
+      title: "compoundClip.failed.fit",
+      message: reason,
+    });
+    s.off();
+  });
+
+  it("a clip that is not a compound one says so", async () => {
+    const s = setup();
+    expect(await fitToContents("itm_v", s.deps)).toBe(false);
+    expect(s.toasts.getState().notices.at(-1)?.message).toBe("compoundClip.reason.notCompound");
+    s.off();
   });
 });

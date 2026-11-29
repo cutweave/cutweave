@@ -10,8 +10,8 @@
 // menu.
 import type { MarkerId } from "@cutweave/protocol";
 import { formatTimecode } from "@cutweave/timeline";
-import { breakApartReason, compoundClip } from "../../compound/model.ts";
-import { BREAK_APART_REASON } from "../../compound/reasons.ts";
+import { breakApartReason, compoundClip, fitReason } from "../../compound/model.ts";
+import { BREAK_APART_REASON, FIT_REASON } from "../../compound/reasons.ts";
 import { canSwap, visualClipIds } from "../../layout/actions.ts";
 import { LAYOUT_NAMES } from "../../layout/names.ts";
 import { LAYOUTS } from "../../layout/table.ts";
@@ -422,6 +422,14 @@ const breakApartKey = (ctx: MenuContext) => {
   return why === null ? ("contextMenu.reason.oneClip" as const) : BREAK_APART_REASON[why];
 };
 
+/** Fit to contents says why it is off, like Break apart. */
+const fitKey = (ctx: MenuContext) => {
+  const id = ctx.ids[0];
+  const why =
+    ctx.ids.length === 1 && id !== undefined ? fitReason(docStore.getState().project, id) : null;
+  return why === null ? ("contextMenu.reason.oneClip" as const) : FIT_REASON[why];
+};
+
 const compoundRows: readonly MenuRow[] = [
   {
     command: "compound.create",
@@ -441,6 +449,18 @@ const compoundRows: readonly MenuRow[] = [
       ctx.ids[0] !== undefined &&
       breakApartReason(docStore.getState().project, ctx.ids[0]) === null,
     reason: breakApartKey,
+    args: (ctx) => ({ item: ctx.ids[0] }),
+  },
+  {
+    command: "compound.fit",
+    group: "compound",
+    order: 3,
+    visible: "item.compound",
+    enabledIf: (ctx) =>
+      ctx.ids.length === 1 &&
+      ctx.ids[0] !== undefined &&
+      fitReason(docStore.getState().project, ctx.ids[0]) === null,
+    reason: fitKey,
     args: (ctx) => ({ item: ctx.ids[0] }),
   },
   {

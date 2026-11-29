@@ -6,7 +6,7 @@
 // own yet (WBS 2B.04 "As built": `Invalid` has no `code`), so they are told apart by their
 // wording; a change to a message there breaks a test here, not a person's toast.
 import type { TKey } from "../i18n/index.ts";
-import type { BreakApartReason } from "./model.ts";
+import type { BreakApartReason, FitReason } from "./model.ts";
 
 /** The text of each reason a compound clip cannot be broken apart. */
 export const BREAK_APART_REASON: Readonly<Record<BreakApartReason, TKey>> = {
@@ -17,6 +17,16 @@ export const BREAK_APART_REASON: Readonly<Record<BreakApartReason, TKey>> = {
   reversed: "compoundClip.reason.reversed",
   frozen: "compoundClip.reason.frozen",
   locked: "compoundClip.reason.locked",
+};
+
+/** The text of each reason Fit to contents cannot be done. */
+export const FIT_REASON: Readonly<Record<FitReason, TKey>> = {
+  fits: "compoundClip.fit.fits",
+  empty: "compoundClip.fit.empty",
+  retimed: "compoundClip.fit.retimed",
+  locked: "compoundClip.reason.locked",
+  neighbour: "compoundClip.fit.neighbour",
+  ripple: "compoundClip.fit.ripple",
 };
 
 interface Pattern {

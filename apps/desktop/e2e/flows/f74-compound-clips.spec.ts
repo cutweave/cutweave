@@ -20,6 +20,7 @@ import {
   drag,
   dropCard,
   editorCaughtUp,
+  FLICKS,
   freeMainTrack,
   importWithButton,
   launchFlowApp,
@@ -210,6 +211,35 @@ test.describe("F74 compound clips", () => {
       expect(await violations(page, '[role="menu"]')).toEqual([]);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("menu")).toHaveCount(0);
+
+      // 6b. The compound clip kept its length and shows the mark for a sequence that ends early
+      //     (a screenshot: the canvas is not readable). Fit to contents is on, is one undo step
+      //     and makes the clip as long as the sequence; afterwards it is off ("already plays
+      //     exactly"), and Break apart is on. Ctrl+Z puts the length back and the mark returns.
+      await snapshot(page, info, "the length mark: the sequence ends before the clip");
+      const insideLength = async () =>
+        (await tracksOf(page, inner.id)).reduce(
+          (end, t) => Math.max(end, ...t.items.map((i) => i.start + i.duration)),
+          0,
+        );
+      menu = await clipMenu(page, outer.id, compound.id);
+      await menu.getByRole("menuitem", { name: "Fit to contents" }).click();
+      await expect
+        .poll(async () => (await layout(page))[0]?.clips[0]?.[1], BOUND)
+        .toBeCloseTo((await insideLength()) / FLICKS, 3);
+      await expect(undoButton(page)).toHaveAccessibleName(/^Undo Trim clip/);
+      await snapshot(page, info, "fitted: no length mark");
+      menu = await clipMenu(page, outer.id, compound.id);
+      await expect(menu.getByRole("menuitem", { name: "Fit to contents" })).toBeDisabled();
+      await expect(
+        menu.getByRole("menuitem", { name: "Fit to contents" }),
+      ).toHaveAccessibleDescription("It already plays exactly the sequence inside it.");
+      await expect(menu.getByRole("menuitem", { name: "Break apart" })).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await shortcut(app, "Control+Z");
+      await expect
+        .poll(async () => (await layout(page))[0]?.clips[0]?.[1], BOUND)
+        .toBeCloseTo(wholeLength, 3);
 
       // 7. Undo the trim (it is the last step), and Break apart works: its key puts the two clips
       //    and their sounds back where they were, and the inner sequence goes with the clip.

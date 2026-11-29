@@ -23,6 +23,7 @@ import {
   type TimelineTrack,
   type TrackKind,
 } from "@cutweave/timeline";
+import { lengthMismatch } from "../compound/model.ts";
 import { trackItems } from "./docIndex.ts";
 
 /**
@@ -142,6 +143,7 @@ function textLabel(item: Extract<Item, { kind: "text" }>): string {
 }
 
 function toItem(item: Item, track: Track, project: Project): TimelineItem {
+  const mismatch = item.kind === "clip" ? lengthMismatch(project, item.id) : null;
   const kind: ItemKind = kindOf(track.kind);
   if (item.kind === "text") {
     // Text and the items of later versions: a plain clip with the text as its label until
@@ -191,6 +193,7 @@ function toItem(item: Item, track: Track, project: Project): TimelineItem {
     ...(item.linked_group !== null && { linkedGroup: item.linked_group }),
     // A clip that plays a sequence (WP-2B.05): the timeline gives it its badge.
     ...(media?.kind === "sequence_ref" && { compound: true }),
+    ...(mismatch !== null && { innerLength: mismatch }),
     source: {
       sourceIn: item.source_in,
       mediaDuration: still ? null : (media?.probe.duration ?? null),
@@ -214,11 +217,15 @@ interface DerivedItem {
   readonly track: Track["id"];
   readonly kind: EngineTrackKind;
   readonly media: MediaAsset | undefined;
+  /** Whether the sequence a compound clip plays ends where it does: it changes with edits inside. */
+  readonly mismatch: string | null;
   readonly item: TimelineItem;
 }
 
 interface DerivedTrack {
   readonly media: Project["media"];
+  /** The length marks of the track's compound clips, which edits inside change. */
+  readonly marks: string;
   readonly track: TimelineTrack;
   readonly items: readonly TimelineItem[];
 }
@@ -232,25 +239,39 @@ export const selectorWork = { items: 0 };
 /** The timeline's item for `item`: the one derived before while nothing it is made of changed. */
 function itemOf(item: Item, track: Track, project: Project): TimelineItem {
   const media = item.kind === "clip" ? project.media[item.media] : undefined;
+  const mismatch = media?.kind === "sequence_ref" ? lengthMismatch(project, item.id) : null;
   const known = derivedItems.get(item);
   if (
     known !== undefined &&
     known.track === track.id &&
     known.kind === track.kind &&
-    known.media === media
+    known.media === media &&
+    known.mismatch === mismatch
   ) {
     return known.item;
   }
   selectorWork.items += 1;
   const derived = toItem(item, track, project);
-  derivedItems.set(item, { track: track.id, kind: track.kind, media, item: derived });
+  derivedItems.set(item, { track: track.id, kind: track.kind, media, mismatch, item: derived });
   return derived;
+}
+
+/** The length marks of a track's compound clips as one string; empty for a track with none. */
+function compoundMarks(track: Track, project: Project): string {
+  let marks = "";
+  for (const item of trackItems(track)) {
+    if (item.kind === "clip" && project.media[item.media]?.kind === "sequence_ref") {
+      marks += `${lengthMismatch(project, item.id) ?? "-"},`;
+    }
+  }
+  return marks;
 }
 
 /** A track's lane and its items in time order: the ones derived before for the same objects. */
 function trackOf(track: Track, project: Project): DerivedTrack {
   const known = derivedTracks.get(track);
-  if (known !== undefined && known.media === project.media) {
+  const marks = compoundMarks(track, project);
+  if (known !== undefined && known.media === project.media && known.marks === marks) {
     return known;
   }
   const own = trackItems(track)
@@ -258,6 +279,7 @@ function trackOf(track: Track, project: Project): DerivedTrack {
     .sort((a, b) => a.start - b.start);
   const derived: DerivedTrack = {
     media: project.media,
+    marks,
     track: toTrack(track),
     items: own.map((item) => itemOf(item, track, project)),
   };

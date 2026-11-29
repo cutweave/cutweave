@@ -257,18 +257,23 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     i: number,
     x: number,
     w: number,
-  ): { link: number | null; layers: number | null } => {
+  ): { link: number | null; layers: number | null; length: number | null } => {
     const item = layout.items[i];
     const free = x + w - th.space2;
     let at = Math.max(x, vp.headerWidth) + th.space2;
     let link: number | null = null;
     let layers: number | null = null;
+    let length: number | null = null;
     if (item?.linkedGroup !== undefined && at + badgeW <= free) {
       link = at;
       at += badgeW + th.space1;
     }
-    if (item?.compound === true && at + layersW <= free) layers = at;
-    return { link, layers };
+    if (item?.compound === true && at + layersW <= free) {
+      layers = at;
+      at += layersW + th.space1;
+    }
+    if (item?.innerLength !== undefined && at + layerSide <= free) length = at;
+    return { link, layers, length };
   };
 
   let badges = false;
@@ -306,6 +311,33 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     stats.drawCalls++;
   }
 
+  // The length mark (issue #303): a marigold triangle after the layers, pointing left when the
+  // sequence inside ends before the clip does and right when it runs on past it. Filled and in
+  // the accent, where the layers are outlined and grey, so the two never read as one.
+  let marked = false;
+  ctx.beginPath();
+  for (let n = 0; n < bucket.length; n++) {
+    const i = bucket.data[n] as number;
+    const inner = layout.items[i]?.innerLength;
+    if (inner === undefined) continue;
+    const x = edgeX(layout, vp, i, k, 0);
+    const w = edgeX(layout, vp, i, k, 1) - x;
+    if (w < LABEL_MIN_PX) continue;
+    const bx = badgeX(i, x, w).length;
+    if (bx === null) continue;
+    const [tip, base] = inner === "shorter" ? [bx, bx + layerSide] : [bx + layerSide, bx];
+    ctx.moveTo(tip, midY);
+    ctx.lineTo(base, midY - layerSide / 2);
+    ctx.lineTo(base, midY + layerSide / 2);
+    ctx.closePath();
+    marked = true;
+  }
+  if (marked) {
+    ctx.fillStyle = th.marigold;
+    ctx.fill();
+    stats.drawCalls++;
+  }
+
   ctx.fillStyle = th.textPrimary;
   ctx.font = th.fontCaption;
   ctx.textBaseline = "middle";
@@ -321,6 +353,7 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     let lx = Math.max(x, vp.headerWidth) + th.space2;
     if (shown.link !== null) lx += badgeW + th.space1;
     if (shown.layers !== null) lx += layersW + th.space1;
+    if (shown.length !== null) lx += layerSide + th.space1;
     const avail = x + w - th.space2 - lx;
     if (avail < th.space4) continue;
     const text = s.itemLabels.fit(layout, layout.items.length, i, item.label, avail, s.charCaption);

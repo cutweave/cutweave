@@ -2869,7 +2869,8 @@
     "failed": {
       "create": "Compound clip not created",
       "breakApart": "Clip not broken apart",
-      "enter": "Compound clip not opened"
+      "enter": "Compound clip not opened",
+      "fit": "Clip not fitted"
     },
     "reason": {
       "noSelection": "Select the clips to combine first.",
@@ -2898,6 +2899,14 @@
       "next": "Break those clips apart or delete them, then delete the sequence.",
       "show": "Show the first clip",
       "close": "Close"
+    },
+    "fit": {
+      "label": "Fit to contents",
+      "fits": "It already plays exactly the sequence inside it.",
+      "empty": "The sequence inside it is empty, so there is no length to fit to.",
+      "retimed": "Its speed or a freeze frame changes how long the sequence takes. Set the speed back to normal first.",
+      "neighbour": "The clip after it is in the way. Move that clip first, or shorten this one by hand.",
+      "ripple": "This track closes gaps, so fitting would move the clips after it. Trim this one by hand if you want that."
     }
   },
   "sequences": {

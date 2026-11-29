@@ -196,3 +196,78 @@ export function breakApartReason(project: Project | null, item: string): BreakAp
   if ((clip.freeze ?? null) !== null) return "frozen";
   return track.locked ? "locked" : null;
 }
+
+// ----- a compound clip and the length of what it plays ----------------------------------------
+
+/** The inner sequence compared with the clip: it ends before the clip does, or after it. */
+export type LengthMismatch = "shorter" | "longer";
+
+const FLICKS_PER_SECOND = 705_600_000;
+
+/** How long the clip would be if it played the rest of its sequence at its own speed. */
+function fittedLength(project: Project, clip: CompoundClip["clip"], inner: SequenceId): number {
+  const whole = sequenceLength(project.sequences[inner]);
+  const speed = clip.speed ?? { num: 1, den: 1 };
+  return Math.round(((whole - clip.source_in) * speed.den) / Math.max(1, speed.num));
+}
+
+/**
+ * Whether the sequence a compound clip plays ends where the clip does. A clip keeps the length
+ * it was made with (owner's decision, issue #303), so editing inside leaves it longer or shorter
+ * than what it plays; the timeline says so with a mark of its own. A difference under half a
+ * frame is no difference: lengths are frame-aligned and the clip's is rounded to its grid.
+ */
+export function lengthMismatch(project: Project | null, item: string): LengthMismatch | null {
+  const found = compoundClip(project, item);
+  if (project === null || found === null || (found.clip.freeze ?? null) !== null) return null;
+  const rate = project.sequences[found.inner]?.format.frame_rate;
+  const frame = rate === undefined ? 0 : (FLICKS_PER_SECOND * rate.den) / Math.max(1, rate.num);
+  const diff = found.clip.duration - fittedLength(project, found.clip, found.inner);
+  if (Math.abs(diff) <= frame / 2) return null;
+  return diff > 0 ? "shorter" : "longer";
+}
+
+/** Why Fit to contents cannot be done: it is the same word for the menu row and the toast. */
+export type FitReason = "fits" | "empty" | "retimed" | "locked" | "neighbour" | "ripple";
+
+/** The end the clip would have if fitted, flicks on the timeline. */
+export function fittedEnd(project: Project | null, item: string): number | null {
+  const found = compoundClip(project, item);
+  return project === null || found === null
+    ? null
+    : found.clip.start + fittedLength(project, found.clip, found.inner);
+}
+
+/**
+ * Why a compound clip cannot be fitted to its sequence, or `null` when it can. Fitting moves the
+ * clip's end edge (`clip.trim`) and nothing else: a clip that would have to push a neighbour, or
+ * sits on a track that closes gaps and so would move what follows it, is refused rather than
+ * edited behind the person's back. Linked partners follow the edge, so they are checked too.
+ */
+export function fitReason(project: Project | null, item: string): FitReason | null {
+  const found = compoundClip(project, item);
+  if (project === null || found === null) return null;
+  const { clip, inner, outer } = found;
+  if (sequenceLength(project.sequences[inner]) === 0) return "empty";
+  if (
+    (clip.freeze ?? null) !== null ||
+    (clip.speed !== undefined && clip.speed.num !== clip.speed.den)
+  ) {
+    return "retimed";
+  }
+  if (lengthMismatch(project, item) === null) return "fits";
+  const end = fittedEnd(project, item) ?? clip.start;
+  const group = clip.linked_group ?? null;
+  const members = Object.values(outer.tracks).flatMap((track) =>
+    trackItems(track)
+      .filter((i) => i.id === clip.id || (group !== null && i.linked_group === group))
+      .map((i) => ({ track, i })),
+  );
+  if (members.some(({ track }) => track.locked)) return "locked";
+  for (const { track, i } of members) {
+    const after = trackItems(track).filter((o) => o.id !== i.id && o.start >= i.start + i.duration);
+    if (track.magnetic && after.length > 0) return "ripple";
+    if (end > i.start + i.duration && after.some((o) => o.start < end)) return "neighbour";
+  }
+  return null;
+}

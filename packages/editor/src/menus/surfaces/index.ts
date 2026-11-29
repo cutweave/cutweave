@@ -285,6 +285,7 @@ const PALETTE_UI_COMMANDS: ReadonlySet<string> = new Set([
   "bin.save_smart_collection",
   // Going in and coming out of a compound clip: they read the selection and the breadcrumb.
   "compound.enter",
+  "compound.fit",
   "compound.exit",
   // The sequence that shows: new, rename, duplicate, settings, close, next, delete (WP-2B.03).
   ...SEQUENCE_PALETTE_COMMANDS,

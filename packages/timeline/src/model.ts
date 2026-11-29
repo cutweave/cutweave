@@ -99,6 +99,12 @@ export interface TimelineItem {
    * of stacked layers, so it reads as a container before anyone opens it.
    */
   readonly compound?: boolean;
+  /**
+   * A compound clip whose sequence ends before the clip does (`shorter`) or after it
+   * (`longer`): the clip keeps the length it was made with. Drawn as a mark of its own beside
+   * the layers badge, so "this is a compound" and "its length differs" read apart.
+   */
+  readonly innerLength?: "shorter" | "longer";
   /** Media bounds for trims. Omitted: only the timeline start and the neighbours bound a trim. */
   readonly source?: SourceRange;
   /** Filmstrip tiles come from `mediaId` through the pluggable loader. */
