@@ -42,13 +42,20 @@ cutweave engine [--headless] --port N [--token-stdin] [--project P] [--run-dir D
 
    It never contains a token. The supervisor then connects to `ws://127.0.0.1:<port>/rpc` with the UI credential.
 
-   **Ready means serving** (issue #143): the server accepts connections, the run-file is written and every command works. Slow work that nothing needs at once goes on in the background and announces itself when done or failed (`engine.degraded{subsystem}`):
-   - **The GPU.** It opens on its own thread from the start of the subsystems. A Gui engine waits for it until 4 s after it began to open, so a GPU that fails in that window still exits 11; the caches, the audio output and the preview ring start inside the window, not after it. A device still opening then arrives later: `render.frame` and exports wait for it, and the preview shows black frames until it comes.
+   **Ready means serving** (issue #143): the server accepts connections, the run-file is written and every command works. It does **not** mean there is a GPU device: since [ADR-0051](../adr/0051-ready-before-the-gpu-device.md) no engine waits for one, because opening it costs 1.8 to 2.6 s whatever the backend and adapter (issue #232) and nothing but preview, playback, `render.frame` and export needs it. Slow work that nothing needs at once goes on in the background and announces itself when done or failed (`engine.degraded{subsystem}`):
+   - **The GPU.** It opens on its own thread from the start of the subsystems, and the ready line does not wait for it. `render.frame` and exports **wait** for the device (up to 60 s) and then work; the preview shows black frames until it comes and re-renders the current frame when it does.
    - **The media capabilities probe** (hardware encoders and decoders: seconds, 9 to 17 s measured on a busy machine) runs on a worker; `media.capabilities` waits for it. Nothing before the ready line reads the full capabilities: the proxies choose their codec from the software codecs, which the backend lists without probing (issue #224).
    - **Stale run-files** of dead engines are removed in the background.
    - **The run-file's private file** is made from the moment the engine runs, before the handshake, on its own thread (on Windows its DACL is replaced too, through the Win32 API; until issue #232 that ran `whoami` and `icacls`, seconds on a machine busy starting other processes), so the server only fills it. A start that fails removes it.
 
-   What still runs before the ready line: opening the project, the caches, the audio output (it waits for its first callback: up to 10 s on a stalled device, then the null clock) and the preview ring, all inside the GPU window. Measured (debug build, Windows, 16 CPU hogs on 16 threads): ready 4.3 to 5.1 s after the spawn, of which the GPU window is 4 s and the process load 0.2 to 1 s. With Vulkan (the GPU the user flows use) the device opened in about 1 s under that load and the engine was ready 0.7 to 2.2 s after the spawn (issue #224).
+   What still runs before the ready line: opening the project, the caches, the audio output (it waits for its first callback: up to 10 s on a stalled device, then the null clock) and the preview ring. Measured (release build, Windows, quiet machine): the audio output 108 to 471 ms, the command registry 28 to 86 ms, the preview ring 14 to 22 ms, the MCP and media mounts 6 to 12 ms, the server with its run-file 4 to 9 ms, the process load 15 to 55 ms (issue #232).
+
+   **What can still fail after the ready line.** These are reported from the running engine, as `engine.degraded{subsystem, reason}`, which the log also records; the engine keeps serving and never exits for them:
+   - **The GPU** (`subsystem: "gpu"`): no adapter, or a device that cannot be created. The engine falls back to the software adapter, then to the CPU reference renderer, and says which. Rendering is then slow, not absent. A device lost later (driver reset) is reported the same way.
+   - **Audio** (`"audio"`): the output device failed; the mixer plays on the null clock.
+   - **The media backend, caches, proxies and the preview ring** (`"media"`, `"cache"`, `"preview"`, `"playback"`).
+
+   **Exit 11** (`gpu_init_failed`) keeps its meaning: a GPU failure detected **before** the ready line is claimed. Since ADR-0051 nothing waits for the device, so in practice that leaves only a failure to start the `cw-gpu-init` thread at all. A machine that cannot open a GPU now gets a working engine that says so, instead of a process that exits during launch.
 4. **Run.** In Gui mode the engine keeps reading stdin and **stops when stdin closes** (the supervisor closed the pipe or died: no orphaned engines). Any engine also stops on Ctrl-C / SIGINT / SIGTERM.
 5. **Stop.** The server stops and the run-file is removed, the journal is synced and closed, the project lock released. **Nothing is saved implicitly**: unsaved work stays in the journal and is offered for recovery on the next open. Exit 0.
 
@@ -80,7 +87,7 @@ The first comes as soon as the engine's own code runs (`elapsed_ms` 0: the proce
 | 1 | `start_failed`, `project_open_failed`, `server_failed`, `subsystem_failed` | Any other failure | Show the error, offer a restart |
 | 2 | `usage` | Bad arguments | Bug in the supervisor |
 | 10 | `project_locked` | The project is open in another process | Tell the user who holds it |
-| 11 | `gpu_init_failed` | The GPU could not be initialized within 4 s after it began to open, at the start of the subsystems (Gui mode; WP-1I.05). A later failure does not exit: the engine falls back to software rendering and sends `engine.degraded`. A headless engine never exits 11 | Show the GPU error |
+| 11 | `gpu_init_failed` | A GPU failure detected before the ready line is claimed (WP-1I.05). Since [ADR-0051](../adr/0051-ready-before-the-gpu-device.md) nothing waits for the device, so this is only a GPU thread that cannot be started at all; a failure to open the device happens after ready and does not exit, in any mode: the engine falls back to software, then CPU, rendering and sends `engine.degraded{gpu}` | Show the GPU error |
 | 12 | `port_in_use` | The port could not be bound | Pick a new port, update the CSP, restart |
 | 13 | `bad_handshake` | Handshake missing, late, malformed, or given to a headless engine | Bug in the supervisor |
 

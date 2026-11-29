@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The full engine's GPU, opened on its own thread (WP-1I.05; arch §8, §19).
 //!
-//! Opening a wgpu device costs about a second, and much more the first time a user profile
-//! runs the driver (it builds its shader caches: 5 to 15 s measured on a fresh Windows profile).
-//! So the device opens on `cw-gpu-init` while the rest of the engine starts. A `Gui` engine's
-//! `start` waits for it until [`GPU_START_WAIT`] after it began to open (so a GPU that fails
-//! exits with code 11; the caches, audio and the ring start inside that window, not after it); a
-//! headless engine does not wait at all (it never exits 11: it falls back). A debug build on a
-//! busy machine opens the device in 5 to 15 s, so it usually starts without it (issue #143).
+//! Opening a wgpu device costs 1.8 to 2.6 s on every backend and adapter measured (issue #232),
+//! and much more the first time a user profile runs the driver (it builds its shader caches: 5
+//! to 15 s on a fresh Windows profile). That was about 90% of an engine start, so since
+//! [ADR-0051](../../../../docs/adr/0051-ready-before-the-gpu-device.md) **no engine waits for
+//! it**: the device opens on `cw-gpu-init` while the rest starts, and the ready line is reported
+//! without it. `ready` promises the server, the command surface and a project — not a device.
 //!
-//! - **Settled in time** (the usual case in `Gui` mode): as if synchronous. A `Gui` engine
-//!   whose GPU fails exits with code 11; a headless one falls back to the software adapter,
-//!   then to the CPU reference renderer (`engine.degraded{subsystem: "gpu"}`).
-//! - **Still opening**: the engine reports ready anyway. `render.frame` and exports wait for
-//!   the device (up to [`RENDER_WAIT`]), preview shows black frames until it arrives and then
-//!   re-renders the current frame. A failure from then on cannot exit 11 any more (the engine
-//!   is serving): it falls back like a headless engine and reports `engine.degraded`.
+//! What that means for the parts that need one:
+//!
+//! - `render.frame` and exports **wait** for the device (up to [`RENDER_WAIT`]) and then work;
+//!   without one they render on the CPU reference renderer.
+//! - Preview shows black frames until the device arrives, then re-renders the current frame.
+//! - A device that cannot be opened at all is reported from the **running** engine: the engine
+//!   falls back to the software adapter, then to the CPU, and says so with
+//!   `engine.degraded{subsystem: "gpu"}`, which [`FullHandle::degraded`](super::FullHandle)
+//!   also keeps. It no longer exits 11 during launch; exit 11 keeps its meaning for a GPU
+//!   failure detected before the ready line is claimed, which now means only one that stops the
+//!   `cw-gpu-init` thread from starting at all.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -30,31 +33,15 @@ use cutweave_render::{FrameSource, Image, SceneDescription};
 
 use super::frames::MediaFrames;
 
-/// How long after the device began to open a `Gui` engine's `start` waits for it before it
-/// reports ready without it: long enough for a failing adapter search to end in exit 11 on a busy
-/// machine. It is the longest wait before the ready line (issue #143: the caches, audio and the
-/// preview ring start inside it).
-pub const GPU_START_WAIT: Duration = Duration::from_secs(4);
 /// How long a `render.frame` or export waits for a GPU that is still opening.
 pub const RENDER_WAIT: Duration = Duration::from_secs(60);
 
 /// A device and the two compositors (`render.frame` and export; preview).
 pub(crate) type Opened = (GpuContext, Compositor, Compositor);
 
-#[derive(Debug)]
-enum Status {
-    /// Still opening.
-    Pending,
-    /// Done: a device, or none (CPU rendering).
-    Settled,
-    /// Failed while `start` still waited (`Gui` mode: exit 11).
-    Failed(String),
-}
-
 struct State {
-    status: Status,
-    /// `start` stopped waiting: failures fall back instead of failing the start.
-    late: bool,
+    /// Whether the device finished opening (or is known to be absent).
+    settled: bool,
     ctx: Option<GpuContext>,
     frame: Option<Compositor>,
     preview: Option<Compositor>,
@@ -65,8 +52,6 @@ pub(crate) struct LateGpu {
     state: Mutex<State>,
     changed: Condvar,
     settled: AtomicBool,
-    /// When the device began to open (the start of the [`GPU_START_WAIT`] window).
-    began: Instant,
 }
 
 impl std::fmt::Debug for LateGpu {
@@ -81,15 +66,13 @@ impl LateGpu {
     pub(crate) fn new() -> LateGpu {
         LateGpu {
             state: Mutex::new(State {
-                status: Status::Pending,
-                late: false,
+                settled: false,
                 ctx: None,
                 frame: None,
                 preview: None,
             }),
             changed: Condvar::new(),
             settled: AtomicBool::new(false),
-            began: Instant::now(),
         }
     }
 
@@ -117,19 +100,9 @@ impl LateGpu {
         self.lock().ctx.as_ref().map(|c| c.info().clone())
     }
 
-    /// Records a failure while `start` still waits (`true`: `start` fails with it); `false`
-    /// when `start` stopped waiting (fall back instead).
-    pub(crate) fn fail_start(&self, reason: &str) -> bool {
-        let mut st = self.lock();
-        if st.late {
-            return false;
-        }
-        st.status = Status::Failed(reason.to_owned());
-        self.changed.notify_all();
-        true
-    }
-
-    /// Installs the result: a device, or `None` for CPU rendering.
+    /// Installs the result: a device, or `None` for CPU rendering. Whatever happened, the
+    /// engine is already serving (ADR-0051), so a failure arrives here as `None` after the
+    /// fallbacks were tried, never as a reason that could fail the start.
     pub(crate) fn settle(&self, opened: Option<Opened>) {
         let mut st = self.lock();
         if let Some((ctx, frame, preview)) = opened {
@@ -137,47 +110,16 @@ impl LateGpu {
             st.frame = Some(frame);
             st.preview = Some(preview);
         }
-        st.status = Status::Settled;
+        st.settled = true;
         self.settled.store(true, Ordering::Release);
         self.changed.notify_all();
-    }
-
-    /// `start`'s wait: `Err` with the reason when the GPU failed in time; `Ok` when it settled
-    /// or is still opening `window` after it began to open (then failures fall back). The window
-    /// counts from when the device began to open, so what starts next to it (caches, audio, the
-    /// ring) runs inside it instead of adding to it (issue #143).
-    pub(crate) fn wait_start(&self, window: Duration) -> Result<(), String> {
-        let deadline = self.began + window;
-        let mut st = self.lock();
-        loop {
-            match &st.status {
-                Status::Failed(reason) => return Err(reason.clone()),
-                Status::Settled => return Ok(()),
-                Status::Pending => {}
-            }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                st.late = true;
-                if !window.is_zero() {
-                    tracing::warn!(
-                        "the GPU is still opening after {} ms; the engine starts without it",
-                        window.as_millis()
-                    );
-                }
-                return Ok(());
-            }
-            st = self
-                .changed
-                .wait_timeout(st, left)
-                .map_or_else(|e| e.into_inner().0, |(g, _)| g);
-        }
     }
 
     /// Waits up to `timeout` for the GPU to settle; whether it did.
     fn wait_settled(&self, timeout: Duration) -> bool {
         let deadline = Instant::now() + timeout;
         let mut st = self.lock();
-        while matches!(st.status, Status::Pending) {
+        while !st.settled {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return false;
@@ -256,9 +198,19 @@ impl LateRenderer {
         if self.backend.is_some() || self.cpu {
             return;
         }
+        // The engine reports ready before the device is open (ADR-0051), so the first frame
+        // asked for is the one that waits for it; the wait is logged, since from outside it
+        // looks like a slow render.
+        let began = Instant::now();
         if !self.gpu.wait_settled(RENDER_WAIT) {
             tracing::warn!("the GPU did not open in time; this frame renders on the CPU");
             return;
+        }
+        if began.elapsed() > Duration::from_millis(100) {
+            tracing::info!(
+                waited_ms = crate::startup::ms(began.elapsed()),
+                "a frame waited for the GPU device to open"
+            );
         }
         match self.gpu.take_frame() {
             Some(compositor) => {
@@ -304,31 +256,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_start_window_counts_from_when_the_device_began_to_open() {
-        let gpu = LateGpu::new();
-        // What started next to the GPU took longer than the window: no wait is left.
-        std::thread::sleep(Duration::from_millis(60));
-        assert_eq!(gpu.wait_start(Duration::from_millis(50)), Ok(()));
-        // The start went on without the GPU: a failure from now on falls back.
-        assert!(!gpu.fail_start("no adapter"));
-        assert!(!gpu.is_settled());
-    }
-
-    #[test]
-    fn a_failure_inside_the_window_fails_the_start() {
-        let gpu = Arc::new(LateGpu::new());
-        let opener = Arc::clone(&gpu);
-        std::thread::spawn(move || assert!(opener.fail_start("no adapter")))
-            .join()
-            .unwrap();
-        assert_eq!(
-            gpu.wait_start(Duration::from_secs(60)),
-            Err("no adapter".to_owned())
-        );
-    }
-
-    #[test]
-    fn a_device_that_settles_inside_the_window_ends_the_wait() {
+    fn a_device_that_arrives_wakes_whoever_waits_for_it() {
         let gpu = Arc::new(LateGpu::new());
         let opener = Arc::clone(&gpu);
         let thread = std::thread::spawn(move || {
@@ -336,9 +264,29 @@ mod tests {
             opener.settle(None);
         });
         let waited = Instant::now();
-        assert_eq!(gpu.wait_start(Duration::from_secs(60)), Ok(()));
+        // A `render.frame` waits here instead of the start doing it (ADR-0051).
+        assert!(gpu.wait_settled(Duration::from_secs(30)));
         assert!(waited.elapsed() < Duration::from_secs(30));
         assert!(gpu.is_settled());
         thread.join().unwrap();
+    }
+
+    #[test]
+    fn waiting_for_a_device_that_never_arrives_gives_up_and_says_so() {
+        let gpu = LateGpu::new();
+        assert!(!gpu.wait_settled(Duration::from_millis(20)));
+        assert!(!gpu.is_settled());
+        assert!(!gpu.has_gpu());
+    }
+
+    #[test]
+    fn a_gpu_that_cannot_be_opened_settles_without_a_device() {
+        // The thread tried the adapter, then the software fallback, and found nothing: the
+        // engine goes on rendering on the CPU, and `engine.degraded` has already been sent.
+        let gpu = LateGpu::new();
+        gpu.settle(None);
+        assert!(gpu.is_settled());
+        assert!(!gpu.has_gpu());
+        assert_eq!(gpu.adapter(), None);
     }
 }
