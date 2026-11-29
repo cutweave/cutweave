@@ -1370,6 +1370,14 @@ impl EngineHandle {
     pub fn media_state(&self) -> Option<MediaState> {
         self.core.deps.subsystems.media_state()
     }
+
+    /// The subsystems running in a reduced way, as `(subsystem, reason)`: what
+    /// `engine.degraded` has reported so far, which `rpc.hello` carries so a client that
+    /// connects after a failure still learns of it (ADR-0051).
+    #[must_use]
+    pub fn degraded(&self) -> Vec<(String, String)> {
+        self.core.deps.subsystems.degraded()
+    }
 }
 
 /// Every command the core engine serves: `cutweave-ops`, the `edit.*` commands and the

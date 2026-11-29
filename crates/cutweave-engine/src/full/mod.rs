@@ -1271,6 +1271,10 @@ impl Subsystems for FullSubsystems {
             .map(|backend| backend.capabilities())
     }
 
+    fn degraded(&self) -> Vec<(String, String)> {
+        lock(&self.inner.degraded).clone()
+    }
+
     fn gpu_adapter(&self) -> Option<crate::media_caps::GpuAdapterInfo> {
         let info = lock(&self.inner.started)
             .as_ref()

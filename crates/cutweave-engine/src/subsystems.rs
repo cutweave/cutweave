@@ -295,6 +295,13 @@ pub trait Subsystems: Send + Sync {
         None
     }
 
+    /// Subsystems that reported `engine.degraded`, as `(subsystem, reason)`: the state
+    /// `rpc.hello` carries, so a client that connects after a failure still learns of it
+    /// (ADR-0051, issue #232). Empty when nothing is degraded.
+    fn degraded(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
     /// The media caches and decoding policy the cache commands act on (`media.cache_status`
     /// and the UI-only `media.set_cache_config`, `media.clear_cache`,
     /// `media.set_decode_policy`, `media.set_proxy_config`; WP-1D.08, WP-2F.03b); `None`: this

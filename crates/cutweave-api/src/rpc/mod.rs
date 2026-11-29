@@ -127,6 +127,18 @@ pub struct RpcStatus {
     pub project: Value,
     /// The preview shared-memory ring, once the playback subsystem publishes one (WP-1I.05).
     pub shm: Option<String>,
+    /// Subsystems that have reported `engine.degraded` (ADR-0051): a client that connects after
+    /// one failed learns it here instead of missing the event. Empty when nothing is degraded.
+    pub degraded: Vec<DegradedSubsystem>,
+}
+
+/// One subsystem running in a reduced way, as `engine.degraded{subsystem, reason}` reported it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DegradedSubsystem {
+    /// `gpu`, `audio`, `media`, `cache`, `preview` or `playback`.
+    pub subsystem: String,
+    /// What failed, and what the engine does instead.
+    pub reason: String,
 }
 
 /// One engine event.
@@ -246,6 +258,12 @@ pub struct RpcServerHello {
     /// The preview shared-memory ring, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shm: Option<String>,
+    /// Subsystems running in a reduced way (ADR-0051), so a client that connects after one
+    /// failed sees it without having been subscribed when `engine.degraded` was sent. Left out
+    /// of the JSON entirely when nothing is degraded, which is the usual case, so a client that
+    /// does not know the field is unaffected.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub degraded: Vec<DegradedSubsystem>,
 }
 
 /// The shared state of a mounted RPC router.

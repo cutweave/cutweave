@@ -129,6 +129,7 @@ impl Exec {
             actor: self.conn.ctx().actor().to_string(),
             project: status.project,
             shm: status.shm,
+            degraded: status.degraded,
         };
         serde_json::to_value(out)
             .map_err(|e| Failure::from_cmd(CmdError::internal(format!("rpc.hello: {e}"))))

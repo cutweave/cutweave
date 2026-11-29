@@ -16,8 +16,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cutweave_api::rpc::{
-    self, BoxFuture, CLOSE_GOING_AWAY, CLOSE_RESYNC_REQUIRED, RpcBackend, RpcCall, RpcConfig,
-    RpcConnection, RpcEvent, RpcEventError, RpcEvents, RpcReply, RpcSnapshot, RpcStatus, codes,
+    self, BoxFuture, CLOSE_GOING_AWAY, CLOSE_RESYNC_REQUIRED, DegradedSubsystem, RpcBackend,
+    RpcCall, RpcConfig, RpcConnection, RpcEvent, RpcEventError, RpcEvents, RpcReply, RpcSnapshot,
+    RpcStatus, codes,
 };
 use cutweave_api::{ApiConfig, ApiServer, Credential, Mounts, RunningServer};
 use cutweave_commands::{ActorCtx, CmdError, ConflictReason, ConnId, Registry, Rev, SCHEMA_HASH};
@@ -41,6 +42,8 @@ struct Fake {
     open: Arc<AtomicUsize>,
     next_conn: AtomicU64,
     rev: Arc<AtomicU64>,
+    /// What `rpc.hello` reports as degraded (ADR-0051).
+    degraded: Mutex<Vec<DegradedSubsystem>>,
 }
 
 impl Fake {
@@ -55,6 +58,7 @@ impl Fake {
             open: Arc::default(),
             next_conn: AtomicU64::new(100),
             rev: Arc::default(),
+            degraded: Mutex::default(),
         })
     }
 
@@ -185,6 +189,7 @@ impl RpcBackend for Fake {
             committed_rev: rev,
             project: json!({"state": "no_project", "name": "Fake"}),
             shm: None,
+            degraded: self.degraded.lock().unwrap().clone(),
         })
     }
 
@@ -400,8 +405,29 @@ async fn hello_reports_the_engine_and_the_credential_actor() {
     assert_eq!(hello["rev"], 0);
     assert_eq!(hello["actor"], "agent:cli");
     assert_eq!(hello["project"]["name"], "Fake");
+    // Nothing is degraded, so the field is not in the answer at all: a client that does not
+    // know it sees exactly what it saw before (ADR-0051).
+    assert!(hello.get("degraded").is_none(), "{hello}");
     let e = c.error("rpc.hello", json!({"client": 3})).await;
     assert_eq!(e["code"], codes::INVALID_PARAMS);
+
+    // A subsystem failed before this client connected: `rpc.hello` says so, so a client that
+    // was not subscribed when `engine.degraded` was sent still learns of it.
+    s.fake.degraded.lock().unwrap().push(DegradedSubsystem {
+        subsystem: "gpu".into(),
+        reason: "no adapter; rendering on the CPU (slow)".into(),
+    });
+    let mut late = s.client().await;
+    let hello = late
+        .call("rpc.hello", json!({"client": "late", "version": "1.0"}))
+        .await;
+    assert_eq!(hello["degraded"][0]["subsystem"], "gpu", "{hello}");
+    assert!(
+        hello["degraded"][0]["reason"]
+            .as_str()
+            .is_some_and(|r| r.contains("CPU")),
+        "{hello}"
+    );
 
     let snap = c.call("project.snapshot", json!({})).await;
     assert_eq!(
