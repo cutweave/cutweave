@@ -802,3 +802,62 @@ describe("the planner", () => {
     off();
   });
 });
+
+// ---- a menu item that needs input (WP-2H.04b) -----------------------------------------------------
+
+describe("a menu item for a command that needs input", () => {
+  const SEQ = `seq_${"a".repeat(32)}`;
+  const withSequence = (services: MenuServices) =>
+    makeEnv(services, {
+      prefill: () => ({ items: selection, playhead: 1234, sequence: SEQ }),
+    });
+  const keyOf = (env: PaletteEnv, command: string): string =>
+    buildEntries(env).find((e) => e.command === command)?.key ?? "";
+
+  it("opens the form asking only for what the context cannot fill, then runs with both", async () => {
+    const env = withSequence(makeServices());
+    await opened(env);
+    act(() => paletteStore.getState().openFor(keyOf(env, "track.add")));
+    // The sequence is the one shown, so the person is asked for the kind and nothing else.
+    const kind = await screen.findByLabelText("Kind");
+    expect(screen.queryByLabelText("Sequence")).toBeNull();
+    expect(screen.queryByLabelText(/^Name/)).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    await user.type(kind, "video");
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("track.add", { sequence: SEQ, kind: "video" }),
+    );
+  });
+
+  it("runs at once when the context fills everything it needs", async () => {
+    const env = withSequence(makeServices());
+    await opened(env);
+    act(() => paletteStore.getState().openFor(keyOf(env, "timeline.add_marker")));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("timeline.add_marker", { sequence: SEQ, t: 1234 }),
+    );
+    expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+  });
+
+  it("asks for the sequence too when none is shown", async () => {
+    const env = makeEnv(makeServices(), {
+      prefill: () => ({ items: [], playhead: 1234, sequence: null }),
+    });
+    await opened(env);
+    act(() => paletteStore.getState().openFor(keyOf(env, "timeline.add_marker")));
+    expect(await screen.findByLabelText("Sequence")).toBeTruthy();
+    expect(screen.queryByLabelText("T")).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("leaves the palette's own form as it was: every field, prefilled ones filled", async () => {
+    const env = withSequence(makeServices());
+    await opened(env);
+    act(() => paletteStore.getState().requestRun(keyOf(env, "track.add")));
+    await screen.findByLabelText("Kind");
+    expect(await screen.findByLabelText("Sequence")).toBeTruthy();
+    expect(screen.getByLabelText(/^Name/)).toBeTruthy();
+  });
+});

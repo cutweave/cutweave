@@ -8,6 +8,7 @@ import { i18n } from "../i18n/index.ts";
 import { KEY_COMMANDS } from "../keymap/commands.ts";
 import { registerBuiltinMenus } from "../menus/builtins.ts";
 import { createMenuServices } from "../menus/services.ts";
+import { alwaysAsks } from "../palette/argForm.ts";
 import { type CatalogCommand, commandCatalog } from "../palette/catalog.ts";
 import { registerPaletteCommands } from "../palette/commands.ts";
 import { buildEntries, type PaletteEnv } from "../palette/entries.ts";
@@ -200,10 +201,27 @@ describe("a menu item with no command cannot exist (WP-2H.04b)", () => {
 describe("read-only projects (WP-2H.04b)", () => {
   it("turns off every item that changes the project, Delete and Split included", () => {
     const menus = buildAppMenu({ ...state, readOnly: true }, t);
-    const off = (id: string): boolean | undefined =>
-      menus.flatMap((m) => m.items).find((e) => e.kind === "registry" && e.id === id)?.enabled;
+    const off = (id: string): boolean | undefined => {
+      const entry = menus.flatMap((m) => m.items).find((e) => e.kind === "registry" && e.id === id);
+      return entry?.kind === "registry" ? entry.enabled : undefined;
+    };
     for (const id of ["item.delete", "clip.split", "track.add", "timeline.add_marker"]) {
       expect(off(id), id).toBe(false);
+    }
+  });
+});
+
+describe("an item that opens a form says so (WP-2H.04b)", () => {
+  it("ends in an ellipsis exactly when the person is always asked for something", () => {
+    const menus = buildAppMenu(state, t);
+    for (const command of commandCatalog.getState().commands) {
+      // The app's own items (New project…, Save as…) already follow the same rule by name.
+      if (command.menu === undefined || appCommandOfId(command.name) !== undefined) continue;
+      const label = t(menuLabelKey(command.menu));
+      expect(label.endsWith("…"), command.name).toBe(alwaysAsks(command.inputSchema));
+      expect(menus.flatMap((m) => m.items)).toContainEqual(
+        expect.objectContaining({ kind: "registry", id: command.name, label }),
+      );
     }
   });
 });

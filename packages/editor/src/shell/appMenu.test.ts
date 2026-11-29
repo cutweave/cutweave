@@ -107,7 +107,7 @@ describe("the application menu (WP-1M.09)", () => {
         "---",
         "Toggle full screen [F11]",
       ],
-      Timeline: ["Add track", "Add marker [M]"],
+      Timeline: ["Add track…", "Add marker [M]"],
       Clip: ["Split at playhead [S]", "Delete [Delete]"],
       Help: ["About Cutweave"],
     });

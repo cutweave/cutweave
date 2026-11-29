@@ -50,16 +50,17 @@ const report = (error: unknown): void => {
   });
 };
 
-function run(binding: KeyBinding): void {
-  void runBinding(binding).catch(report);
+function run(binding: KeyBinding, fromMenu = false): void {
+  void runBinding(binding, { fromMenu }).catch(report);
 }
 
 /**
  * Runs a command by id the way its key would: the palette's road, so a menu item, a key and a
- * palette row can never do three different things. Failures are shown as a toast.
+ * palette row can never do three different things. A command that needs what the context cannot
+ * give opens the palette's form for it; a failure is shown as a toast.
  */
 export function runCommandById(command: string): void {
-  run({ id: command, command, context: "global", keys: [], unverified: false, fixed: false });
+  run({ id: command, command, context: "global", keys: [], unverified: false, fixed: false }, true);
 }
 
 /** Mount once (the shell): runs the global bindings no other listener owns. */

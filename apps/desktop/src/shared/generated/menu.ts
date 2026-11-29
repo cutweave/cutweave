@@ -73,7 +73,7 @@ export const NATIVE_MENUS: readonly NativeMenu[] = [
     id: "timeline",
     label: "Timeline",
     lines: [
-      { command: "track.add", label: "Add track" },
+      { command: "track.add", label: "Add track…" },
       { command: "timeline.add_marker", label: "Add marker" },
     ],
   },
