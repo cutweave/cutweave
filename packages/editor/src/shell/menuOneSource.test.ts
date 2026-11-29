@@ -196,3 +196,14 @@ describe("a menu item with no command cannot exist (WP-2H.04b)", () => {
     }
   });
 });
+
+describe("read-only projects (WP-2H.04b)", () => {
+  it("turns off every item that changes the project, Delete and Split included", () => {
+    const menus = buildAppMenu({ ...state, readOnly: true }, t);
+    const off = (id: string): boolean | undefined =>
+      menus.flatMap((m) => m.items).find((e) => e.kind === "registry" && e.id === id)?.enabled;
+    for (const id of ["item.delete", "clip.split", "track.add", "timeline.add_marker"]) {
+      expect(off(id), id).toBe(false);
+    }
+  });
+});
