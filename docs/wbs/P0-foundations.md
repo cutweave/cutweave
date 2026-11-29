@@ -841,6 +841,7 @@ Human gates: D0.* (day 0), 0B.01 (legal text), 0C.04/0D.02/0E.03/0F.03 (hardware
   - Document and script the republish of the design-system artifact from `design/`: tokens, README, logo assets and component specs.
   - Once `packages/ui` exists, switch to syncing from code (`/design-sync`).
   - Edits made on the artifact page are copied back to the repo by PR.
+  - *Resolved (product owner, 2026-11-29):* the design owner is the product owner, recorded in CODEOWNERS for `design/`. `design/` is the source of truth, so the sync script is dropped; the artifact is republished by hand when it is wanted.
 - **Acceptance criteria:**
   - After a token change merges, running the sync updates the artifact, and its tokens match `design/tokens.json` (a diff script reports zero differences).
   - The owner is recorded in CODEOWNERS.
