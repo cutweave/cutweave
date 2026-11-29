@@ -777,6 +777,57 @@ describe("diffView and panel layout", () => {
     expect(sets()).toHaveLength(1);
   });
 
+  // Issue #274: pressing `i` then `o` sends the in mark, and the out mark while that send is
+  // still on its way. `flush` hands the second to the next debounce, half a second away, which
+  // the save that follows beats; `settle` keeps sending until the engine has both.
+  it("settle() sends a change made while a send was already on its way", async () => {
+    const media = "med_1" as MediaId;
+    const engine: Record<string, unknown> = {};
+    let release = (): void => {};
+    let held = false;
+    const transport = new MockTransport()
+      .handle("view.get", () => engineView())
+      .handle("view.set", async (params) => {
+        const { patch } = params as { patch: { source_marks?: Record<string, unknown> } };
+        // The in mark's round trip is held open until the out mark is in the store too.
+        if (patch.source_marks !== undefined && !held) {
+          held = true;
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        Object.assign(engine, patch.source_marks ?? {});
+        return engineView({ source_marks: engine as never });
+      });
+    const store = createViewStore();
+    const timers = new FakeTimers();
+    const sync = new ViewSync({ store, rpc: new RpcClient(transport), timers });
+    await sync.restore();
+
+    store.getState().setSourceMarks(media, { in: 10, out: null }); // `i`
+    await settle();
+    store.getState().setSourceMarks(media, { in: 10, out: 11 }); // `o`, that send still in flight
+    await settle();
+    expect(engine).toEqual({});
+
+    const settled = sync.settle();
+    release();
+    await settled;
+    expect(engine).toEqual({ [media]: { in: 10, out: 11 } });
+  });
+
+  it("settle() sends nothing when nothing is waiting", async () => {
+    const { store, sync, sets } = setupTwo(viewA());
+    await sync.restore();
+    await sync.settle();
+    expect(sets()).toHaveLength(0);
+    // And it stops as soon as the mirror is quiet, however many rounds it is allowed.
+    store.getState().setZoom(300);
+    await sync.settle();
+    await sync.settle();
+    expect(sets()).toHaveLength(1);
+  });
+
   it("panelLayoutFrom narrows the opaque engine value", () => {
     expect(panelLayoutFrom(null)).toBeNull();
     expect(panelLayoutFrom({})).toBeNull();
