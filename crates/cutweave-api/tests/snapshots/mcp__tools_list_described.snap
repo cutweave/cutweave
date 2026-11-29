@@ -3051,7 +3051,7 @@ expression: catalog.tools_json()
                     }
                   ]
                 },
-                "description": "New selection (replaces the whole selection; every ID must exist)."
+                "description": "New selection (replaces the whole selection; every ID must exist unless `on_missing` is\n`drop`, which keeps the ones that do)."
               },
               "panel_layout": {
                 "description": "New panel layout (opaque JSON, replaces the whole value)."
@@ -3097,7 +3097,7 @@ expression: catalog.tools_json()
                   "null"
                 ],
                 "pattern": "^seq_[0-9a-f]{32}$",
-                "description": "The sequence to show; must exist."
+                "description": "The sequence to show; must exist (with `on_missing` `drop`, one that does not leaves the\ncurrent one as it was)."
               },
               "source_marks": {
                 "type": [
@@ -3158,10 +3158,33 @@ expression: catalog.tools_json()
                     "description": "The marks of one asset in a `view.set` patch: they replace the asset's marks, and an entry\nwith neither clears them."
                   }
                 },
-                "description": "Source marks per media asset (must exist): each entry replaces that asset's marks, and\nan entry with neither `in` nor `out` clears them. Other assets keep theirs."
+                "description": "Source marks per media asset (must exist, or be skipped with `on_missing` `drop`): each\nentry replaces that asset's marks, and an entry with neither `in` nor `out` clears them.\nOther assets keep theirs."
               }
             },
             "description": "The fields to change."
+          },
+          "on_missing": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "const": "refuse",
+                    "description": "The call is refused and nothing of the patch is applied."
+                  },
+                  {
+                    "type": "string",
+                    "const": "drop",
+                    "description": "That reference is dropped and the rest of the patch is applied."
+                  }
+                ],
+                "description": "What `view.set` does with a reference in the patch that the project does not have\n(ADR-0046, issue #268)."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a reference the project does not have costs: `refuse` (the default) refuses the\nwhole patch, `drop` leaves that one reference out and applies the rest. The state that\ncomes back says what was applied."
           },
           "expected_rev": {
             "type": "integer",

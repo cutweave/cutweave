@@ -219,7 +219,8 @@ pub struct ViewPatch {
     /// New scroll offset.
     #[serde(default)]
     pub scroll: Option<Scroll>,
-    /// New selection (replaces the whole selection; every ID must exist).
+    /// New selection (replaces the whole selection; every ID must exist unless `on_missing` is
+    /// `drop`, which keeps the ones that do).
     #[serde(default)]
     pub selection: Option<Vec<SelectionRef>>,
     /// New panel layout (opaque JSON, replaces the whole value).
@@ -232,13 +233,28 @@ pub struct ViewPatch {
     /// New master gain (linear, `0..=4`).
     #[serde(default)]
     pub master_gain: Option<f64>,
-    /// The sequence to show; must exist.
+    /// The sequence to show; must exist (with `on_missing` `drop`, one that does not leaves the
+    /// current one as it was).
     #[serde(default)]
     pub active_sequence: Option<SequenceId>,
-    /// Source marks per media asset (must exist): each entry replaces that asset's marks, and
-    /// an entry with neither `in` nor `out` clears them. Other assets keep theirs.
+    /// Source marks per media asset (must exist, or be skipped with `on_missing` `drop`): each
+    /// entry replaces that asset's marks, and an entry with neither `in` nor `out` clears them.
+    /// Other assets keep theirs.
     #[serde(default)]
     pub source_marks: Option<BTreeMap<MediaId, SourceMarksInput>>,
+}
+
+/// What `view.set` does with a reference in the patch that the project does not have
+/// (ADR-0046, issue #268).
+#[wire]
+#[derive(Copy, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum OnMissing {
+    /// The call is refused and nothing of the patch is applied.
+    #[default]
+    Refuse,
+    /// That reference is dropped and the rest of the patch is applied.
+    Drop,
 }
 
 /// How `view.select` combines its IDs with the current selection.
@@ -521,7 +537,18 @@ impl ViewCtx {
 
     /// Applies a partial update atomically: either every field is valid and applied, or the
     /// state is untouched and the first problem is returned. Returns whether anything changed.
-    pub fn apply_patch(&mut self, patch: &ViewPatch) -> Result<bool, CmdError> {
+    ///
+    /// `on_missing` says what a reference the project does not have costs (ADR-0046, issue
+    /// #268). With [`OnMissing::Drop`] the three fields that name entities — `selection`,
+    /// `active_sequence` and `source_marks` — lose only what is gone, so a selection that went
+    /// stale while the patch was in flight no longer takes the playhead and the zoom down with
+    /// it; the caller reads what was applied from the state that comes back. A bad *value* is a
+    /// client bug rather than a race, so it still refuses the whole patch under either setting.
+    pub fn apply_patch(
+        &mut self,
+        patch: &ViewPatch,
+        on_missing: OnMissing,
+    ) -> Result<bool, CmdError> {
         let mut next = self.state.clone();
         if let Some(at) = patch.playhead {
             let t = at
@@ -536,7 +563,20 @@ impl ViewCtx {
             next.scroll = check_scroll(s).map_err(|m| invalid("/patch/scroll", m))?;
         }
         if let Some(sel) = &patch.selection {
-            next.selection = self.checked_selection(sel, "/patch/selection")?;
+            next.selection = match on_missing {
+                OnMissing::Refuse => self.checked_selection(sel, "/patch/selection")?,
+                // The IDs that exist keep the order they were given in; the rest go, the way
+                // `set_doc` prunes a selection the document has outgrown.
+                OnMissing::Drop => {
+                    let doc = &self.doc;
+                    let kept = sel
+                        .iter()
+                        .copied()
+                        .filter(|r| r.check_exists(doc).is_ok())
+                        .collect();
+                    self.checked_len(dedup(kept), "/patch/selection")?
+                }
+            };
         }
         if let Some(layout) = &patch.panel_layout {
             check_layout(layout).map_err(|m| invalid("/patch/panel_layout", m))?;
@@ -549,15 +589,22 @@ impl ViewCtx {
             next.master_gain = check_gain(g).map_err(|m| invalid("/patch/master_gain", m))?;
         }
         if let Some(id) = patch.active_sequence {
-            next.active_sequence = Some(self.checked_sequence(id)?);
+            match (self.checked_sequence(id), on_missing) {
+                (Ok(id), _) => next.active_sequence = Some(id),
+                // The one on show stays. A client that cares reads the state it gets back: the
+                // editor's `viewSync` sends its choice again from there (WP-2B.03).
+                (Err(_), OnMissing::Drop) => {}
+                (Err(e), OnMissing::Refuse) => return Err(e),
+            }
         }
         if let Some(marks) = &patch.source_marks {
-            self.merge_marks(&mut next.source_marks, marks)?;
+            self.merge_marks(&mut next.source_marks, marks, on_missing)?;
         }
         Ok(self.commit(next))
     }
 
-    /// Makes `id` the sequence the editor shows (`sequence.set_active`); it must exist.
+    /// Makes `id` the sequence the editor shows (`view.set_active_sequence`); it must exist.
+    /// Unlike a patch, this command has nothing else to lose, so it is always strict.
     pub fn set_active_sequence(&mut self, id: SequenceId) -> Result<bool, CmdError> {
         let mut next = self.state.clone();
         next.active_sequence = Some(self.checked_sequence(id)?);
@@ -569,10 +616,16 @@ impl ViewCtx {
         &self,
         marks: &mut BTreeMap<MediaId, SourceMarks>,
         entries: &BTreeMap<MediaId, SourceMarksInput>,
+        on_missing: OnMissing,
     ) -> Result<(), CmdError> {
         for (id, input) in entries {
             let at = format!("/patch/source_marks/{id}");
             if !self.doc.media.contains_key(id) {
+                // An asset that is gone is skipped whole, as `set_doc` would drop its marks
+                // anyway. The entries that stay are still checked, and so is the limit below.
+                if on_missing == OnMissing::Drop {
+                    continue;
+                }
                 return Err(CmdError::not_found(EntityKind::Media, *id));
             }
             let resolve = |t: Option<TimeInput>| {

@@ -18,7 +18,7 @@ pub use commands::{
 };
 pub use state::{
     MAX_MASTER_GAIN, MAX_PANEL_LAYOUT_BYTES, MAX_SELECTION, MAX_SOURCE_MARKS, MAX_ZOOM, MIN_ZOOM,
-    PreviewQuality, Scroll, SelectMode, SelectionRef, SourceMarks, SourceMarksInput,
+    OnMissing, PreviewQuality, Scroll, SelectMode, SelectionRef, SourceMarks, SourceMarksInput,
     UI_STATE_VERSION, UiState, ViewChanged, ViewCtx, ViewPatch,
 };
 
