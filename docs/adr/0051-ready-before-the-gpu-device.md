@@ -3,7 +3,7 @@
 - **Status:** Accepted (product owner, 2026-11-29); to be built under issue #232
 - **Date:** 2026-11-29
 - **Deciders:** Product owner (issue #232)
-- **Supersedes:** none (refines [ADR-0025](0025-engine-launch-and-supervision.md))
+- **Supersedes:** none (refines [ADR-0025](0025-engine-readiness-by-liveness.md))
 - **Architecture refs:** `docs/01-architecture.md` §2 (launch and supervision), §19 (performance budgets); `docs/reference/launch-protocol.md`; issues #232, #224, #143
 
 ## Context
@@ -31,7 +31,7 @@ inside the budget only at the best of five, with a 4.1–4.3 s first run after a
 So the budget cannot be met while `ready` waits for the device, on any configuration we can measure.
 Changing backend or adapter does not earn it.
 
-The reason `ready` waits today is [ADR-0025](0025-engine-launch-and-supervision.md) and #224: a GPU
+The reason `ready` waits today is [ADR-0025](0025-engine-readiness-by-liveness.md) and #224: a GPU
 that cannot be opened must make the engine exit with code 11 inside the supervisor's window, so the
 desktop app can tell the person the machine cannot run the renderer rather than hanging.
 

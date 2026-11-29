@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// F72 A machine that cannot use the graphics card (docs/user-flows.md, ADR-0051, issue #232):
+// F73 A machine that cannot use the graphics card (docs/user-flows.md, ADR-0051, issue #232):
 // the engine serves without a GPU device instead of exiting 11 during launch, so the editor opens
 // and edits as usual and the title bar says why preview and export will be slow. The machine is
 // made GPU-less the way the engine's own launch test does it — `CUTWEAVE_GPU` naming no adapter
@@ -24,7 +24,7 @@ import {
 /** The wgpu backend of another platform: no backend here, hence no adapter and no driver load. */
 const NO_BACKEND_HERE = process.platform === "darwin" ? "dx12" : "metal";
 
-test.describe("F72 engine without a usable GPU", () => {
+test.describe("F73 engine without a usable GPU", () => {
   test.skip(!hasRealEngine, "cutweave-engine-serve is not built");
 
   test("the editor works and the title bar says the renderer is on the processor", async () => {

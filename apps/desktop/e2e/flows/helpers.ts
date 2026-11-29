@@ -177,8 +177,9 @@ export async function launchFlowApp(
   );
   await editorHandle(launched.page);
   // On a machine busy starting other processes the OS alone took up to 14 s to load the engine
-  // and as long again for the run-file's `whoami` and `icacls` (issue #224); the app waits for
-  // a start that reports progress (ADR-0025), and so does the flow, up to ENGINE_START_MS.
+  // (issue #224; the run-file's `whoami` and `icacls` left the path in #232, and so did the GPU
+  // device in ADR-0051); the app waits for a start that reports progress (ADR-0025), and so does
+  // the flow, up to ENGINE_START_MS.
   await expect
     .poll(async () => (await editorState(launched.page)).connection, { timeout: ENGINE_START_MS })
     .toBe("ready");
