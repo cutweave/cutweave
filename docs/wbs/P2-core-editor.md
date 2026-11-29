@@ -784,6 +784,8 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
     the anchor. **The ±10 ms acceptance criterion therefore still needs a real loopback** (a
     virtual cable, or a microphone in front of a speaker) and `latency_ms` is the knob for
     whatever it shows. No timing-dependent assertion was added to the suite.
+  - **Stopping during the count-in throws the take away** (F72): nothing has been written yet,
+    so the button cancels instead of stopping, and no asset, clip or file is left behind.
   - **Not built here:** the device chooser, count-in, monitoring and latency rows (WP-2E.08; the
     toolbar takes the documented 3 s count-in), input monitoring, the recovery *offer* for a take
     a crash left behind (`cutweave_audio::input::wav::repair` exists and is unit-tested, nothing

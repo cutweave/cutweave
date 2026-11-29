@@ -83,7 +83,13 @@ export const RecordButton = memo(function RecordButton({
           label={label}
           pressed={recording}
           disabled={!live || busy}
-          onClick={() => (recording ? host.stopVoiceover() : host.startVoiceover(COUNT_IN))}
+          onClick={() =>
+            recording
+              ? // Stopping during the count-in is "never mind": nothing has been written yet,
+                // so the take is thrown away rather than kept as an empty one.
+                host.stopVoiceover(take?.state === "count_in")
+              : host.startVoiceover(COUNT_IN)
+          }
         />
       </Tooltip>
       <RecordingStatus />

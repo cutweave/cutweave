@@ -53,9 +53,17 @@ describe("the record button", () => {
     // The engine's first event turns the button into Stop.
     act(() => recordingStore.getState().apply(event({ state: "count_in" })));
     expect(button().getAttribute("aria-pressed")).toBe("true");
+    // Stopped while it still counts in: the take is thrown away, since nothing was written.
     act(() => button().click());
-    expect(host.stopVoiceover).toHaveBeenCalledTimes(1);
+    expect(host.stopVoiceover).toHaveBeenCalledWith(true);
     expect(host.startVoiceover).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the take when it is stopped after the count-in", () => {
+    const host = mount();
+    act(() => recordingStore.getState().apply(event()));
+    act(() => button().click());
+    expect(host.stopVoiceover).toHaveBeenCalledWith(false);
   });
 
   it("is off without a sequence and while a start or stop is in flight", () => {

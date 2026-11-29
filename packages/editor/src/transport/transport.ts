@@ -237,6 +237,10 @@ export class TransportController {
    * playhead (its own time) that moves, never the timeline's.
    */
   seek(t: number): Promise<void> {
+    // A take locks the transport (issue #296). The check is here rather than only in `#call`
+    // because a seek shows the playhead where the person put it before the engine answers: with
+    // a take running there is nowhere to put it, so the ruler and the keys do nothing at all.
+    if (this.#deps.recording?.() === true) return Promise.resolve();
     const at = Math.max(0, Math.round(t));
     const { playback, view } = this.#deps;
     // A seek while playing is the person's new place: a stop comes back here.
