@@ -141,6 +141,49 @@ export function appliedView(sent: Mirrored, patch: ViewPatch, state: Partial<UiS
   };
 }
 
+/**
+ * The view state carried by a `view.changed` payload (`{view_rev, state}`: `ViewChanged`), or
+ * `null` when the payload has none. A payload that cannot be read must change nothing at all:
+ * adopting one would also record it as what the engine holds, and a field the editor has not
+ * sent would then look sent for the rest of the session (issue #276).
+ *
+ * `view_rev` counts the engine's view changes and is deliberately not read. Events of one
+ * source arrive in order (rpc.md), and a subscriber that falls behind is closed and resyncs
+ * rather than quietly missing one, so one `view.changed` can never arrive behind a newer one.
+ * What has no order is a response against the events its call caused — but `view.get` and
+ * `view.set` answer with a bare state, so the editor holds no rev for what it adopts from a
+ * call and has nothing to compare an event's against. A high-water mark over the events alone
+ * would buy nothing and could only drop a change the editor needs, the more so as the engine's
+ * count restarts with each project. It becomes useful the day those two calls carry their rev.
+ */
+export function viewChangedState(payload: unknown): Partial<UiState> | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const { state } = payload as { state?: unknown };
+  if (typeof state !== "object" || state === null || Array.isArray(state)) return null;
+  return state as Partial<UiState>;
+}
+
+/**
+ * The fields of `keep` that `patch` names, as engine-side state: what the editor changed and
+ * has not sent yet, ready to put back into the store after another client's state was taken in
+ * (see `#adoptChanged`).
+ */
+function keptLocally(keep: Mirrored, patch: ViewPatch): Partial<UiState> {
+  return {
+    ...(patch.playhead !== undefined && { playhead: keep.playhead }),
+    ...(patch.zoom !== undefined && { zoom: keep.zoom }),
+    ...(patch.scroll !== undefined && { scroll: keep.scroll }),
+    ...(patch.selection !== undefined && { selection: [...keep.selection] }),
+    ...(patch.panel_layout !== undefined && { panel_layout: panelLayoutOf(keep.panel) }),
+    ...(patch.active_sequence !== undefined && { active_sequence: keep.activeSequence }),
+    // The store's map leaves an asset out instead of holding `undefined`; the engine's type
+    // spells every asset, so the same value needs saying so here.
+    ...(patch.source_marks !== undefined && {
+      source_marks: keep.sourceMarks as UiState["source_marks"],
+    }),
+  };
+}
+
 type MarksPatch = NonNullable<ViewPatch["source_marks"]>;
 
 /** The assets whose marks differ, as `view.set`'s per-asset entries (`{}` clears an asset's). */
@@ -339,9 +382,8 @@ export class ViewSync {
     if (this.#offChanged === null) {
       // Another client (an agent) moved the playhead or changed the selection.
       this.#offChanged = this.#rpc.onUntyped("view.changed", (payload) => {
-        if (typeof payload === "object" && payload !== null) {
-          this.#adopt(payload as Partial<UiState>);
-        }
+        const state = viewChangedState(payload);
+        if (state !== null) this.#adoptChanged(state);
       });
     }
   }
@@ -379,6 +421,31 @@ export class ViewSync {
     } catch (error) {
       this.#onError(error);
     }
+  }
+
+  /**
+   * Another client's `view.changed`: the engine's state is taken in, except where this editor
+   * has a change of its own that has not been sent yet. A change waits out the debounce here
+   * (`VIEW_SYNC_DEBOUNCE_MS`), so the state in the event was true when it was made but is
+   * already older than the playhead the person has just dragged or the clip they have just
+   * picked. Those fields stay as they are and stay pending; every other one comes from the
+   * engine. Taking the event whole would put the person's work back where it was and make the
+   * editor stop sending it, which is what issue #276 was about.
+   */
+  #adoptChanged(state: Partial<UiState>): void {
+    const before = mirrored(this.#store.getState());
+    const mine = this.#sent === null ? null : diffView(this.#sent, before);
+    this.#adopt(state);
+    if (mine === null) return;
+    const keep = keptLocally(before, mine);
+    this.#adopting = true;
+    try {
+      this.#store.getState().applyEngineView(keep);
+    } finally {
+      this.#adopting = false;
+    }
+    // `#sent` is the engine's state, so these are a difference again: the next flush sends them.
+    this.#schedule();
   }
 
   /** Takes engine-side state into the store without echoing it back. */

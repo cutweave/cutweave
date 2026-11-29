@@ -309,6 +309,19 @@ export function panelLayoutFrom(value: unknown): PanelLayout | null {
   };
 }
 
+/** Whether a layout read from the engine is, field for field, the one the store already holds. */
+function samePanelLayout(
+  layout: PanelLayout,
+  s: Pick<ViewState, "workspaceId" | "aspect" | "layouts" | "sequenceTabs">,
+): boolean {
+  return (
+    layout.workspaceId === s.workspaceId &&
+    layout.aspect === s.aspect &&
+    JSON.stringify(layout.layouts) === JSON.stringify(s.layouts) &&
+    JSON.stringify(layout.sequenceTabs) === JSON.stringify(s.sequenceTabs)
+  );
+}
+
 /** The browser's localStorage when it works; `undefined` (no persistence) when it does not. */
 function browserStorage(): StateStorage | undefined {
   try {
@@ -397,8 +410,13 @@ export function createViewStore(storage?: StateStorage) {
             }
             // `null`: none chosen, or the chosen one was deleted (the first sequence shows).
             if (ui.active_sequence !== undefined) next.activeSequence = ui.active_sequence;
+            // The dock is rebuilt for a layout that really differs, and only then: rebuilding
+            // remounts every panel, which costs what they hold and the keyboard focus with it.
+            // `view.changed` carries the whole state after any change, the engine's own pruning
+            // of a deleted selection included, so the layout the editor already has arrives
+            // again and again while someone works (issue #276).
             const layout = panelLayoutFrom(ui.panel_layout);
-            if (layout !== null) {
+            if (layout !== null && !samePanelLayout(layout, s)) {
               Object.assign(next, layout, { layoutRevision: s.layoutRevision + 1 });
             }
             return next;
