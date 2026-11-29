@@ -928,6 +928,7 @@ MyVideo/                    ← project folder (user-chosen location)
 - **Electron hardening:**
   - `contextIsolation` everywhere, no `nodeIntegration`, strict CSP (connect only to the engine origin; the editor and its popouts also allow `'wasm-unsafe-eval'` for the bundled math module, ADR-0033), validated IPC.
   - Every window is sandboxed except the main editor window's preload, which hosts the native frame-bridge addon (§2), and the detached-panel popouts it opens, which share its process with no preload (ADR-0031).
+  - Every permission request is denied except pointer lock on the app's own origin, which the Inspector's number scrubbers need so a value drag keeps going once the cursor reaches the screen edge. Camera, microphone, geolocation, notifications and the rest are refused outright, as is pointer lock from any other origin — the dev server included, once the build is packaged.
 - **Prompt-injection hygiene for agents:** media metadata, transcripts and plugin-provided text are labelled untrusted in MCP results. Paid or destructive actions need confirmation.
 - **Supply chain:** `cargo-deny` (licenses, advisories), `pnpm audit`, lockfiles, reproducible CI builds, SBOM per release, signed artifacts.
 
