@@ -11,10 +11,16 @@
 //!   to save first. Recording straight into the temporary folder would lose the take on the
 //!   next open.
 //! - **One take at a time.** A second `audio.record_start` is a `Conflict`.
-//! - **Latency.** The default compensation is what the input device reports plus what the
-//!   output reports, which is the round trip between the click the person hears and the sample
-//!   the file gets. `latency_ms` overrides it. It is skipped at the front of the clip (its
-//!   `source_in`), together with the count-in.
+//! - **Where the clip goes.** The capture callback reads the master clock at the first frame it
+//!   is running for (`ClockAnchor`): one file offset tied to one timeline position, with the
+//!   device's own capture latency already out of it. From that the clip's position follows, so
+//!   the count-in, the pre-roll while the transport starts and the input latency are measured
+//!   rather than added up (`place`). The anchor wins over the position that was asked for: a
+//!   take recorded while the timeline was before it goes where it was sung instead of being
+//!   thrown away. `latency_ms` trims the result (the measured round trip of Settings > Audio).
+//! - **With nothing playing** there is no timeline to line up with, and the arithmetic stands
+//!   in: the clip goes where it was asked for, skipping the count-in and what the devices
+//!   report. `audio.record_stop` says which of the two placed it (`anchored`).
 //! - **Nothing records by itself, and no take outlives its reason.** The stream opens in
 //!   `start` and nowhere else, and it is closed and the file removed on `cancel`, when the
 //!   project closes ([`EngineRecorder::project_closing`]) and at shutdown. A device that goes
@@ -87,15 +93,66 @@ struct Active {
     media_id: MediaId,
     path: PathBuf,
     placement: RecordPlacement,
-    /// Where the clip goes.
+    /// Where the clip was asked to go.
     at: Time,
-    /// What is skipped at the front of the file: the count-in plus the latency.
-    source_in: Duration,
+    /// The count-in the person asked for (skipped at the front of the take).
     count_in: Duration,
+    /// The compensation `latency_ms` asked for on top of what the clock and the device report.
+    extra: Duration,
+    /// What the clip would skip with no clock to anchor against (the arithmetic fallback).
+    estimate: Duration,
     device: String,
     rate: u32,
     channels: u16,
     pump: Option<Pump>,
+}
+
+/// Where a take of `whole` goes and how much of its file the clip skips.
+///
+/// `first` is the timeline position of the take's first sample, from the clock anchor
+/// (`EngineRecorder::anchor_position`); without one the take is placed where it was asked for,
+/// skipping `fallback` (the count-in plus what the devices report).
+///
+/// With an anchor the clip skips the file up to the position that was asked for and starts
+/// there. The anchor wins over that position: a take recorded while the timeline was before it
+/// goes where it was sung, with nothing skipped, rather than being thrown away for holding
+/// nothing at `at`.
+fn place(at: Time, fallback: Duration, first: Option<i64>, whole: Duration) -> Placed {
+    let Some(first) = first else {
+        return Placed {
+            at,
+            source_in: fallback,
+            anchored: false,
+        };
+    };
+    let ahead = at.flicks() - first;
+    let skip = if ahead > 0 && ahead < whole.flicks() {
+        ahead
+    } else {
+        if ahead >= whole.flicks() && !whole.is_zero() {
+            tracing::info!(
+                "the timeline was before the position asked for while recording: the take goes \
+                 where it was sung"
+            );
+        }
+        0
+    };
+    Placed {
+        at: Time::from_flicks(first.saturating_add(skip)).unwrap_or(Time::ZERO),
+        source_in: Duration::from_flicks(skip).unwrap_or(Duration::ZERO),
+        anchored: true,
+    }
+}
+
+/// Where a take's clip goes, from [`place`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Placed {
+    /// Where the clip starts on the timeline.
+    at: Time,
+    /// How much of the file it skips.
+    source_in: Duration,
+    /// Whether the clock anchored it (else the arithmetic did).
+    anchored: bool,
 }
 
 /// Where the playhead is, when there is one to ask.
@@ -244,7 +301,37 @@ impl EngineRecorder {
         ))
     }
 
-    /// The round trip to make up for: what the input and the output report.
+    /// The timeline position the take's very first sample belongs to, from the anchor the
+    /// capture callback read; `None` when nothing played during the take (then there is no
+    /// timeline to line up with) or the engine has no output.
+    ///
+    /// The anchor gives the position of a known file offset, so the frames before it -- the
+    /// pre-roll while the transport was starting -- are measured, not assumed, and the device's
+    /// own capture latency is already out of it. `latency_ms` trims the result.
+    fn anchor_position(&self, take: &Active) -> Option<i64> {
+        let anchor = take.input.anchor()?;
+        if lock(&self.output)
+            .as_ref()
+            .is_some_and(|o| o.clock().generation() != anchor.generation)
+        {
+            // A seek during the take: the file no longer runs alongside the timeline it was
+            // anchored to. The clip still goes where the take's audio began (WP-2E.04, as built).
+            tracing::warn!(
+                "the timeline was moved while recording: the take is placed where it began"
+            );
+        }
+        let before = duration_of_frames(anchor.frame, take.rate);
+        Some(
+            anchor
+                .at
+                .flicks()
+                .saturating_sub(before.flicks())
+                .saturating_sub(take.extra.flicks())
+                .max(0),
+        )
+    }
+
+    /// The round trip to make up for: what the input and the output report.    /// The round trip to make up for: what the input and the output report.
     fn default_latency(&self, input: StdDuration) -> Duration {
         let output = lock(&self.output)
             .as_ref()
@@ -301,7 +388,12 @@ impl Recorder for EngineRecorder {
                 .unwrap_or(cutweave_audio::MAX_RECORD_CHANNELS),
             ..InputConfig::new(self.device.clone())
         };
-        let input = AudioInput::start(config, &path).map_err(|e| command_error(&e))?;
+        let clock = lock(&self.output).as_ref().map(|o| o.clock());
+        let input = match clock {
+            Some(clock) => AudioInput::start_against(config, &path, clock),
+            None => AudioInput::start(config, &path),
+        }
+        .map_err(|e| command_error(&e))?;
         let info = input.info().clone();
         // The latency is known from the first callback on, which is a device period away: the
         // wait is bounded and it also proves the device really hands audio in.
@@ -315,11 +407,13 @@ impl Recorder for EngineRecorder {
             .at
             .or_else(|| lock(&self.playhead).as_ref().and_then(|f| f()))
             .unwrap_or(Time::ZERO);
-        let latency = match request.latency {
-            Some(given) => given,
-            None => self.default_latency(input.stats().latency),
-        };
-        let source_in = request.count_in.saturating_add(latency);
+        // What the clip will skip if the transport never plays during the take: the count-in
+        // plus what the devices report. A take recorded against playback is anchored from the
+        // master clock instead (see `placement`), which measures this instead of adding it up.
+        let extra = request.latency.unwrap_or(Duration::ZERO);
+        let estimate = self
+            .default_latency(input.stats().latency)
+            .saturating_add(extra);
         let input = Arc::new(input);
         let device = info.device.clone();
         let take = Active {
@@ -328,8 +422,9 @@ impl Recorder for EngineRecorder {
             path,
             placement: request.placement,
             at,
-            source_in,
             count_in: request.count_in,
+            extra,
+            estimate,
             device: device.clone(),
             rate: info.rate.hz(),
             channels: info.channels,
@@ -341,7 +436,7 @@ impl Recorder for EngineRecorder {
             channels: take.channels,
             at,
             count_in: take.count_in,
-            latency,
+            latency: estimate,
         };
         let pump = Pump::spawn(
             Arc::clone(&input),
@@ -349,7 +444,7 @@ impl Recorder for EngineRecorder {
             PumpTake {
                 at,
                 count_in: take.count_in,
-                source_in,
+                source_in: take.count_in.saturating_add(estimate),
                 device: take.device.clone(),
                 rate: take.rate,
             },
@@ -374,54 +469,50 @@ impl Recorder for EngineRecorder {
         };
         let interrupted = take.input.interrupted();
         let dropped = take.input.stats().dropped;
-        let (media_id, placement, at, source_in) = (
-            take.media_id,
-            take.placement.clone(),
-            take.at,
-            take.source_in,
-        );
+        let (media_id, placement) = (take.media_id, take.placement.clone());
         let path = take.path.clone();
-        let rate = take.rate;
+        let (rate, asked) = (take.rate, take.at);
         let device = take.device.clone();
+        // The anchor is final by now; the file's length is known only once the stream is closed
+        // and the writer has drained, so the placement is worked out between the two.
+        let first = self.anchor_position(&take);
+        let fallback = take.count_in.saturating_add(take.estimate);
         let capture = EngineRecorder::end(take, cancel);
-        let stopped = AudioRecording {
+        let whole = capture
+            .as_ref()
+            .map_or(Duration::ZERO, |c| duration_of_frames(c.frames, rate));
+        let placed = place(asked, fallback, first, whole);
+        let anchored = placed.anchored;
+        self.publish(&AudioRecording {
             state: RecordingState::Stopped,
             level: [None, None],
-            at,
+            at: placed.at,
             duration: Duration::ZERO,
             count_in_left: None,
             device,
+        });
+        let nothing = || RecordingStopped {
+            media_id,
+            path: None,
+            at: asked,
+            source_in: Duration::ZERO,
+            duration: Duration::ZERO,
+            placement: placement.clone(),
+            dropped,
+            interrupted: interrupted.clone(),
+            anchored,
         };
-        self.publish(&stopped);
-        let Some(capture) = capture else {
+        if capture.is_none() {
             // Cancelled, or the file could not be closed: nothing to register.
-            return Ok(RecordingStopped {
-                media_id,
-                path: None,
-                at,
-                source_in,
-                duration: Duration::ZERO,
-                placement,
-                dropped,
-                interrupted,
-            });
-        };
-        let whole = duration_of_frames(capture.frames, rate);
-        let duration = whole.saturating_sub(source_in);
+            return Ok(nothing());
+        }
+        let duration = whole.saturating_sub(placed.source_in);
         if duration.is_zero() {
             // Only the count-in and the latency made it into the file: there is no take.
             self.discard(&path.to_string_lossy());
-            return Ok(RecordingStopped {
-                media_id,
-                path: None,
-                at,
-                source_in,
-                duration: Duration::ZERO,
-                placement,
-                dropped,
-                interrupted,
-            });
+            return Ok(nothing());
         }
+        let (at, source_in) = (placed.at, placed.source_in);
         Ok(RecordingStopped {
             media_id,
             path: Some(path.to_string_lossy().into_owned()),
@@ -431,6 +522,7 @@ impl Recorder for EngineRecorder {
             placement,
             dropped,
             interrupted,
+            anchored,
         })
     }
 
@@ -635,6 +727,41 @@ mod tests {
     }
 
     #[test]
+    fn the_placement_rule() {
+        let at = Time::from_secs(2).unwrap();
+        let count_in = Duration::from_secs(3).unwrap();
+        let second = Duration::from_secs(1).unwrap();
+        // No anchor: the clip goes where it was asked for, skipping the count-in and what the
+        // devices report.
+        let placed = place(at, count_in, None, Duration::from_secs(9).unwrap());
+        assert_eq!(
+            (placed.at, placed.source_in, placed.anchored),
+            (at, count_in, false)
+        );
+        // Anchored: the take began a second before the position asked for (the count-in and the
+        // pre-roll), so that second is skipped and the clip starts where it was asked for.
+        let first = at.flicks() - second.flicks();
+        let placed = place(at, count_in, Some(first), Duration::from_secs(9).unwrap());
+        assert_eq!(
+            (placed.at, placed.source_in, placed.anchored),
+            (at, second, true)
+        );
+        // The take began after the position asked for: nothing to skip, the clip goes where the
+        // audio is.
+        let later = at.flicks() + second.flicks();
+        let placed = place(at, count_in, Some(later), Duration::from_secs(9).unwrap());
+        assert_eq!(placed.source_in, Duration::ZERO);
+        assert_eq!(placed.at.flicks(), later);
+        // The take holds nothing at or after the position asked for: it goes where it was sung
+        // rather than being thrown away.
+        let placed = place(at, count_in, Some(0), second);
+        assert_eq!((placed.at, placed.source_in), (Time::ZERO, Duration::ZERO));
+        // A take that captured nothing yet: the same, and never a skip past its own end.
+        let placed = place(at, count_in, Some(0), Duration::ZERO);
+        assert_eq!((placed.at, placed.source_in), (Time::ZERO, Duration::ZERO));
+    }
+
+    #[test]
     fn an_untitled_document_is_asked_to_be_saved_first() {
         let error = recorder(None).start(request()).unwrap_err();
         let CmdError::Invalid { path, msg } = error else {
@@ -685,6 +812,7 @@ mod tests {
         assert!(path.contains("recordings"), "{path}");
         assert_eq!(stopped.at, Time::from_secs(2).unwrap());
         assert_eq!(stopped.source_in, started.latency, "the latency is skipped");
+        assert!(!stopped.anchored, "nothing played during the take");
         assert!(stopped.duration > Duration::ZERO);
         assert_eq!(stopped.dropped, 0);
         assert_eq!(stopped.interrupted, None);
@@ -701,6 +829,83 @@ mod tests {
         assert_eq!(again.at, Time::from_secs(2).unwrap());
         recorder.stop(true).unwrap();
         assert!(std::path::Path::new(&path).exists(), "the first take stays");
+    }
+
+    /// A real (null) output, so the recorder has a master clock that runs by the wall clock.
+    fn null_output() -> Arc<AudioOutput> {
+        let (mixer, handle) = cutweave_audio::Mixer::new(
+            cutweave_audio::MixerConfig::new(cutweave_model::SampleRate::HZ_48_000),
+            Arc::new(cutweave_audio::ToneFactory::default()),
+        )
+        .expect("a mixer on the null output");
+        let output = AudioOutput::start(mixer, cutweave_audio::OutputConfig::null())
+            .map_err(|e| e.error)
+            .expect("the null output starts");
+        // The handle must outlive the output; the take only needs the clock to run.
+        std::mem::forget(handle);
+        Arc::new(output)
+    }
+
+    #[test]
+    fn a_take_recorded_against_playback_is_anchored_by_the_clock() {
+        // A take against a clock that really runs (the null output's, driven by the wall
+        // clock): the clip must be anchored, not placed from arithmetic, and it must land where
+        // the take's first sample was sung. How far that is from the truth on a real device is
+        // the device's own reported-latency accuracy, which no test here can measure (the
+        // as-built note says what was measured and how).
+        let dir = Temp::new("anchored");
+        let output = null_output();
+        let recorder = recorder(Some(dir.0.clone()));
+        recorder.attach(Some(Arc::clone(&output)), None);
+        let clock = output.clock();
+        output.play();
+        let mut request = request();
+        // The transport is already playing from the start of the sequence, as it is when a
+        // person presses record during playback.
+        request.at = Some(Time::ZERO);
+        let started = recorder.start(request).unwrap();
+        assert_eq!(started.at, Time::ZERO);
+        // Some audio, with the clock running under it.
+        wait_for_audio(&dir, flicks_of(StdDuration::from_millis(400)));
+        let stopped = recorder.stop(false).unwrap();
+        assert!(stopped.anchored, "a clock that runs anchors the take");
+        assert!(stopped.path.is_some());
+        assert!(stopped.duration > Duration::ZERO);
+        // The take ran alongside the clock, so its end is near what was audible at the stop
+        // (the teardown of the stream and the file is in this gap too, so it is a loose check).
+        let heard = clock.position().flicks();
+        let end = stopped.at.flicks() + stopped.duration.flicks();
+        assert!(
+            (end - heard).abs() < flicks_of(StdDuration::from_millis(500)).flicks(),
+            "the take ends {} flicks from what was audible ({heard})",
+            end - heard
+        );
+        // Nothing is skipped: the take begins at (or after) the position asked for, so its
+        // first sample is its clip's first sample, and the clip starts where that sample was
+        // sung -- within a few milliseconds of the start of the sequence.
+        assert_eq!(stopped.source_in, Duration::ZERO);
+        assert!(
+            stopped.at.flicks() < flicks_of(StdDuration::from_millis(200)).flicks(),
+            "the clip starts at {} flicks",
+            stopped.at.flicks()
+        );
+    }
+
+    #[test]
+    fn a_take_with_no_clock_is_placed_from_the_count_in_and_the_latency() {
+        let dir = Temp::new("unanchored");
+        let recorder = recorder(Some(dir.0.clone()));
+        let started = recorder.start(request()).unwrap();
+        wait_for_audio(
+            &dir,
+            started
+                .latency
+                .saturating_add(flicks_of(StdDuration::from_millis(50))),
+        );
+        let stopped = recorder.stop(false).unwrap();
+        assert!(!stopped.anchored, "nothing played: there is no anchor");
+        assert_eq!(stopped.at, Time::from_secs(2).unwrap());
+        assert_eq!(stopped.source_in, started.latency);
     }
 
     #[test]

@@ -9,7 +9,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration as StdDuration;
 
+use cutweave_model::{FLICKS_PER_SECOND, SampleRate};
+
 use super::*;
+use crate::clock::ManualClock;
 
 /// A folder of this test's own, removed at the end.
 struct Temp(PathBuf);
@@ -231,6 +234,7 @@ fn a_refused_microphone_fails_before_any_file_is_made() {
                 "the microphone is off for this app".into(),
             ))) as Box<dyn InputBackend>
         }),
+        None,
     )
     .unwrap_err();
     assert!(
@@ -255,6 +259,69 @@ fn a_take_cannot_be_recorded_over_another() {
     .unwrap_err();
     assert!(matches!(error, InputError::Io(_)), "{error:?}");
     assert_eq!(std::fs::read(&path).unwrap(), b"an earlier take");
+}
+
+#[test]
+fn a_take_is_anchored_at_the_first_frame_the_clock_ran_for() {
+    // The anchor is what puts the clip on the right frame: the timeline position of the take's
+    // audio, read in the capture callback, with the device's own capture latency taken off.
+    // `ManualClock` gives an exact truth to compare against, so this measures the arithmetic
+    // (which must add no error of its own), not a device.
+    let dir = Temp::new("anchor");
+    let clock = ManualClock::new(SampleRate::HZ_48_000);
+    clock.seek(Time::from_secs(5).unwrap());
+    let fake = FakeInput {
+        latency: StdDuration::from_millis(10),
+        period_frames: 480,
+        ..FakeInput::of(Signal::Silence)
+    };
+    let input = AudioInput::start_against(
+        InputConfig::default().with_fake(fake),
+        &dir.take(),
+        clock.clock(),
+    )
+    .unwrap();
+    // While the transport has not played, the take has no timeline to line up with: the frames
+    // captured meanwhile are pre-roll.
+    assert!(input.wait_for_frames(960, StdDuration::from_secs(10)));
+    assert_eq!(input.anchor(), None, "a clock that holds anchors nothing");
+    let before = input.stats().captured;
+    clock.play();
+    let mut waited = StdDuration::ZERO;
+    while input.anchor().is_none() && waited < StdDuration::from_secs(10) {
+        std::thread::sleep(StdDuration::from_millis(5));
+        waited += StdDuration::from_millis(5);
+    }
+    let anchor = input.anchor().expect("a running clock anchors the take");
+    // The position: 5 s, less the 10 ms the device says its samples are old. The manual clock
+    // advances only when the test moves it, so the figure is exact.
+    assert_eq!(
+        anchor.at,
+        Time::from_flicks(Time::from_secs(5).unwrap().flicks() - FLICKS_PER_SECOND / 100).unwrap(),
+        "the anchor is the clock's position less the capture latency, to the flick"
+    );
+    assert_eq!(anchor.generation, clock.clock().generation());
+    // The frame it belongs to is a frame the take really holds, at or after the pre-roll.
+    assert!(anchor.frame >= before, "{} < {before}", anchor.frame);
+    let capture = input.finish().unwrap();
+    assert!(capture.frames > anchor.frame);
+    // A seek during the take shows up as another generation: the take no longer lines up.
+    let generation = anchor.generation;
+    clock.seek(Time::ZERO);
+    assert_ne!(clock.clock().generation(), generation);
+}
+
+#[test]
+fn a_take_without_an_output_has_no_anchor() {
+    let dir = Temp::new("no-clock");
+    let input = AudioInput::start(
+        InputConfig::default().with_fake(FakeInput::of(Signal::Silence)),
+        &dir.take(),
+    )
+    .unwrap();
+    assert!(input.wait_for_frames(480, StdDuration::from_secs(10)));
+    assert_eq!(input.anchor(), None);
+    input.cancel();
 }
 
 #[test]

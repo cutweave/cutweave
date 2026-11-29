@@ -465,7 +465,7 @@
           },
           "latency_ms": {
             "default": null,
-            "description": "Round-trip latency to make up for, in ms, `0..=1000` (default: what the devices report).",
+            "description": "Extra compensation in ms, `0..=1000`, on top of the clock anchor and what the devices\nreport: a positive value moves the take earlier (default: none). The measured round trip\nof Settings > Audio goes here.",
             "format": "double",
             "type": [
               "number",
@@ -551,7 +551,7 @@
             "type": "string"
           },
           "latency": {
-            "description": "How much of the file's front is skipped to make up for the input and output latency.",
+            "description": "What the take will skip for latency if nothing plays during it; with the transport\nrunning the clock anchor measures it instead, and `audio.record_stop` reports what was\nreally skipped.",
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
@@ -645,6 +645,10 @@
         "additionalProperties": false,
         "description": "Result of `audio.record_stop`.",
         "properties": {
+          "anchored": {
+            "description": "Whether the master clock anchored the take: `true` when the timeline played during it,\nso the clip sits where the sound happened; `false` when it was placed from the count-in\nand the latency the devices report.",
+            "type": "boolean"
+          },
           "at": {
             "description": "Where the clip starts.",
             "maximum": 9007199254740991,
@@ -722,6 +726,12 @@
             "description": "Whether anything was recorded: `false` when the take was cancelled or captured nothing\n(then the file is gone and the document is untouched).",
             "type": "boolean"
           },
+          "source_in": {
+            "description": "How much of the take the clip skips: the count-in, and the latency the clock and the\ndevice measured.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
           "track": {
             "description": "The track it went on.",
             "pattern": "^trk_[0-9a-f]{32}$",
@@ -737,6 +747,8 @@
           "at",
           "duration",
           "dropped",
+          "source_in",
+          "anchored",
           "job_ids"
         ],
         "title": "AudioRecordStopOutput",

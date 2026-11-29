@@ -2530,6 +2530,8 @@ impl crate::audio::Recorder for FakeTakes {
             placement: take.placement,
             dropped: 0,
             interrupted: None,
+            // A harness has no clock and no device: the take is placed as it was asked for.
+            anchored: false,
         };
         if cancel {
             self.discard(&take.path);

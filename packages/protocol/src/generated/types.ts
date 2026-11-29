@@ -326,7 +326,11 @@ export type AudioRecordStart = {
 	count_in?: TimeInput | null,
 	/**  Channels to record, 1 or 2 (default: what the device gives, up to stereo). */
 	channels?: number | null,
-	/**  Round-trip latency to make up for, in ms, `0..=1000` (default: what the devices report). */
+	/**
+	 *  Extra compensation in ms, `0..=1000`, on top of the clock anchor and what the devices
+	 *  report: a positive value moves the take earlier (default: none). The measured round trip
+	 *  of Settings > Audio goes here.
+	 */
 	latency_ms?: number | null,
 	/**  What happens to what is already on the range (default `new_track`). */
 	mode?: PlacementMode | null,
@@ -353,7 +357,11 @@ export type AudioRecordStartOutput = {
 	at: Time,
 	/**  The count-in being waited out. */
 	count_in: Duration,
-	/**  How much of the file's front is skipped to make up for the input and output latency. */
+	/**
+	 *  What the take will skip for latency if nothing plays during it; with the transport
+	 *  running the clock anchor measures it instead, and `audio.record_stop` reports what was
+	 *  really skipped.
+	 */
 	latency: Duration,
 };
 
@@ -401,6 +409,17 @@ export type AudioRecordStopOutput = {
 	name?: string | null,
 	/**  Frames the writer could not keep up with (0 in a healthy take; anything else is a gap). */
 	dropped: number,
+	/**
+	 *  How much of the take the clip skips: the count-in, and the latency the clock and the
+	 *  device measured.
+	 */
+	source_in: Duration,
+	/**
+	 *  Whether the master clock anchored the take: `true` when the timeline played during it,
+	 *  so the clip sits where the sound happened; `false` when it was placed from the count-in
+	 *  and the latency the devices report.
+	 */
+	anchored: boolean,
 	/**  Why the take ended early, if it did (the device went away mid-take). */
 	interrupted?: string | null,
 	/**  Background analysis jobs queued for the new asset (wait with `job.wait`). */

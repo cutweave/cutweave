@@ -753,6 +753,33 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
   - Permission denied path returns `PermissionDenied` and the UI shows guidance.
 - **Tests:** mock-device integration, header-recovery unit, manual platform checklist on 3 OSes.
 - **Out of scope:** noise reduction, multi-take comping.
+- **As built (2026-11-29):**
+  - **The take is anchored from the audio clock.** The capture callback reads `AudioOutput::clock()`
+    at the first frame it is running for and stores that position with the file offset it belongs
+    to (`cutweave_audio::input::ClockAnchor`), with the device's reported capture latency taken
+    off. The clip's position follows from that one reading, so the count-in, the pre-roll while
+    the transport starts and the input latency are measured, not summed; `latency_ms` is a trim on
+    top (the measured round trip WP-2E.08 will keep). `audio.record_stop` reports the skip it used
+    and `anchored`. With nothing playing there is no anchor and the arithmetic stands in. The
+    anchor wins over the position asked for: a take recorded while the timeline was before it goes
+    where it was sung rather than being discarded.
+  - **Residual error.** The arithmetic adds none: against a clock whose position is known exactly
+    (`ManualClock`) the anchor is the position less the reported capture latency, to the flick
+    (unit test). What is left is the device's own reported-latency accuracy, which cannot be
+    measured without hardware: on the hardware-free path (the synthetic input and the null output)
+    both ends approximate their own clocks by the wall clock, and the gap measured on the
+    developer machine was +23.6 ms at the anchor, drifting a few ms over 0.4 s — about one input
+    period plus one output period plus scheduler jitter, i.e. a property of the two fakes, not of
+    the anchor. **The ±10 ms acceptance criterion therefore still needs a real loopback** (a
+    virtual cable, or a microphone in front of a speaker) and `latency_ms` is the knob for
+    whatever it shows. No timing-dependent assertion was added to the suite.
+  - **Not built here:** the device chooser, count-in, monitoring and latency rows (WP-2E.08; the
+    toolbar takes the documented 3 s count-in), input monitoring, the recovery *offer* for a take
+    a crash left behind (`cutweave_audio::input::wav::repair` exists and is unit-tested, nothing
+    scans `generated/recordings/` on open), and `NSMicrophoneUsageDescription` (no packaging
+    configuration exists yet).
+  - **Open question for the owner:** what a pause, a seek or a shuttle during a take should do
+    (see the follow-up below).
 
 ### WP-2E.05 — Audio UI: waveforms, fade and volume handles, mixer panel
 - **Area:** packages/timeline (audio drawing), packages/editor/src/mixer/

@@ -49,15 +49,16 @@ pub mod wav;
 mod cpal_input;
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration as StdDuration;
 
-use cutweave_model::SampleRate;
+use cutweave_model::{SampleRate, Time};
 use rtrb::{Consumer, Producer, RingBuffer};
 
+use crate::clock::AudioClock;
 use crate::error::InputError;
 use crate::output::DeviceInfo;
 use wav::WavWriter;
@@ -330,6 +331,26 @@ pub struct InputStats {
     pub last_error: Option<String>,
 }
 
+/// Where the timeline was when the take's audio was captured (WP-2E.04): the one reading that
+/// ties a file offset to a sequence position.
+///
+/// It is taken inside the capture callback, at the first frame the master clock was *running*
+/// for — not at the first frame of the file. A take usually begins while the transport is still
+/// starting (the editor presses record, then plays), and those early frames are pre-roll: the
+/// anchor says which file offset the clock reading belongs to, so the pre-roll is measured
+/// instead of assumed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClockAnchor {
+    /// File offset, in frames, of the sample this reading describes.
+    pub frame: u64,
+    /// The timeline position that sample was captured at (the clock's position at the device's
+    /// own capture instant, so the input latency is already out of it).
+    pub at: Time,
+    /// The clock generation it was read in. A seek since (a different generation) means the
+    /// take no longer lines up with the timeline.
+    pub generation: u64,
+}
+
 /// What a finished recording left on disk.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Capture {
@@ -368,6 +389,11 @@ pub(crate) struct InputShared {
     state: AtomicU8,
     captured: AtomicU64,
     written: AtomicU64,
+    /// The clock anchor, once a running clock was read in a callback.
+    anchored: AtomicBool,
+    anchor_frame: AtomicU64,
+    anchor_flicks: AtomicI64,
+    anchor_generation: AtomicU64,
     dropped: AtomicU64,
     xruns: AtomicU64,
     latency_ns: AtomicU64,
@@ -463,6 +489,8 @@ impl InputErrors {
 pub(crate) struct CaptureSink {
     ring: Producer<f32>,
     shared: Arc<InputShared>,
+    /// The master clock, to anchor the take against the timeline (`None`: no output).
+    clock: Option<AudioClock>,
 }
 
 impl CaptureSink {
@@ -474,12 +502,51 @@ impl CaptureSink {
         self.ring.slots()
     }
 
+    /// Reads the master clock, once, at the first callback it is running for: the timeline
+    /// position of this buffer's first sample, and that sample's own file offset.
+    ///
+    /// Before that the clock holds (the transport has not started yet, or there is none) and
+    /// nothing is stored: those frames are the take's pre-roll.
+    fn anchor(&self, latency_ns: u64) {
+        if self.shared.anchored.load(Ordering::Acquire) {
+            return;
+        }
+        let Some(clock) = &self.clock else { return };
+        let reading = clock.read();
+        if !reading.is_running() {
+            return;
+        }
+        // The device says the first sample of this buffer was captured `latency` before this
+        // callback, and the clock says what was audible at the callback: the sample belongs to
+        // that position less the latency. (`AudioClock::position_at` cannot be used for an
+        // instant in the past: a clock never reads backwards, so it would return the floor.)
+        let heard = reading.position.flicks();
+        let age =
+            i128::from(latency_ns) * i128::from(cutweave_model::FLICKS_PER_SECOND) / 1_000_000_000;
+        let at = heard
+            .saturating_sub(i64::try_from(age).unwrap_or(i64::MAX))
+            .max(0);
+        let dropped = self.shared.dropped.load(Ordering::Relaxed);
+        let frame = self
+            .shared
+            .captured
+            .load(Ordering::Relaxed)
+            .saturating_sub(dropped);
+        self.shared.anchor_frame.store(frame, Ordering::Relaxed);
+        self.shared.anchor_flicks.store(at, Ordering::Relaxed);
+        self.shared
+            .anchor_generation
+            .store(reading.generation, Ordering::Relaxed);
+        self.shared.anchored.store(true, Ordering::Release);
+    }
+
     /// Takes one callback's `samples` (interleaved), with the capture latency the device
-    /// reported. Real-time safe: a ring write and a few atomics.
+    /// reported. Real-time safe: a ring write, a clock read (lock-free) and a few atomics.
     pub(crate) fn capture(&mut self, samples: &[f32], channels: usize, latency_ns: u64) {
         let channels = channels.max(1);
         let frames = (samples.len() / channels) as u64;
         self.shared.latency_ns.store(latency_ns, Ordering::Relaxed);
+        self.anchor(latency_ns);
         self.shared.captured.fetch_add(frames, Ordering::Relaxed);
         let room = self.ring.slots();
         let taken = room.min(samples.len());
@@ -604,13 +671,29 @@ impl AudioInput {
     /// be created (then no device was left open), and the backend's own errors otherwise.
     pub fn start(config: InputConfig, path: &Path) -> Result<AudioInput, InputError> {
         let factory = backend_factory(&config.device, config.fake)?;
-        AudioInput::start_with(config, path, factory)
+        AudioInput::start_with(config, path, factory, None)
+    }
+
+    /// The same, anchored against `clock` (the output's master clock): the take remembers where
+    /// the timeline was when its audio was captured ([`anchor`](Self::anchor)), which is what
+    /// puts the clip on the right frame instead of trusting arithmetic.
+    ///
+    /// # Errors
+    /// As [`start`](Self::start).
+    pub fn start_against(
+        config: InputConfig,
+        path: &Path,
+        clock: AudioClock,
+    ) -> Result<AudioInput, InputError> {
+        let factory = backend_factory(&config.device, config.fake)?;
+        AudioInput::start_with(config, path, factory, Some(clock))
     }
 
     fn start_with(
         config: InputConfig,
         path: &Path,
         factory: InputBackendFactory,
+        clock: Option<AudioClock>,
     ) -> Result<AudioInput, InputError> {
         let shared = Arc::new(InputShared::new());
         let request = InputRequest {
@@ -632,6 +715,7 @@ impl AudioInput {
                     &thread_path,
                     checkpoint,
                     &thread_shared,
+                    clock,
                     &ready_tx,
                 )
             });
@@ -705,6 +789,22 @@ impl AudioInput {
             f32::from_bits(self.shared.peak[0].swap(0, Ordering::Relaxed)),
             f32::from_bits(self.shared.peak[1].swap(0, Ordering::Relaxed)),
         ]
+    }
+
+    /// Where the timeline was when the take's audio was captured, once the master clock was
+    /// running for a callback; `None` while the transport has not played during this take (then
+    /// the take has no timeline of its own to line up with) and without an output.
+    #[must_use]
+    pub fn anchor(&self) -> Option<ClockAnchor> {
+        if !self.shared.anchored.load(Ordering::Acquire) {
+            return None;
+        }
+        let flicks = self.shared.anchor_flicks.load(Ordering::Relaxed);
+        Some(ClockAnchor {
+            frame: self.shared.anchor_frame.load(Ordering::Relaxed),
+            at: Time::from_flicks(flicks).unwrap_or(Time::ZERO),
+            generation: self.shared.anchor_generation.load(Ordering::Relaxed),
+        })
     }
 
     /// Whether the device went away, and what the backend said about it.
@@ -836,6 +936,7 @@ fn run(
     path: &Path,
     checkpoint: StdDuration,
     shared: &Arc<InputShared>,
+    clock: Option<AudioClock>,
     ready: &std::sync::mpsc::SyncSender<Result<InputInfo, InputError>>,
 ) -> Result<u64, InputError> {
     // The ring must exist before the stream it feeds, so it is sized from the request: the
@@ -848,6 +949,7 @@ fn run(
     let sink = CaptureSink {
         ring: producer,
         shared: Arc::clone(shared),
+        clock,
     };
     let errors = InputErrors {
         shared: Arc::clone(shared),

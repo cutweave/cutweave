@@ -21,14 +21,16 @@
 //! refuses a second take while one runs, and the engine stops the stream and removes the file on
 //! cancel, on a device that goes away, when the project closes and at shutdown.
 //!
-//! **Latency compensation and the count-in.** A device hands a sample over some milliseconds
-//! after the air moved, so what was sung at timeline position `P` sits `latency` further into
-//! the file. The take is therefore placed at the position the person asked for and `latency`
-//! (plus whatever was counted in) is skipped at the front of the file, by the clip's
-//! `source_in`: the clip starts on the frame it was asked to, and what is heard there is what
-//! happened there, to the sample. The default compensation is what the input and output devices
-//! report; `latency_ms` overrides it, and Settings > Audio (WP-2E.08) will be where a measured
-//! round trip is kept.
+//! **Latency compensation and the count-in.** A device hands a sample over some milliseconds after
+//! the air moved, and the transport takes a moment to start, so what was sung at timeline
+//! position `P` sits further into the file than the arithmetic would say. The engine therefore
+//! does not add those up: the capture callback reads the master clock once, at the first frame it
+//! is running for, which ties a file offset to a timeline position with the device's own capture
+//! latency out of it. The clip then starts where the person asked and the file is skipped up to
+//! there (`source_in`), so what is heard at a position is what happened there. `audio.record_stop`
+//! reports the skip it used and whether the clock anchored it (`anchored`); without playback there
+//! is no anchor and the count-in plus the devices' reported latency stand in. `latency_ms` trims
+//! the result — the measured round trip Settings > Audio (WP-2E.08) will keep.
 //!
 //! **What the person chooses elsewhere.** `device`, `count_in` and `latency_ms` are arguments
 //! with documented defaults, because the Audio settings page that will hold those rows is
@@ -163,7 +165,8 @@ pub struct RecordRequest {
     pub at: Option<Time>,
     /// How long to meter before writing anything.
     pub count_in: Duration,
-    /// Latency compensation (`None`: what the devices report).
+    /// Extra compensation on top of the clock anchor and what the devices report (`None`:
+    /// none).
     pub latency: Option<Duration>,
     /// Where the clip goes when the take stops.
     pub placement: RecordPlacement,
@@ -182,7 +185,8 @@ pub struct RecordingStarted {
     pub at: Time,
     /// The count-in it is waiting out.
     pub count_in: Duration,
-    /// The latency that will be skipped at the front of the take.
+    /// What the take will skip for latency if nothing plays during it (the clock anchor
+    /// measures it instead when the transport runs).
     pub latency: Duration,
 }
 
@@ -207,6 +211,9 @@ pub struct RecordingStopped {
     pub dropped: u64,
     /// Why the take ended early, if it did.
     pub interrupted: Option<String>,
+    /// Whether the master clock anchored the take (the transport played during it) or the
+    /// arithmetic placed it (it did not).
+    pub anchored: bool,
 }
 
 /// Records the audio of a take: the engine, which owns the input device and the project folder.
@@ -328,7 +335,9 @@ pub struct AudioRecordStartOutput {
     pub at: Time,
     /// The count-in being waited out.
     pub count_in: Duration,
-    /// How much of the file's front is skipped to make up for the input and output latency.
+    /// What the take will skip for latency if nothing plays during it; with the transport
+    /// running the clock anchor measures it instead, and `audio.record_stop` reports what was
+    /// really skipped.
     pub latency: Duration,
 }
 
@@ -371,7 +380,9 @@ pub struct AudioRecordStart {
     pub count_in: Option<TimeInput>,
     /// Channels to record, 1 or 2 (default: what the device gives, up to stereo).
     pub channels: Option<u16>,
-    /// Round-trip latency to make up for, in ms, `0..=1000` (default: what the devices report).
+    /// Extra compensation in ms, `0..=1000`, on top of the clock anchor and what the devices
+    /// report: a positive value moves the take earlier (default: none). The measured round trip
+    /// of Settings > Audio goes here.
     pub latency_ms: Option<f64>,
     /// What happens to what is already on the range (default `new_track`).
     pub mode: Option<PlacementMode>,
@@ -599,6 +610,13 @@ pub struct AudioRecordStopOutput {
     pub name: Option<String>,
     /// Frames the writer could not keep up with (0 in a healthy take; anything else is a gap).
     pub dropped: u32,
+    /// How much of the take the clip skips: the count-in, and the latency the clock and the
+    /// device measured.
+    pub source_in: Duration,
+    /// Whether the master clock anchored the take: `true` when the timeline played during it,
+    /// so the clip sits where the sound happened; `false` when it was placed from the count-in
+    /// and the latency the devices report.
+    pub anchored: bool,
     /// Why the take ended early, if it did (the device went away mid-take).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interrupted: Option<String>,
@@ -908,6 +926,8 @@ impl EngineCommand for AudioRecordStop {
                 created_tracks: Vec::new(),
                 at: stopped.at,
                 duration: stopped.duration,
+                source_in: stopped.source_in,
+                anchored: stopped.anchored,
                 path: None,
                 name: None,
                 dropped: dropped_count(stopped.dropped),
@@ -936,6 +956,8 @@ impl EngineCommand for AudioRecordStop {
             created_tracks: placed.created_tracks,
             at: placed.at,
             duration: stopped.duration,
+            source_in: stopped.source_in,
+            anchored: stopped.anchored,
             path: placed.path,
             name: placed.name,
             dropped: dropped_count(stopped.dropped),
