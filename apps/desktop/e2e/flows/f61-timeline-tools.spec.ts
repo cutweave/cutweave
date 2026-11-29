@@ -168,10 +168,45 @@ test.describe("F61 timeline tools, selection and track headers", () => {
       await tool("Zoom in").click();
       await expect.poll(zoom).toBeCloseTo(80, 6);
       await showTimeline(page, 32);
+      // Read for the click below before the notice is up, so that the steps taken while it is
+      // there spend no round trip they do not need.
+      g = await timelineGeometry(page);
 
       // A marquee from the empty lane before the clips, across the B-roll and both sounds:
       // the two pictures and the two sounds are selected.
       await movePlayhead(page, 14);
+
+      // The move raised "Playback not available", and what a notice does to the clicks around it
+      // is #301: stacked in the bottom-right corner it lay over the right-hand end of the lanes
+      // and took them, so a copy did not copy and a paste used an older payload. With one on
+      // screen a person's click on a clip has to land, which is the thing that failed.
+      const notice = toast(page, "Playback not available");
+      await expect(notice).toBeVisible();
+      const noticeBox = await notice.boundingBox();
+      const lanesBox = await timelineCanvas(page).boundingBox();
+      if (noticeBox === null || lanesBox === null) throw new Error("the notice is not on screen");
+      // It is at the top right of the preview now, so it does not reach the timeline at all.
+      expect(noticeBox.y + noticeBox.height).toBeLessThan(lanesBox.y);
+      // Where it does lie, it is not what the pointer finds: the click goes on through to what
+      // the notice covers, edge included (its shadow is outside the box and never took clicks).
+      for (const point of [
+        { x: noticeBox.x + noticeBox.width / 2, y: noticeBox.y + noticeBox.height / 2 },
+        { x: noticeBox.x + 1, y: noticeBox.y + 1 },
+        { x: noticeBox.x + 1, y: noticeBox.y + noticeBox.height - 1 },
+      ]) {
+        expect(
+          await page.evaluate(
+            (p) => document.elementFromPoint(p.x, p.y)?.closest(".cw-toast") !== null,
+            point,
+          ),
+        ).toBe(false);
+      }
+      // The clip the steps below work on, clicked while the notice is up: it and its sound are
+      // selected, where before the click never reached the lane.
+      const underNotice = clipBox(g, clipAt(g, "V1", 1).id);
+      await page.mouse.click(underNotice.x + 30, underNotice.y);
+      await expect.poll(async () => (await selection(page)).length).toBe(2);
+
       // That first move of the playhead told the person what this engine cannot do: it has no
       // playback, so "Playback not available" is now in the bottom-right corner for five
       // seconds — over the right-hand end of the timeline, where the steps below press, drag
