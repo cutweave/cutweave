@@ -53,6 +53,10 @@ pub enum NormalizeMode {
 /// `master_gain` the sequence's master gain is set so the whole mix meets it. The gain never
 /// takes the true peak above `ceiling` (dBTP, default −1) or past the +24 dB limit of the mixer: then it is reduced and the result says `limited`. Silent clips are skipped.
 /// One undo step. Needs the media subsystem to measure.
+///
+/// The clip gain it writes can be up to +24 dB, past the +12 dB that `audio.set_volume` and
+/// `audio.set_gain` accept: that limit guards a number someone types, while this one is computed
+/// from a measurement and held by the true-peak ceiling (the mixer applies at most +24 dB).
 #[wire]
 pub struct AudioNormalize {
     /// One clip.

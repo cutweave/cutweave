@@ -174,19 +174,23 @@ fn plan(cmd: &AudioExtract, doc: &Project, ids: &mut dyn Ids) -> Result<Planned,
     }
     let sequence = found.sequence;
     if let Some(group) = clip.linked_group {
-        let has_sound = sequence
+        let partner = sequence
             .tracks_in_order()
             .filter(|t| t.kind == TrackKind::Audio)
-            .flat_map(|t| t.items.iter_by_id())
-            .any(|(_, other)| {
+            .flat_map(|t| t.items.iter_by_id().map(move |(_, i)| (t, i)))
+            .find(|(_, other)| {
                 other
                     .as_clip()
                     .is_some_and(|c| c.linked_group == Some(group) && c.media == clip.media)
             });
-        if has_sound {
+        if let Some((track, other)) = partner {
             return Err(CmdError::invalid(
                 "/item",
-                "the clip's sound is already on an audio track, linked to it",
+                format!(
+                    "the clip already has its sound: item `{}` on audio track `{}` is linked to                      it and plays the same media, so there is nothing to extract (to extract                      again, unlink and delete that clip first)",
+                    other.id(),
+                    track.name
+                ),
             ));
         }
     }

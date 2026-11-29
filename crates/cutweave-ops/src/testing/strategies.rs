@@ -613,6 +613,7 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "audio.extract" => (edits.div_ceil(3), audio_extract(p)),
         "audio.waveform" => (1, audio_waveform(p)),
         "media.filmstrip" => (1, media_filmstrip(p)),
+        "media.extract_audio" => (1, media_extract_audio(p)),
         "keyframe.set" => (edits, keyframe_set(p)),
         "keyframe.delete" => (edits.div_ceil(3), keyframe_delete(p)),
         "keyframe.move" => (edits.div_ceil(3), keyframe_move(p)),
@@ -2465,6 +2466,21 @@ fn audio_extract(p: &Pools) -> BoxedStrategy<Value> {
         Just(json!({})),
     ]
     .boxed();
+    mix(valid, invalid)
+}
+
+/// `media.extract_audio` (WP-2E.03): an asset and a format; sometimes an asset that does not
+/// exist. The harness has no decoders, so a valid request ends `Unsupported`.
+fn media_extract_audio(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(p.proxy_ids()),
+        option::of(select(vec!["wav", "aac"])),
+    )
+        .prop_map(|(media, format)| json!({"media": media, "format": format}))
+        .boxed();
+    let invalid = fresh::<MediaId>()
+        .prop_map(|media| json!({"media": media}))
+        .boxed();
     mix(valid, invalid)
 }
 

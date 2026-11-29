@@ -902,7 +902,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Normalizes loudness: `{items: [...], target: -14}`, `{item, preset: \"podcast\"}` or, for the\nwhole mix, `{mode: \"master_gain\", preset: \"broadcast\"}`. The target is in LUFS (or a\n`preset`: `social` −14, `podcast` −16, `broadcast` −23, `streaming_music` −14; default −14).\nPer clip, each clip gets one flat gain so its integrated loudness (measured alone, see\n`audio.analyze_loudness`) equals the target; its volume keys are replaced, fades are kept. With\n`master_gain` the sequence's master gain is set so the whole mix meets it. The gain never\ntakes the true peak above `ceiling` (dBTP, default −1) or past the +24 dB limit of the mixer: then it is reduced and the result says `limited`. Silent clips are skipped.\nOne undo step. Needs the media subsystem to measure.",
+        "description": "Normalizes loudness: `{items: [...], target: -14}`, `{item, preset: \"podcast\"}` or, for the\nwhole mix, `{mode: \"master_gain\", preset: \"broadcast\"}`. The target is in LUFS (or a\n`preset`: `social` −14, `podcast` −16, `broadcast` −23, `streaming_music` −14; default −14).\nPer clip, each clip gets one flat gain so its integrated loudness (measured alone, see\n`audio.analyze_loudness`) equals the target; its volume keys are replaced, fades are kept. With\n`master_gain` the sequence's master gain is set so the whole mix meets it. The gain never\ntakes the true peak above `ceiling` (dBTP, default −1) or past the +24 dB limit of the mixer: then it is reduced and the result says `limited`. Silent clips are skipped.\nOne undo step. Needs the media subsystem to measure.\n\nThe clip gain it writes can be up to +24 dB, past the +12 dB that `audio.set_volume` and\n`audio.set_gain` accept: that limit guards a number someone types, while this one is computed\nfrom a measurement and held by the true-peak ceiling (the mixer applies at most +24 dB).",
         "properties": {
           "ceiling": {
             "default": null,
@@ -21781,6 +21781,129 @@
       "scope": "any",
       "secret_fields": [],
       "summary": "Remove the proxies of video assets (the preview uses the originals again)",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Writes the sound of a video or audio asset as a file and adds it to the bin: `{media,\nformat: \"wav\"}`. The file goes into the project's `generated/audio/` folder, named after the\nnew asset; `format` is `wav` (default, 32-bit float stereo at 48 kHz, as the mixer hears the\nasset) or `aac` (when the engine has an encoder). `name` is the name the bin shows (default:\nthe source's name and \"audio\") and `folder` the bin folder. One undo step removes the asset;\nthe file stays. Fails with `Invalid` while the project has never been saved (it has no folder\nyet: save it first) or when the asset has no sound, and with `Unsupported` on an engine\nwithout decoders.",
+        "properties": {
+          "folder": {
+            "default": null,
+            "description": "Bin folder (default: top level).",
+            "pattern": "^fld_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "anyOf": [
+              {
+                "description": "The file format of an extracted sound.",
+                "oneOf": [
+                  {
+                    "const": "wav",
+                    "description": "Uncompressed WAV (32-bit float, 48 kHz, stereo): exactly what the mixer hears.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "aac",
+                    "description": "AAC in an `.m4a` file; needs an encoder the engine does not have in every build.",
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`wav` (default) or `aac`."
+          },
+          "media": {
+            "description": "The video or audio asset.",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "name": {
+            "default": null,
+            "description": "The name the bin shows (default: the source's name and \"audio\").",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "media"
+        ],
+        "title": "MediaExtractAudio",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "media_extract_audio",
+      "name": "media.extract_audio",
+      "namespace": "media",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `media.extract_audio`.",
+        "properties": {
+          "duplicate": {
+            "description": "`true` when the same sound was already in the project and nothing was added.",
+            "type": "boolean"
+          },
+          "duration": {
+            "description": "Length of the sound.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "job_ids": {
+            "description": "Background analysis jobs queued for the new asset (wait with `job.wait`).",
+            "items": {
+              "description": "A job id: `^job_[0-9a-f]{32}$`.",
+              "pattern": "^job_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "media_id": {
+            "description": "The sound's asset; the existing one when the same sound was already in the project.",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the bin shows for it.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path of the file the asset points at.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id",
+          "path",
+          "name",
+          "duration",
+          "duplicate",
+          "job_ids"
+        ],
+        "title": "MediaExtractAudioOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Write the sound of a video or audio asset as a WAV or AAC file and add it to the bin",
       "undoable": false,
       "view": false
     },

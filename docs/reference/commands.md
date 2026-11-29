@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (187 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (188 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -96,6 +96,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | media | `media.delete_collection` | Delete a collection of media (the assets stay) | command, undoable, destructive | catalog |
 | media | `media.delete_folder` | Delete a media bin folder: lift its contents one level, or remove unused media in it | command, undoable, destructive | catalog |
 | media | `media.delete_proxy` | Remove the proxies of video assets (the preview uses the originals again) | engine, destructive, idempotent | catalog |
+| media | `media.extract_audio` | Write the sound of a video or audio asset as a WAV or AAC file and add it to the bin | engine | catalog |
 | media | `media.filmstrip` | Show frames of a video asset at even intervals as one strip image (JPEG) | engine, read-only, idempotent | catalog |
 | media | `media.find_missing` | List the media whose file is missing (or, with verify, changed) on this computer | engine, read-only, idempotent | catalog |
 | media | `media.generate_proxy` | Make proxies (small intra-frame copies the preview scrubs) of video assets now | engine, idempotent | catalog |

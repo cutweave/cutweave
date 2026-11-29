@@ -333,6 +333,10 @@ export type AudioLevels = {
  *  `master_gain` the sequence's master gain is set so the whole mix meets it. The gain never
  *  takes the true peak above `ceiling` (dBTP, default −1) or past the +24 dB limit of the mixer: then it is reduced and the result says `limited`. Silent clips are skipped.
  *  One undo step. Needs the media subsystem to measure.
+ * 
+ *  The clip gain it writes can be up to +24 dB, past the +12 dB that `audio.set_volume` and
+ *  `audio.set_gain` accept: that limit guards a number someone types, while this one is computed
+ *  from a measurement and held by the true-peak ceiling (the mixer applies at most +24 dB).
  */
 export type AudioNormalize = {
 	/**  One clip. */
@@ -5061,6 +5065,43 @@ export type MediaDeleteProxy = {
 };
 
 /**
+ *  Writes the sound of a video or audio asset as a file and adds it to the bin: `{media,
+ *  format: "wav"}`. The file goes into the project's `generated/audio/` folder, named after the
+ *  new asset; `format` is `wav` (default, 32-bit float stereo at 48 kHz, as the mixer hears the
+ *  asset) or `aac` (when the engine has an encoder). `name` is the name the bin shows (default:
+ *  the source's name and "audio") and `folder` the bin folder. One undo step removes the asset;
+ *  the file stays. Fails with `Invalid` while the project has never been saved (it has no folder
+ *  yet: save it first) or when the asset has no sound, and with `Unsupported` on an engine
+ *  without decoders.
+ */
+export type MediaExtractAudio = {
+	/**  The video or audio asset. */
+	media: MediaId,
+	/**  `wav` (default) or `aac`. */
+	format?: SoundFormat | null,
+	/**  The name the bin shows (default: the source's name and "audio"). */
+	name?: string | null,
+	/**  Bin folder (default: top level). */
+	folder?: FolderId | null,
+};
+
+/**  Result of `media.extract_audio`. */
+export type MediaExtractAudioOutput = {
+	/**  The sound's asset; the existing one when the same sound was already in the project. */
+	media_id: MediaId,
+	/**  Absolute path of the file the asset points at. */
+	path: string,
+	/**  The name the bin shows for it. */
+	name: string,
+	/**  Length of the sound. */
+	duration: Duration,
+	/**  `true` when the same sound was already in the project and nothing was added. */
+	duplicate: boolean,
+	/**  Background analysis jobs queued for the new asset (wait with `job.wait`). */
+	job_ids: JobId[],
+};
+
+/**
  *  Frames of a video asset at even intervals, side by side in one JPEG: a quick look at what a
  *  clip shows before placing or trimming it. Without `from` and `to` it is the whole clip (the
  *  strip the timeline shows, from the thumbnail cache); with them, that part of it. `tiles`
@@ -7997,6 +8038,13 @@ export type SlideshowOrder =
 "name" | 
 /**  By file name, ignoring case, numbers compared by value (`img2` before `img10`). */
 "name_numeric";
+
+/**  The file format of an extracted sound. */
+export type SoundFormat = 
+/**  Uncompressed WAV (32-bit float, 48 kHz, stereo): exactly what the mixer hears. */
+"wav" | 
+/**  AAC in an `.m4a` file; needs an encoder the engine does not have in every build. */
+"aac";
 
 /**
  *  The in and out marks of one media asset in the Source view (WP-2A.14, timeline spec §4.18):

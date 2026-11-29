@@ -80,6 +80,7 @@ use crate::session::{
     self, Deps, ProjectCloseOutput, ProjectOpenOutput, ProjectRecoverOutput, ProjectSaveOutput,
     ProjectStatus, Session, SessionCall, SessionState,
 };
+use crate::sound_import::EngineSounds;
 use crate::subsystems::{
     CoreOnly, EngineLink, SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost,
 };
@@ -622,6 +623,17 @@ impl Core {
                     .collect(),
             }
         });
+        // `media.extract_audio` decodes an asset into the project's folder.
+        let sounds = Arc::new(EngineSounds {
+            snapshot: handle.snapshot(),
+            sources: self
+                .deps
+                .subsystems
+                .export_services()
+                .map(|services| services.sources),
+            project_root: session.project_root().map(Path::to_path_buf),
+            seed: self.deps.seed,
+        });
         let sink = ImportSink::new(handle, ctx_for(ctx.actor(), self.next_conn()));
         let prober = self
             .deps
@@ -640,6 +652,7 @@ impl Core {
             .with_analysis(analyzer)
             .with_events(bus)
             .with_frames(frames)
+            .with_sounds(sounds)
             .with_sequence_fps(sequence_fps)
             .with_project(project);
         if let Some(proxies) = self.deps.subsystems.proxy_service() {

@@ -115,6 +115,17 @@ fn clips_with_nothing_to_extract_are_refused() {
     );
     let (video, audio) = (item_id(&out["clips"][0]), item_id(&out["clips"][1]));
     assert_invalid(h.run("audio.extract", json!({"item": video})), "/item");
+    // The refusal says why: the sound is there already, and where.
+    let Err(cutweave_commands::CmdError::Invalid { msg, .. }) =
+        h.run("audio.extract", json!({"item": video}))
+    else {
+        panic!("expected Invalid");
+    };
+    assert!(msg.contains("already has its sound"), "{msg}");
+    assert!(
+        msg.contains(&audio.to_string()),
+        "names the clip that plays it: {msg}"
+    );
     // An audio clip is not a picture.
     assert_invalid(h.run("audio.extract", json!({"item": audio})), "/item");
     // A picture without sound.
