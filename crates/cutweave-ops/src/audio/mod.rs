@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `audio` namespace (WP-2E.01; arch §9, §5.1): per-clip fades, volume and pan, the mix and
-//! its levels, and recording a voiceover.
+//! The `audio` namespace (WP-2E.01; arch §9, §5.1): per-clip fades, volume and pan, the mix, its
+//! levels and loudness, and recording a voiceover.
 //!
 //! * [`AudioSet`] (`audio.set`, the one core MCP tool of the namespace): a discriminated union
 //!   over `kind: fade | volume | pan`.
@@ -12,6 +12,12 @@
 //!   over a range, measured by the engine ([`levels`]).
 //! * [`AudioSetMaster`] (`audio.set_master`, WP-2E.02b, ADR-0034): a sequence's master gain and
 //!   limiter, saved in `Sequence.mix` and exported ([`master`]).
+//! * [`AnalyzeLoudness`] (`audio.analyze_loudness`, WP-2E.03): integrated loudness and true
+//!   peak of clips or of the mix, a cached `analysis` job ([`loudness`]).
+//! * [`AudioNormalize`] (`audio.normalize`, WP-2E.03): clip or master gain that meets a LUFS
+//!   target under the true-peak ceiling ([`normalize`]).
+//! * [`AudioExtract`] (`audio.extract`, WP-2E.03): the sound of a picture clip as an audio
+//!   clip ([`extract`]).
 //! * [`AudioListDevices`], [`AudioRecordStart`], [`AudioRecordStop`] (WP-2E.04): recording a
 //!   voiceover from an input device onto an audio track, and the `audio.recording` event the
 //!   level meter reads ([`record`]).
@@ -24,9 +30,19 @@
 use cutweave_commands::{CmdError, Command, QueryCtx, Registry, RegistryError, Tx, command, wire};
 use cutweave_model::{Clip, Duration, Fade, FadeCurve, ItemId, Project, PropId, TimeInput};
 
+pub mod extract;
 pub mod levels;
+pub mod loudness;
 pub mod master;
+pub mod normalize;
 pub mod record;
+
+pub use extract::{AudioExtract, AudioExtractOutput, ExtractLink};
+pub use loudness::{
+    AnalyzeLoudness, AnalyzeLoudnessOutput, AudioEdits, ClipLoudness, LoudnessCache, LoudnessCtx,
+    LoudnessPreset, MixLoudness,
+};
+pub use normalize::{AudioNormalize, AudioNormalizeOutput, NormalizeMode, plan_gain};
 
 pub use levels::{
     GetLevels, GetLevelsOutput, LevelReading, LevelsAnalyzer, LevelsCtx, LevelsMeasured,
@@ -62,6 +78,9 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<AudioSetGain>()?
         .register::<AudioSetMaster>()?
         .register::<GetLevels>()?
+        .register::<AnalyzeLoudness>()?
+        .register::<AudioNormalize>()?
+        .register::<AudioExtract>()?
         .register::<AudioListDevices>()?
         .register::<AudioRecordStart>()?
         .register::<AudioRecordStop>()?;

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where a clip's picture sits on the canvas, for the preview's handles (WP-2H.06, arch §8).
 //
-// This is the TypeScript twin of `cutweave-render`'s `LayerGeometry` (geometry.rs, WP-2C.04): the
-// render core is not shared with the editor as wasm yet, so the maths is ported (`geometry.test.ts`
-// pins the same cases) and a change there changes here.
+// The placement itself is not computed here: `layer.place` of the shared math module runs
+// `cutweave-render`'s own `geometry::Placement` (geometry.rs, WP-2C.04) compiled to wasm, so the
+// handles cannot come to disagree with the rendered frame about aspect-fit, rotation, crop or
+// clamping (issue #180). `initMath()` has resolved before the editor renders anything (main.tsx),
+// and after that the call is synchronous.
 //
 // Canvas pixels are the sequence's own (`format.width x height`); item pixels are the displayed
 // picture's pixels (coded size turned by the display rotation), mirrored on the flipped axes. The
@@ -12,6 +14,7 @@
 // aspect-fit size, `anchor` is in picture fractions. Crop masks without moving the picture: the
 // anchor and the fitted size refer to the whole picture.
 import type { Animatable, ClipItem as Item, MediaAsset } from "@cutweave/protocol";
+import { layer as layerMath } from "@cutweave/protocol/wasm";
 import { displaySize } from "../overlay.ts";
 
 export interface Pt {
@@ -60,19 +63,6 @@ export const applyAffine = (m: Affine, p: Pt): Pt => ({
   y: m[3] * p.x + m[4] * p.y + m[5],
 });
 
-export function invertAffine(m: Affine): Affine | null {
-  const [a, b, c, d, e, f] = m;
-  const det = a * e - b * d;
-  const norm = Math.max(Math.abs(a), Math.abs(b), Math.abs(d), Math.abs(e));
-  if (!Number.isFinite(det) || norm === 0 || Math.abs(det) <= 1e-12 * norm * norm) return null;
-  const ia = e / det;
-  const ib = -b / det;
-  const id = -d / det;
-  const ie = a / det;
-  const inv: Affine = [ia, ib, -(ia * c + ib * f), id, ie, -(id * c + ie * f)];
-  return inv.every(Number.isFinite) ? inv : null;
-}
-
 /** The picture's rectangle and where it lands. All canvas values are in canvas pixels. */
 export interface LayerGeom {
   /** The displayed picture's size in item pixels. */
@@ -91,59 +81,44 @@ export interface LayerGeom {
   readonly anchorAt: Pt;
 }
 
-const unit = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
-
-/** The crop rectangle in item pixels, mirrored by the flip (render's `visible_rect`). */
-export function visibleRect(
-  state: LayerState,
-  display: Size,
-): readonly [number, number, number, number] {
-  let left = unit(state.crop.left);
-  let right = unit(state.crop.right);
-  let top = unit(state.crop.top);
-  let bottom = unit(state.crop.bottom);
-  if (state.flipH) [left, right] = [right, left];
-  if (state.flipV) [top, bottom] = [bottom, top];
-  return [left * display.w, top * display.h, (1 - right) * display.w, (1 - bottom) * display.h];
-}
-
-/** `null` when the layer cannot be drawn (degenerate scale, nothing visible, empty canvas). */
+/**
+ * Where the clip's picture sits on the canvas, from the engine's own geometry. `null` when the
+ * layer cannot be drawn (a degenerate scale, nothing left visible, an empty canvas or picture).
+ * The output is the canvas itself: the overlay works in sequence pixels, and the preview's own
+ * zoom is a `CanvasView` on top (below).
+ */
 export function layerGeometry(state: LayerState, display: Size, canvas: Size): LayerGeom | null {
-  if (canvas.w <= 0 || canvas.h <= 0 || display.w <= 0 || display.h <= 0) return null;
-  const fit = Math.min(canvas.w / display.w, canvas.h / display.h);
-  const kx = fit * state.scale.x;
-  const ky = fit * state.scale.y;
-  const rad = (state.rotation * Math.PI) / 180;
-  const s = Math.sin(rad);
-  const c = Math.cos(rad);
-  const [m00, m01, m10, m11] = [c * kx, -s * ky, s * kx, c * ky];
-  const ax = state.anchor.x * display.w;
-  const ay = state.anchor.y * display.h;
-  const px = canvas.w * (0.5 + state.position.x);
-  const py = canvas.h * (0.5 + state.position.y);
-  const toCanvas: Affine = [m00, m01, px - m00 * ax - m01 * ay, m10, m11, py - m10 * ax - m11 * ay];
-  if (!toCanvas.every(Number.isFinite)) return null;
-  const fromCanvas = invertAffine(toCanvas);
-  if (fromCanvas === null) return null;
-  const visible = visibleRect(state, display);
-  if (visible[2] <= visible[0] || visible[3] <= visible[1]) return null;
+  const placed = layerMath.place(
+    {
+      display: [display.w, display.h],
+      position: [state.position.x, state.position.y],
+      scale: [state.scale.x, state.scale.y],
+      rotation: state.rotation,
+      anchor: [state.anchor.x, state.anchor.y],
+      crop: [state.crop.left, state.crop.top, state.crop.right, state.crop.bottom],
+      flipH: state.flipH,
+      flipV: state.flipV,
+    },
+    [canvas.w, canvas.h],
+  );
+  if (placed === null) return null;
+  const { visible } = placed;
+  // Item order, so a handle keeps its corner through a flip or a rotation.
   const corners = [
     { x: visible[0], y: visible[1] },
     { x: visible[2], y: visible[1] },
     { x: visible[2], y: visible[3] },
     { x: visible[0], y: visible[3] },
-  ].map((p) => applyAffine(toCanvas, p)) as unknown as [Pt, Pt, Pt, Pt];
-  const xs = corners.map((p) => p.x);
-  const ys = corners.map((p) => p.y);
+  ].map((p) => applyAffine(placed.toOutput, p)) as unknown as [Pt, Pt, Pt, Pt];
   return {
     display,
-    fit,
-    toCanvas,
-    fromCanvas,
+    fit: placed.fit,
+    toCanvas: placed.toOutput,
+    fromCanvas: placed.fromOutput,
     visible,
     corners,
-    bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
-    anchorAt: { x: px, y: py },
+    bounds: placed.bounds,
+    anchorAt: { x: placed.anchorAt[0], y: placed.anchorAt[1] },
   };
 }
 

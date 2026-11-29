@@ -19,7 +19,9 @@ export const EXPORT_SIGNATURES: Readonly<Record<string, string>> = {
   cw_f64_ptr: "() -> i32",
   cw_frame_to_time: "(i64, i32, i32) -> i64",
   cw_in: "(i32) -> i32",
+  cw_in_f64: "(i32) -> i32",
   cw_in_i64: "(i32) -> i32",
+  cw_layer_place: "() -> i32",
   cw_out_len: "() -> i32",
   cw_out_ptr: "() -> i32",
   cw_sample_times: "(i64, i64, i32) -> i32",
@@ -52,7 +54,9 @@ export interface RawExports {
   cw_f64_ptr(): number;
   cw_frame_to_time(a0: bigint, a1: number, a2: number): bigint;
   cw_in(a0: number): number;
+  cw_in_f64(a0: number): number;
   cw_in_i64(a0: number): number;
+  cw_layer_place(): number;
   cw_out_len(): number;
   cw_out_ptr(): number;
   cw_sample_times(a0: bigint, a1: bigint, a2: number): number;

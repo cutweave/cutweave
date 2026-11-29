@@ -1169,6 +1169,7 @@ name = "cutweave-wasm"
 version = "0.0.0"
 dependencies = [
  "cutweave-model",
+ "cutweave-render",
  "serde_json",
 ]
 

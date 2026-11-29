@@ -341,6 +341,42 @@ describe("the clip menu", () => {
     });
   });
 
+  it("extracts the sound of a picture clip and normalizes clips with sound (WP-2E.03)", async () => {
+    // A video without an audio stream has neither row.
+    expect(
+      menuFor("timeline.clip", { ids: [C1] }).items.some((i) => i.label === "Extract audio"),
+    ).toBe(false);
+    const withSound = project();
+    const media = withSound.media[MED_V as keyof typeof withSound.media] as unknown as {
+      probe: { streams: unknown[] };
+    };
+    media.probe.streams.push({ index: 1, kind: "audio", codec: "aac" });
+    docStore.setState({ project: withSound });
+    viewStore.getState().setSelection([{ kind: "item", id: C1 } as never]);
+    await menuFor("timeline.clip", { ids: [C1] }).choose("Extract audio");
+    expect(call).toHaveBeenCalledWith("audio.extract", { item: C1 });
+    await menuFor("timeline.clip", { ids: [C1] }).choose("Podcast (−16 LUFS)");
+    expect(call).toHaveBeenCalledWith("audio.normalize", { items: [C1], preset: "podcast" });
+    // Once its sound is linked on an audio track there is nothing to extract.
+    const linked = withSound;
+    const seq = linked.sequences[SEQ as keyof typeof linked.sequences] as unknown as {
+      tracks: Record<string, { items: Record<string, Record<string, unknown>> }>;
+    };
+    const c1 = seq.tracks[V1]?.items[C1];
+    const group = hex("grp", 1);
+    if (c1 !== undefined) {
+      c1.linked_group = group;
+      const a1 = seq.tracks[A1];
+      if (a1 !== undefined) {
+        a1.items[hex("itm", 9)] = { ...c1, id: hex("itm", 9), linked_group: group };
+      }
+    }
+    docStore.setState({ project: linked });
+    const row = menuFor("timeline.clip", { ids: [C1] }).item("Extract audio");
+    expect(row.disabled).toBe(true);
+    expect(row.disabledReason).toBe("The sound is already on an audio track");
+  });
+
   it("reverses and freezes a video clip, and leaves them out for sound and stills (WP-2D.01)", async () => {
     await menuFor("timeline.clip", { ids: [C1] }).choose("Reverse");
     expect(call).toHaveBeenCalledWith("clip.reverse", { items: [C1], reverse: true });

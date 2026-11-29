@@ -2,14 +2,17 @@
 
 # Command reference
 
-Every command and query the engine registers (187 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (191 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
 | Namespace | Command | Summary | Flags | MCP |
 |---|---|---|---|---|
+| audio | `audio.analyze_loudness` | Measure the integrated loudness (LUFS) and true peak of clips or of the mix, cached | engine, read-only, idempotent | catalog |
+| audio | `audio.extract` | Put the sound of a picture clip on an audio track as its own clip | command, undoable | catalog |
 | audio | `audio.get_levels` | Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range | engine, read-only, idempotent | catalog |
 | audio | `audio.list_devices` | List the inputs this computer can record a voiceover from | engine, read-only, idempotent | catalog |
+| audio | `audio.normalize` | Set clip or master gain so the loudness meets a LUFS target without passing the true-peak ceiling | engine, undoable, idempotent | catalog |
 | audio | `audio.record_start` | Start recording a voiceover from an input device | engine | catalog |
 | audio | `audio.record_stop` | Stop the voiceover being recorded and place the take on its audio track | engine | catalog |
 | audio | `audio.set` | Set a clip's fades, volume (dB) or pan | command, undoable, idempotent | core |
@@ -96,6 +99,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | media | `media.delete_collection` | Delete a collection of media (the assets stay) | command, undoable, destructive | catalog |
 | media | `media.delete_folder` | Delete a media bin folder: lift its contents one level, or remove unused media in it | command, undoable, destructive | catalog |
 | media | `media.delete_proxy` | Remove the proxies of video assets (the preview uses the originals again) | engine, destructive, idempotent | catalog |
+| media | `media.extract_audio` | Write the sound of a video or audio asset as a WAV or AAC file and add it to the bin | engine | catalog |
 | media | `media.filmstrip` | Show frames of a video asset at even intervals as one strip image (JPEG) | engine, read-only, idempotent | catalog |
 | media | `media.find_missing` | List the media whose file is missing (or, with verify, changed) on this computer | engine, read-only, idempotent | catalog |
 | media | `media.generate_proxy` | Make proxies (small intra-frame copies the preview scrubs) of video assets now | engine, idempotent | catalog |

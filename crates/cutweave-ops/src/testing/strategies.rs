@@ -613,11 +613,15 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "audio.set_gain" => (edits.div_ceil(3), audio_set_gain(p)),
         "audio.set_master" => (2, audio_set_master(p)),
         "audio.get_levels" => (1, audio_get_levels(p)),
+        "audio.analyze_loudness" => (1, audio_analyze_loudness(p)),
+        "audio.normalize" => (1, audio_normalize(p)),
+        "audio.extract" => (edits.div_ceil(3), audio_extract(p)),
         "audio.list_devices" => (1, Just(json!({})).boxed()),
         "audio.record_start" => (1, audio_record_start(p)),
         "audio.record_stop" => (1, audio_record_stop()),
         "audio.waveform" => (1, audio_waveform(p)),
         "media.filmstrip" => (1, media_filmstrip(p)),
+        "media.extract_audio" => (1, media_extract_audio(p)),
         "keyframe.set" => (edits, keyframe_set(p)),
         "keyframe.delete" => (edits.div_ceil(3), keyframe_delete(p)),
         "keyframe.move" => (edits.div_ceil(3), keyframe_move(p)),
@@ -2396,6 +2400,83 @@ fn audio_get_levels(p: &Pools) -> BoxedStrategy<Value> {
     mix(valid, invalid)
 }
 
+/// `audio.analyze_loudness` (WP-2E.03): clips, or the mix of a range; sometimes nothing to
+/// measure (an empty item list) or an item that does not exist.
+fn audio_analyze_loudness(p: &Pools) -> BoxedStrategy<Value> {
+    let clips = vec(one_of(p.item_ids()), 1..=2)
+        .prop_map(|items| json!({"items": items}))
+        .boxed();
+    let mixes = (
+        one_of(p.seqs.clone()),
+        option::of(select(vec![("0s", "1s"), ("f:3", "0.5s")])),
+    )
+        .prop_map(|(sequence, range)| {
+            let mut v = json!({"sequence": sequence});
+            if let Some((start, end)) = range {
+                v["in"] = json!(start);
+                v["out"] = json!(end);
+            }
+            v
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"items": []})),
+        fresh::<ItemId>().prop_map(|item| json!({"item": item})),
+    ]
+    .boxed();
+    prop_oneof![8 => clips, 8 => mixes, 4 => invalid].boxed()
+}
+
+/// `audio.normalize` (WP-2E.03): clips or the master, a target or a preset; sometimes both, a
+/// target out of range, or a mode that does not fit.
+fn audio_normalize(p: &Pools) -> BoxedStrategy<Value> {
+    let target = prop_oneof![
+        Just(json!({})),
+        Just(json!({"target": -16})),
+        Just(json!({"preset": "broadcast"})),
+        (-40.0..=-5.0_f64).prop_map(|t| json!({"target": t})),
+    ];
+    let clips = (vec(one_of(p.item_ids()), 1..=2), target.clone())
+        .prop_map(|(items, mut v)| {
+            v["items"] = json!(items);
+            v
+        })
+        .boxed();
+    let master = (one_of(p.seqs.clone()), target)
+        .prop_map(|(sequence, mut v)| {
+            v["sequence"] = json!(sequence);
+            v["mode"] = json!("master_gain");
+            v
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"target": -14, "preset": "social"})),
+        Just(json!({"target": 5})),
+        Just(json!({"mode": "gain_per_clip"})),
+        Just(json!({"ceiling": 3})),
+        fresh::<ItemId>().prop_map(|item| json!({"item": item})),
+    ]
+    .boxed();
+    prop_oneof![8 => clips, 4 => master, 4 => invalid].boxed()
+}
+
+/// `audio.extract` (WP-2E.03): a clip, linked or not, muting the original or not.
+fn audio_extract(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(p.item_ids()),
+        option::of(select(vec!["keep", "unlink"])),
+        option::of(any::<bool>()),
+    )
+        .prop_map(|(item, link, mute)| json!({"item": item, "link": link, "mute_original": mute}))
+        .boxed();
+    let invalid = prop_oneof![
+        fresh::<ItemId>().prop_map(|item| json!({"item": item})),
+        Just(json!({})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
 /// How many take files [`FakeTakes`] has; the last one is recorded over (its content hash is
 /// the same, so registering it again gives the asset that is already there).
 const TAKE_SLOTS: u128 = 3;
@@ -2571,6 +2652,21 @@ fn audio_record_start(p: &Pools) -> BoxedStrategy<Value> {
         Just(json!({"channels": 7})),
     ]
     .boxed();
+    mix(valid, invalid)
+}
+
+/// `media.extract_audio` (WP-2E.03): an asset and a format; sometimes an asset that does not
+/// exist. The harness has no decoders, so a valid request ends `Unsupported`.
+fn media_extract_audio(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(p.proxy_ids()),
+        option::of(select(vec!["wav", "aac"])),
+    )
+        .prop_map(|(media, format)| json!({"media": media, "format": format}))
+        .boxed();
+    let invalid = fresh::<MediaId>()
+        .prop_map(|media| json!({"media": media}))
+        .boxed();
     mix(valid, invalid)
 }
 

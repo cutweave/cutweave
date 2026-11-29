@@ -60,7 +60,10 @@ use cutweave_commands::{
 use cutweave_jobs::{ExportQueue, JobManager};
 use cutweave_model::{ItemId, OpenOutcome, Project, open_str, to_document_string};
 use cutweave_ops::{
-    audio::{LevelReading, LevelsAnalyzer, LevelsCtx, LevelsMeasured, LevelsRequest},
+    audio::{
+        LevelReading, LevelsAnalyzer, LevelsCtx, LevelsMeasured, LevelsRequest, LoudnessCache,
+        LoudnessCtx,
+    },
     export::{
         ExportCtx, ExportPlan,
         presets::{PresetCtx, PresetStore},
@@ -784,6 +787,21 @@ impl<'s> Harness<'s> {
             .invoke_engine_json(name, params.clone(), &mut call, ctx.access())
     }
 
+    /// Runs `audio.analyze_loudness` and `audio.normalize` (WP-2E.03) against the same silent
+    /// analyzer: everything reads silent, so nothing is written (the document is never changed
+    /// from here; the engine's tests cover the writes).
+    fn loudness(&self, ctx: &ActorCtx, name: &str, params: &Value) -> Result<Value, CmdError> {
+        let mut call = LoudnessCtx {
+            snapshot: Arc::new(self.lock().snapshot()),
+            analyzer: Some(Arc::new(Silence)),
+            jobs: self.jobs.clone(),
+            cache: Arc::new(LoudnessCache::new()),
+            edits: None,
+        };
+        self.registry
+            .invoke_engine_json(name, params.clone(), &mut call, ctx.access())
+    }
+
     /// Runs `audio.list_devices` and `audio.record_start` (WP-2E.04) against the harness's
     /// recorder: it has no device and no disk, so starting a take changes nothing but the
     /// recorder's own state.
@@ -937,6 +955,12 @@ impl<'s> Harness<'s> {
             }
             Some(c) if c == TypeId::of::<LevelsCtx>() => {
                 self.levels(ctx, name, params).map(|output| Done {
+                    output,
+                    applied: None,
+                })
+            }
+            Some(c) if c == TypeId::of::<LoudnessCtx>() => {
+                self.loudness(ctx, name, params).map(|output| Done {
                     output,
                     applied: None,
                 })

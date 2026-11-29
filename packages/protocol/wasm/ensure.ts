@@ -15,8 +15,17 @@ const repoRoot = path.resolve(wasmDir, "..", "..", "..");
 /** The staged module (not committed). */
 export const STAGED_MODULE = path.join(wasmDir, "cutweave_math.wasm");
 
-/** Everything the module is compiled from: the C ABI crate, the model it wraps and the lockfile. */
-const SOURCES = ["crates/cutweave-wasm", "crates/cutweave-model", "Cargo.lock", "Cargo.toml"];
+/** Everything the module is compiled from: the C ABI crate, the crates it wraps and the lockfile. */
+const SOURCES = [
+  "crates/cutweave-wasm",
+  "crates/cutweave-model",
+  // The renderer's layer placement is in the module too (issue #180), through its own dependency
+  // on the command crate, so a change to the geometry rebuilds it instead of being missed.
+  "crates/cutweave-render",
+  "crates/cutweave-commands",
+  "Cargo.lock",
+  "Cargo.toml",
+];
 
 /** The newest modification time (ms) under `entry`, ignoring build output; 0 when it is missing. */
 function newest(entry: string): number {

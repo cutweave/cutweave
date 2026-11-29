@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The picture menu's arguments (WP-2H.06): Fit, Fill, Center and the flips, as `item.set_props`.
-import { describe, expect, it } from "vitest";
+import { mathModuleBytes } from "@cutweave/protocol/test-support/math-wasm";
+import { initMath } from "@cutweave/protocol/wasm";
+import { beforeAll, describe, expect, it } from "vitest";
 import { sampleProject } from "../../testing/fixtures.ts";
 import { flipArgs, placeArgs } from "./placement.ts";
+
+// The placement these checks use is the renderer's own geometry, reached through wasm
+// (issue #180), so the module must be loaded first.
+beforeAll(async () => {
+  await initMath(mathModuleBytes());
+}, 900_000);
 
 const project = (visual: object = {}) =>
   sampleProject({

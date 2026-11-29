@@ -52,6 +52,7 @@ mod record;
 mod relink;
 pub mod rpc_backend;
 pub mod session;
+mod sound_import;
 mod startup;
 pub mod subsystems;
 pub mod ui_state;

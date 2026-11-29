@@ -76,6 +76,11 @@ export interface InvokeChannels {
    */
   "window:setPopoutOnTop": { args: [request: PopoutOnTopRequest]; result: boolean };
   "edit:run": { args: [action: EditAction]; result: undefined };
+  /**
+   * A copy row puts plain text on the OS clipboard (#248): main writes it, so the page itself
+   * needs no clipboard permission. Bounded by `MAX_CLIPBOARD_TEXT`.
+   */
+  "clipboard:writeText": { args: [text: string]; result: undefined };
   // The preferences store (WP-1M.11).
   "prefs:get": { args: []; result: PrefsSnapshot };
   "prefs:set": { args: [key: string, value: unknown]; result: undefined };

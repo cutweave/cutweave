@@ -118,6 +118,15 @@ export interface DesktopBridge {
   readonly edit?: {
     run(action: EditAction): Promise<void>;
   };
+  /**
+   * Main puts text on the OS clipboard (#248). The copy rows ask main instead of writing the
+   * clipboard from the page, because the desktop shell grants the renderer no permission at all
+   * and a page clipboard write is refused there. Absent in a plain `vite` run and in Vitest,
+   * where the page's own `navigator.clipboard` is what there is.
+   */
+  readonly clipboard?: {
+    writeText(text: string): Promise<void>;
+  };
   readonly menu?: {
     onCommand(listener: (command: string) => void): () => void;
   };
