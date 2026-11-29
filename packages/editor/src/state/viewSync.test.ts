@@ -13,6 +13,7 @@ import {
   ACTIVE_SEQUENCE_RETRIES,
   appliedView,
   diffView,
+  isWrongProject,
   VIEW_SYNC_DEBOUNCE_MS,
   ViewSync,
 } from "./viewSync.ts";
@@ -86,7 +87,7 @@ describe("ViewSync", () => {
         preview_quality: "half",
       }),
     );
-    await sync.restore();
+    await sync.restore(null);
     const s = store.getState();
     expect(s.playhead).toBe(705_600_000);
     expect(s.zoom).toBe(240);
@@ -99,33 +100,50 @@ describe("ViewSync", () => {
     expect(sets()).toHaveLength(0);
   });
 
-  it("sends a change 500 ms after the last one, as one view.set with only what changed", async () => {
+  // ADR-0050: the leading edge. The first change of a burst goes without waiting for anything,
+  // and the rest of the burst follows when the interval ends, as the newest state rather than a
+  // step on the way to it (sending only the first state is what broke F61's paste step when a
+  // leading edge was tried before).
+  it("sends a change at once and the newest state when the interval ends", async () => {
     const { store, sync, timers, sets } = setup();
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setPlayhead(100);
-    timers.advance(VIEW_SYNC_DEBOUNCE_MS - 1);
-    store.getState().setPlayhead(200); // restarts the wait
-    timers.advance(VIEW_SYNC_DEBOUNCE_MS - 1);
-    await settle();
-    expect(sets()).toHaveLength(0);
-    timers.advance(1);
     await settle();
     expect(sets()).toHaveLength(1);
-    expect(sets()[0]?.params).toEqual({ patch: { playhead: 200 }, on_missing: "drop" });
+    expect(sets()[0]?.params).toEqual({ patch: { playhead: 100 }, on_missing: "drop" });
+
+    store.getState().setPlayhead(200);
+    store.getState().setPlayhead(300);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS - 1);
+    await settle();
+    expect(sets()).toHaveLength(1); // still inside the interval the first send opened
+    timers.advance(1);
+    await settle();
+    expect(sets()).toHaveLength(2);
+    expect(sets()[1]?.params).toEqual({ patch: { playhead: 300 }, on_missing: "drop" });
+    // The burst is over: nothing more goes and nothing is left waiting.
+    timers.advance(5_000);
+    await settle();
+    expect(sets()).toHaveLength(2);
+    expect(sync.waiting).toBe(false);
   });
 
   it("mirrors zoom, scroll, selection and the panel layout", async () => {
     const { store, sync, timers, sets } = setup();
-    await sync.restore();
+    await sync.restore(null);
     const s = store.getState();
     s.setZoom(120);
     s.setScroll(3, 4);
     s.setSelection([{ kind: "track", id: "trk_1" as never }]);
     s.switchWorkspace("long-form");
+    await settle();
+    // The zoom went at once; the rest of the same burst follows with the interval.
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
-    const patch =
-      (sets()[0]?.params as { patch: Record<string, unknown> } | undefined)?.patch ?? {};
+    const patch: Record<string, unknown> = Object.assign(
+      {},
+      ...sets().map((r) => (r.params as { patch: Record<string, unknown> }).patch),
+    );
     expect(patch).toMatchObject({
       zoom: 120,
       scroll: { x: 3, y: 4 },
@@ -136,15 +154,16 @@ describe("ViewSync", () => {
       workspaceId: "long-form",
       aspect: "16:9",
     });
-    // Nothing else changed since: no second call.
+    // Nothing else changed since: no further call.
+    const calls = sets().length;
     timers.advance(5_000);
     await settle();
-    expect(sets()).toHaveLength(1);
+    expect(sets()).toHaveLength(calls);
   });
 
   it("does not send view changes made by tool changes", async () => {
     const { store, sync, timers, sets } = setup();
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setToolMode("razor");
     expect(timers.pending).toBe(0);
     await settle();
@@ -153,7 +172,7 @@ describe("ViewSync", () => {
 
   it("adopts view.changed from another client without echoing it", async () => {
     const { transport, store, sync, timers, sets } = setup();
-    await sync.restore();
+    await sync.restore(null);
     // The wire shape of the event: `{view_rev, state}` (`ViewChanged`), not a bare state.
     transport.emit("view.changed", {
       view_rev: 3,
@@ -169,7 +188,7 @@ describe("ViewSync", () => {
 
   it("sends its own change again after another client's, so the engine learns of it", async () => {
     const { transport, store, sync, timers, sets } = setup();
-    await sync.restore();
+    await sync.restore(null);
     transport.emit("view.changed", { view_rev: 1, state: engineView({ playhead: 42 }) });
     // The person drags the playhead back where it was: the engine holds 42 and must be told.
     store.getState().setPlayhead(0);
@@ -179,11 +198,24 @@ describe("ViewSync", () => {
     expect(sets()[0]?.params).toEqual({ patch: { playhead: 0 }, on_missing: "drop" });
   });
 
-  it("keeps a change of its own that is not sent yet, and takes the rest of the event", async () => {
-    const { transport, store, sync, timers, sets } = setup();
-    await sync.restore();
-    // The person drags the playhead and it waits out the debounce. The engine's state was made
-    // before that drag, so its playhead is older than the editor's; only the selection is news.
+  it("keeps a change of its own the engine does not have yet, and takes the rest of the event", async () => {
+    let release = (): void => {};
+    const transport = new MockTransport()
+      .handle("view.get", () => engineView())
+      // The send is held open, so the person's playhead is on its way but not yet at the engine
+      // when the event arrives — which is where the leading edge leaves it (issue #276).
+      .handle("view.set", async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return engineView();
+      });
+    const store = createViewStore();
+    const sync = new ViewSync({ store, rpc: new RpcClient(transport), timers: new FakeTimers() });
+    const sets = () => transport.requests.filter((r) => r.method === "view.set");
+    await sync.restore(null);
+    // The engine's state was made before that drag, so its playhead is older than the editor's;
+    // only the selection is news.
     store.getState().setPlayhead(99);
     transport.emit("view.changed", {
       view_rev: 4,
@@ -191,15 +223,16 @@ describe("ViewSync", () => {
     });
     expect(store.getState().playhead).toBe(99);
     expect(store.getState().selection).toEqual([{ kind: "item", id: "itm_9" }]);
-    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    release();
     await settle();
     expect(sets()).toHaveLength(1);
     expect(sets()[0]?.params).toEqual({ patch: { playhead: 99 }, on_missing: "drop" });
+    expect(store.getState().playhead).toBe(99);
   });
 
   it("a view.changed without a state changes nothing, and what is pending still goes", async () => {
     const { transport, store, sync, timers, sets } = setup();
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setPlayhead(99);
     // A malformed or unknown event must not be taken for the engine's state: were it adopted,
     // the pending playhead would be recorded as sent and never leave the editor (issue #276).
@@ -213,7 +246,7 @@ describe("ViewSync", () => {
 
   it("keeps the difference when view.set fails and retries it with the next change", async () => {
     const { transport, store, sync, timers, sets, errors } = setup();
-    await sync.restore();
+    await sync.restore(null);
     let fail = true;
     transport.handle("view.set", () => {
       if (fail) throw new Error("engine busy");
@@ -233,11 +266,12 @@ describe("ViewSync", () => {
 
   it("stop() flushes a pending change and stops watching", async () => {
     const { store, sync, timers, sets } = setup();
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setPlayhead(7);
     await sync.stop();
     expect(sets()).toHaveLength(1);
     store.getState().setPlayhead(8);
+    // Nothing is left to fire: the send interval is closed with the watch.
     expect(timers.pending).toBe(0);
   });
 
@@ -245,7 +279,7 @@ describe("ViewSync", () => {
     const layout = panelLayoutOf({ workspaceId: "long-form", aspect: "1:1", layouts: {} });
     const { store, sync } = setup(engineView({ panel_layout: layout }));
     const before = store.getState().layoutRevision;
-    await sync.restore();
+    await sync.restore(null);
     expect(store.getState().workspaceId).toBe("long-form");
     expect(store.getState().aspect).toBe("1:1");
     expect(store.getState().layoutRevision).toBe(before + 1);
@@ -282,15 +316,15 @@ describe("diffView and panel layout", () => {
     const a = "seq_a" as SequenceId;
     const b = "seq_b" as SequenceId;
     const { store, sync, sets, timers, transport } = setup(engineView({ active_sequence: a }));
-    await sync.restore();
+    await sync.restore(null);
     expect(store.getState().activeSequence).toBe(a);
     expect(sets()).toHaveLength(0);
     // The engine takes the choice, and says so in its answer: nothing is left to send again.
     transport.handle("view.set", () => engineView({ active_sequence: b }));
     store.getState().setActiveSequence(b);
     await settle();
-    // No debounce: the engine plays what the timeline shows.
-    expect(timers.pending).toBe(0);
+    // No waiting out an interval: the engine plays what the timeline shows.
+    expect(sync.waiting).toBe(false);
     expect(sets().at(-1)?.params).toEqual({ patch: { active_sequence: b }, on_missing: "drop" });
     // The same choice again sends nothing.
     store.getState().setActiveSequence(b);
@@ -318,13 +352,13 @@ describe("diffView and panel layout", () => {
       onError: (e) => errors.push(e),
     });
     const sets = () => transport.requests.filter((r) => r.method === "view.set");
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setActiveSequence(b);
     await settle();
     expect(sets()).toHaveLength(1);
-    // Refused: it waits its debounce and goes again, with nothing else changing.
+    // Refused: it waits out the send interval and goes again, with nothing else changing.
     for (let i = 0; i < 2; i++) {
-      expect(timers.pending).toBe(1);
+      expect(sync.waiting).toBe(true);
       timers.advance(VIEW_SYNC_DEBOUNCE_MS);
       await settle();
     }
@@ -332,7 +366,7 @@ describe("diffView and panel layout", () => {
     expect(sets().at(-1)?.params).toEqual({ patch: { active_sequence: b }, on_missing: "drop" });
     expect(errors).toHaveLength(2);
     // Accepted: nothing is left to send.
-    expect(timers.pending).toBe(0);
+    expect(sync.waiting).toBe(false);
 
     // A sequence the engine never accepts is given up after ACTIVE_SEQUENCE_RETRIES.
     refusals = 100;
@@ -343,7 +377,7 @@ describe("diffView and panel layout", () => {
       await settle();
     }
     expect(sets()).toHaveLength(3 + 1 + ACTIVE_SEQUENCE_RETRIES);
-    expect(timers.pending).toBe(0);
+    expect(sync.waiting).toBe(true); // the sequence is given up on, not forgotten
   });
 
   // Issue #268: the editor asks the engine to drop a reference it cannot find rather than refuse
@@ -358,22 +392,26 @@ describe("diffView and panel layout", () => {
     const timers = new FakeTimers();
     const sync = new ViewSync({ store, rpc: new RpcClient(transport), timers });
     const sets = () => transport.requests.filter((r) => r.method === "view.set");
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setSelection([gone as never]);
     store.getState().setPlayhead(10);
+    await settle();
+    // The selection went at once (the leading edge); the playhead waits out that send's interval.
+    expect(sets()[0]?.params).toEqual({ patch: { selection: [gone] }, on_missing: "drop" });
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
-    expect(sets()[0]?.params).toEqual({
+    // The engine dropped the selection, so it rides along with the playhead instead of being
+    // taken for applied.
+    expect(sets()[1]?.params).toEqual({
       patch: { playhead: 10, selection: [gone] },
       on_missing: "drop",
     });
-    // The playhead landed and is not sent again; the selection did not, so it rides along with
-    // the next change instead of being taken for applied.
+    // The playhead landed and is not sent again; the selection did not, so it goes once more.
     store.getState().setZoom(50);
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
-    expect(sets()).toHaveLength(2);
-    expect(sets()[1]?.params).toEqual({
+    expect(sets()).toHaveLength(3);
+    expect(sets()[2]?.params).toEqual({
       patch: { zoom: 50, selection: [gone] },
       on_missing: "drop",
     });
@@ -396,14 +434,14 @@ describe("diffView and panel layout", () => {
       onError: (e) => errors.push(e),
     });
     const sets = () => transport.requests.filter((r) => r.method === "view.set");
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setActiveSequence(b);
     await settle();
     expect(sets()).toHaveLength(1);
     // Dropped, not refused: nothing failed, and it still goes again on its own.
     expect(errors).toHaveLength(0);
     for (let i = 0; i < 2; i++) {
-      expect(timers.pending).toBe(1);
+      expect(sync.waiting).toBe(true);
       timers.advance(VIEW_SYNC_DEBOUNCE_MS);
       await settle();
     }
@@ -415,18 +453,16 @@ describe("diffView and panel layout", () => {
       await settle();
     }
     expect(sets()).toHaveLength(1 + ACTIVE_SEQUENCE_RETRIES);
-    expect(timers.pending).toBe(0);
     // The engine's view has caught up: the next change carries the choice again, the answer
     // says it was taken, and nothing is left waiting.
     held.takes = true;
     store.getState().setPlayhead(7);
-    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
     expect(sets().at(-1)?.params).toEqual({
       patch: { playhead: 7, active_sequence: b },
       on_missing: "drop",
     });
-    expect(timers.pending).toBe(0);
+    expect(sync.waiting).toBe(false);
   });
 
   it("appliedView takes only the fields the engine may drop from its answer", () => {
@@ -469,7 +505,7 @@ describe("diffView and panel layout", () => {
     const a = "seq_a" as SequenceId;
     const b = "seq_b" as SequenceId;
     const { store, sync, sets, timers } = setup();
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setSequenceTabs({ order: [b, a], closed: [a] });
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
@@ -481,7 +517,7 @@ describe("diffView and panel layout", () => {
     });
     // Another launch reads the same blob.
     const next = setup(engineView({ panel_layout: sent as UiState["panel_layout"] }));
-    await next.sync.restore();
+    await next.sync.restore(null);
     expect(next.store.getState().sequenceTabs).toEqual({ order: [b, a], closed: [a] });
     // A blob from before there were tabs: every sequence has one.
     expect(panelLayoutFrom({ ...(sent as object), sequenceTabs: undefined })?.sequenceTabs).toEqual(
@@ -498,11 +534,11 @@ describe("diffView and panel layout", () => {
     const { store, sync, sets, timers } = setup(
       engineView({ source_marks: { [b]: { in: 10, out: null } } as UiState["source_marks"] }),
     );
-    await sync.restore();
+    await sync.restore(null);
     expect(store.getState().sourceMarks).toEqual({ [b]: { in: 10, out: null } });
     store.getState().setSourceMarks(a, { in: 100, out: 400 });
     await settle();
-    expect(timers.pending).toBe(0);
+    expect(sync.waiting).toBe(false);
     expect(sets().at(-1)?.params).toEqual({
       patch: { source_marks: { [a]: { in: 100, out: 400 } } },
       on_missing: "drop",
@@ -510,7 +546,7 @@ describe("diffView and panel layout", () => {
     store.getState().setSourceMarks(b, null);
     store.getState().setSourceMarks(a, { in: null, out: 400 });
     await settle();
-    // The second change came while the first was on its way: it follows after the debounce.
+    // The second change came while the first was on its way: it follows with the interval.
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
     const sent = sets()
@@ -532,7 +568,7 @@ describe("diffView and panel layout", () => {
     const store = createViewStore();
     const timers = new FakeTimers();
     const sync = new ViewSync({ store, rpc: new RpcClient(transport), timers });
-    await sync.restore();
+    await sync.restore(null);
     expect(store.getState().sourceMarks).toEqual({ [a]: { in: 1, out: 9 } });
     held = engineView({ source_marks: { [b]: { in: 2, out: null } } as UiState["source_marks"] });
     transport.emit("project.opened", { name: "Other" });
@@ -585,7 +621,7 @@ describe("diffView and panel layout", () => {
 
   it("another project opened: its playhead, zoom, scroll, selection, gain and layout are read", async () => {
     const { held, transport, store, timers, sync, sets } = setupTwo(viewA());
-    await sync.restore();
+    await sync.restore(null);
     expect(store.getState().zoom).toBe(240);
     held.view = viewB();
     transport.emit("project.opened", { name: "B" });
@@ -616,7 +652,7 @@ describe("diffView and panel layout", () => {
 
   it("another project opened: at once nothing of the one before is left", async () => {
     const { held, transport, store, sync } = setupTwo(viewA());
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setKeyframeLanes(["itm_a"]);
     store.getState().setMuted(true);
     held.view = viewB();
@@ -639,26 +675,181 @@ describe("diffView and panel layout", () => {
 
   it("a change still waiting when another project opens is not sent to it", async () => {
     const { held, transport, store, timers, sync, sets } = setupTwo(viewA());
-    await sync.restore();
+    await sync.restore(null);
+    // The zoom goes at once (the leading edge); the selection, made in the same burst, waits.
     store.getState().setZoom(300);
     store.getState().setSelection([{ kind: "item", id: "itm_a2" as never }]);
-    expect(timers.pending).toBe(1);
+    await settle();
+    expect(sets()).toHaveLength(1);
+    expect(sync.waiting).toBe(true);
     held.view = viewB();
     transport.emit("project.opened", { name: "B" });
     timers.advance(5_000);
     await settle();
-    expect(sets()).toHaveLength(0);
+    // Nothing more: what was waiting belonged to the project before and is dropped, not sent.
+    expect(sets()).toHaveLength(1);
     expect(store.getState().zoom).toBe(64);
-    // A change made in the opened project goes to it, and only that change.
+    // A change made in the opened project goes to it at once, and only that change.
     store.getState().setZoom(80);
+    await settle();
+    expect(sets().at(-1)?.params).toEqual({ patch: { zoom: 80 }, on_missing: "drop" });
+    expect(sets()).toHaveLength(2);
+  });
+
+  // ----- ADR-0050: a patch names the project it is for (issue #253) ---------------------------
+
+  const projectA = "/projects/A/A.cutweave";
+  const projectB = "/projects/B/B.cutweave";
+
+  /**
+   * An engine that keeps a view per project and honours ADR-0050: a `view.set` naming a project
+   * that is not the one open is refused whole (`conflict`, `wrong_project`) and changes nothing.
+   * `hold` keeps the next sends on the wire, so a patch can be in flight across an open.
+   */
+  function projectEngine(openAt: string) {
+    const views: Record<string, UiState> = { [projectA]: engineView(), [projectB]: engineView() };
+    let open = openAt;
+    let gate: Promise<void> | null = null;
+    let release = (): void => {};
+    const transport = new MockTransport()
+      .handle("view.get", () => views[open] as UiState)
+      .handle("view.set", async (params) => {
+        const { patch, project } = params as { patch: Partial<UiState>; project?: string };
+        if (gate !== null) await gate;
+        if (project !== undefined && project !== open) {
+          throw new RpcError("conflict", `this patch is for \`${project}\``, undefined, {
+            reason: "wrong_project",
+          });
+        }
+        views[open] = { ...(views[open] as UiState), ...patch };
+        return views[open] as UiState;
+      });
+    return {
+      transport,
+      views,
+      hold(): void {
+        gate = new Promise<void>((resolve) => {
+          release = () => resolve();
+        });
+      },
+      letGo(): void {
+        gate = null;
+        release();
+      },
+      /** Another project opens, as an agent's `project.open` would have it. */
+      opens(path: string): void {
+        open = path;
+        transport.emit("project.opened", { name: path, path });
+      },
+    };
+  }
+
+  function syncOn(engine: ReturnType<typeof projectEngine>, at: string) {
+    const store = createViewStore();
+    const timers = new FakeTimers();
+    const errors: unknown[] = [];
+    const sync = new ViewSync({
+      store,
+      rpc: new RpcClient(engine.transport),
+      timers,
+      onError: (e) => errors.push(e),
+    });
+    const sets = () => engine.transport.requests.filter((r) => r.method === "view.set");
+    return { store, timers, errors, sync, sets, restore: () => sync.restore(at) };
+  }
+
+  // The bug: a view change made in the last half second before another project opened was lost,
+  // because the editor dropped what was still waiting to be sent (issue #233's cure). With the
+  // leading edge there is nothing waiting: the move is in the first project's view at the
+  // engine — which is what its `ui-state.json` is written from — before the open can be asked
+  // for at all.
+  it("a playhead move 50 ms before another project opens stays in the first project's view", async () => {
+    const engine = projectEngine(projectA);
+    const { store, timers, errors, restore } = syncOn(engine, projectA);
+    await restore();
+    store.getState().setPlayhead(705_600_000);
+    await settle();
+    // No timer has run, and the engine already has it.
+    expect(engine.views[projectA]?.playhead).toBe(705_600_000);
+
+    timers.advance(50);
+    engine.opens(projectB);
+    await settle();
+    timers.advance(5_000);
+    await settle();
+    // The first project kept the move, and none of it reached the project just opened.
+    expect(engine.views[projectA]?.playhead).toBe(705_600_000);
+    expect(engine.views[projectB]?.playhead).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  it("names the project in every patch, and the new one after an open", async () => {
+    const media = "med_1" as MediaId;
+    const engine = projectEngine(projectA);
+    const { store, timers, sets, restore } = syncOn(engine, projectA);
+    await restore();
+    store.getState().setPlayhead(10); // at once
+    await settle();
+    store.getState().setZoom(120); // waits out the interval
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
-    expect(sets().map((r) => r.params)).toEqual([{ patch: { zoom: 80 }, on_missing: "drop" }]);
+    store.getState().setSourceMarks(media, { in: 1, out: 2 }); // the at-once path
+    await settle();
+    engine.opens(projectB);
+    await settle();
+    store.getState().setPlayhead(20);
+    await settle();
+
+    const named = sets().map((r) => (r.params as { project?: string }).project);
+    expect(named).toHaveLength(4);
+    // Every patch says which project it is for: the engine's guarantee is worth exactly this
+    // editor's honesty about it (ADR-0050), so nothing may go out unnamed.
+    expect(named.filter((p) => p === undefined)).toEqual([]);
+    expect(named.slice(0, 3)).toEqual([projectA, projectA, projectA]);
+    expect(named.at(-1)).toBe(projectB);
+  });
+
+  it("a patch in flight when another project opens is refused, and that is not an error", async () => {
+    const engine = projectEngine(projectA);
+    const { store, errors, restore } = syncOn(engine, projectA);
+    await restore();
+    engine.hold();
+    store.getState().setPlayhead(42); // on its way, not arrived
+    await settle();
+    engine.opens(projectB); // the agent's open overtakes it
+    await settle();
+    engine.letGo();
+    await settle();
+    // Refused whole: nothing of the project before is in the view of the one now open, and the
+    // engine refusing a patch it was asked to refuse is not something to report.
+    expect(engine.views[projectB]?.playhead).toBe(0);
+    expect(errors).toEqual([]);
+    // And the project now open takes its own changes.
+    store.getState().setPlayhead(7);
+    await settle();
+    expect(engine.views[projectB]?.playhead).toBe(7);
+  });
+
+  it("tells the three refusals of view.set apart by code and reason, never by message", () => {
+    const wrong = new RpcError("conflict", "this patch is for `/p/A/A.cutweave`", undefined, {
+      reason: "wrong_project",
+    });
+    expect(isWrongProject(wrong)).toBe(true);
+    // A bad value, and a reference the project does not have under `refuse` (ADR-0046).
+    expect(isWrongProject(new RpcError("invalid", "zoom must be between", "/patch/zoom"))).toBe(
+      false,
+    );
+    expect(isWrongProject(new RpcError("not_found", "item `itm_1` not found"))).toBe(false);
+    // Another conflict is not this one.
+    expect(
+      isWrongProject(new RpcError("conflict", "stale", undefined, { reason: "stale_rev" })),
+    ).toBe(false);
+    expect(isWrongProject(new Error("the socket closed"))).toBe(false);
   });
 
   it("a project without a saved layout keeps the panels as they are, and sends nothing", async () => {
     const { held, transport, store, timers, sync, sets } = setupTwo(viewA());
-    await sync.restore();
+    await sync.restore(null);
     held.view = engineView({ playhead: 5, zoom: 100 });
     transport.emit("project.opened", { name: "New" });
     await settle();
@@ -672,7 +863,7 @@ describe("diffView and panel layout", () => {
 
   it("the project closed: the untitled document's view is read, as a launch without a project does", async () => {
     const { held, transport, store, timers, sync, sets } = setupTwo(viewA());
-    await sync.restore();
+    await sync.restore(null);
     store.getState().setKeyframeLanes(["itm_a"]);
     const gets = held.gets;
     held.view = engineView({ zoom: 100 });
@@ -703,7 +894,7 @@ describe("diffView and panel layout", () => {
       .handle("view.set", () => viewA());
     const store = createViewStore();
     const sync = new ViewSync({ store, rpc: new RpcClient(transport), timers: new FakeTimers() });
-    await sync.restore();
+    await sync.restore(null);
     // The second open comes while the first one's view is on its way.
     transport.emit("project.opened", { name: "B" });
     await settle();
@@ -743,7 +934,7 @@ describe("diffView and panel layout", () => {
         });
       },
     });
-    await sync.restore();
+    await sync.restore(null);
     expect(asked).toBe(0); // a handshake has its document already
     const gets = held.gets;
     held.view = viewB();
@@ -774,7 +965,7 @@ describe("diffView and panel layout", () => {
       onError: (e) => errors.push(e),
       documentReady: () => Promise.reject(new Error("no snapshot")),
     });
-    await sync.restore();
+    await sync.restore(null);
     held.view = viewB();
     transport.emit("project.opened", { name: "B" });
     await settle();
@@ -783,16 +974,20 @@ describe("diffView and panel layout", () => {
   });
 
   it("leave() sends what is still waiting before the project is left", async () => {
-    const { store, timers, sync, sets } = setupTwo(viewA());
-    await sync.restore();
+    const { store, sync, sets } = setupTwo(viewA());
+    await sync.restore(null);
+    // The zoom goes at once; the scroll of the same burst is what `leave` has to carry.
     store.getState().setZoom(300);
-    expect(timers.pending).toBe(1);
+    store.getState().setScroll(4, 5);
+    expect(sync.waiting).toBe(true);
     await sync.leave();
-    expect(sets().map((r) => r.params)).toEqual([{ patch: { zoom: 300 }, on_missing: "drop" }]);
-    expect(timers.pending).toBe(0);
+    expect(sync.waiting).toBe(false);
+    const patches = sets().map((r) => (r.params as { patch: Record<string, unknown> }).patch);
+    expect(Object.assign({}, ...patches)).toMatchObject({ zoom: 300, scroll: { x: 4, y: 5 } });
     // Nothing waiting: nothing sent.
+    const calls = sets().length;
     await sync.leave();
-    expect(sets()).toHaveLength(1);
+    expect(sets()).toHaveLength(calls);
   });
 
   // Issue #274: pressing `i` then `o` sends the in mark, and the out mark while that send is
@@ -820,7 +1015,7 @@ describe("diffView and panel layout", () => {
     const store = createViewStore();
     const timers = new FakeTimers();
     const sync = new ViewSync({ store, rpc: new RpcClient(transport), timers });
-    await sync.restore();
+    await sync.restore(null);
 
     store.getState().setSourceMarks(media, { in: 10, out: null }); // `i`
     await settle();
@@ -836,7 +1031,7 @@ describe("diffView and panel layout", () => {
 
   it("settle() sends nothing when nothing is waiting", async () => {
     const { store, sync, sets } = setupTwo(viewA());
-    await sync.restore();
+    await sync.restore(null);
     await sync.settle();
     expect(sets()).toHaveLength(0);
     // And it stops as soon as the mirror is quiet, however many rounds it is allowed.

@@ -91,7 +91,7 @@ export {
   viewStore,
   type WorkspaceId,
 } from "./state/viewStore.ts";
-export { VIEW_SYNC_DEBOUNCE_MS, ViewSync } from "./state/viewSync.ts";
+export { isWrongProject, VIEW_SYNC_DEBOUNCE_MS, ViewSync } from "./state/viewSync.ts";
 export { type ParsedTime, parseTimeInput, type TimeInputError } from "./time/timeInput.ts";
 export {
   type FrameScheduler,

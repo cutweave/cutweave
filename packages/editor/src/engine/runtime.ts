@@ -256,7 +256,12 @@ export function startEngineRuntime(
       if (!mismatch) connection.flushOutbox();
     }
     const [, list] = await Promise.all([
-      Promise.all([viewSync.restore(), sessionSync?.refreshStacks(), refreshAgents()]),
+      Promise.all([
+        // The project the engine has open: every view patch of it names it (ADR-0050).
+        viewSync.restore(hello.project.path ?? null),
+        sessionSync?.refreshStacks(),
+        refreshAgents(),
+      ]),
       rpc.call("job.list", {}).then((out) => out.jobs),
     ]);
     stores.jobs.getState().reset(list);
