@@ -119,6 +119,7 @@ impl Seg {
             reverse: false,
             speed: (1, 1),
             sample_rate: RATE,
+            enclosing: Vec::new(),
         }
     }
 }

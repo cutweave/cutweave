@@ -7,12 +7,15 @@
 //! [`track`] and [`timeline`]; the WP-1B.06 clip edits: [`clip`] (split, trim) and [`item`]
 //! (move, delete, set_props, get); the WP-1D.07 background jobs: [`job`] (status, list,
 //! wait, cancel) plus the import's analysis jobs ([`media::Analyzer`]); and the WP-1E.03
-//! [`export`] command (`export.start`, run by the engine's export pipeline).
+//! [`export`] command (`export.start`, run by the engine's export pipeline); and the WP-2B.04
+//! compound clips: [`compound`] (create, break apart, open, `sequence.insert_as_compound` and
+//! `sequence.references`).
 
 use cutweave_commands::{Registry, RegistryError};
 
 pub mod audio;
 pub mod clip;
+pub mod compound;
 pub mod detail;
 pub mod export;
 pub mod font;
@@ -42,6 +45,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     track::register(registry)?;
     sequence::register(registry)?;
     timeline::register(registry)?;
+    compound::register(registry)?;
     clip::register(registry)?;
     item::register(registry)?;
     audio::register(registry)?;

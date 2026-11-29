@@ -10,8 +10,10 @@ import { itemSelection } from "../menus/adapters.ts";
 import { menuServices } from "../menus/defaults.ts";
 import { toastStore } from "../state/toastStore.ts";
 import { runWorkspaceCommand } from "../workspace/commands.ts";
+import { fieldsOf } from "./argForm.ts";
 import { buildEntries, type PaletteEntry, planFor, runEntry } from "./entries.ts";
 import { appPaletteEnv } from "./env.ts";
+import { paletteStore } from "./paletteStore.ts";
 import { togglePalette } from "./shortcut.ts";
 
 const sameArgs = (
@@ -27,7 +29,10 @@ function entryFor(binding: KeyBinding): PaletteEntry | undefined {
 }
 
 /** Runs `binding`'s command; resolves when it is done and rejects with the command's own error. */
-export async function runBinding(binding: KeyBinding): Promise<void> {
+export async function runBinding(
+  binding: KeyBinding,
+  options: { readonly fromMenu?: boolean } = {},
+): Promise<void> {
   if (binding.command === "palette.open") {
     togglePalette();
     return;
@@ -55,6 +60,12 @@ export async function runBinding(binding: KeyBinding): Promise<void> {
   }
   const plan = planFor(entry, env);
   if (plan.kind === "form") {
+    // A menu item opens the palette's form and asks only for what the context cannot fill. A
+    // command whose form has nothing to show cannot be asked for, and says so as a key does.
+    if (options.fromMenu === true && fieldsOf(plan.plan.schema).length > 0) {
+      paletteStore.getState().openFor(entry.key);
+      return;
+    }
     toastStore.getState().push({
       tone: "warning",
       title: entry.title,

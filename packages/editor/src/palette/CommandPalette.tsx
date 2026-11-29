@@ -20,7 +20,14 @@ import { useStore } from "zustand";
 import type { TKey } from "../i18n/index.ts";
 import { useContextMenu } from "../menus/host.tsx";
 import { documentOf, framesOf, onDidRemoveWindow } from "../shell/windows.ts";
-import { type Field, type FieldValues, fieldsOf, initialValues, toArguments } from "./argForm.ts";
+import {
+  type Field,
+  type FieldValues,
+  fieldsOf,
+  initialValues,
+  missingFields,
+  toArguments,
+} from "./argForm.ts";
 import {
   buildEntries,
   type FormPlan,
@@ -201,30 +208,35 @@ function ArgumentForm({ entry, plan, onRun, onBack }: FormProps) {
     <form className="cw-palette__form" onSubmit={submit} noValidate>
       <h3 className="title cw-palette__formtitle">{entry.title}</h3>
       {entry.summary !== undefined ? <p className="cw-note">{entry.summary}</p> : null}
-      {fields.map((f, index) => {
-        const id = `${base}-${f.name}`;
-        return (
-          <div key={f.name} className="cw-palette__field">
-            <label id={`${id}-label`} htmlFor={id} className="label">
-              {f.label}
-              {f.required ? null : (
-                <span className="cw-palette__optional caption"> {t("palette.form.optional")}</span>
-              )}
-            </label>
-            {control(f, id, index)}
-            {f.description !== undefined ? (
-              <p id={`${id}-help`} className="cw-note">
-                {f.description}
-              </p>
-            ) : null}
-            {errors[f.name] !== undefined ? (
-              <p id={`${id}-error`} className="cw-note cw-palette__error" role="alert">
-                {t(errors[f.name] as TKey)}
-              </p>
-            ) : null}
-          </div>
-        );
-      })}
+      {(plan.onlyMissing === true ? missingFields(fields, plan.prefilled) : fields).map(
+        (f, index) => {
+          const id = `${base}-${f.name}`;
+          return (
+            <div key={f.name} className="cw-palette__field">
+              <label id={`${id}-label`} htmlFor={id} className="label">
+                {f.label}
+                {f.required ? null : (
+                  <span className="cw-palette__optional caption">
+                    {" "}
+                    {t("palette.form.optional")}
+                  </span>
+                )}
+              </label>
+              {control(f, id, index)}
+              {f.description !== undefined ? (
+                <p id={`${id}-help`} className="cw-note">
+                  {f.description}
+                </p>
+              ) : null}
+              {errors[f.name] !== undefined ? (
+                <p id={`${id}-error`} className="cw-note cw-palette__error" role="alert">
+                  {t(errors[f.name] as TKey)}
+                </p>
+              ) : null}
+            </div>
+          );
+        },
+      )}
       <div className="cw-dialog__footer">
         <Button variant="ghost" size="lg" onClick={onBack}>
           {t("palette.form.back")}
@@ -306,18 +318,23 @@ export function CommandPalette({ env: given }: CommandPaletteProps) {
     }, 0);
   };
 
-  const choose = (entry: PaletteEntry | undefined): void => {
+  const choose = (entry: PaletteEntry | undefined, onlyMissing = false): void => {
     if (entry === undefined || entry.disabled !== undefined) return;
     const plan = planFor(entry, env);
     if (plan.kind === "run") execute(entry, plan.args);
-    else setMode({ kind: "form", entry, plan: plan.plan });
+    else
+      setMode({ kind: "form", entry, plan: { ...plan.plan, ...(onlyMissing && { onlyMissing }) } });
   };
 
   // A row's menu asked to run it.
   useEffect(() => {
     if (pendingRun === null) return;
+    const { askOnlyMissing } = paletteStore.getState();
     paletteStore.getState().clearRun();
-    choose(entries.find((e) => e.key === pendingRun));
+    choose(
+      entries.find((e) => e.key === pendingRun),
+      askOnlyMissing,
+    );
   }, [pendingRun]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {

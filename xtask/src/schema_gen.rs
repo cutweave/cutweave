@@ -791,6 +791,42 @@ mod tests {
         assert!(types.contains("export type Time = number"));
     }
 
+    /// WP-2H.04b: the macOS menu's command list is the commands that declare `menu`, no more and
+    /// no fewer, and every item has its text from the editor's string catalog.
+    #[test]
+    fn native_menu_mirrors_the_commands_that_declare_a_menu() {
+        let files = generate().unwrap();
+        let text =
+            String::from_utf8(files["apps/desktop/src/shared/generated/menu.ts"].clone()).unwrap();
+        let registry = build_registry().unwrap();
+        let declared: Vec<&str> = registry
+            .list()
+            .filter(|e| e.meta.menu.is_some())
+            .map(|e| e.meta.name)
+            .collect();
+        assert!(!declared.is_empty());
+        for name in &declared {
+            assert!(
+                text.contains(&format!("{{ command: \"{name}\", label: ")),
+                "{name}"
+            );
+        }
+        assert_eq!(
+            text.matches("{ command: ").count(),
+            declared.len(),
+            "a command line for a command with no `menu`"
+        );
+        // The catalog the editor reads says the same thing about the same commands.
+        let commands = String::from_utf8(files[COMMANDS].clone()).unwrap();
+        let in_catalog = serde_json::from_str::<Value>(&commands).unwrap()["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c.get("menu").is_some())
+            .count();
+        assert_eq!(in_catalog, declared.len());
+    }
+
     #[test]
     fn missing_committed_file_fails_the_check() {
         let dir = TempDir::new("missing");

@@ -39,7 +39,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "required": [
         "sequence"
       ],
-      "description": "Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and\nlinked groups, and uses the same media. Editing the copy never changes the original.",
+      "description": "Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and\nlinked groups, and uses the same media. Editing the copy never changes the original.\n\nA compound clip in the copy plays the **same** inner sequence as the original's, because a\n`sequence_ref` asset is media like any other and media is shared (open decision N17(d) of\nthe WBS, whose chosen default this is). Editing that inner sequence therefore changes both\ncopies; to get a copy with its own contents, duplicate the inner sequence too and point the\ncopy at it. A `deep_copy` option that did this in one step needs the decision record N17(d)\nasks for first.",
       "title": "SequenceDuplicate"
     },
     "output_schema": {
@@ -92,7 +92,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "required": [
       "sequence"
     ],
-    "description": "Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and\nlinked groups, and uses the same media. Editing the copy never changes the original.",
+    "description": "Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and\nlinked groups, and uses the same media. Editing the copy never changes the original.\n\nA compound clip in the copy plays the **same** inner sequence as the original's, because a\n`sequence_ref` asset is media like any other and media is shared (open decision N17(d) of\nthe WBS, whose chosen default this is). Editing that inner sequence therefore changes both\ncopies; to get a copy with its own contents, duplicate the inner sequence too and point the\ncopy at it. A `deep_copy` option that did this in one step needs the decision record N17(d)\nasks for first.",
     "title": "SequenceDuplicate"
   },
   "output": {

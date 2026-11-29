@@ -121,8 +121,9 @@ const DEFAULT_CANVAS: (u32, u32) = (1920, 1080);
 /// asset's own frame rate (30 fps for audio-only assets).
 ///
 /// # Errors
-/// `NotFound` for an asset `doc` does not have; `Invalid` (at `/media`) for one with nothing to
-/// play: a still image, a compound clip, a file without a known length.
+/// `NotFound` for an asset `doc` does not have; `Invalid` (at `/media`) for one that cannot play
+/// on its own: a still image, a compound clip (open its sequence instead), a file without a
+/// known length.
 pub(crate) fn source_info(doc: &Project, media: MediaId) -> Result<SourceInfo, CmdError> {
     let asset = doc
         .media
@@ -137,10 +138,17 @@ pub(crate) fn source_info(doc: &Project, media: MediaId) -> Result<SourceInfo, C
                 format!("media {media} is a still image: it has nothing to play"),
             ));
         }
+        // A compound clip has no source of its own: what it plays is a sequence of this
+        // project, and the way to watch or edit that is to open it (`view.enter_compound`,
+        // WP-2B.04), not to load it into the source monitor, whose transient timeline holds
+        // one asset and none of the project's sequences.
         MediaKind::SequenceRef => {
             return Err(CmdError::invalid(
                 "/media",
-                format!("media {media} is a compound clip, which cannot play on its own yet"),
+                format!(
+                    "media {media} is a compound clip: open the sequence it plays instead of \
+                     playing it as a source"
+                ),
             ));
         }
     };

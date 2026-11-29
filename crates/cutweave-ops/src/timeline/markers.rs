@@ -114,6 +114,7 @@ pub struct TimelineAddMarkerOutput {
 /// with `Locked`.
 #[command(
     name = "timeline.add_marker",
+    menu = "Timeline/AddMarker",
     summary = "Add a marker (or range marker) to a sequence or one of its items",
     undoable,
     mcp = "core",

@@ -115,6 +115,7 @@ pub(super) fn layer(item: u128, media: u128, size: (u32, u32)) -> Layer {
         crop: Crop::default(),
         flip: Flip::default(),
         effects: Vec::new(),
+        inner: None,
     }
 }
 

@@ -88,8 +88,8 @@ pub use doc::{
 pub use error::{ChangedSince, CmdError, ConflictReason, ResourceKind, Rev, StaleRev};
 pub use json::json_eq;
 pub use meta::{
-    Annotations, CommandMeta, CommandSpec, EntryKind, MAX_SUMMARY_CHARS, McpExposure, NAMESPACES,
-    Scope, check_name, check_summary,
+    Annotations, CommandMeta, CommandSpec, EntryKind, MAX_SUMMARY_CHARS, MENUS, McpExposure,
+    NAMESPACES, Scope, check_menu, check_name, check_summary,
 };
 pub use patch::{Patch, PatchError, PatchOp, apply_patch, apply_patch_json, invert};
 pub use path::{DOC_PATH_PATTERN, DocPath, DocPathError, EntityRef};

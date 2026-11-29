@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// File, Edit, View and Help in the title bar (WP-1M.09), drawn from the menu model (`appMenu.ts`)
+// File, Edit, Timeline, Clip, View and Help in the title bar (WP-1M.09), drawn from the menu model (`appMenu.ts`)
 // with `@cutweave/ui`'s `MenuBar`, and the shortcuts of its commands. Not shown on macOS, whose
 // native app menu stays at the top of the screen (`TopBar` decides).
 import { MenuBar, type MenuBarEntry, type MenuBarMenu } from "@cutweave/ui";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { runCommandById } from "../keymap/dispatch.ts";
 import { desktopFromWindow } from "../session/desktop.ts";
 import { projectController } from "../session/useProject.ts";
 import { runWorkspaceCommand, TOGGLE_PANEL_PREFIX } from "../workspace/commands.ts";
@@ -54,6 +55,14 @@ function toEntry(entry: AppMenuEntry, deps: AppCommandDeps): MenuBarEntry {
             entry.command,
             entry.panel === undefined ? {} : { panel: entry.panel },
           ),
+      };
+    case "registry":
+      return {
+        id: entry.id,
+        label: entry.label,
+        shortcut: entry.shortcut,
+        disabled: !entry.enabled,
+        onSelect: () => runCommandById(entry.id),
       };
     case "command":
       return {

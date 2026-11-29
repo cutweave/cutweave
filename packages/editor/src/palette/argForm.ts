@@ -214,6 +214,8 @@ export interface Prefill {
   readonly items: readonly string[];
   /** The playhead in flicks. */
   readonly playhead: number | null;
+  /** The sequence the timeline shows (WP-2H.04b): what `sequence` means to a command. */
+  readonly sequence?: string | null;
 }
 
 /**
@@ -239,11 +241,44 @@ export function prefillFor(schema: JsonSchema, context: Prefill): Record<string,
       out[name] = context.items[0];
     } else if (name === "items" && isArray && itemPattern(s.items) && count > (either ? 1 : 0)) {
       out[name] = [...context.items];
-    } else if (name === "at" && context.playhead !== null) {
+    } else if ((name === "at" || name === "t") && context.playhead !== null) {
       out[name] = context.playhead;
+    } else if (
+      name === "sequence" &&
+      s.pattern?.startsWith("^seq_") === true &&
+      context.sequence != null
+    ) {
+      out[name] = context.sequence;
     }
   }
   return out;
+}
+
+/**
+ * Whether the person is asked for something even when the context knows all it can (a selection,
+ * the playhead, the shown sequence): the command's menu item says so with an ellipsis.
+ */
+export function alwaysAsks(schema: JsonSchema): boolean {
+  const item = `itm_${"0".repeat(32)}`;
+  const known = prefillFor(schema, {
+    items: [item],
+    playhead: 0,
+    sequence: `seq_${"0".repeat(32)}`,
+  });
+  return !fullyPrefilled(schema, known);
+}
+
+/** The fields a form still has to ask for: required, with nothing the context could give. */
+export function missingFields(
+  fields: readonly Field[],
+  prefilled: Readonly<Record<string, unknown>>,
+): Field[] {
+  return fields.filter(
+    (f) =>
+      f.required &&
+      prefilled[f.name] === undefined &&
+      (f.alternative === undefined || prefilled[f.alternative] === undefined),
+  );
 }
 
 /** Whether every required property has a prefilled value (the command can run at once). */

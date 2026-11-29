@@ -31,6 +31,11 @@ use specta_typescript::{Typescript, primitives};
 use crate::schema_gen::Files;
 
 const DIR: &str = "packages/protocol/src/generated";
+const MENU_DIR: &str = "apps/desktop/src/shared/generated";
+/// The static layout of the application menus, shared with the editor's menu bar.
+const MENU_LAYOUT: &str = include_str!("../../packages/editor/src/shell/menuLayout.json");
+/// The editor's string catalog: the menu items' labels live there and nowhere else.
+const EN_STRINGS: &str = include_str!("../../packages/editor/src/i18n/locales/en.json");
 const HEADER: &str = "// @generated — do not edit; run cargo xtask gen\n";
 
 /// Everything the TS side needs to name, beyond what the registry entries pull in.
@@ -142,6 +147,164 @@ fn imports(body: &str, exported: &BTreeSet<String>) -> String {
 /// A JSON/TS string literal (command names contain dots, so keys are always quoted).
 fn quote(name: &str) -> String {
     format!("{name:?}")
+}
+
+/// The menus the macOS menu mirrors, in the order the menu bar draws them (the layout's keys).
+const NATIVE_MENUS: &[&str] = &["file", "edit", "timeline", "clip", "view", "help"];
+
+/// The label of a menu item or menu: `menu.<key>` in the editor's string catalog.
+fn menu_string(strings: &Value, key: &str) -> Result<String, String> {
+    strings["menu"][key]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| {
+            format!("menu item `{key}` has no `menu.{key}` text in packages/editor/src/i18n/locales/en.json")
+        })
+}
+
+/// `menu = "Clip/Split"` as (`clip`, `split`): the menu id and the string-catalog key.
+fn menu_slot(menu: &str) -> (String, String) {
+    let (top, item) = menu.split_once('/').unwrap_or((menu, ""));
+    let mut chars = item.chars();
+    let key = chars
+        .next()
+        .map(|c| c.to_ascii_lowercase().to_string() + chars.as_str())
+        .unwrap_or_default();
+    (top.to_ascii_lowercase(), key)
+}
+
+/// `apps/desktop/src/shared/generated/menu.ts`: the structure of the application menus for the
+/// macOS menu bar (WP-2H.04b). Main cannot read the editor's command catalog, so it gets the same
+/// facts as TypeScript: for each menu, its lines in the layout's order, a command line for each
+/// registry command that declares `menu`, and the editor's own commands by id (Quit, Select all)
+/// for main to give a role to. Lines the native bar has no use for (Open recent, Panels, the
+/// workspace commands) are left out. A menu item whose text is missing from `en.json` fails the
+/// run rather than shipping blank.
+fn native_menus(registry: &Registry) -> Result<String, String> {
+    let layout: Value =
+        serde_json::from_str(MENU_LAYOUT).map_err(|e| format!("menuLayout.json: {e}"))?;
+    let strings: Value = serde_json::from_str(EN_STRINGS).map_err(|e| format!("en.json: {e}"))?;
+    // Registry command id -> (menu id, label key).
+    let declared: Vec<(&'static str, (String, String))> = registry
+        .list()
+        .filter_map(|e| e.meta.menu.map(|m| (e.meta.name, menu_slot(m))))
+        .collect();
+    let registry_names: BTreeSet<&str> = registry.list().map(|e| e.meta.name).collect();
+
+    let mut out = String::from(
+        r#"/**
+ * A line of a native menu: a separator, a registry command with its text, or one of the editor's
+ * own commands (by keymap id) that main gives a native role.
+ */
+export type NativeMenuLine =
+  | { readonly separator: string; readonly dev?: true }
+  | { readonly command: string; readonly label: string; readonly dev?: true }
+  | { readonly app: string; readonly dev?: true };
+
+export interface NativeMenu {
+  readonly id: string;
+  readonly label: string;
+  readonly lines: readonly NativeMenuLine[];
+}
+
+/** Every registry command a menu lists: main's allowlist of what the native menu may send. */
+"#,
+    );
+    let mut menus = String::new();
+    let mut commands: BTreeSet<&str> = BTreeSet::new();
+    for id in NATIVE_MENUS {
+        let _ = writeln!(
+            menus,
+            "  {{
+    id: {},
+    label: {},
+    lines: [",
+            quote(id),
+            quote(&menu_string(&strings, id)?)
+        );
+        let lines = layout["menus"][*id].as_array().cloned().unwrap_or_default();
+        let mut listed: BTreeSet<&str> = BTreeSet::new();
+        // Each line as text, with whether it is a separator, so none leads, trails or doubles.
+        let mut rows: Vec<(String, bool)> = Vec::new();
+        let push = |rows: &mut Vec<(String, bool)>, text: String, dev: bool| {
+            let separator = text.starts_with("separator");
+            if separator && rows.last().is_none_or(|(_, sep)| *sep) {
+                return;
+            }
+            let dev = if dev { ", dev: true" } else { "" };
+            rows.push((
+                format!(
+                    "      {{ {text}{dev} }},
+"
+                ),
+                separator,
+            ));
+        };
+        for line in &lines {
+            let dev = line["dev"].as_bool() == Some(true);
+            if let Some(sep) = line["separator"].as_str() {
+                push(&mut rows, format!("separator: {}", quote(sep)), dev);
+            } else if let Some(cmd) = line["command"].as_str() {
+                if let Some((name, (menu, key))) = declared.iter().find(|(n, _)| *n == cmd) {
+                    if menu == id {
+                        commands.insert(name);
+                        listed.insert(name);
+                        let label = menu_string(&strings, key)?;
+                        push(
+                            &mut rows,
+                            format!("command: {}, label: {}", quote(name), quote(&label)),
+                            dev,
+                        );
+                    }
+                } else if !registry_names.contains(cmd) {
+                    push(&mut rows, format!("app: {}", quote(cmd)), dev);
+                }
+            }
+        }
+        // A command that declares this menu and has no layout line goes last, as in the editor.
+        for (name, (menu, key)) in &declared {
+            if menu == id && !listed.contains(name) {
+                commands.insert(name);
+                let label = menu_string(&strings, key)?;
+                push(
+                    &mut rows,
+                    format!("command: {}, label: {}", quote(name), quote(&label)),
+                    false,
+                );
+            }
+        }
+        if rows.last().is_some_and(|(_, sep)| *sep) {
+            rows.pop();
+        }
+        for (row, _) in &rows {
+            menus.push_str(row);
+        }
+        menus.push_str(
+            "    ],
+  },
+",
+        );
+    }
+    out.push_str(
+        "export const NATIVE_MENU_COMMANDS = [
+",
+    );
+    for name in &commands {
+        let _ = writeln!(out, "  {},", quote(name));
+    }
+    out.push_str(
+        "] as const;
+
+/** The menus the macOS menu bar mirrors, File to Help. */
+export const NATIVE_MENUS: readonly NativeMenu[] = [
+",
+    );
+    out.push_str(&menus);
+    out.push_str(
+        "];
+",
+    );
+    Ok(out)
 }
 
 /// Builds `packages/protocol/src/generated/*` in memory.
@@ -256,5 +419,9 @@ pub fn generate(
     files.insert(format!("{DIR}/commands.ts"), commands_ts.into_bytes());
     files.insert(format!("{DIR}/events.ts"), events_ts.into_bytes());
     files.insert(format!("{DIR}/schema-hash.ts"), hash_ts.into_bytes());
+    files.insert(
+        format!("{MENU_DIR}/menu.ts"),
+        format!("{HEADER}{}", native_menus(registry)?).into_bytes(),
+    );
     Ok(files)
 }

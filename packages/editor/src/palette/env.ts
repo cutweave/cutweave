@@ -44,6 +44,10 @@ export function appPaletteEnv(services: MenuServices = menuServices): PaletteEnv
     workspaceCommands: listWorkspaceCommands,
     settingsPages,
     keys: () => paletteKeys(services),
-    prefill: (): Prefill => ({ items: itemSelection.current(), playhead: services.playhead() }),
+    prefill: (): Prefill => ({
+      items: itemSelection.current(),
+      playhead: services.playhead(),
+      sequence: viewStore.getState().activeSequence,
+    }),
   };
 }

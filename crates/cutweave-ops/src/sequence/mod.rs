@@ -5,7 +5,8 @@
 //! * `sequence.create`: a new sequence with `V1` and `A1`, from an aspect preset
 //!   ([`cutweave_model::ASPECT_PRESETS`]) or an explicit format.
 //! * `sequence.create_from_media`: a new sequence holding the given assets in order.
-//! * `sequence.duplicate`: a deep copy with new IDs and shared media, for another platform.
+//! * `sequence.duplicate`: a deep copy with new IDs and shared media, for another platform; a
+//!   compound clip in the copy plays the same inner sequence (WBS N17(d)).
 //! * `sequence.rename`, `sequence.delete` (never the last one, never while a compound clip
 //!   refers to it).
 //! * `sequence.set_format`: canvas size, frame rate, sample rate and background. A new canvas
@@ -274,12 +275,32 @@ fn planned(doc: &Project, media: &[MediaId], rate: FrameRate) -> Result<Vec<Plac
                 .media
                 .get(id)
                 .ok_or_else(|| CmdError::not_found(EntityKind::Media, id))?;
-            if asset.kind == MediaKind::SequenceRef {
-                return Err(CmdError::unsupported(
-                    "compound clips (sequence media) cannot be placed yet",
-                ));
-            }
-            let frames = match (asset.kind, asset.probe.duration) {
+            // A compound clip's length is the inner sequence's (WP-2B.04). The sequence being
+            // built is new, so no reference to it can close a cycle; depth is still bounded.
+            let bounded = match asset.kind {
+                MediaKind::SequenceRef => {
+                    let inner = doc.compound_target(*id).ok_or_else(|| {
+                        CmdError::invalid(
+                            &path,
+                            "this compound clip's sequence is gone; there is nothing to play",
+                        )
+                    })?;
+                    if doc.compound_depth_below(inner) >= cutweave_model::MAX_COMPOUND_DEPTH {
+                        return Err(CmdError::invalid(
+                            &path,
+                            format!(
+                                "compound clips may nest {} sequences deep; this one is already \
+                                 that deep",
+                                cutweave_model::MAX_COMPOUND_DEPTH
+                            ),
+                        ));
+                    }
+                    crate::compound::compound_duration(doc, *id)
+                }
+                MediaKind::Image => None,
+                _ => asset.probe.duration,
+            };
+            let frames = match (asset.kind, bounded) {
                 (MediaKind::Image, _) => crate::timeline::default_still_frames(doc, rate)?,
                 (_, Some(total)) => {
                     let t = Time::from_flicks(total.flicks())
@@ -303,7 +324,7 @@ fn planned(doc: &Project, media: &[MediaId], rate: FrameRate) -> Result<Vec<Plac
                 media: *id,
                 kind: asset.kind,
                 duration: to_duration(frames, &path)?,
-                sound: has_audio_stream(asset),
+                sound: has_audio_stream(asset) || crate::compound::compound_has_audio(doc, *id),
             })
         })
         .collect()
@@ -335,8 +356,9 @@ impl Command for SequenceCreateFromMedia {
         let (video, audio) = (new.video, new.audio);
         let mut cursor = Time::ZERO;
         for p in placed {
+            // A compound clip carries its sound the same way a video file does (WP-2B.04).
             let group: Option<GroupId> =
-                (p.kind == MediaKind::Video && p.sound).then(|| tx.new_id());
+                (p.kind != MediaKind::Audio && p.sound).then(|| tx.new_id());
             let mut clips = Vec::new();
             if p.kind != MediaKind::Audio {
                 clips.push((video, p.media));
@@ -375,6 +397,13 @@ pub struct SequenceDuplicateOutput {
 
 /// Copies a sequence: the copy has new IDs for the sequence, its tracks, items, markers and
 /// linked groups, and uses the same media. Editing the copy never changes the original.
+///
+/// A compound clip in the copy plays the **same** inner sequence as the original's, because a
+/// `sequence_ref` asset is media like any other and media is shared (open decision N17(d) of
+/// the WBS, whose chosen default this is). Editing that inner sequence therefore changes both
+/// copies; to get a copy with its own contents, duplicate the inner sequence too and point the
+/// copy at it. A `deep_copy` option that did this in one step needs the decision record N17(d)
+/// asks for first.
 #[command(
     name = "sequence.duplicate",
     summary = "Copy a sequence (new IDs, shared media), for another platform",
