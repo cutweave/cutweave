@@ -24,10 +24,12 @@ import {
 export const VIEW_SYNC_DEBOUNCE_MS = 500;
 
 /**
- * How often a refused "show this sequence" is sent again on its own (WP-2B.03). The engine's
- * view learns of a new sequence a moment after the command that made it answers, so the choice
- * of a sequence just created can arrive too early; the engine must end up playing what the
- * timeline shows, so this one field does not wait for the next change.
+ * How often a "show this sequence" the engine would not take is sent again on its own
+ * (WP-2B.03). The engine's view learns of a new sequence a moment after the command that made it
+ * answers, so the choice of a sequence just created can arrive too early; the engine must end up
+ * playing what the timeline shows, so this one field does not wait for the next change. The
+ * answer to `view.set` is what says it was not taken — under `on_missing: "drop"` the call
+ * itself succeeds and the sequence is simply left as it was (issue #268).
  */
 export const ACTIVE_SEQUENCE_RETRIES = 3;
 
@@ -110,6 +112,27 @@ export function diffView(sent: Mirrored | null, now: Mirrored): ViewPatch | null
   return Object.keys(patch).length === 0 ? null : patch;
 }
 
+/**
+ * What the engine holds after a `view.set`: the patch that was sent, with the three fields it
+ * is allowed to drop taken from the state it answered with (`on_missing: "drop"`, ADR-0046).
+ * Whatever it dropped is therefore a difference again, and goes with the next change.
+ *
+ * Only those three, and only when the patch carried them. A value is either applied whole or
+ * the patch is refused, so for the others what was sent is what the engine has; and a field
+ * nobody sent must keep the store's value, or the next flush would push it over a change
+ * another client made meanwhile. The panel layout is read back as a fresh object every time,
+ * which `diffView` compares by identity, so it would never stop looking changed.
+ */
+export function appliedView(sent: Mirrored, patch: ViewPatch, state: Partial<UiState>): Mirrored {
+  const marks: SourceMarksMap | undefined = state.source_marks;
+  return {
+    ...sent,
+    ...(patch.selection !== undefined && { selection: [...(state.selection ?? [])] }),
+    ...(patch.active_sequence !== undefined && { activeSequence: state.active_sequence ?? null }),
+    ...(patch.source_marks !== undefined && marks != null && { sourceMarks: marks }),
+  };
+}
+
 type MarksPatch = NonNullable<ViewPatch["source_marks"]>;
 
 /** The assets whose marks differ, as `view.set`'s per-asset entries (`{}` clears an asset's). */
@@ -135,7 +158,11 @@ export class ViewSync {
   readonly #timers: ViewSyncTimers;
   readonly #onError: (error: unknown) => void;
   readonly #documentReady: (() => Promise<unknown>) | null;
-  /** What the engine is known to hold; changes against it are what gets sent. */
+  /**
+   * What the engine is known to hold; changes against it are what gets sent. After a send it is
+   * what the engine answered, not what was sent: a reference it dropped is a difference again
+   * and goes with the next change (`appliedView`, issue #268).
+   */
   #sent: Mirrored | null = null;
   #timer: unknown = null;
   #flushing: Promise<void> | null = null;
@@ -221,10 +248,22 @@ export class ViewSync {
     }
     const project = this.#project;
     try {
-      await this.#rpc.call("view.set", { patch });
+      // `on_missing: "drop"`: a clip or an asset that went while the patch was on its way costs
+      // that one field, not the playhead, the zoom and the scroll it rode with (issue #268).
+      const state = await this.#rpc.call("view.set", { patch, on_missing: "drop" });
       // Another project opened meanwhile: what the engine holds now is what was read from it.
-      if (project === this.#project) this.#sent = now;
-      this.#activeRetries = 0;
+      if (project !== this.#project) return;
+      this.#sent = appliedView(now, patch, state);
+      // The engine's answer says what it took. A sequence it would not take is sent again on
+      // its own, a few times (see ACTIVE_SEQUENCE_RETRIES); under `drop` that is not an error.
+      const kept =
+        patch.active_sequence === undefined || state.active_sequence === patch.active_sequence;
+      if (kept) {
+        this.#activeRetries = 0;
+      } else if (this.#activeRetries < ACTIVE_SEQUENCE_RETRIES) {
+        this.#activeRetries += 1;
+        this.#schedule();
+      }
     } catch (error) {
       this.#onError(error); // `#sent` is unchanged: the next change retries the difference
       // The sequence shown is sent again on its own, a few times (see ACTIVE_SEQUENCE_RETRIES).
@@ -284,10 +323,12 @@ export class ViewSync {
   /**
    * Another project is open, or none (the engine then holds an untitled document): the view in
    * the store belongs to the one before. It is dropped at once, with what was waiting to be
-   * sent, so nothing of it reaches a project that has no such clips or assets (the engine would
-   * refuse the whole patch) and nothing of it shows; then the view of what is open now is read,
-   * as after a handshake, once its document is in the mirror. The panels stay until the project's own layout is known: one that
-   * never saved a layout keeps them, as it does at launch.
+   * sent, so nothing of it reaches a project that has no such clips or assets (which under
+   * `on_missing: "drop"` the engine would quietly leave out, while a playhead or a zoom of the
+   * project before still landed) and nothing of it shows; then the view of what is open now is
+   * read, as after a handshake, once its document is in the mirror. The panels stay until the
+   * project's own layout is known: one that never saved a layout keeps them, as it does at
+   * launch.
    */
   async #reload(): Promise<void> {
     const project = ++this.#project;

@@ -9,7 +9,13 @@ import {
 } from "@cutweave/protocol";
 import { describe, expect, it } from "vitest";
 import { createViewStore, initialViewState, panelLayoutFrom, panelLayoutOf } from "./viewStore.ts";
-import { ACTIVE_SEQUENCE_RETRIES, diffView, VIEW_SYNC_DEBOUNCE_MS, ViewSync } from "./viewSync.ts";
+import {
+  ACTIVE_SEQUENCE_RETRIES,
+  appliedView,
+  diffView,
+  VIEW_SYNC_DEBOUNCE_MS,
+  ViewSync,
+} from "./viewSync.ts";
 
 class FakeTimers {
   #tasks = new Map<number, { at: number; run: () => void }>();
@@ -105,7 +111,7 @@ describe("ViewSync", () => {
     timers.advance(1);
     await settle();
     expect(sets()).toHaveLength(1);
-    expect(sets()[0]?.params).toEqual({ patch: { playhead: 200 } });
+    expect(sets()[0]?.params).toEqual({ patch: { playhead: 200 }, on_missing: "drop" });
   });
 
   it("mirrors zoom, scroll, selection and the panel layout", async () => {
@@ -172,7 +178,7 @@ describe("ViewSync", () => {
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
     expect(sets()).toHaveLength(2);
-    expect(sets()[1]?.params).toEqual({ patch: { playhead: 10, zoom: 50 } });
+    expect(sets()[1]?.params).toEqual({ patch: { playhead: 10, zoom: 50 }, on_missing: "drop" });
   });
 
   it("stop() flushes a pending change and stops watching", async () => {
@@ -225,15 +231,17 @@ describe("diffView and panel layout", () => {
   it("the sequence shown is restored, and a new choice goes to the engine at once (WP-2B.03)", async () => {
     const a = "seq_a" as SequenceId;
     const b = "seq_b" as SequenceId;
-    const { store, sync, sets, timers } = setup(engineView({ active_sequence: a }));
+    const { store, sync, sets, timers, transport } = setup(engineView({ active_sequence: a }));
     await sync.restore();
     expect(store.getState().activeSequence).toBe(a);
     expect(sets()).toHaveLength(0);
+    // The engine takes the choice, and says so in its answer: nothing is left to send again.
+    transport.handle("view.set", () => engineView({ active_sequence: b }));
     store.getState().setActiveSequence(b);
     await settle();
     // No debounce: the engine plays what the timeline shows.
     expect(timers.pending).toBe(0);
-    expect(sets().at(-1)?.params).toEqual({ patch: { active_sequence: b } });
+    expect(sets().at(-1)?.params).toEqual({ patch: { active_sequence: b }, on_missing: "drop" });
     // The same choice again sends nothing.
     store.getState().setActiveSequence(b);
     await settle();
@@ -271,7 +279,7 @@ describe("diffView and panel layout", () => {
       await settle();
     }
     expect(sets()).toHaveLength(3);
-    expect(sets().at(-1)?.params).toEqual({ patch: { active_sequence: b } });
+    expect(sets().at(-1)?.params).toEqual({ patch: { active_sequence: b }, on_missing: "drop" });
     expect(errors).toHaveLength(2);
     // Accepted: nothing is left to send.
     expect(timers.pending).toBe(0);
@@ -286,6 +294,125 @@ describe("diffView and panel layout", () => {
     }
     expect(sets()).toHaveLength(3 + 1 + ACTIVE_SEQUENCE_RETRIES);
     expect(timers.pending).toBe(0);
+  });
+
+  // Issue #268: the editor asks the engine to drop a reference it cannot find rather than refuse
+  // the patch, and reads from the answer what was actually applied.
+  it("a reference the engine dropped is sent again with the next change", async () => {
+    const gone = { kind: "item", id: "itm_gone" } as const;
+    const transport = new MockTransport()
+      .handle("view.get", () => engineView())
+      // The clip is gone, so the engine keeps the playhead and drops the selection.
+      .handle("view.set", () => engineView({ playhead: 10, selection: [] }));
+    const store = createViewStore();
+    const timers = new FakeTimers();
+    const sync = new ViewSync({ store, rpc: new RpcClient(transport), timers });
+    const sets = () => transport.requests.filter((r) => r.method === "view.set");
+    await sync.restore();
+    store.getState().setSelection([gone as never]);
+    store.getState().setPlayhead(10);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets()[0]?.params).toEqual({
+      patch: { playhead: 10, selection: [gone] },
+      on_missing: "drop",
+    });
+    // The playhead landed and is not sent again; the selection did not, so it rides along with
+    // the next change instead of being taken for applied.
+    store.getState().setZoom(50);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets()).toHaveLength(2);
+    expect(sets()[1]?.params).toEqual({
+      patch: { zoom: 50, selection: [gone] },
+      on_missing: "drop",
+    });
+  });
+
+  it("a sequence the engine drops is sent again by itself, a few times only (WP-2B.03)", async () => {
+    const b = "seq_b" as SequenceId;
+    const held = { takes: false };
+    const transport = new MockTransport()
+      .handle("view.get", () => engineView())
+      // Under `drop` the call succeeds: the answer says the sequence was left as it was.
+      .handle("view.set", () => engineView({ active_sequence: held.takes ? b : null }));
+    const store = createViewStore();
+    const timers = new FakeTimers();
+    const errors: unknown[] = [];
+    const sync = new ViewSync({
+      store,
+      rpc: new RpcClient(transport),
+      timers,
+      onError: (e) => errors.push(e),
+    });
+    const sets = () => transport.requests.filter((r) => r.method === "view.set");
+    await sync.restore();
+    store.getState().setActiveSequence(b);
+    await settle();
+    expect(sets()).toHaveLength(1);
+    // Dropped, not refused: nothing failed, and it still goes again on its own.
+    expect(errors).toHaveLength(0);
+    for (let i = 0; i < 2; i++) {
+      expect(timers.pending).toBe(1);
+      timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+      await settle();
+    }
+    expect(sets()).toHaveLength(3);
+    expect(sets().at(-1)?.params).toEqual({ patch: { active_sequence: b }, on_missing: "drop" });
+    // A sequence the engine never takes is given up after ACTIVE_SEQUENCE_RETRIES.
+    for (let i = 0; i < 3; i++) {
+      timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+      await settle();
+    }
+    expect(sets()).toHaveLength(1 + ACTIVE_SEQUENCE_RETRIES);
+    expect(timers.pending).toBe(0);
+    // The engine's view has caught up: the next change carries the choice again, the answer
+    // says it was taken, and nothing is left waiting.
+    held.takes = true;
+    store.getState().setPlayhead(7);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets().at(-1)?.params).toEqual({
+      patch: { playhead: 7, active_sequence: b },
+      on_missing: "drop",
+    });
+    expect(timers.pending).toBe(0);
+  });
+
+  it("appliedView takes only the fields the engine may drop from its answer", () => {
+    const sent = {
+      playhead: 10,
+      zoom: 50,
+      scroll: { x: 1, y: 2 },
+      selection: [],
+      sourceMarks: {},
+      activeSequence: null,
+      panel: {
+        workspaceId: "short-form" as const,
+        aspect: "16:9" as const,
+        layouts: {},
+        sequenceTabs: { order: [], closed: [] },
+      },
+    };
+    const answer = engineView({
+      playhead: 0,
+      zoom: 100,
+      scroll: { x: 9, y: 9 },
+      selection: [{ kind: "item", id: "itm_1" as never }],
+      active_sequence: "seq_a" as SequenceId,
+      panel_layout: panelLayoutOf({ workspaceId: "long-form", aspect: "1:1", layouts: {} }),
+    });
+    // Nothing of a field the patch did not carry, and nothing of a value field: a value is
+    // applied whole or the whole patch is refused.
+    expect(appliedView(sent, { playhead: 10, zoom: 50 }, answer)).toEqual(sent);
+    expect(
+      appliedView(sent, { selection: [], active_sequence: "seq_b" as SequenceId }, answer),
+    ).toMatchObject({
+      playhead: 10,
+      selection: [{ kind: "item", id: "itm_1" }],
+      activeSequence: "seq_a",
+      panel: sent.panel,
+    });
   });
 
   it("the sequence tabs ride the panel layout and come back with it", async () => {
@@ -328,6 +455,7 @@ describe("diffView and panel layout", () => {
     expect(timers.pending).toBe(0);
     expect(sets().at(-1)?.params).toEqual({
       patch: { source_marks: { [a]: { in: 100, out: 400 } } },
+      on_missing: "drop",
     });
     store.getState().setSourceMarks(b, null);
     store.getState().setSourceMarks(a, { in: null, out: 400 });
@@ -475,7 +603,7 @@ describe("diffView and panel layout", () => {
     store.getState().setZoom(80);
     timers.advance(VIEW_SYNC_DEBOUNCE_MS);
     await settle();
-    expect(sets().map((r) => r.params)).toEqual([{ patch: { zoom: 80 } }]);
+    expect(sets().map((r) => r.params)).toEqual([{ patch: { zoom: 80 }, on_missing: "drop" }]);
   });
 
   it("a project without a saved layout keeps the panels as they are, and sends nothing", async () => {
@@ -610,7 +738,7 @@ describe("diffView and panel layout", () => {
     store.getState().setZoom(300);
     expect(timers.pending).toBe(1);
     await sync.leave();
-    expect(sets().map((r) => r.params)).toEqual([{ patch: { zoom: 300 } }]);
+    expect(sets().map((r) => r.params)).toEqual([{ patch: { zoom: 300 }, on_missing: "drop" }]);
     expect(timers.pending).toBe(0);
     // Nothing waiting: nothing sent.
     await sync.leave();
