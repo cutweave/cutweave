@@ -78,6 +78,11 @@ impl Fake {
     }
 }
 
+/// What this fake engine calls the transport family (ADR-0049). The real engine asks the
+/// registry which commands run against the playback subsystem's context; this registry has
+/// none of those, so the test names two `view.*` commands instead.
+const TRANSPORT: &[&str] = &["view.set_playhead", "view.set_zoom"];
+
 struct FakeConn {
     ctx: ActorCtx,
     log: Log,
@@ -128,6 +133,21 @@ impl RpcConnection for FakeConn {
                 tx_id: None,
             })
         })
+    }
+
+    fn is_transport(&self, name: &str) -> bool {
+        TRANSPORT.contains(&name)
+    }
+
+    /// Logs `queue <name> <tag>` before returning, so a test can see the order the server took
+    /// the places in, and whether it took them before or after the slow calls in the lane.
+    fn send_transport(&self, call: RpcCall) -> BoxFuture<'static, Result<RpcReply, CmdError>> {
+        let tag = call.params["tag"].as_str().unwrap_or("").to_owned();
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("queue {} {tag}", call.name));
+        self.call(call)
     }
 }
 
@@ -461,6 +481,90 @@ async fn a_slow_read_does_not_hold_up_later_mutations() {
     assert_eq!(first["id"], m);
     let second = c.next().await.unwrap();
     assert_eq!(second["id"], wait);
+}
+
+/// ADR-0049: a transport command is not put in the document lane, so a seek sent while a long
+/// edit is in flight is not made to wait for that edit — and the place it takes in its client's
+/// transport order is taken before the server reads the next frame.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_transport_command_does_not_wait_behind_a_document_edit() {
+    let s = Server::start(RpcConfig::default()).await;
+    let mut c = s.client().await;
+    let edit = c
+        .start(
+            "project.rename",
+            with_rid(json!({"tag": "edit", "sleep_ms": 600})),
+        )
+        .await;
+    let seek = c
+        .start("view.set_playhead", json!({"tag": "seek", "t": 0}))
+        .await;
+    // The seek answers first, although it was sent second and the edit is still running.
+    assert_eq!(c.next().await.unwrap()["id"], seek);
+    assert_eq!(c.next().await.unwrap()["id"], edit);
+    let log = s.fake.log();
+    // Its place was taken while the edit was still in the lane, not after it.
+    let queued = log.iter().position(|l| l == "queue view.set_playhead seek");
+    let edit_end = log.iter().position(|l| l == "end project.rename edit");
+    assert!(queued < edit_end, "{log:?}");
+}
+
+/// ADR-0049: the places in a client's transport order are taken in the order the requests
+/// arrived, however long the commands themselves take. The first one here is the slowest, so
+/// anything that ordered them by when they finish would get it wrong.
+#[tokio::test(flavor = "multi_thread")]
+async fn transport_commands_take_their_places_in_the_order_they_arrived() {
+    let s = Server::start(RpcConfig::default()).await;
+    let mut c = s.client().await;
+    let mut ids = Vec::new();
+    for (tag, sleep) in [("a", 250), ("b", 50), ("c", 0)] {
+        ids.push(
+            c.start(
+                "view.set_playhead",
+                json!({"tag": tag, "t": 0, "sleep_ms": sleep}),
+            )
+            .await,
+        );
+    }
+    for id in ids {
+        assert!(c.response(id).await.get("result").is_some());
+    }
+    let log = s.fake.log();
+    let queued: Vec<&str> = log
+        .iter()
+        .filter(|l| l.starts_with("queue "))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        queued,
+        [
+            "queue view.set_playhead a",
+            "queue view.set_playhead b",
+            "queue view.set_playhead c",
+        ]
+    );
+}
+
+/// ADR-0049: a `view.*` call waits for the transport commands sent before it on the same
+/// connection, so a `view.get` after a seek reads where the seek landed. (`view.get` is a
+/// `view` engine command, not a query, so it goes to the lane rather than running as a read.)
+#[tokio::test(flavor = "multi_thread")]
+async fn a_view_call_waits_for_the_transport_commands_sent_before_it() {
+    let s = Server::start(RpcConfig::default()).await;
+    let mut c = s.client().await;
+    let seek = c
+        .start(
+            "view.set_playhead",
+            json!({"tag": "seek", "t": 0, "sleep_ms": 300}),
+        )
+        .await;
+    let read = c.start("view.get", json!({"tag": "read"})).await;
+    assert_eq!(c.next().await.unwrap()["id"], seek);
+    assert_eq!(c.next().await.unwrap()["id"], read);
+    let log = s.fake.log();
+    let seek_end = log.iter().position(|l| l == "end view.set_playhead seek");
+    let read_start = log.iter().position(|l| l == "start view.get read");
+    assert!(seek_end < read_start, "{log:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
