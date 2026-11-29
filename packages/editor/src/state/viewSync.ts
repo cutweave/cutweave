@@ -133,6 +133,28 @@ export function appliedView(sent: Mirrored, patch: ViewPatch, state: Partial<UiS
   };
 }
 
+/**
+ * The view state carried by a `view.changed` payload (`{view_rev, state}`: `ViewChanged`), or
+ * `null` when the payload has none. A payload that cannot be read must change nothing at all:
+ * adopting one would also record it as what the engine holds, and a field the editor has not
+ * sent would then look sent for the rest of the session (issue #276).
+ *
+ * `view_rev` counts the engine's view changes and is deliberately not read. Events of one
+ * source arrive in order (rpc.md), and a subscriber that falls behind is closed and resyncs
+ * rather than quietly missing one, so one `view.changed` can never arrive behind a newer one.
+ * What has no order is a response against the events its call caused — but `view.get` and
+ * `view.set` answer with a bare state, so the editor holds no rev for what it adopts from a
+ * call and has nothing to compare an event's against. A high-water mark over the events alone
+ * would buy nothing and could only drop a change the editor needs, the more so as the engine's
+ * count restarts with each project. It becomes useful the day those two calls carry their rev.
+ */
+export function viewChangedState(payload: unknown): Partial<UiState> | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const { state } = payload as { state?: unknown };
+  if (typeof state !== "object" || state === null || Array.isArray(state)) return null;
+  return state as Partial<UiState>;
+}
+
 type MarksPatch = NonNullable<ViewPatch["source_marks"]>;
 
 /** The assets whose marks differ, as `view.set`'s per-asset entries (`{}` clears an asset's). */
@@ -313,9 +335,8 @@ export class ViewSync {
     if (this.#offChanged === null) {
       // Another client (an agent) moved the playhead or changed the selection.
       this.#offChanged = this.#rpc.onUntyped("view.changed", (payload) => {
-        if (typeof payload === "object" && payload !== null) {
-          this.#adopt(payload as Partial<UiState>);
-        }
+        const state = viewChangedState(payload);
+        if (state !== null) this.#adopt(state);
       });
     }
   }
