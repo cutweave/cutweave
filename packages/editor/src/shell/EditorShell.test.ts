@@ -57,6 +57,15 @@ describe("EditorShell", () => {
     expect(screen.getByRole("button", { name: "Redo" })).toBeTruthy();
   });
 
+  // #301: the notices are placed over the preview, so the stack and the stage it anchors to have
+  // to be on screen together; app.css does the placing (asserted in Toasts.test.ts).
+  it("puts the notice stack where the editor places it, with the preview as its anchor", async () => {
+    render(h(EditorShell));
+    expect(await screen.findByRole("region", { name: "Preview" })).toBeTruthy();
+    expect(document.querySelector(".cw-toast-viewport.cw-toast-viewport--editor")).toBeTruthy();
+    expect(document.querySelector(".cw-preview__stage")).toBeTruthy();
+  });
+
   it("shows the asset browser tabs, Media first", async () => {
     render(h(EditorShell));
     const list = await screen.findByRole("tablist", { name: "Asset browser" });

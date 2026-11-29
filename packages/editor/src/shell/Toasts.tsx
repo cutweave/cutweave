@@ -8,6 +8,13 @@ import { useContextMenu } from "../menus/host.tsx";
 import { type Notice, useToastStore } from "../state/toastStore.ts";
 import { onDidAddWindow, onDidRemoveWindow, registeredWindows } from "./windows.ts";
 
+/**
+ * Puts the notice stack at the top right of the preview instead of the design system's
+ * bottom-right corner, which is over the timeline (#301, app.css). Every window the editor
+ * raises notices in uses it, so they are in the same place wherever the preview is.
+ */
+export const TOAST_VIEWPORT_CLASS = "cw-toast-viewport--editor";
+
 /** One notice. Right-click or the Menu key: Copy message, Dismiss, Dismiss all (WP-2H.13). */
 function NoticeToast({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   const ref = useContextMenu<HTMLLIElement>("chrome.toast", () => ({
@@ -63,7 +70,7 @@ function PopoutToasts({
   const { t } = useTranslation();
   return createPortal(
     <WindowLayers win={win}>
-      <ToastProvider label={t("app.notifications")}>
+      <ToastProvider label={t("app.notifications")} viewportClassName={TOAST_VIEWPORT_CLASS}>
         {notices.map((n) => (
           <NoticeToast key={n.id} notice={n} onDismiss={() => onDismiss(n.id)} />
         ))}

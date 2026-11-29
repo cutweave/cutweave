@@ -8,7 +8,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { i18n } from "../i18n/index.ts";
 import { createToastStore, MAX_NOTICES, toastStore } from "../state/toastStore.ts";
-import { Toasts } from "./Toasts.tsx";
+import { TOAST_VIEWPORT_CLASS, Toasts } from "./Toasts.tsx";
 import { addPopoutWindow, removePopoutWindow, resetWindowRegistry } from "./windows.ts";
 
 beforeEach(() => toastStore.getState().clear());
@@ -79,6 +79,8 @@ describe("Toasts in a detached window", () => {
     expect(other.document.body.textContent).not.toContain("From the main window");
     expect(document.body.textContent).toContain("From the main window");
     expect(screen.queryByText("From the popout")).toBeNull();
+    // The notices of a detached window are placed the same way as the main window's (#301).
+    expect(other.document.querySelector(`.${TOAST_VIEWPORT_CLASS}`)).toBeTruthy();
     act(() => removePopoutWindow(other));
     expect(screen.getByText("From the popout")).toBeTruthy();
   });

@@ -27,7 +27,7 @@ import { useNativeMenuCommands } from "./appCommands.ts";
 import { EngineNotices } from "./EngineNotices.tsx";
 import { ProjectDialogs, ReadOnlyBanner } from "./ProjectDialogs.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
-import { Toasts } from "./Toasts.tsx";
+import { TOAST_VIEWPORT_CLASS, Toasts } from "./Toasts.tsx";
 import { TopBar } from "./TopBar.tsx";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -95,7 +95,7 @@ function Shell() {
 
   return (
     <TooltipProvider>
-      <ToastProvider label={t("app.notifications")}>
+      <ToastProvider label={t("app.notifications")} viewportClassName={TOAST_VIEWPORT_CLASS}>
         <div className="cw-app">
           <TopBar />
           <ReadOnlyBanner />

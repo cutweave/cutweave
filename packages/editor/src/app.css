@@ -942,6 +942,28 @@ body {
   background: var(--surface-1);
   border-radius: var(--radius-xs);
 }
+/* The notice stack sits at the top right of the preview, not over the timeline: a toast in the
+   bottom-right corner lay over the right-hand end of the ruler and the lanes and took the clicks
+   meant for them (#301). Nothing else draws in that corner — the preview bar is centred, the
+   readout is bottom-left of the frame, and the engine status chip with its warning (#232) is in
+   the top bar, above the dock. The stage is the anchor, so the stack follows the preview as the
+   dock is rearranged; with no preview in this window (closed, or detached into its own) the
+   fallbacks leave it at the window's top right, which is still clear of the timeline. */
+.cw-toast-viewport.cw-toast-viewport--editor {
+  top: var(--space-4);
+  bottom: auto;
+}
+@supports (anchor-name: --cw-preview-notices) {
+  .cw-preview__stage {
+    anchor-name: --cw-preview-notices;
+  }
+  .cw-toast-viewport.cw-toast-viewport--editor {
+    top: calc(anchor(--cw-preview-notices top, 0) + var(--space-4));
+    right: calc(anchor(--cw-preview-notices right, 0) + var(--space-4));
+    /* Never wider than the preview, so a long notice cannot reach over the panel beside it. */
+    max-width: calc(anchor-size(--cw-preview-notices width, 100vw) - 2 * var(--space-4));
+  }
+}
 .cw-preview__notice {
   position: absolute;
   inset: 0;
