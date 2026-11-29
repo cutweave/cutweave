@@ -63,8 +63,8 @@ describe("evaluateWhen", () => {
   it("names the published keys", () => {
     expect(CONTEXT_KEYS).toContain("selection.count");
     expect(CONTEXT_KEYS).toContain("project.readOnly");
-    // WP-2D.01 added `item.movingPicture`, WP-2H.15 `panel.detached` (keys are added freely,
-    // renamed only by ADR).
-    expect(CONTEXT_KEYS).toHaveLength(15);
+    // WP-2D.01 added `item.movingPicture`, WP-2H.15 `panel.detached`, WP-2B.05 `item.compound`
+    // and `compound.open` (keys are added freely, renamed only by ADR).
+    expect(CONTEXT_KEYS).toHaveLength(17);
   });
 });

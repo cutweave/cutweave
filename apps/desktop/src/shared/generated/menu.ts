@@ -17,6 +17,8 @@ export interface NativeMenu {
 /** Every registry command a menu lists: main's allowlist of what the native menu may send. */
 export const NATIVE_MENU_COMMANDS = [
   "clip.split",
+  "compound.break_apart",
+  "compound.create",
   "edit.redo",
   "edit.undo",
   "export.start",
@@ -83,6 +85,9 @@ export const NATIVE_MENUS: readonly NativeMenu[] = [
     lines: [
       { command: "clip.split", label: "Split at playhead" },
       { command: "item.delete", label: "Delete" },
+      { separator: "clip-compound" },
+      { command: "compound.create", label: "Compound clip" },
+      { command: "compound.break_apart", label: "Break apart" },
     ],
   },
   {

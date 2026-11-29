@@ -40,6 +40,8 @@ const ACTION_OF = new Map(
 /** The timeline commands the editor runs itself, not the interaction machine. */
 export const EDITOR_COMMANDS = [
   "item.duplicate",
+  "compound.create",
+  "compound.break_apart",
   "timeline.add_marker",
   "timeline.mark_in",
   "timeline.mark_out",

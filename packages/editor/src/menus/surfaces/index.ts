@@ -47,6 +47,23 @@ import { UI_COMMANDS } from "./uiCommands.ts";
 
 /** Catalog commands the tables name beyond the framework's own (`builtins.ts`). */
 export const SURFACE_COMMAND_INFO: readonly CommandInfo[] = [
+  // WP-2B.05: the clip menu's Compound clip and Break apart (Enter compound clip is the editor's
+  // own, because it also records the way in for the breadcrumb).
+  {
+    name: "compound.create",
+    label: "contextMenu.command.compoundCreate",
+    icon: "layers",
+    undoable: true,
+    destructive: true,
+    when: "selection.count > 0",
+  },
+  {
+    name: "compound.break_apart",
+    label: "contextMenu.command.compoundBreakApart",
+    undoable: true,
+    destructive: true,
+    when: "item.compound",
+  },
   // The palette's rows for the two WP-2F.05d commands: the menus' words, and the editor carries
   // them out its own way (`palette/builtinActions.ts`), reading the frame on screen and asking
   // for the pictures.
@@ -256,6 +273,8 @@ const KEY_HINTS: Readonly<Record<string, string>> = {
   "timeline.copy_clips": "edit.text.copy",
   "timeline.paste_here": "edit.text.paste",
   "timeline.split_at_playhead": "clip.split",
+  "compound.create": "compound.create",
+  "compound.break_apart": "compound.break_apart",
 };
 
 /**
@@ -264,6 +283,9 @@ const KEY_HINTS: Readonly<Record<string, string>> = {
  */
 const PALETTE_UI_COMMANDS: ReadonlySet<string> = new Set([
   "bin.save_smart_collection",
+  // Going in and coming out of a compound clip: they read the selection and the breadcrumb.
+  "compound.enter",
+  "compound.exit",
   // The sequence that shows: new, rename, duplicate, settings, close, next, delete (WP-2B.03).
   ...SEQUENCE_PALETTE_COMMANDS,
 ]);

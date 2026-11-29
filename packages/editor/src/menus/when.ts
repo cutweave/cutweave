@@ -27,6 +27,8 @@ export const CONTEXT_KEYS = [
   "item.enabled",
   /** Every target clip plays moving pictures: video, not a still or a freeze frame (WP-2D.01). */
   "item.movingPicture",
+  /** Every target clip plays another sequence: a compound clip (WP-2B.05). */
+  "item.compound",
   "track.locked",
   "playhead.inItem",
   "clipboard.hasItems",
@@ -34,6 +36,8 @@ export const CONTEXT_KEYS = [
   "media.offline",
   "engine.live",
   "project.readOnly",
+  /** A compound clip is open: the shown sequence was entered through one (WP-2B.05). */
+  "compound.open",
   /** The panel is in a window of its own (a detached panel, WP-2H.15). */
   "panel.detached",
 ] as const;

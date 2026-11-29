@@ -60,6 +60,12 @@ export type MenuDialog =
       readonly prop: string;
       readonly t: number;
     }
+  // Deleting a sequence that compound clips play (WP-2B.05): which clips, and a way to them.
+  | {
+      readonly kind: "sequence-in-use";
+      readonly sequence: string;
+      readonly references: readonly { readonly sequence: string; readonly item: string }[];
+    }
   // The folder picker of "Move to…" for the assets and folders chosen.
   | {
       readonly kind: "move-to";

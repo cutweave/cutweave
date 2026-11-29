@@ -3,6 +3,7 @@
 // `actions.ts`): the same paths the menus, the toolbar and the keys take, so the palette adds no
 // second behaviour for them.
 
+import { breakApart, createCompound } from "../compound/actions.ts";
 import { exportController } from "../export/useExport.ts";
 import { i18n } from "../i18n/index.ts";
 import { openArchiveDialog } from "../media/ArchiveDialog.tsx";
@@ -19,6 +20,14 @@ import { registerPaletteAction } from "./actions.ts";
 
 let registered = false;
 
+/** The clips a command was given: `items`, or the one `item` the palette fills for a single clip. */
+const clipsOf = (args: Readonly<Record<string, unknown>>): string[] =>
+  Array.isArray(args.items)
+    ? args.items.filter((id): id is string => typeof id === "string")
+    : typeof args.item === "string"
+      ? [args.item]
+      : [];
+
 /** Registers the built-in actions once. */
 export function registerBuiltinPaletteActions(): void {
   if (registered) return;
@@ -30,6 +39,16 @@ export function registerBuiltinPaletteActions(): void {
     if (host === null) throw new Error(i18n.t("palette.needTimeline"));
     host.split();
   });
+  // Compound clip and Break apart (WP-2B.05) take the selected clips, and a refusal says why in
+  // words, as the clip menu's rows do.
+  registerPaletteAction(
+    "compound.create",
+    async (args) => void (await createCompound(clipsOf(args))),
+  );
+  registerPaletteAction(
+    "compound.break_apart",
+    async (args) => void (await breakApart(clipsOf(args)[0] ?? "")),
+  );
   registerPaletteAction("edit.undo", async () => void (await projectController().run("undo")));
   registerPaletteAction("edit.redo", async () => void (await projectController().run("redo")));
   // File commands open the app's own dialogs (name, open and save pickers) instead of asking for a path.

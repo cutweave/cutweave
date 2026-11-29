@@ -232,6 +232,21 @@ export const KEY_COMMANDS: readonly KeyCommand[] = [
     "shortcuts.timeline.duplicate",
     "shortcuts.timeline.duplicateHelp",
   ),
+  // Compound clips (WP-2B.05): the engine commands, run on the selected clips.
+  cmd(
+    "compound.create",
+    "timeline",
+    "timeline",
+    "shortcuts.timeline.compoundCreate",
+    "shortcuts.timeline.compoundCreateHelp",
+  ),
+  cmd(
+    "compound.break_apart",
+    "timeline",
+    "timeline",
+    "shortcuts.timeline.breakApart",
+    "shortcuts.timeline.breakApartHelp",
+  ),
   cmd(
     "timeline.toggle_snapping",
     "timeline",

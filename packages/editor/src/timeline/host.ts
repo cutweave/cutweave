@@ -170,6 +170,12 @@ export interface TimelineHostDeps {
   readonly prefs?: () => Partial<MachinePrefs>;
   /** Match frame (F, WP-2A.14): opens the clip under the playhead in the Source view. */
   readonly matchFrame?: () => void;
+  /**
+   * A double-click on a compound clip (WP-2B.05): shows the sequence it plays. Absent: the
+   * double-click does nothing there. It is told every clip double-clicked and decides itself
+   * whether the clip is a compound one.
+   */
+  readonly enterCompound?: (item: string) => void;
   /** "Keep video and audio linked": a placed video brings its sound (default: it does). */
   readonly linkAv?: () => boolean;
   /** "Height of new tracks" in pixels for `track.set_height`; `null`: the engine's default. */
@@ -567,6 +573,8 @@ export class TimelineHost {
     const header = hit.zone === "header" || hit.zone === "header-name";
     if (e.type === "dblclick") {
       if (hit.zone === "header-name" && hit.trackId !== null) this.beginRename(hit.trackId);
+      // On a clip's body, not its trim handles: those belong to the drag a double-click starts.
+      if (hit.zone === "body" && hit.itemId !== null) this.#deps.enterCompound?.(hit.itemId);
       // A double-click on an open lane adds a key there, with the property's value there.
       if (hit.zone === "keyframe-lane" && hit.itemId !== null && hit.prop !== null) {
         this.addKeyAt(hit.itemId, hit.prop, hit.time);

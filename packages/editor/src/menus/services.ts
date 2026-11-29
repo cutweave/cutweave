@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the menu machinery needs from the app, behind one object so tests (and Storybook) can
 // swap it: the registries, the engine call, the keymap, the stores' facts and the translator.
+
+import { RpcError } from "@cutweave/protocol";
+import { shownTrail } from "../compound/actions.ts";
+import { describeCompoundRefusal } from "../compound/reasons.ts";
 import { engineStore } from "../engine/engineStore.ts";
 import { i18n } from "../i18n/index.ts";
 import { sessionStore } from "../session/sessionStore.ts";
 import { menuPlatform } from "../shell/appMenu.ts";
 import { toastStore } from "../state/toastStore.ts";
 import { viewStore } from "../state/viewStore.ts";
+import { translator } from "../timeline/errors.ts";
 import { CommandInfoTable, UiCommandTable } from "./commands.ts";
 import { keysFor } from "./keys.ts";
 import { MenuContributionRegistry, MenuSurfaceRegistry } from "./registry.ts";
@@ -58,6 +63,7 @@ export function createMenuServices(overrides: Partial<MenuServices> = {}): MenuS
     baseKeys: () => ({
       "engine.live": engineStore.getState().connection === "ready",
       "project.readOnly": sessionStore.getState().readOnly !== null,
+      "compound.open": shownTrail().trail.length > 0,
     }),
     playhead: () => viewStore.getState().playhead,
     t: (spec) => i18n.t(spec.key, spec.vars ?? {}) as string,
@@ -66,7 +72,11 @@ export function createMenuServices(overrides: Partial<MenuServices> = {}): MenuS
       toastStore.getState().push({
         tone: "danger",
         title: i18n.t("contextMenu.failed"),
-        message: error instanceof Error ? error.message : String(error),
+        // A refused compound clip says why in words (WP-2B.05); anything else says what it said.
+        message:
+          (error instanceof RpcError
+            ? describeCompoundRefusal(error.message, translator(i18n.t.bind(i18n)))
+            : null) ?? (error instanceof Error ? error.message : String(error)),
       });
     },
     now: () => (typeof performance === "undefined" ? Date.now() : performance.now()),

@@ -31,6 +31,9 @@ export function paletteKeys(services: MenuServices): ContextValues {
     ...services.baseKeys(),
     "selection.count": ids.length,
     ...(ids.length > 0 && { "selection.kind": kinds.size === 1 ? [...kinds][0] : "mixed" }),
+    // Break apart and Enter compound clip are listed while the selected clips are compound ones.
+    "item.compound":
+      ids.length > 0 && chosen.every((i) => !selected.has(i.id) || i.compound === true),
     "playhead.inItem": chosen.some((i) => i.start <= playhead && playhead < i.start + i.duration),
   };
 }

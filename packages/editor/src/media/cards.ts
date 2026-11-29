@@ -3,6 +3,7 @@
 // results, so no `media.list` round trip is needed; `selectMedia` already reads the same data).
 import type { FolderId, MediaAsset, MediaId, Project, Track } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND, type FrameRate } from "@cutweave/timeline";
+import { compoundLength, compoundTarget } from "../compound/model.ts";
 import { trackItems } from "../state/docIndex.ts";
 import { mediaName } from "../state/selectors.ts";
 
@@ -63,6 +64,35 @@ function toCard(asset: MediaAsset): MediaCard {
   };
 }
 
+/** The last cards given a compound clip's name and length, and what they were made from. */
+let lastCompound: { base: readonly MediaCard[]; out: readonly MediaCard[] } | null = null;
+
+/**
+ * A compound clip's card is named after the sequence it plays and as long as that sequence
+ * (WP-2B.05): the asset itself has no file, so its name would be its ID and it would have no
+ * length. Both change with edits the media table knows nothing of, so they are read from the
+ * document each time; the cards stay the same objects while neither changes, which keeps the
+ * bin's tiles from drawing again on every drag update (issue #244).
+ */
+function withSequences(base: readonly MediaCard[], project: Project): readonly MediaCard[] {
+  if (!base.some((card) => card.kind === "sequence_ref")) return base;
+  const out = base.map((card) => {
+    if (card.kind !== "sequence_ref") return card;
+    const inner = compoundTarget(project, card.id);
+    const name = inner === null ? undefined : project.sequences[inner]?.name;
+    return { ...card, name: name ?? card.name, duration: compoundLength(project, card.id) };
+  });
+  const last = lastCompound;
+  if (
+    last?.base === base &&
+    last.out.every((card, i) => card.name === out[i]?.name && card.duration === out[i]?.duration)
+  ) {
+    return last.out;
+  }
+  lastCompound = { base, out };
+  return out;
+}
+
 /** The project's media as cards, ordered by ID; the same `Project` yields the same array. */
 export function selectMediaCards(project: Project | null): readonly MediaCard[] {
   if (project === null) return [];
@@ -76,7 +106,7 @@ export function selectMediaCards(project: Project | null): readonly MediaCard[] 
       });
     cache.set(project.media, cards);
   }
-  return cards;
+  return withSequences(cards, project);
 }
 
 const usageCache = new WeakMap<Project, ReadonlyMap<string, number>>();

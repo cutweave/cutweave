@@ -13,6 +13,7 @@
 // Never on video (`media.set_proxy_mode`, ADR-0027).
 import type { MediaId, ProxyMode } from "@cutweave/protocol";
 import { snapToFrame } from "@cutweave/timeline";
+import { compoundLength } from "../../compound/model.ts";
 import { placeable } from "../../layout/actions.ts";
 import { LAYOUT_NAMES } from "../../layout/names.ts";
 import { LAYOUTS } from "../../layout/table.ts";
@@ -104,7 +105,9 @@ const canInsert = (ctx: MenuContext): boolean => {
   return (
     ctx.ids.length === 1 &&
     asset !== null &&
-    asset.kind !== "sequence_ref" &&
+    // A compound clip's sequence is placed like any media (WP-2B.04); an empty one has no length.
+    (asset.kind !== "sequence_ref" ||
+      compoundLength(docStore.getState().project, asset.id) !== null) &&
     insertArgs(ctx, "playhead") !== undefined
   );
 };

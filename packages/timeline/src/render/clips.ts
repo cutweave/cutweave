@@ -246,6 +246,31 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
   const pillH = th.space1_5;
   const badgeW = th.space1_5 + pillW;
 
+  // The compound badge (WP-2B.05): two stacked squares, the front one lower left, the way every
+  // "layers" glyph reads. It sits after the linked badge when a clip has both.
+  const layerSide = th.space2;
+  const layerStep = th.space1;
+  const layersW = layerSide + layerStep;
+
+  /** Where the label starts past the badges a clip shows, or `null` when it shows none. */
+  const badgeX = (
+    i: number,
+    x: number,
+    w: number,
+  ): { link: number | null; layers: number | null } => {
+    const item = layout.items[i];
+    const free = x + w - th.space2;
+    let at = Math.max(x, vp.headerWidth) + th.space2;
+    let link: number | null = null;
+    let layers: number | null = null;
+    if (item?.linkedGroup !== undefined && at + badgeW <= free) {
+      link = at;
+      at += badgeW + th.space1;
+    }
+    if (item?.compound === true && at + layersW <= free) layers = at;
+    return { link, layers };
+  };
+
   let badges = false;
   ctx.beginPath();
   for (let n = 0; n < bucket.length; n++) {
@@ -254,13 +279,27 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     const x = edgeX(layout, vp, i, k, 0);
     const w = edgeX(layout, vp, i, k, 1) - x;
     if (w < LABEL_MIN_PX) continue;
-    const bx = Math.max(x, vp.headerWidth) + th.space2;
-    if (bx + badgeW > x + w - th.space2) continue;
+    const bx = badgeX(i, x, w).link;
+    if (bx === null) continue;
     ctx.roundRect(bx, midY - pillH / 2, pillW, pillH, pillH / 2);
     ctx.roundRect(bx + th.space1_5, midY - pillH / 2, pillW, pillH, pillH / 2);
     badges = true;
   }
-  if (badges) {
+  let layered = false;
+  const layersTop = midY - layersW / 2;
+  for (let n = 0; n < bucket.length; n++) {
+    const i = bucket.data[n] as number;
+    if (layout.items[i]?.compound !== true) continue;
+    const x = edgeX(layout, vp, i, k, 0);
+    const w = edgeX(layout, vp, i, k, 1) - x;
+    if (w < LABEL_MIN_PX) continue;
+    const bx = badgeX(i, x, w).layers;
+    if (bx === null) continue;
+    ctx.roundRect(bx + layerStep, layersTop, layerSide, layerSide, th.radiusXs);
+    ctx.roundRect(bx, layersTop + layerStep, layerSide, layerSide, th.radiusXs);
+    layered = true;
+  }
+  if (badges || layered) {
     ctx.strokeStyle = th.textSecondary;
     ctx.lineWidth = th.borderThin + th.borderThin / 2;
     ctx.stroke();
@@ -278,10 +317,10 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     const x = edgeX(layout, vp, i, k, 0);
     const w = edgeX(layout, vp, i, k, 1) - x;
     if (w < LABEL_MIN_PX) continue;
+    const shown = badgeX(i, x, w);
     let lx = Math.max(x, vp.headerWidth) + th.space2;
-    if (item.linkedGroup !== undefined && lx + badgeW <= x + w - th.space2) {
-      lx += badgeW + th.space1;
-    }
+    if (shown.link !== null) lx += badgeW + th.space1;
+    if (shown.layers !== null) lx += layersW + th.space1;
     const avail = x + w - th.space2 - lx;
     if (avail < th.space4) continue;
     const text = s.itemLabels.fit(layout, layout.items.length, i, item.label, avail, s.charCaption);

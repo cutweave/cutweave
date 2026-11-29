@@ -34,6 +34,8 @@
     "redo": "Redo",
     "split": "Split at playhead",
     "delete": "Delete",
+    "compoundClip": "Compound clip",
+    "breakApart": "Break apart",
     "addMarker": "Add marker",
     "addTrack": "Add track…",
     "export": "Export…",
@@ -726,6 +728,10 @@
       "snappingHelp": "Timeline. Makes clips and the playhead stick to edges, or not.",
       "duplicate": "Duplicate the clips",
       "duplicateHelp": "Timeline. Copies the selected clips right after themselves. Cut, Copy and Paste work with the Edit menu keys while the timeline has the focus.",
+      "compoundCreate": "Compound clip",
+      "compoundCreateHelp": "Timeline. Packs the selected clips into one compound clip that plays a sequence of its own. Double-click the clip to edit inside it.",
+      "breakApart": "Break apart",
+      "breakApartHelp": "Timeline. Puts a compound clip's clips back on the timeline. It must play its whole sequence at normal speed.",
       "renameTrack": "Rename the track",
       "renameTrackHelp": "Timeline. Edits the name of the selected track in its header. Double-click the name does the same.",
       "rippleDelete": "Ripple delete",
@@ -1683,6 +1689,8 @@
     "resetSpeed": "Reset speed",
     "freezeFrame": "Freeze frame",
     "extractAudio": "Extract audio",
+    "compoundCreate": "Compound clip",
+    "compoundBreakApart": "Break apart",
     "normalizeAudio": "Normalize audio",
     "replaceClip": "Replace clip",
     "duplicate": "Duplicate clip",
@@ -2501,7 +2509,9 @@
       "timelineUpdateMarker": "Edit marker",
       "itemSetLabelColor": "Color label",
       "timelineOverwrite": "Overwrite at playhead",
-      "keyframeSetInterp": "Change easing"
+      "keyframeSetInterp": "Change easing",
+      "compoundCreate": "Compound clip",
+      "compoundBreakApart": "Break apart"
     },
     "name": {
       "dockTab": "Panel actions for {{name}}",
@@ -2849,6 +2859,45 @@
       "damping": "Damping",
       "mass": "Mass",
       "bounce": "Bounce"
+    }
+  },
+  "compoundClip": {
+    "breadcrumb": "Compound clip path",
+    "enter": "Enter compound clip",
+    "exit": "Leave compound clip",
+    "usedBy": "Compound clips using it: {{count}}",
+    "failed": {
+      "create": "Compound clip not created",
+      "breakApart": "Clip not broken apart",
+      "enter": "Compound clip not opened"
+    },
+    "reason": {
+      "noSelection": "Select the clips to combine first.",
+      "notCompound": "Select a compound clip first.",
+      "trimmedStart": "It is trimmed at the start, so breaking it apart would cut what is inside. Undo the trim, or double-click it to edit inside.",
+      "trimmedEnd": "It is not as long as the sequence inside it. Stretch it back to full length, or double-click it to edit inside.",
+      "outgrown": "The sequence inside it is now shorter than the clip. Trim the clip to the sequence's length, or double-click it to edit inside.",
+      "speed": "Its speed is changed. Set the speed back to normal, or double-click it to edit inside.",
+      "reversed": "It plays backwards. Turn Reverse off, or double-click it to edit inside.",
+      "frozen": "It is a freeze frame. Double-click it to edit inside instead.",
+      "locked": "Its track is locked. Unlock the track, then try again.",
+      "cycle": "A sequence cannot play itself, not even through another compound clip. Pick a different sequence.",
+      "tooDeep": "Compound clips can be nested {{limit}} deep at most. Break one apart first.",
+      "tooWide": "That would draw too many nested sequences in one frame. Break a compound clip apart, or combine fewer clips at once.",
+      "gap": "Another clip sits between the clips you picked. Select it too, or move it out of the way.",
+      "noLength": "The clips you picked have no length to combine. Pick clips that fill some time.",
+      "noTrack": "These clips are on tracks that cannot hold a compound clip. Pick clips from video or audio tracks.",
+      "empty": "That sequence is empty, so there is nothing to play. Add clips to it first.",
+      "noRoom": "There is no track of the right kind to put the clips back on. Add a track, then try again.",
+      "inUse": "A compound clip still plays this sequence, or it is in the media bin as one. Remove those first, then delete the sequence."
+    },
+    "inUse": {
+      "title": "{{name}} is in use",
+      "body": "Compound clips that play it: {{count}}. A sequence in use cannot be deleted.",
+      "where": "In {{where}}.",
+      "next": "Break those clips apart or delete them, then delete the sequence.",
+      "show": "Show the first clip",
+      "close": "Close"
     }
   },
   "sequences": {

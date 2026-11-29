@@ -7485,6 +7485,7 @@
       "kind": "command",
       "mcp": "catalog",
       "mcp_tool": "compound_break_apart",
+      "menu": "Clip/BreakApart",
       "name": "compound.break_apart",
       "namespace": "compound",
       "output_schema": {
@@ -7831,6 +7832,7 @@
       "kind": "command",
       "mcp": "catalog",
       "mcp_tool": "compound_create",
+      "menu": "Clip/CompoundClip",
       "name": "compound.create",
       "namespace": "compound",
       "output_schema": {

@@ -58,6 +58,7 @@ pub struct CompoundCreateOutput {
 /// inside the span (select it too, or move it first), or when the nesting would be too deep.
 #[command(
     name = "compound.create",
+    menu = "Clip/CompoundClip",
     summary = "Replace the selected items with one clip playing a new sequence of them",
     undoable,
     // WP-2B.04 calls this one "core-eligible". The standard list (which `full` mirrors since

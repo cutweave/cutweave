@@ -10,6 +10,7 @@ import {
 } from "@cutweave/protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngineStore } from "../engine/engineStore.ts";
+import { menuDialogStore } from "../menus/dialogs.ts";
 import { createDocStore } from "../state/docStore.ts";
 import { setChosenSequence } from "../state/selectors.ts";
 import { bindShownSequence } from "../state/shownSequence.ts";
@@ -145,8 +146,46 @@ describe("duplicate, rename, delete, aspect", () => {
       return {};
     });
     expect(await deleteSequence(B, s.deps)).toBe(true);
-    expect(s.sent()).toEqual([["sequence.delete", { sequence: B }]]);
+    expect(s.sent()).toEqual([
+      ["sequence.references", { sequence: B }],
+      ["sequence.delete", { sequence: B }],
+    ]);
     expect(shownSequence(s.deps)).toBe(C);
+    s.off();
+  });
+
+  it("a sequence that compound clips play is not deleted: the person is told which clips play it (WP-2B.05)", async () => {
+    const s = setup();
+    s.transport.handle("sequence.references", () => ({
+      references: [{ sequence: A, track: "trk_v", item: "itm_c", media: "med_c", at: 0 }],
+      deletable: false,
+    }));
+    s.transport.handle("sequence.delete", () => ({}));
+    expect(await deleteSequence(B, s.deps)).toBe(false);
+    expect(s.sent()).toEqual([["sequence.references", { sequence: B }]]);
+    expect(menuDialogStore.getState().dialog).toEqual({
+      kind: "sequence-in-use",
+      sequence: B,
+      references: [{ sequence: A, item: "itm_c" }],
+    });
+    menuDialogStore.getState().close();
+    s.off();
+  });
+
+  it("when only the bin still holds it as a compound clip, the refusal is in words", async () => {
+    const s = setup();
+    s.transport.handle("sequence.references", () => ({ references: [], deletable: true }));
+    s.transport.handle("sequence.delete", () => {
+      throw new RpcError(
+        "invalid",
+        "compound clips use this sequence (media med_c); remove them first",
+      );
+    });
+    expect(await deleteSequence(B, s.deps)).toBe(false);
+    expect(s.toasts.getState().notices.at(-1)).toMatchObject({
+      title: "sequences.failed.delete",
+      message: "compoundClip.reason.inUse",
+    });
     s.off();
   });
 

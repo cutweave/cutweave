@@ -204,6 +204,31 @@ describe("clips and tracks", () => {
     );
   });
 
+  it("badges a compound clip with stacked layers and moves its label past them", () => {
+    const build = (extra: Partial<TimelineItem>) =>
+      setup({
+        fps: { num: 24, den: 1 },
+        tracks: [track("V")],
+        items: [clip("a", "V", 0, 4, extra)],
+      });
+    const compound = build({ compound: true });
+    const plain = build({});
+    const both = build({ compound: true, linkedGroup: "g1" });
+    compound.draw();
+    plain.draw();
+    both.draw();
+    // Two squares for the layers; a linked clip adds its two pills.
+    expect(compound.rec.named("roundRect").length).toBe(plain.rec.named("roundRect").length + 2);
+    expect(both.rec.named("roundRect").length).toBe(plain.rec.named("roundRect").length + 4);
+    const labelX = (r: ReturnType<typeof recordingContext>) =>
+      r.named("fillText").find((c) => c.args[0] === "clip a")?.args[1] as number;
+    const layers = th.space2 + th.space1 + th.space1;
+    expect(labelX(compound.rec) - labelX(plain.rec)).toBe(layers);
+    expect(labelX(both.rec) - labelX(plain.rec)).toBe(
+      th.space1_5 + th.space2 + th.space0_5 + th.space1 + layers,
+    );
+  });
+
   it("dims the clips of muted and hidden tracks", () => {
     const bodyAlpha = (extra: Partial<TimelineTrack>) => {
       const { rec, draw } = setup({

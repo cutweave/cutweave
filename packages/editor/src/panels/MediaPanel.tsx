@@ -31,6 +31,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
+import { compoundLength } from "../compound/model.ts";
 import { engineStore, useEngineStore } from "../engine/engineStore.ts";
 import type { TKey } from "../i18n/index.ts";
 import { BinSidebar } from "../media/BinSidebar.tsx";
@@ -186,22 +187,34 @@ function isTextEntry(target: EventTarget | null): boolean {
   return el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA";
 }
 
-/** What the timeline is told a card is: an image sequence is video there (ADR-0035). */
-const dropKind = (kind: Exclude<MediaCard["kind"], "sequence_ref">): DroppedMedia["kind"] =>
-  kind === "image_sequence" ? "video" : kind;
+/**
+ * What the timeline is told a card is: an image sequence is video there (ADR-0035), and so is a
+ * compound clip's sequence (WP-2B.05), which brings its sound along as a video does.
+ */
+const dropKind = (kind: MediaCard["kind"]): DroppedMedia["kind"] =>
+  kind === "image_sequence" || kind === "sequence_ref"
+    ? "video"
+    : kind === "audio"
+      ? "audio"
+      : kind;
 
-const dragOf = (card: MediaCard): DroppedMedia | null =>
-  card.kind === "sequence_ref"
-    ? null
-    : {
-        id: card.id,
-        kind: dropKind(card.kind),
-        // A still has no length of its own: its "Duration…" choice, else the drop's default.
-        duration:
-          card.kind === "image"
-            ? (insertDurationStore.getState().byMedia.get(card.id) ?? null)
-            : card.duration,
-      };
+const dragOf = (card: MediaCard): DroppedMedia | null => {
+  if (card.kind === "sequence_ref") {
+    // The length follows the sequence inside, which the card does not carry (it changes with
+    // every edit there). A sequence with nothing in it has nothing to place.
+    const duration = compoundLength(docStore.getState().project, card.id);
+    return duration === null ? null : { id: card.id, kind: "video", duration };
+  }
+  return {
+    id: card.id,
+    kind: dropKind(card.kind),
+    // A still has no length of its own: its "Duration…" choice, else the drop's default.
+    duration:
+      card.kind === "image"
+        ? (insertDurationStore.getState().byMedia.get(card.id) ?? null)
+        : card.duration,
+  };
+};
 
 /** What a drag of a bin tile is told about the tile it starts on. */
 interface TileHandlers {

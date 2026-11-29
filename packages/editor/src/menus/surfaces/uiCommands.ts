@@ -6,6 +6,7 @@
 // `host-actions-exempt.json`.
 import type { PlayingQualityChoice } from "@cutweave/preferences";
 import type { CollectionId, FolderId, MediaId, SelectionRef } from "@cutweave/protocol";
+import { enterCompound, leaveCompound } from "../../compound/actions.ts";
 import { engineStore } from "../../engine/engineStore.ts";
 import { exportController } from "../../export/useExport.ts";
 import { i18n } from "../../i18n/index.ts";
@@ -583,6 +584,24 @@ export const UI_COMMANDS: readonly UiCommand[] = [
   },
 
   // ---- the timeline -------------------------------------------------------------------------
+  {
+    // WP-2B.05: shows what a compound clip plays and remembers the way in for the breadcrumb.
+    id: "compound.enter",
+    label: "compoundClip.enter",
+    icon: "arrow-right",
+    when: "item.compound",
+    run: async (args, ctx) => {
+      const item = arg<{ item?: string }>(args).item ?? ctx.ids[0];
+      if (item !== undefined) await enterCompound(item);
+    },
+  },
+  {
+    id: "compound.exit",
+    label: "compoundClip.exit",
+    icon: "arrow-left",
+    when: "compound.open",
+    run: () => void leaveCompound(),
+  },
   {
     id: "timeline.cut",
     label: "contextMenu.item.cut",

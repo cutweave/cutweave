@@ -267,6 +267,7 @@ describe("diffView and panel layout", () => {
         aspect: s.aspect,
         layouts: s.layouts,
         sequenceTabs: s.sequenceTabs,
+        compoundTrail: s.compoundTrail,
       },
     };
     expect(Object.keys(diffView(null, now) ?? {}).sort()).toEqual([
@@ -442,6 +443,7 @@ describe("diffView and panel layout", () => {
         aspect: "16:9" as const,
         layouts: {},
         sequenceTabs: { order: [], closed: [] },
+        compoundTrail: [],
       },
     };
     const answer = engineView({
@@ -856,6 +858,7 @@ describe("diffView and panel layout", () => {
       aspect: "1:1",
       layouts: {},
       sequenceTabs: { order: [], closed: [] },
+      compoundTrail: [],
     });
   });
 

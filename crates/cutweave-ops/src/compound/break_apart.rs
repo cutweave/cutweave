@@ -53,6 +53,7 @@ pub struct CompoundBreakApartOutput {
 /// inner sequence at normal speed (trim, speed, reverse or a freeze frame): reset those first.
 #[command(
     name = "compound.break_apart",
+    menu = "Clip/BreakApart",
     summary = "Put a compound clip's items back on the timeline and remove the clip",
     undoable,
     mcp = "catalog",

@@ -118,6 +118,17 @@ export interface SequenceTabs {
 
 export const NO_SEQUENCE_TABS: SequenceTabs = { order: [], closed: [] };
 
+/**
+ * The sequences a person came through to reach the one they are editing (WP-2B.05), outermost
+ * first: the breadcrumb of an entered compound clip. It is a record of the way in, not a
+ * promise: `compound/model.ts` `validTrail` keeps only the part of it that is still true of the
+ * document, so an undo that removes a compound clip, a deleted sequence or a tab clicked
+ * meanwhile can leave a stale list behind without it ever being shown.
+ */
+export type CompoundTrail = readonly SequenceId[];
+
+export const NO_COMPOUND_TRAIL: CompoundTrail = [];
+
 /** The marks of every marked asset, by media id. */
 export type SourceMarksMap = Readonly<Partial<Record<MediaId, SourceMarks>>>;
 
@@ -161,6 +172,8 @@ export interface ViewState extends EngineViewState {
   layoutRevision: number;
   /** The project's sequence tabs: their order and the closed ones (WP-2B.03). */
   sequenceTabs: SequenceTabs;
+  /** The way into the shown sequence through compound clips (WP-2B.05); empty: opened directly. */
+  compoundTrail: CompoundTrail;
 }
 
 export interface ViewActions {
@@ -177,9 +190,11 @@ export interface ViewActions {
   setSelection: (selection: SelectionRef[]) => void;
   /**
    * Shows another sequence (WP-2B.03). The selection is of the sequence before, so it is
-   * emptied; `viewSync` tells the engine at once, and playback follows.
+   * emptied; `viewSync` tells the engine at once, and playback follows. `trail` is the way in
+   * through compound clips (WP-2B.05); a sequence shown any other way, a tab or the keys, has
+   * none, so the breadcrumb goes away with the switch.
    */
-  setActiveSequence: (sequence: SequenceId | null) => void;
+  setActiveSequence: (sequence: SequenceId | null, trail?: CompoundTrail) => void;
   /** Replaces the order and the closed list of the sequence tabs. */
   setSequenceTabs: (tabs: SequenceTabs) => void;
   /** Replaces the marks of `media`; `null` (or marks with neither end) clears them. */
@@ -220,6 +235,7 @@ export const initialViewState: ViewState = {
   layouts: {},
   layoutRevision: 0,
   sequenceTabs: NO_SEQUENCE_TABS,
+  compoundTrail: NO_COMPOUND_TRAIL,
 };
 
 export const VIEW_STORAGE_KEY = "cutweave.view";
@@ -255,6 +271,8 @@ export interface PanelLayout {
   layouts: Partial<Record<WorkspaceId, SerializedDockview>>;
   /** Absent in a blob written before there were tabs: every sequence then has a tab. */
   sequenceTabs: SequenceTabs;
+  /** Absent in a blob written before compound clips could be entered: no way in. */
+  compoundTrail: CompoundTrail;
 }
 
 /** Version tag of the `panel_layout` blob; bump when its shape changes. */
@@ -262,9 +280,13 @@ export const PANEL_LAYOUT_VERSION = 1;
 
 /** The `panel_layout` value to store in the engine for the current view state. */
 export function panelLayoutOf(
-  s: Pick<ViewState, "workspaceId" | "aspect" | "layouts"> & { sequenceTabs?: SequenceTabs },
+  s: Pick<ViewState, "workspaceId" | "aspect" | "layouts"> & {
+    sequenceTabs?: SequenceTabs;
+    compoundTrail?: CompoundTrail;
+  },
 ): unknown {
   const tabs = s.sequenceTabs ?? NO_SEQUENCE_TABS;
+  const trail = s.compoundTrail ?? NO_COMPOUND_TRAIL;
   return {
     v: PANEL_LAYOUT_VERSION,
     workspaceId: s.workspaceId,
@@ -274,6 +296,9 @@ export function panelLayoutOf(
     ...((tabs.order.length > 0 || tabs.closed.length > 0) && {
       sequenceTabs: { order: tabs.order, closed: tabs.closed },
     }),
+    // Kept with the project so that a reload shows the breadcrumb of the compound clip it was
+    // inside, not just the inner sequence with no way back to the one above.
+    ...(trail.length > 0 && { compoundTrail: [...trail] }),
   };
 }
 
@@ -306,8 +331,12 @@ export function panelLayoutFrom(value: unknown): PanelLayout | null {
     aspect: clean.aspect,
     layouts: clean.layouts ?? {},
     sequenceTabs: sequenceTabsFrom(v.sequenceTabs),
+    compoundTrail: idList(v.compoundTrail),
   };
 }
+
+const sameIds = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
 
 /** Whether a layout read from the engine is, field for field, the one the store already holds. */
 function samePanelLayout(
@@ -374,11 +403,17 @@ export function createViewStore(storage?: StateStorage) {
         setZoom: (zoom) => set(() => ({ zoom })),
         setScroll: (x, y) => set(() => ({ scroll: { x: Math.max(0, x), y: Math.max(0, y) } })),
         setSelection: (selection) => set(() => ({ selection })),
-        setActiveSequence: (activeSequence) =>
+        setActiveSequence: (activeSequence, trail = NO_COMPOUND_TRAIL) =>
           set((s) =>
             s.activeSequence === activeSequence
-              ? {}
-              : { activeSequence, selection: s.selection.length === 0 ? s.selection : [] },
+              ? sameIds(s.compoundTrail, trail)
+                ? {}
+                : { compoundTrail: trail }
+              : {
+                  activeSequence,
+                  compoundTrail: trail,
+                  selection: s.selection.length === 0 ? s.selection : [],
+                },
           ),
         setSequenceTabs: (sequenceTabs) => set(() => ({ sequenceTabs })),
         setSourceMarks: (media, marks) =>
@@ -418,6 +453,9 @@ export function createViewStore(storage?: StateStorage) {
             const layout = panelLayoutFrom(ui.panel_layout);
             if (layout !== null && !samePanelLayout(layout, s)) {
               Object.assign(next, layout, { layoutRevision: s.layoutRevision + 1 });
+            } else if (layout !== null && !sameIds(layout.compoundTrail, s.compoundTrail)) {
+              // The way into a compound clip is no reason to rebuild the dock.
+              next.compoundTrail = layout.compoundTrail;
             }
             return next;
           }),
@@ -428,6 +466,7 @@ export function createViewStore(storage?: StateStorage) {
             masterGain: initialViewState.masterGain,
             muted: initialViewState.muted,
             sequenceTabs: NO_SEQUENCE_TABS,
+            compoundTrail: NO_COMPOUND_TRAIL,
           })),
       }),
       {

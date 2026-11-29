@@ -189,6 +189,8 @@ function toItem(item: Item, track: Track, project: Project): TimelineItem {
     label,
     ...(item.color_label != null && { colorLabel: item.color_label }),
     ...(item.linked_group !== null && { linkedGroup: item.linked_group }),
+    // A clip that plays a sequence (WP-2B.05): the timeline gives it its badge.
+    ...(media?.kind === "sequence_ref" && { compound: true }),
     source: {
       sourceIn: item.source_in,
       mediaDuration: still ? null : (media?.probe.duration ?? null),

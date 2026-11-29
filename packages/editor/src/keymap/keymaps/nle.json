@@ -179,6 +179,14 @@
       "keys": ["Mod+D"]
     },
     {
+      "command": "compound.create",
+      "keys": ["Alt+G"]
+    },
+    {
+      "command": "compound.break_apart",
+      "keys": ["Alt+Shift+G"]
+    },
+    {
       "command": "timeline.select_all",
       "keys": ["Mod+A"]
     },

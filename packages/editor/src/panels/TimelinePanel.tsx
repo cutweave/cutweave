@@ -8,6 +8,7 @@ import {
 import { Icon, useOwnerWindow } from "@cutweave/ui";
 import { memo, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { CompoundBreadcrumb } from "../compound/CompoundBreadcrumb.tsx";
 import { useEngineStore } from "../engine/engineStore.ts";
 import { useMediaLoaders } from "../media/mediaWiring.ts";
 import { loadersForWindow } from "../media/timelineLoaders.ts";
@@ -180,6 +181,8 @@ export function TimelinePanel() {
     >
       {/* One tab per sequence (WP-2B.03); it renders only when the list or the choice changes. */}
       {live ? <SequenceTabs /> : null}
+      {/* "Outer › Compound" while a compound clip is open (WP-2B.05); nothing otherwise. */}
+      {live ? <CompoundBreadcrumb /> : null}
       <TimelineToolbar
         host={intents.host}
         tool={intents.ui.tool}
