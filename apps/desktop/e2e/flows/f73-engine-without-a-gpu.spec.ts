@@ -13,12 +13,14 @@
 import { editorHandle, editorState, expect, launchApp, test } from "../fixtures.ts";
 import {
   createProject,
+  dirtyDot,
   editorCaughtUp,
   engineChip,
   flowAppEnv,
   hasRealEngine,
   logProblems,
   sequenceFormat,
+  shortcut,
   snapshot,
   toolbar,
   workspace,
@@ -70,6 +72,14 @@ test.describe("F73 engine without a usable GPU", () => {
         .toEqual({ num: 24, den: 1 });
       await editorCaughtUp(page);
       await expect(toolbar(page).getByRole("button", { name: "Undo" })).toBeEnabled();
+
+      // Save before the flow ends. Not tidiness and not part of the claim: quitting with
+      // unsaved changes hangs the app (issue #305 — the engine exits in a second, the Electron
+      // processes stay, and it happens with a working GPU too), so a flow that left the edit
+      // unsaved would fail on that bug instead of proving its own point. Leave the save in
+      // until #305 is fixed.
+      await shortcut(app, "Control+S");
+      await expect(dirtyDot(page)).toBeHidden();
 
       // Nothing crashed on the way: a GPU that cannot be opened is a warning, not an error.
       expect(logProblems(mainLog)).toEqual([]);
