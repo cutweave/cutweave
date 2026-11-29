@@ -236,6 +236,17 @@ function applyOp(doc: Json, op: PatchOp, made: Made): Json {
  * Applies `patch` to `doc` and returns the new document; `doc` is never mutated and unchanged
  * subtrees are shared (cheap for the docStore). Throws {@link PatchError} when an op does not
  * apply, e.g. its `old` value no longer matches.
+ *
+ * Two parts of that are relied on elsewhere and must not be given up (`state/docIndex.ts` keys
+ * caches on a `Track` object, issue #264):
+ *
+ * - A subtree an op changes comes back as a **new object**: no object of `doc` is ever changed in
+ *   place. Two versions of the document therefore share a `Track` object only when that track is
+ *   identical in both, which is what makes anything derived from a track safe to keep against its
+ *   identity.
+ * - The copy-on-write of one run (`made`) changes only objects that run created itself, and only
+ *   while it runs: the new document is returned once every op has applied, so nothing outside
+ *   ever sees a half-applied one. Never hand an intermediate value to a cache.
  */
 export function applyPatch<T extends Json>(doc: T, patch: readonly PatchOp[]): T {
   let current: Json = doc;

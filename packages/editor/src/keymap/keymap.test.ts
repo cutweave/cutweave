@@ -88,6 +88,22 @@ describe("the presets", () => {
     expect(redo.find((b) => b.platforms?.includes("mac"))?.keys).toEqual(["Mod+Shift+Z"]);
   });
 
+  // Issue #270: both presets left `timeline.select_all` with no key, so Ctrl+A went to the
+  // browser and highlighted the window's text instead of selecting the clips.
+  it("gives Select all clips its Mod+A in both presets, beside the text fields' own", async () => {
+    expect(timelineActionOf(ev("a", { ctrlKey: true }))).toBe("select_all");
+    await preferences.set("shortcuts.preset", "capcut");
+    expect(timelineActionOf(ev("a", { ctrlKey: true }))).toBe("select_all");
+    // The text fields' Select all shares the key and stays theirs: it is fixed, so the two never
+    // count as a conflict and the dispatcher leaves it to the field.
+    const model = keymapModel();
+    expect(model.get("edit.text.select_all")?.fixed).toBe(true);
+    expect(model.conflicts("timeline.select_all", "Mod+A")).toEqual([]);
+    expect(matchEvent(ev("a", { ctrlKey: true }), ["global"])?.command).toBe(
+      "edit.text.select_all",
+    );
+  });
+
   it("keeps the NLE preset where the handlers always had their keys", () => {
     expect(chordsFor("redo", "windows").map(spell)).toEqual(["Mod+Y", "Mod+Shift+Z"]);
     expect(chordsFor("redo", "mac").map(spell)).toEqual(["Mod+Shift+Z"]);

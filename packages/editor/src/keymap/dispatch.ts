@@ -2,9 +2,11 @@
 // The keymap's window-wide dispatcher (WP-2H.05): every `global` binding no other listener owns
 // (a panel toggle, the command palette, any palette command a person bound to a key) runs from
 // here, with chords (`Mod+K Mod+S`), IME safety and the text-field rule: a plain key typed in a
-// field is the field's. The menu bar's own commands stay with `useAppShortcuts` (they follow the
-// menu items' enabled state), the transport's with its keymap, the timeline's, the bin's and the
-// Source view's with their panels; all of them read the same keymap.
+// field is the field's, and Select all belongs to a field alone — pressed anywhere else it is
+// spent here, because the browser would otherwise highlight the window's text (issue #270). The
+// menu bar's own commands stay with `useAppShortcuts` (they follow the menu items' enabled
+// state), the transport's with its keymap, the timeline's, the bin's and the Source view's with
+// their panels; all of them read the same keymap.
 import { useEffect } from "react";
 import { i18n } from "../i18n/index.ts";
 import { runBinding } from "../palette/runBinding.ts";
@@ -18,6 +20,9 @@ import type { KeyCombo } from "./stroke.ts";
 
 /** How long a chord waits for its second stroke. */
 export const CHORD_TIMEOUT_MS = 1500;
+
+/** The text fields' own Select all: the browser does it, and only where a field has the focus. */
+const SELECT_ALL_TEXT = "edit.text.select_all";
 
 /**
  * The commands another listener runs from their key: the menu bar's (they follow the menu items'
@@ -80,7 +85,16 @@ export function useKeymapDispatcher(): void {
         return;
       }
       const binding = matchEvent(event, ["global"]);
-      if (binding === null || binding.fixed || OWNED.has(binding.command)) return;
+      if (binding === null) return;
+      // Select all is the field's key, and nothing else's: outside a field the browser would
+      // select the whole window's text as if the editor were a web page (issue #270). The
+      // timeline has taken it by now (it stops the press on the panel, before this listener);
+      // anywhere else the press is simply spent.
+      if (binding.command === SELECT_ALL_TEXT && !isTextEntry(event.target)) {
+        event.preventDefault();
+        return;
+      }
+      if (binding.fixed || OWNED.has(binding.command)) return;
       event.preventDefault();
       run(binding);
     };

@@ -22,6 +22,13 @@ import type { Item, Project, Sequence, SequenceId, Track } from "@cutweave/proto
  */
 export const docWork = { items: 0, tracks: 0 };
 
+/**
+ * Keyed on the `Track` object, which is sound only because `applyPatch` never changes a track in
+ * place: a track that an engine patch touches comes back as a new object, so a cache entry can
+ * never belong to an older version of the same track. That invariant is written down at
+ * `applyPatch` in `@cutweave/protocol`; anything that applies patches by changing the mirror in
+ * place would make every cache here stale, silently.
+ */
 const itemsOfTrack = new WeakMap<Track, readonly Item[]>();
 
 /**

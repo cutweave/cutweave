@@ -167,6 +167,18 @@ test.describe("F22 organize media in folders", () => {
       await page.keyboard.press("Enter");
       await expect(tile(page, "Brand logo")).toBeVisible();
       await expect(tile(page, "logo.png")).toBeHidden();
+
+      // Ctrl+A in the bin is the bin's own Select all: every tile here, and none of the window's
+      // text highlighted as a web page would (issue #270).
+      const selected = mediaCards(page).and(page.locator('[aria-selected="true"]'));
+      await tile(page, "Brand logo").click();
+      await expect(selected).toHaveCount(1);
+      const tiles = await mediaCards(page).count();
+      expect(tiles).toBeGreaterThan(3);
+      await shortcut(app, "Control+A");
+      await expect(selected).toHaveCount(tiles);
+      expect(await page.evaluate(() => document.getSelection()?.toString() ?? "")).toBe("");
+
       await tile(page, "interview.mp4").click();
       await tile(page, "broll-city.mp4").click({ modifiers: ["Control"] });
       await tile(page, "broll-coffee.mp4").click({ modifiers: ["Control"] });

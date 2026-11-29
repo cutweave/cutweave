@@ -862,6 +862,7 @@ Cutweave is also a **harness for video-creation agents**. MCP gives agents hands
   - `viewStore` holds selection, zoom, panel layout and tool modes.
   - `playbackStore` holds the playhead, play state and preview quality.
   - The UI never mutates `docStore` directly; it sends commands. Gestures use ephemeral transactions (§5.2), so the preview stays live while dragging.
+  - **A patch never changes the mirror in place.** `applyPatch` (`packages/protocol/src/patch.ts`) returns a new document that shares every subtree the patch did not touch, and gives a new object for every one it did. Work derived from a part of the document is therefore kept against that part's identity — `packages/editor/src/state/docIndex.ts` keys per-track caches on the `Track` object, which is what makes a drag update on a 5,000-clip project cost the one track that changed (issues #230, #231, #264). Applying patches by changing the mirror in place would make those caches stale without any test failing, so it is an invariant, not an implementation detail.
   - **Shared math via wasm.** The wasm-safe crates (`model` time conversions, keyframe/easing evaluation, snapping) are compiled to a small wasm module that ships inside `packages/protocol`. The timeline draws keyframe curves and snaps locally with exactly the engine's math, with no per-frame RPC.
 - **Timeline (`packages/timeline`):**
   - A **virtualized Canvas2D renderer**: only visible items are drawn.
@@ -1064,6 +1065,7 @@ MyVideo/                    ← project folder (user-chosen location)
 | 043 | A commit or cancel sent again after an engine restart: the journal keeps a marker without a revision (format 3) for a cancel and for a commit of a transaction that changed nothing, so the repeat gets its original result, and for the transaction ids handed out, so none is issued again after a restart; `tx` stays optional on `edit.commit_tx` and `edit.cancel_tx`, and a client that may repeat a close names the transaction (§5.1, §5.2, §17) | **Accepted** (product owner, 2026-11-28) |
 | 044 | Whether `render_contact_sheet` is a listed MCP tool: not until the standard budget is next decided. Listed it costs 297 tokens and 127 are free; it is a catalog command reached through `cutweave_query` (§14) | **Accepted** (product owner, 2026-11-28) |
 | 045 | A ripple keeps one patch op and one report entry per shifted clip; a compact `shift` op is not built for now, because after #231 and #230 a ripple on P-5K is interactive without a format change. The question returns when timelines of 10,000 clips and more are a goal | **Accepted** (product owner, 2026-11-28): not now |
+| 046 | What happens to the rest of a `view.set` patch when one field names an entity that is gone (#268): an optional `on_missing`, `refuse` (the default) or `drop`. Under `drop` a stale selection, sequence or mark reference is dropped and the rest of the patch applies; a bad value still refuses the whole patch. The result stays `UiState`, and the editor sends `drop` (§5.1, §14) | **Accepted** (product owner, 2026-11-29) |
 
 ## 24. Open questions (tracked; none block Phase 0)
 
