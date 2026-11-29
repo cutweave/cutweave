@@ -5,6 +5,7 @@ import type { StateStorage } from "zustand/middleware";
 import {
   ASPECTS,
   createViewStore,
+  panelLayoutOf,
   VIEW_STORAGE_KEY,
   WORKSPACE_DEFS,
   WORKSPACES,
@@ -71,6 +72,23 @@ describe("viewStore", () => {
     store.getState().resetWorkspace("short-form");
     expect(store.getState().layouts["short-form"]).toBeUndefined();
     expect(store.getState().layouts["long-form"]).toEqual(layout("b"));
+    expect(store.getState().layoutRevision).toBe(before + 1);
+  });
+
+  it("the layout the store already holds does not rebuild the dock", () => {
+    const store = createViewStore();
+    store.getState().saveLayout("short-form", layout("a"));
+    const before = store.getState().layoutRevision;
+    // What every `view.changed` carries once the editor has sent its layout: the same blob,
+    // again. Rebuilding on it remounts every panel and takes the keyboard focus with it.
+    store.getState().applyEngineView({ panel_layout: panelLayoutOf(store.getState()) });
+    expect(store.getState().layoutRevision).toBe(before);
+    expect(store.getState().layouts["short-form"]).toEqual(layout("a"));
+    // A layout that differs is still taken, and the dock is rebuilt for it.
+    store
+      .getState()
+      .applyEngineView({ panel_layout: panelLayoutOf({ ...store.getState(), aspect: "4:5" }) });
+    expect(store.getState().aspect).toBe("4:5");
     expect(store.getState().layoutRevision).toBe(before + 1);
   });
 

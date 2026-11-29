@@ -179,6 +179,24 @@ describe("ViewSync", () => {
     expect(sets()[0]?.params).toEqual({ patch: { playhead: 0 }, on_missing: "drop" });
   });
 
+  it("keeps a change of its own that is not sent yet, and takes the rest of the event", async () => {
+    const { transport, store, sync, timers, sets } = setup();
+    await sync.restore();
+    // The person drags the playhead and it waits out the debounce. The engine's state was made
+    // before that drag, so its playhead is older than the editor's; only the selection is news.
+    store.getState().setPlayhead(99);
+    transport.emit("view.changed", {
+      view_rev: 4,
+      state: engineView({ playhead: 0, selection: [{ kind: "item", id: "itm_9" as never }] }),
+    });
+    expect(store.getState().playhead).toBe(99);
+    expect(store.getState().selection).toEqual([{ kind: "item", id: "itm_9" }]);
+    timers.advance(VIEW_SYNC_DEBOUNCE_MS);
+    await settle();
+    expect(sets()).toHaveLength(1);
+    expect(sets()[0]?.params).toEqual({ patch: { playhead: 99 }, on_missing: "drop" });
+  });
+
   it("a view.changed without a state changes nothing, and what is pending still goes", async () => {
     const { transport, store, sync, timers, sets } = setup();
     await sync.restore();
