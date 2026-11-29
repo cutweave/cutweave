@@ -26,6 +26,8 @@ pub mod backdrop;
 #[cfg(test)]
 mod backdrop_tests;
 pub mod color;
+#[cfg(test)]
+mod compound_tests;
 pub mod encode;
 mod eval;
 pub mod font;
@@ -72,6 +74,6 @@ pub use image::Image;
 pub use quality::{AutoQuality, AutoQualityConfig, Ladder, PlaybackMode, Quality, Scale};
 pub use query::register;
 pub use scene::{
-    AudioActivation, AudioSegment, BackgroundNode, BlendMode, Crop, EffectRef, Flip, FrameRequest,
-    Layer, LayerTransform, SceneDescription,
+    AudioActivation, AudioSegment, BackgroundNode, BlendMode, Crop, EffectRef, Enclosing, Flip,
+    FrameRequest, Layer, LayerTransform, SceneDescription,
 };

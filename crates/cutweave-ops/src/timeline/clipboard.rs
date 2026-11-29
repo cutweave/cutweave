@@ -372,6 +372,11 @@ fn plan_paste(
             .media
             .get(&id)
             .ok_or_else(|| CmdError::not_found(EntityKind::Media, id))?;
+        // A compound clip pasted into the sequence it plays would make that sequence contain
+        // itself, so the same check the compound commands make applies here (WP-2B.04).
+        if let Some(inner) = doc.compound_target(id) {
+            crate::compound::check_edge("/items", doc, sequence, inner)?;
+        }
         // What `Project::validate` holds every clip to: the media plays on the track, and the
         // source range lies inside it (a payload an agent wrote by hand may break either).
         if let Some(track) = e.seq.track(&dest[c.track as usize])

@@ -36,22 +36,36 @@
 //!   agent frames and export alike, so preview equals export), or bicubic (Catmull-Rom) for an
 //!   export that asks for it.
 //!
-//! **Per-frame rebuilds allocate nothing** (arch §10 "Threads"): [`build_into`] compiles into a
+//! * **Compound clips** (WP-2B.04): a layer carrying an inner scene is a sub-graph. Its own
+//!   `Background` (with the inner scene's colour and background fill), one `Composite` per visible
+//!   inner layer (recursively, to [`MAX_COMPOUND_DEPTH`]) and no `Output`: the result stays a
+//!   texture, already premultiplied linear Rec.709 like a `Decode`, so the outer `Composite`
+//!   places it with the same geometry as a decoded frame of the inner canvas's size and needs no
+//!   input transform. The sub-canvas is drawn at the size the outer layer needs: the inner canvas,
+//!   or, when the outer layer minifies it, the inner canvas divided by the footprint (a canvas has
+//!   no mip chain, and a 1:1 or larger compound is rendered at its full inner size, pixel for
+//!   pixel like the flattened layers). A compound layer is culled before its sub-scene is
+//!   planned, and never occludes (its alpha is not known to be opaque). Its passes are not
+//!   cacheable, so two outer layers showing the same inner scene run it twice.
+//!
+//! **Per-frame rebuilds of ordinary scenes allocate nothing** (arch §10 "Threads"): [`build_into`] compiles into a
 //! graph and a [`BuildScratch`] kept across frames, pass inputs are stored inline
 //! ([`PassInputs`]), and the executor's ordering helpers fill caller-owned buffers. Their
 //! capacity grows to the largest frame seen and is then reused. [`build`] is the one-shot form.
+//! A compound clip's sub-scene is planned into freshly allocated working memory every frame
+//! (nesting is rare and its depth varies); that is the only allocation the nesting adds.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use cutweave_model::ItemId;
+use cutweave_model::{ItemId, MAX_COMPOUND_DEPTH};
 
 use crate::backdrop::{BlurPlan, blur_plan, cover_layer, image_layer, stretch_geometry};
 use crate::color::{
     InputColor, InputTransform, OutputTransfer, ToneMap, merge_tags, srgb8_to_linear_premul,
 };
 use crate::frame::{FrameError, FrameSource, VideoFrame};
-use crate::geometry::{LayerGeometry, mip_levels_for};
+use crate::geometry::{LayerGeometry, fit_nested, mip_levels_for};
 use crate::hash::{CacheKey, Fnv};
 use crate::scene::{BackgroundNode, BlendMode, Layer, SceneDescription};
 use crate::slate;
@@ -621,9 +635,35 @@ struct Visible {
     item: Option<ItemId>,
     opacity: f64,
     blend: BlendMode,
-    frame: Arc<VideoFrame>,
+    content: Content,
     geometry: LayerGeometry,
-    transform: InputTransform,
+}
+
+/// What a visible draw shows.
+///
+/// The frame variant is the larger one and stays unboxed on purpose: every visible layer of
+/// every frame builds one, and the render thread allocates nothing per frame (arch §10).
+#[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
+enum Content {
+    /// A decoded source frame and its input transform.
+    Frame {
+        frame: Arc<VideoFrame>,
+        transform: InputTransform,
+    },
+    /// A compound clip's inner scene, composited to its own canvas.
+    Nested(Box<Nested>),
+}
+
+/// A planned inner scene: what [`push_canvas`] needs to compile it to a texture.
+#[derive(Clone, Debug)]
+struct Nested {
+    /// The sub-canvas size in pixels.
+    size: (u32, u32),
+    /// The inner scene's background colour, premultiplied linear.
+    bg: [f64; 4],
+    /// Its layers and fill, planned like an outer scene's.
+    plan: BuildScratch,
 }
 
 /// A blurred background being built: the draw of its picture onto the small canvas.
@@ -720,12 +760,42 @@ pub fn build_into(
         });
     }
 
-    let covered = cull(scene, output, source, options, g, &mut scratch.visible);
+    plan_scene(scene, output, source, options, g, scratch, 0);
+    push_passes(g, scratch, scene, target, options.filter)
+}
+
+/// Plans `scene` drawn onto an `output`-sized canvas, `depth` compound clips deep: culls its
+/// layers, then plans the background fill and the decodes into `scratch`.
+fn plan_scene(
+    scene: &SceneDescription,
+    output: (u32, u32),
+    source: &dyn FrameSource,
+    options: &GraphOptions,
+    g: &mut RenderGraph,
+    scratch: &mut BuildScratch,
+    depth: usize,
+) {
+    let covered = cull(
+        scene,
+        output,
+        source,
+        options,
+        g,
+        &mut scratch.visible,
+        depth,
+    );
     if !covered {
-        plan_fill(scene, output, source, options, scratch);
+        plan_fill(scene, output, source, options, g, scratch, depth);
     }
     plan_decodes(scratch, g);
-    push_passes(g, scratch, scene, target, options.filter)
+}
+
+/// The scene's background colour, premultiplied linear.
+fn background_color(scene: &SceneDescription) -> [f64; 4] {
+    match scene.background_node {
+        Some(BackgroundNode::Transparent) => [0.0; 4],
+        _ => srgb8_to_linear_premul(scene.background),
+    }
 }
 
 /// Emits the passes of a planned frame (decodes, the background and its fill, one composite per
@@ -738,17 +808,61 @@ fn push_passes(
     filter: Filter,
 ) -> Result<(), GraphError> {
     let output = target.size();
+    // The keys are indexed by resource, so every sub-graph shares them: they are taken out of
+    // the scratch for `push_canvas`, which borrows the rest of it.
+    let mut keys = std::mem::take(&mut scratch.keys);
+    keys.clear();
+    let canvas = push_canvas(
+        g,
+        &mut keys,
+        scratch,
+        background_color(scene),
+        output,
+        filter,
+    );
+    scratch.keys = keys;
+    let mut cur = canvas?;
+    if let Target::Rgba8Cpu { transfer, .. } = target {
+        let desc = ResourceDesc {
+            width: output.0,
+            height: output.1,
+            mip_levels: 1,
+        };
+        cur = push_pass(
+            g,
+            &mut scratch.keys,
+            PassOp::Output {
+                transfer,
+                dither: scratch.blur.is_some(),
+            },
+            PassInputs::from_slice(&[cur])?,
+            desc,
+        );
+    }
+    g.output = cur;
+    g.prune_with(&mut scratch.order)
+}
+
+/// The passes of one planned scene up to its finished canvas (the decodes, an `output`-sized
+/// `Background`, its fill, one composite per visible layer): the frame's own, or a compound
+/// clip's inner scene, whose sub-graph is emitted just before the composite that reads it.
+/// Returns the canvas resource.
+fn push_canvas(
+    g: &mut RenderGraph,
+    keys: &mut Vec<CacheKey>,
+    plan: &mut BuildScratch,
+    bg: [f64; 4],
+    output: (u32, u32),
+    filter: Filter,
+) -> Result<ResId, GraphError> {
     let BuildScratch {
         visible,
         blur,
         decode_of,
         decodes,
-        keys,
         decode_res,
-        order,
         ..
-    } = scratch;
-    keys.clear();
+    } = plan;
     decode_res.clear();
     for &(frame, transform, mip_levels) in decodes.iter() {
         let f = &g.frames[frame];
@@ -770,15 +884,14 @@ fn push_passes(
         height: output.1,
         mip_levels: 1,
     };
-    let bg = match scene.background_node {
-        Some(BackgroundNode::Transparent) => [0.0; 4],
-        _ => srgb8_to_linear_premul(scene.background),
-    };
     // A blurred background is ready before the canvas starts: its decode slot is the one
     // after the layers'.
-    let blurred = match blur.as_ref() {
+    let blurred = match blur.as_mut() {
         Some(b) => {
-            let content = decode_res[decode_of[visible.len()]];
+            let content = match &mut b.draw.content {
+                Content::Nested(n) => push_nested(g, keys, n, filter)?,
+                Content::Frame { .. } => decode_res[decode_of[visible.len()]],
+            };
             Some(push_blur(g, keys, b, bg, content, filter)?)
         }
         None => None,
@@ -810,29 +923,30 @@ fn push_passes(
             canvas_desc,
         );
     }
-    for (v, &slot) in visible.iter().zip(decode_of.iter()) {
+    for (v, &slot) in visible.iter_mut().zip(decode_of.iter()) {
+        let content = match &mut v.content {
+            Content::Nested(n) => push_nested(g, keys, n, filter)?,
+            Content::Frame { .. } => decode_res[slot],
+        };
         cur = push_pass(
             g,
             keys,
             PassOp::Composite(composite_of(v, output, filter)),
-            PassInputs::from_slice(&[cur, decode_res[slot]])?,
+            PassInputs::from_slice(&[cur, content])?,
             canvas_desc,
         );
     }
-    if let Target::Rgba8Cpu { transfer, .. } = target {
-        cur = push_pass(
-            g,
-            keys,
-            PassOp::Output {
-                transfer,
-                dither: blur.is_some(),
-            },
-            PassInputs::from_slice(&[cur])?,
-            canvas_desc,
-        );
-    }
-    g.output = cur;
-    g.prune_with(order)
+    Ok(cur)
+}
+
+/// The sub-graph of a compound clip's inner scene: its canvas, which stays on the GPU.
+fn push_nested(
+    g: &mut RenderGraph,
+    keys: &mut Vec<CacheKey>,
+    n: &mut Nested,
+    filter: Filter,
+) -> Result<ResId, GraphError> {
+    push_canvas(g, keys, &mut n.plan, n.bg, n.size, filter)
 }
 
 /// The composite of a visible draw onto an `output`-sized canvas.
@@ -843,7 +957,11 @@ fn composite_of(v: &Visible, output: (u32, u32), filter: Filter) -> CompositeOp 
         opacity: v.opacity,
         blend: v.blend,
         filter,
-        lod: v.geometry.lod(),
+        // A nested canvas is drawn at the size it is needed at and has no mip chain.
+        lod: match v.content {
+            Content::Frame { .. } => v.geometry.lod(),
+            Content::Nested(_) => 0.0,
+        },
         rect: v.geometry.pixel_rect(output),
         full_cover: v.geometry.covers(output),
     }
@@ -910,7 +1028,9 @@ fn plan_fill(
     output: (u32, u32),
     source: &dyn FrameSource,
     options: &GraphOptions,
+    g: &mut RenderGraph,
     scratch: &mut BuildScratch,
+    depth: usize,
 ) {
     let canvas = (scene.width, scene.height);
     let valid = |f: Arc<VideoFrame>| f.validate().map(|()| f);
@@ -935,9 +1055,8 @@ fn plan_fill(
                     item: None,
                     opacity: 1.0,
                     blend: BlendMode::Normal,
-                    frame,
+                    content: Content::Frame { frame, transform },
                     geometry,
-                    transform,
                 },
             );
         }
@@ -945,11 +1064,36 @@ fn plan_fill(
             let Some(blurred) = scene.layers.get(*layer) else {
                 return;
             };
+            let plan = blur_plan(*radius, output);
+            if let Some(inner) = blurred.inner.as_deref() {
+                // A compound clip's picture is its inner scene drawn once more, at the (small)
+                // size the blur needs, instead of the texture its own layer draws.
+                let cover = cover_layer(blurred, (inner.width, inner.height), canvas);
+                let Some((size, geometry)) = fit_nested(&cover, inner, canvas, plan.size) else {
+                    return;
+                };
+                let nested = build_nested(inner, size, source, options, g, depth);
+                scratch.blur = Some(BlurDraw {
+                    draw: Visible {
+                        index: *layer,
+                        item: None,
+                        opacity: 1.0,
+                        blend: BlendMode::Normal,
+                        content: Content::Nested(Box::new(nested)),
+                        geometry,
+                    },
+                    plan,
+                    dim: *dim,
+                });
+                return;
+            }
             // The layer's own frame when it is drawn; else (hidden by its opacity or off the
             // canvas) the source is asked for it. An offline one blurs its slate.
             let drawn = scratch.visible.iter().find(|v| v.index == *layer);
-            let frame = match drawn {
-                Some(v) => Arc::clone(&v.frame),
+            let frame = match drawn.map(|v| &v.content) {
+                Some(Content::Frame { frame, .. }) => Arc::clone(frame),
+                // Not reachable: a compound layer took the branch above.
+                Some(Content::Nested(_)) => return,
                 None => match source.frame(&blurred.request).and_then(valid) {
                     Ok(f) => f,
                     Err(FrameError::Offline(_)) => slate::frame(),
@@ -957,7 +1101,6 @@ fn plan_fill(
                 },
             };
             let size = (frame.width, frame.height);
-            let plan = blur_plan(*radius, output);
             let cover = cover_layer(blurred, size, canvas);
             let Some(geometry) = LayerGeometry::new(&cover, canvas, plan.size, size) else {
                 return;
@@ -969,9 +1112,8 @@ fn plan_fill(
                     item: None,
                     opacity: 1.0,
                     blend: BlendMode::Normal,
-                    frame,
+                    content: Content::Frame { frame, transform },
                     geometry,
-                    transform,
                 },
                 plan,
                 dim: *dim,
@@ -990,13 +1132,38 @@ fn cull(
     options: &GraphOptions,
     g: &mut RenderGraph,
     visible: &mut Vec<Visible>,
+    depth: usize,
 ) -> bool {
     let canvas = (scene.width, scene.height);
     let mut covered = false;
+    // A compound clip's inner scene is culled while this loop runs, into the same lists: only
+    // this scene's own part of them is turned around at the end.
+    let first_missing = g.missing.len();
     visible.clear();
     for (index, layer) in scene.layers.iter().enumerate().rev() {
         if layer.opacity.is_nan() || layer.opacity <= 0.0 {
             g.stats.layers_culled += 1;
+            continue;
+        }
+        if let Some(inner) = layer.inner.as_deref() {
+            // Past the depth limit the layer draws nothing, as in evaluation.
+            let fit = (depth < MAX_COMPOUND_DEPTH)
+                .then(|| fit_nested(layer, inner, canvas, output))
+                .flatten()
+                .filter(|(_, geo)| !geo.offscreen(output));
+            let Some((size, geometry)) = fit else {
+                g.stats.layers_culled += 1;
+                continue;
+            };
+            let nested = build_nested(inner, size, source, options, g, depth);
+            visible.push(Visible {
+                index,
+                item: Some(layer.item),
+                opacity: layer.opacity.min(1.0),
+                blend: layer.blend,
+                content: Content::Nested(Box::new(nested)),
+                geometry,
+            });
             continue;
         }
         let frame = match source
@@ -1030,9 +1197,8 @@ fn cull(
             item: Some(layer.item),
             opacity: layer.opacity.min(1.0),
             blend: layer.blend,
-            frame,
+            content: Content::Frame { frame, transform },
             geometry,
-            transform,
         });
         if cover {
             g.stats.layers_occluded += index;
@@ -1041,9 +1207,28 @@ fn cull(
         }
     }
     visible.reverse();
-    g.missing.reverse();
-    g.stats.layers_visible = visible.len();
+    g.missing[first_missing..].reverse();
+    g.stats.layers_visible += visible.len();
     covered
+}
+
+/// Plans a compound clip's inner scene for a sub-canvas of `size` pixels, one level below
+/// `depth`: a [`Nested`] with its own culled layers, fill and decodes.
+fn build_nested(
+    inner: &SceneDescription,
+    size: (u32, u32),
+    source: &dyn FrameSource,
+    options: &GraphOptions,
+    g: &mut RenderGraph,
+    depth: usize,
+) -> Nested {
+    let mut plan = BuildScratch::default();
+    plan_scene(inner, size, source, options, g, &mut plan, depth + 1);
+    Nested {
+        size,
+        bg: background_color(inner),
+        plan,
+    }
 }
 
 /// One decode per distinct (frame, input transform), with the most mips any of its layers
@@ -1062,17 +1247,22 @@ fn plan_decodes(scratch: &mut BuildScratch, g: &mut RenderGraph) {
     decodes.clear();
     by_key.clear();
     for v in visible.iter().chain(blur.as_ref().map(|b| &b.draw)) {
+        let Content::Frame { frame, transform } = &v.content else {
+            // A compound clip has no decode; the slot keeps the layers' indices aligned.
+            decode_of.push(usize::MAX);
+            continue;
+        };
         let mut h = Fnv::new();
-        h.u64(v.frame.id.0);
-        hash_transform(&v.transform, &mut h);
-        let mips = mip_levels_for(v.geometry.lod(), v.frame.width, v.frame.height);
+        h.u64(frame.id.0);
+        hash_transform(transform, &mut h);
+        let mips = mip_levels_for(v.geometry.lod(), frame.width, frame.height);
         let key = h.finish();
         let slot = if let Some(&(_, slot)) = by_key.iter().find(|(k, _)| *k == key) {
             slot
         } else {
-            let frame = g.frames.len();
-            g.frames.push(Arc::clone(&v.frame));
-            decodes.push((frame, v.transform, 1));
+            let frame_ix = g.frames.len();
+            g.frames.push(Arc::clone(frame));
+            decodes.push((frame_ix, *transform, 1));
             by_key.push((key, decodes.len() - 1));
             decodes.len() - 1
         };
@@ -1224,6 +1414,7 @@ mod tests {
             crop: Crop::default(),
             flip: Flip::default(),
             effects: Vec::new(),
+            inner: None,
         }
     }
 
@@ -1714,5 +1905,189 @@ mod tests {
             ),
             Err(GraphError::Empty { what: "canvas", .. })
         ));
+    }
+
+    /// A compound clip (media 99, which nothing can decode) showing `inner`.
+    fn compound(n: u128, inner: SceneDescription) -> Layer {
+        let mut l = layer(n, 99, (inner.width, inner.height));
+        l.inner = Some(Box::new(inner));
+        l
+    }
+
+    fn build_target(s: &SceneDescription, src: &dyn FrameSource) -> RenderGraph {
+        build(s, Target::rgba8(64, 36), src, &GraphOptions::default()).unwrap()
+    }
+
+    fn count(g: &RenderGraph, op: &str) -> usize {
+        g.passes.iter().filter(|p| p.op.name() == op).count()
+    }
+
+    #[test]
+    fn a_compound_clip_is_a_sub_graph_without_an_output() {
+        let inner = scene(vec![layer(2, 10, (64, 36)), layer(3, 12, (64, 36))]);
+        let s = scene(vec![compound(1, inner)]);
+        let g = build_target(&s, &source());
+        assert_topological(&g);
+        // Two backgrounds (the outer and the inner canvas), two decodes, two inner composites
+        // and the compound's own, and one output: the inner canvas stays a texture.
+        assert_eq!(count(&g, "background"), 2);
+        assert_eq!(count(&g, "decode"), 2);
+        assert_eq!(count(&g, "composite"), 3);
+        assert_eq!(count(&g, "output"), 1);
+        assert_eq!(g.stats.layers_visible, 3);
+        // The compound's composite reads the inner canvas, a resource of the inner size.
+        let top = &g.passes[g.passes.iter().position(|p| p.output == g.output).unwrap()];
+        let canvas = g.passes[g
+            .passes
+            .iter()
+            .position(|p| p.output == top.inputs[0])
+            .unwrap()]
+        .clone();
+        let PassOp::Composite(c) = canvas.op else {
+            panic!("{:?}", canvas.op)
+        };
+        assert_eq!(c.item, Some(ItemId::from_u128(1)));
+        let sub = g.resources[canvas.inputs[1]];
+        assert_eq!((sub.width, sub.height, sub.mip_levels), (64, 36, 1));
+    }
+
+    #[test]
+    fn the_inner_scenes_background_is_drawn_on_its_own_canvas() {
+        let mut inner = scene(vec![layer(2, 12, (64, 36))]);
+        inner.background = Color::rgb(200, 0, 0);
+        let outer = scene(vec![compound(1, inner.clone())]);
+        let g = build_target(&outer, &source());
+        let inner_bg = srgb8_to_linear_premul(Color::rgb(200, 0, 0));
+        let colors: Vec<_> = g
+            .passes
+            .iter()
+            .filter_map(|p| match p.op {
+                PassOp::Background { color } => Some(color),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            colors.contains(&inner_bg)
+                && colors.contains(&srgb8_to_linear_premul(outer.background))
+        );
+        // A transparent inner canvas is cleared, not filled with its colour.
+        inner.background_node = Some(BackgroundNode::Transparent);
+        let g = build_target(&scene(vec![compound(1, inner)]), &source());
+        assert!(g.passes.iter().any(
+            |p| matches!(p.op, PassOp::Background { color } if color.iter().all(|c| *c == 0.0))
+        ));
+    }
+
+    #[test]
+    fn building_the_same_nested_scene_twice_gives_the_same_graph() {
+        let inner = scene(vec![layer(2, 10, (64, 36)), layer(3, 12, (64, 36))]);
+        let s = scene(vec![layer(4, 11, (64, 36)), compound(1, inner)]);
+        let src = source();
+        let (a, b) = (build_target(&s, &src), build_target(&s, &src));
+        assert_eq!(a.passes, b.passes);
+        assert_eq!(a.resources, b.resources);
+        assert_eq!(a.output_key(), b.output_key());
+        assert_eq!(ops(&a), ops(&b));
+        // Kept scratch and graph agree with a fresh build, however often they are reused.
+        let (mut g, mut scratch) = (
+            RenderGraph::new(Target::rgba8(64, 36)),
+            BuildScratch::default(),
+        );
+        for _ in 0..3 {
+            build_into(
+                &mut g,
+                &mut scratch,
+                &s,
+                Target::rgba8(64, 36),
+                &src,
+                &GraphOptions::default(),
+            )
+            .unwrap();
+            assert_eq!(g.passes, a.passes);
+            assert_eq!(g.stats, a.stats);
+        }
+        // The inner content is part of the key: other inner pictures, another frame key.
+        let other = scene(vec![
+            layer(4, 11, (64, 36)),
+            compound(1, scene(vec![layer(2, 10, (64, 36))])),
+        ]);
+        assert_ne!(build_target(&other, &src).output_key(), a.output_key());
+    }
+
+    #[test]
+    fn nested_compound_clips_build_and_a_runaway_chain_terminates() {
+        let mut inner = scene(vec![layer(9, 10, (64, 36))]);
+        let s = scene(vec![compound(1, scene(vec![compound(2, inner.clone())]))]);
+        let g = build_target(&s, &source());
+        assert_topological(&g);
+        assert_eq!(count(&g, "background"), 3);
+        assert_eq!(count(&g, "decode"), 1);
+        assert_eq!(count(&g, "composite"), 3);
+        // Far deeper than evaluation ever nests: the chain stops at the depth limit.
+        for n in 0..MAX_COMPOUND_DEPTH + 3 {
+            inner = scene(vec![compound(100 + n as u128, inner)]);
+        }
+        let g = build_target(&inner, &source());
+        assert_topological(&g);
+        assert_eq!(count(&g, "background"), MAX_COMPOUND_DEPTH + 1);
+    }
+
+    #[test]
+    fn a_culled_compound_clip_plans_and_builds_nothing() {
+        let inner = scene(vec![layer(2, 10, (64, 36))]);
+        let hidden = |edit: &dyn Fn(&mut Layer)| {
+            let mut c = compound(1, inner.clone());
+            edit(&mut c);
+            let src = source();
+            let counting = Counting(&src, RefCell::new(Vec::new()));
+            let g = build_target(&scene(vec![c]), &counting);
+            assert_eq!(
+                counting.1.borrow().len(),
+                0,
+                "the inner layers were requested"
+            );
+            assert_eq!((count(&g, "background"), count(&g, "composite")), (1, 0));
+            assert_eq!(g.stats.layers_culled, 1);
+        };
+        hidden(&|c| c.opacity = 0.0);
+        hidden(&|c| c.transform.position = Vec2::new(5.0, 0.0));
+        hidden(&|c| {
+            c.crop = Crop {
+                left: 0.6,
+                right: 0.6,
+                top: 0.0,
+                bottom: 0.0,
+            }
+        });
+        // Under an opaque cover: nothing below is requested either.
+        let src = source();
+        let counting = Counting(&src, RefCell::new(Vec::new()));
+        let s = scene(vec![compound(1, inner.clone()), layer(5, 10, (64, 36))]);
+        let g = build_target(&s, &counting);
+        assert_eq!(counting.1.borrow().as_slice(), &[MediaId::from_u128(10)]);
+        assert_eq!((count(&g, "background"), g.stats.layers_occluded), (1, 1));
+    }
+
+    #[test]
+    fn a_minified_compound_clip_is_drawn_at_the_size_it_is_needed_at() {
+        let inner = scene(vec![layer(2, 10, (64, 36))]);
+        let mut half = compound(1, inner.clone());
+        half.transform.scale = Vec2::new(0.5, 0.5);
+        let g = build_target(&scene(vec![half]), &source());
+        let sizes: Vec<_> = g
+            .passes
+            .iter()
+            .filter(|p| matches!(p.op, PassOp::Background { .. }))
+            .map(|p| (g.resources[p.output].width, g.resources[p.output].height))
+            .collect();
+        assert!(sizes.contains(&(32, 18)), "{sizes:?}");
+        // Drawn 1:1 or larger it keeps the inner canvas, so it matches the flattened layers.
+        let mut big = compound(1, inner);
+        big.transform.scale = Vec2::new(2.0, 2.0);
+        let g = build_target(&scene(vec![big]), &source());
+        assert!(g.passes.iter().any(|p| {
+            matches!(p.op, PassOp::Background { .. }) && g.resources[p.output].width == 64
+        }));
+        assert_eq!(count(&g, "background"), 2);
     }
 }

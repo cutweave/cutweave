@@ -31,6 +31,16 @@
 //! plan ([`crate::backdrop::blur_plan`]), the synthetic layers and the dither matrix are shared
 //! with the GPU path.
 //!
+//! A **compound clip** (a layer with an inner scene, WP-2B.04) has nothing to decode: its picture
+//! is the inner scene rendered with these same rules onto a canvas of its own (its background
+//! colour and fill included), and that canvas is then placed by the layer's transform, crop, flip,
+//! opacity and blend exactly as a decoded frame is, but with no mips (`lod` 0, plain bilinear
+//! sampling), because it is already linear premultiplied Rec.709. As on the GPU, a layer that
+//! minifies its canvas has the inner scene drawn smaller, at the inner size divided by the
+//! footprint, so that the placement samples it about 1:1. A chain deeper than
+//! [`MAX_COMPOUND_DEPTH`] draws nothing, and the frame source is never asked for a compound
+//! layer's own request.
+//!
 //! The GPU stores intermediates as `Rgba16Float`; the reference does not round them, which
 //! bounds agreement at about one 8-bit code, or about `1e-3` in linear light
 //! ([`render_linear`]).
@@ -43,13 +53,15 @@
     clippy::cast_sign_loss
 )]
 
+use cutweave_model::MAX_COMPOUND_DEPTH;
+
 use crate::backdrop::{blur_plan, cover_layer, dither_threshold, gaussian_weight, image_layer};
 use crate::color::{
     InputColor, InputTransform, encode_output, encode_output_dithered, merge_tags,
     srgb8_to_linear_premul,
 };
 use crate::frame::{FrameError, FrameSource, PixelFormat, VideoFrame};
-use crate::geometry::{LayerGeometry, apply_affine, mip_levels_for, mip_size};
+use crate::geometry::{LayerGeometry, apply_affine, fit_nested, mip_levels_for, mip_size};
 use crate::graph::{Filter, GraphError, GraphOptions, Target};
 use crate::image::Image;
 use crate::scene::{BackgroundNode, BlendMode, Layer, SceneDescription};
@@ -286,7 +298,12 @@ fn hides_below(
     out: (u32, u32),
     source: &dyn FrameSource,
 ) -> bool {
-    if layer.blend != BlendMode::Normal || layer.opacity.is_nan() || layer.opacity < 1.0 {
+    // A compound canvas never culls what is below it, on the GPU either.
+    if layer.blend != BlendMode::Normal
+        || layer.opacity.is_nan()
+        || layer.opacity < 1.0
+        || layer.inner.is_some()
+    {
         return false;
     }
     let Some(frame) = frame_of(layer, source) else {
@@ -307,11 +324,34 @@ fn dithers(scene: &SceneDescription, out: (u32, u32), source: &dyn FrameSource) 
     scene
         .layers
         .get(layer)
-        .is_some_and(|l| frame_of(l, source).is_some())
+        .is_some_and(|l| l.inner.is_some() || frame_of(l, source).is_some())
         && !scene
             .layers
             .iter()
             .any(|l| hides_below(l, canvas, out, source))
+}
+
+/// Renders a compound clip's inner scene onto its own canvas at the size `layer` needs it, one
+/// level below `depth`. `None` when the layer cannot be placed or the inner canvas is empty.
+fn render_nested(
+    layer: &Layer,
+    inner: &SceneDescription,
+    canvas: (u32, u32),
+    out: (u32, u32),
+    source: &dyn FrameSource,
+    options: &GraphOptions,
+    depth: usize,
+) -> Option<(Level, LayerGeometry)> {
+    let (size, geo) = fit_nested(layer, inner, canvas, out)?;
+    let px = render_scene(inner, size, source, options, depth + 1).ok()?;
+    Some((
+        Level {
+            w: size.0,
+            h: size.1,
+            px,
+        },
+        geo,
+    ))
 }
 
 /// Draws `layer` showing `frame` onto `canvas` (`out`-sized, row by row), a `scene`-sized
@@ -324,7 +364,6 @@ fn draw_layer(
     frame: &VideoFrame,
     options: &GraphOptions,
 ) {
-    let (w, h) = out;
     let Some(geo) = LayerGeometry::new(layer, scene, out, (frame.width, frame.height)) else {
         return;
     };
@@ -341,6 +380,21 @@ fn draw_layer(
         let next = levels[levels.len() - 1].downsample();
         levels.push(next);
     }
+    draw_levels(canvas, out, layer, &geo, &levels, lod, options);
+}
+
+/// Draws `layer` placed by `geo` with the sampled `levels` of its picture: steps 3 and 4 of the
+/// module docs, shared by decoded frames and compound canvases.
+fn draw_levels(
+    canvas: &mut [Rgba],
+    out: (u32, u32),
+    layer: &Layer,
+    geo: &LayerGeometry,
+    levels: &[Level],
+    lod: f64,
+    options: &GraphOptions,
+) {
+    let (w, h) = out;
     let opacity = layer.opacity.min(1.0);
     for y in 0..h {
         for x in 0..w {
@@ -350,7 +404,7 @@ fn draw_layer(
                 continue;
             }
             let t = apply_affine(&geo.to_texel, apply_affine(&geo.from_output, p));
-            let s = sample(&levels, t, lod, options.filter).map(|c| c * cov * opacity);
+            let s = sample(levels, t, lod, options.filter).map(|c| c * cov * opacity);
             let d = &mut canvas[y as usize * w as usize + x as usize];
             *d = layer.blend.composite(s, *d);
         }
@@ -410,6 +464,7 @@ fn draw_fill(
     (w, h): (u32, u32),
     source: &dyn FrameSource,
     options: &GraphOptions,
+    depth: usize,
 ) {
     let size = (scene.width, scene.height);
     match &scene.background_node {
@@ -425,13 +480,26 @@ fn draw_fill(
             let Some(blurred) = scene.layers.get(*layer) else {
                 return;
             };
-            let Some(frame) = frame_of(blurred, source) else {
-                return;
-            };
             let plan = blur_plan(*radius, (w, h));
-            let cover = cover_layer(blurred, (frame.width, frame.height), size);
             let mut small = vec![bg; plan.size.0 as usize * plan.size.1 as usize];
-            draw_layer(&mut small, plan.size, size, &cover, &frame, options);
+            if let Some(inner) = blurred.inner.as_deref() {
+                // A compound clip's picture is its inner scene drawn again at the small size.
+                // The GPU applies no depth limit here: the inner scene's own compound layers
+                // are bounded as usual.
+                let cover = cover_layer(blurred, (inner.width, inner.height), size);
+                let Some((level, geo)) =
+                    render_nested(&cover, inner, size, plan.size, source, options, depth)
+                else {
+                    return;
+                };
+                draw_levels(&mut small, plan.size, &cover, &geo, &[level], 0.0, options);
+            } else {
+                let Some(frame) = frame_of(blurred, source) else {
+                    return;
+                };
+                let cover = cover_layer(blurred, (frame.width, frame.height), size);
+                draw_layer(&mut small, plan.size, size, &cover, &frame, options);
+            }
             let small = Level {
                 w: plan.size.0,
                 h: plan.size.1,
@@ -466,6 +534,17 @@ pub fn render_linear(
     source: &dyn FrameSource,
     options: &GraphOptions,
 ) -> Result<Vec<[f64; 4]>, GraphError> {
+    render_scene(scene, (w, h), source, options, 0)
+}
+
+/// [`render_linear`] for a scene `depth` compound clips down.
+fn render_scene(
+    scene: &SceneDescription,
+    (w, h): (u32, u32),
+    source: &dyn FrameSource,
+    options: &GraphOptions,
+    depth: usize,
+) -> Result<Vec<[f64; 4]>, GraphError> {
     if w == 0 || h == 0 || scene.width == 0 || scene.height == 0 {
         return Err(GraphError::Empty {
             what: if w == 0 || h == 0 { "output" } else { "canvas" },
@@ -478,9 +557,22 @@ pub fn render_linear(
         _ => srgb8_to_linear_premul(scene.background),
     };
     let mut canvas = vec![bg; w as usize * h as usize];
-    draw_fill(&mut canvas, bg, scene, (w, h), source, options);
+    draw_fill(&mut canvas, bg, scene, (w, h), source, options, depth);
     for layer in &scene.layers {
         if layer.opacity.is_nan() || layer.opacity <= 0.0 {
+            continue;
+        }
+        if let Some(inner) = layer.inner.as_deref() {
+            // Past the depth limit the layer draws nothing, as in evaluation and on the GPU.
+            if depth >= MAX_COMPOUND_DEPTH {
+                continue;
+            }
+            let size = (scene.width, scene.height);
+            if let Some((level, geo)) =
+                render_nested(layer, inner, size, (w, h), source, options, depth)
+            {
+                draw_levels(&mut canvas, (w, h), layer, &geo, &[level], 0.0, options);
+            }
             continue;
         }
         let Some(frame) = frame_of(layer, source) else {
@@ -573,6 +665,7 @@ mod tests {
             crop: Crop::default(),
             flip: Flip::default(),
             effects: Vec::new(),
+            inner: None,
         }
     }
 
@@ -760,5 +853,161 @@ mod tests {
         assert!((m - cb * cs).abs() < 1e-15);
         let sc = BlendMode::Screen.blend(cb, cs);
         assert!((sc - (1.0 - (1.0 - cb) * (1.0 - cs))).abs() < 1e-15);
+    }
+
+    /// A solid RGBA8 card of `v` (sRGB) at `size`, as media `id`.
+    fn solid_card(v: f64, size: u32) -> TestCard {
+        TestCard::new(
+            size,
+            size,
+            Pattern::Solid([v; 3]),
+            PixelFormat::Rgba8,
+            ColorTags::default(),
+        )
+    }
+
+    /// A compound clip showing `inner`: it carries the compound asset's id and the inner size,
+    /// which nothing can decode.
+    fn compound(media: u128, inner: SceneDescription) -> Layer {
+        let mut l = layer(media, (inner.width, inner.height));
+        l.inner = Some(Box::new(inner));
+        l
+    }
+
+    /// Two overlapping, partly covering solid layers (media 1 and 2), the second drawn over the
+    /// first.
+    fn two_layers() -> Vec<Layer> {
+        let mut a = layer(1, (16, 16));
+        a.transform.scale = Vec2::new(0.75, 0.75);
+        a.transform.position = Vec2::new(-0.1, -0.1);
+        let mut b = layer(2, (16, 16));
+        b.transform.scale = Vec2::new(0.5, 0.5);
+        b.transform.position = Vec2::new(0.1, 0.1);
+        vec![a, b]
+    }
+
+    fn two_card_source() -> SyntheticSource {
+        SyntheticSource::new()
+            .with(MediaId::from_u128(1), solid_card(0.8, 16))
+            .with(MediaId::from_u128(2), solid_card(0.2, 16))
+    }
+
+    #[test]
+    fn compound_clip_at_identity_equals_its_layers_flattened() {
+        // The inner canvas is the outer size and opaque black like the outer one, so the inner
+        // layers composite onto the same backdrop either way; the placement samples texel centres
+        // (bilinear weights of exactly 0) at full coverage, and `over` an opaque source is the
+        // source. The result is therefore bit-exact, not merely close.
+        let src = two_card_source();
+        let o = GraphOptions::default();
+        let flat = render_linear(&scene(16, 16, two_layers()), (16, 16), &src, &o).unwrap();
+        let nested = scene(16, 16, vec![compound(99, scene(16, 16, two_layers()))]);
+        let got = render_linear(&nested, (16, 16), &src, &o).unwrap();
+        assert_eq!(got, flat);
+    }
+
+    #[test]
+    fn outer_opacity_and_transform_apply_to_the_composited_canvas() {
+        let src = two_card_source();
+        let o = GraphOptions::default();
+        let lin = |code: f64| crate::color::to_linear(code, Transfer::Srgb);
+        // Both opaque; B (0.2) covers A (0.8) around the centre.
+        let mut c = compound(99, scene(16, 16, two_layers()));
+        c.opacity = 0.5;
+        let px = render_linear(&scene(16, 16, vec![c]), (16, 16), &src, &o).unwrap();
+        let centre = px[8 * 16 + 8];
+        // Half of the canvas's picture (B, opaque) over black: not B at half opacity over A at
+        // half opacity, which would let A show through.
+        assert!((centre[0] - 0.5 * lin(0.2)).abs() < 1e-12, "{centre:?}");
+        assert!((centre[3] - 1.0).abs() < 1e-12, "{centre:?}");
+
+        // The transform places the canvas as a whole: scaled by a half, the corner is the outer
+        // background and the centre is still the inner picture.
+        let mut c = compound(99, scene(16, 16, two_layers()));
+        c.transform.scale = Vec2::new(0.5, 0.5);
+        let px = render_linear(&scene(16, 16, vec![c]), (16, 16), &src, &o).unwrap();
+        assert_eq!(px[0], [0.0, 0.0, 0.0, 1.0]);
+        assert!((px[8 * 16 + 8][0] - lin(0.2)).abs() < 1e-9);
+    }
+
+    /// A chain of `n` compound clips around one solid layer, every scene 8 by 8.
+    fn chain(n: usize) -> SceneDescription {
+        let mut s = scene(8, 8, vec![layer(1, (16, 16))]);
+        for _ in 0..n {
+            s = scene(8, 8, vec![compound(99, s)]);
+        }
+        s
+    }
+
+    #[test]
+    fn nested_compounds_render_and_a_runaway_chain_draws_nothing() {
+        let src = two_card_source();
+        let o = GraphOptions::default();
+        let want = render_linear(&scene(8, 8, vec![layer(1, (16, 16))]), (8, 8), &src, &o).unwrap();
+        assert!(want[0][0] > 0.5);
+        let two = render_linear(&chain(2), (8, 8), &src, &o).unwrap();
+        assert_eq!(two, want);
+        // The deepest chain that still draws, then one link past the limit: it terminates and
+        // draws nothing, leaving the (black) background.
+        let last = render_linear(&chain(MAX_COMPOUND_DEPTH), (8, 8), &src, &o).unwrap();
+        assert_eq!(last, want);
+        let past = render_linear(&chain(MAX_COMPOUND_DEPTH + 1), (8, 8), &src, &o).unwrap();
+        assert_eq!(past, vec![[0.0, 0.0, 0.0, 1.0]; past.len()]);
+        let far = render_linear(&chain(MAX_COMPOUND_DEPTH + 40), (8, 8), &src, &o).unwrap();
+        assert_eq!(far, past);
+    }
+
+    /// Records the media every request asks for.
+    struct Recording {
+        inner: SyntheticSource,
+        asked: std::sync::Mutex<Vec<MediaId>>,
+    }
+
+    impl FrameSource for Recording {
+        fn frame(
+            &self,
+            request: &crate::scene::FrameRequest,
+        ) -> Result<std::sync::Arc<VideoFrame>, FrameError> {
+            self.asked.lock().unwrap().push(request.media);
+            self.inner.frame(request)
+        }
+    }
+
+    #[test]
+    fn a_compound_layer_never_asks_the_source_for_its_own_request() {
+        let src = Recording {
+            inner: two_card_source(),
+            asked: std::sync::Mutex::new(Vec::new()),
+        };
+        let compound_id = MediaId::from_u128(99);
+        let outer = scene(16, 16, vec![compound(99, scene(16, 16, two_layers()))]);
+        let out = render(
+            &outer,
+            Target::rgba8(16, 16),
+            &src,
+            &GraphOptions::default(),
+        )
+        .unwrap();
+        // The picture is drawn (not a slate or nothing) and only the inner media were asked for.
+        assert!(out.pixel(8, 8)[0] > 0);
+        let asked = src.asked.lock().unwrap();
+        assert!(!asked.contains(&compound_id), "{asked:?}");
+        assert!(asked.contains(&MediaId::from_u128(1)) && asked.contains(&MediaId::from_u128(2)));
+        // Nor as the blurred background of its own scene.
+        drop(asked);
+        let mut blurred = scene(16, 16, vec![compound(99, scene(16, 16, two_layers()))]);
+        blurred.background_node = Some(BackgroundNode::Blur {
+            layer: 0,
+            radius: 0.1,
+            dim: 0.0,
+        });
+        render(
+            &blurred,
+            Target::rgba8(16, 16),
+            &src,
+            &GraphOptions::default(),
+        )
+        .unwrap();
+        assert!(!src.asked.lock().unwrap().contains(&compound_id));
     }
 }
