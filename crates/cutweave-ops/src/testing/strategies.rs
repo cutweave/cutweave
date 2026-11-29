@@ -193,11 +193,13 @@ pub const CHECKPOINT_NAMES: [&str; 3] = ["alpha", "beta", "gamma"];
 pub const AGENT_LABEL: &str = "prop";
 
 /// The prober a harness gives `media.import`: it knows [`IMPORT_PATHS`], the pictures of
-/// [`SLIDE_PATHS`] and the files of [`FakeFrames`], and fails [`BROKEN_IMPORT_PATH`].
+/// [`SLIDE_PATHS`], the files of [`FakeFrames`] and the takes of [`FakeTakes`], and fails
+/// [`BROKEN_IMPORT_PATH`].
 #[must_use]
 pub fn fake_probe() -> FakeProbe {
     let [interview, broll, music, logo, take, voice] = IMPORT_PATHS;
     let frames: Vec<String> = (0..FRAME_SLOTS).map(|n| frame_slot(n).1).collect();
+    let takes: Vec<String> = (0..TAKE_SLOTS).map(|n| take_slot(n).1).collect();
     SEQUENCE_PATHS
         .iter()
         .fold(FakeProbe::new(), |probe, picture| {
@@ -220,6 +222,9 @@ pub fn fake_probe() -> FakeProbe {
         .with(SLIDE_PATHS[1], FakeProbe::image(SLIDE_PATHS[1]))
         .with(SLIDE_PATHS[2], FakeProbe::image(SLIDE_PATHS[2]))
         .with(SLIDE_PATHS[3], FakeProbe::image(SLIDE_PATHS[3]))
+        .with(&takes[0], FakeProbe::audio(&takes[0], 2))
+        .with(&takes[1], FakeProbe::audio(&takes[1], 2))
+        .with(&takes[2], FakeProbe::audio(&takes[2], 2))
         .with(&frames[0], FakeProbe::image(&frames[0]))
         .with(&frames[1], FakeProbe::image(&frames[1]))
         .with(&frames[2], FakeProbe::image(&frames[2]))
@@ -608,6 +613,9 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "audio.set_gain" => (edits.div_ceil(3), audio_set_gain(p)),
         "audio.set_master" => (2, audio_set_master(p)),
         "audio.get_levels" => (1, audio_get_levels(p)),
+        "audio.list_devices" => (1, Just(json!({})).boxed()),
+        "audio.record_start" => (1, audio_record_start(p)),
+        "audio.record_stop" => (1, audio_record_stop()),
         "audio.waveform" => (1, audio_waveform(p)),
         "media.filmstrip" => (1, media_filmstrip(p)),
         "keyframe.set" => (edits, keyframe_set(p)),
@@ -2386,6 +2394,188 @@ fn audio_get_levels(p: &Pools) -> BoxedStrategy<Value> {
     ]
     .boxed();
     mix(valid, invalid)
+}
+
+/// How many take files [`FakeTakes`] has; the last one is recorded over (its content hash is
+/// the same, so registering it again gives the asset that is already there).
+const TAKE_SLOTS: u128 = 3;
+
+/// The id and the file of take `n` of [`FakeTakes`]; [`fake_probe`] knows the files as audio.
+fn take_slot(n: u128) -> (MediaId, String) {
+    let id = MediaId::from_u128(0xF4A3_F000 + n.min(TAKE_SLOTS - 1));
+    (id, format!("/project/generated/recordings/{id}.wav"))
+}
+
+/// The take that is being recorded.
+#[derive(Debug)]
+struct RunningTake {
+    placement: crate::audio::RecordPlacement,
+    at: cutweave_model::Time,
+    media_id: MediaId,
+    path: String,
+}
+
+/// The recorder a harness gives the `audio.record_*` commands (its engine has no input device
+/// and no disk): it opens nothing, "writes" one of a few fixed files and keeps the one take that
+/// may be running, so the command rules — one take at a time, where a stop places it, what a
+/// cancel throws away — are exercised without a microphone.
+#[derive(Debug, Default)]
+pub struct FakeTakes {
+    /// The take that is running, if any.
+    running: std::sync::Mutex<Option<RunningTake>>,
+    /// How many takes were started (which file the next one gets).
+    started: std::sync::Mutex<u128>,
+    discarded: std::sync::Mutex<Vec<String>>,
+}
+
+impl FakeTakes {
+    /// A recorder with nothing running.
+    #[must_use]
+    pub fn new() -> FakeTakes {
+        FakeTakes::default()
+    }
+
+    /// The files that were discarded so far.
+    #[must_use]
+    pub fn discarded(&self) -> Vec<String> {
+        self.discarded
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Whether a take is running.
+    #[must_use]
+    pub fn is_recording(&self) -> bool {
+        self.running
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
+    }
+}
+
+impl crate::audio::Recorder for FakeTakes {
+    fn devices(&self) -> Result<Vec<crate::audio::AudioInputDevice>, cutweave_commands::CmdError> {
+        Ok(vec![crate::audio::AudioInputDevice {
+            id: "fake-input".to_owned(),
+            name: "Harness input".to_owned(),
+            default: true,
+            rate: Some(48_000),
+            channels: Some(1),
+        }])
+    }
+
+    fn start(
+        &self,
+        request: crate::audio::RecordRequest,
+    ) -> Result<crate::audio::RecordingStarted, cutweave_commands::CmdError> {
+        let mut running = self
+            .running
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if running.is_some() {
+            return Err(cutweave_commands::CmdError::conflict(
+                cutweave_commands::ConflictReason::ItemInGesture,
+                "a voiceover is already being recorded",
+            ));
+        }
+        let mut started = self
+            .started
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (media_id, path) = take_slot(*started);
+        *started += 1;
+        let at = request.at.unwrap_or(cutweave_model::Time::ZERO);
+        *running = Some(RunningTake {
+            placement: request.placement,
+            at,
+            media_id,
+            path,
+        });
+        Ok(crate::audio::RecordingStarted {
+            device: "Harness input".to_owned(),
+            rate: 48_000,
+            channels: request.channels.unwrap_or(1),
+            at,
+            count_in: request.count_in,
+            latency: request.latency.unwrap_or(cutweave_model::Duration::ZERO),
+        })
+    }
+
+    fn stop(
+        &self,
+        cancel: bool,
+    ) -> Result<crate::audio::RecordingStopped, cutweave_commands::CmdError> {
+        let Some(take) = self
+            .running
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+        else {
+            return Err(cutweave_commands::CmdError::conflict(
+                cutweave_commands::ConflictReason::ItemInGesture,
+                "nothing is being recorded",
+            ));
+        };
+        let stopped = crate::audio::RecordingStopped {
+            media_id: take.media_id,
+            path: (!cancel).then(|| take.path.clone()),
+            at: take.at,
+            source_in: cutweave_model::Duration::ZERO,
+            duration: if cancel {
+                cutweave_model::Duration::ZERO
+            } else {
+                cutweave_model::Duration::from_secs(2).unwrap_or(cutweave_model::Duration::ZERO)
+            },
+            placement: take.placement,
+            dropped: 0,
+            interrupted: None,
+        };
+        if cancel {
+            self.discard(&take.path);
+        }
+        Ok(stopped)
+    }
+
+    fn discard(&self, path: &str) {
+        self.discarded
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(path.to_owned());
+    }
+}
+
+/// `audio.record_start` (WP-2E.04): a sequence, sometimes a track, a start, a count-in, the
+/// channels and the mode; sometimes a sequence the document does not have, a count-in past the
+/// limit, a latency out of range or three channels. A harness records through [`FakeTakes`], so
+/// no property run opens a device or writes a file.
+fn audio_record_start(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(p.seqs.clone()),
+        option::of(select(vec!["0s", "2s", "f:30"])),
+        option::of(select(vec!["0s", "1s", "3s"])),
+        option::of(1..=2_u16),
+        option::of(select(vec!["new_track", "overwrite", "insert", "reject"])),
+    )
+        .prop_map(|(sequence, at, count_in, channels, mode)| {
+            json!({"sequence": sequence, "at": at, "count_in": count_in,
+                   "channels": channels, "mode": mode})
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        fresh::<SequenceId>().prop_map(|sequence| json!({"sequence": sequence})),
+        Just(json!({"count_in": "30s"})),
+        Just(json!({"latency_ms": 5000.0})),
+        Just(json!({"channels": 7})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
+/// `audio.record_stop`: the take [`audio_record_start`] may have started, kept or thrown away;
+/// with nothing running it is the `conflict` path.
+fn audio_record_stop() -> BoxedStrategy<Value> {
+    prop_oneof![Just(json!({})), Just(json!({"cancel": true}))].boxed()
 }
 
 /// `media.filmstrip` (WP-2I.02): an asset, sometimes a part of it, a tile count and a size;

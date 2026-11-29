@@ -372,6 +372,9 @@ pub fn hint(error: &CmdError) -> &'static str {
             "Fix the argument at `path`; cutweave_describe_command shows the full schema and docs"
         }
         CmdError::Forbidden { .. } => "Only the user can do this, in the Cutweave app",
+        CmdError::PermissionDenied { .. } => {
+            "Only the user can allow this in their system settings; ask them to, then retry"
+        }
         CmdError::Unsupported { .. } => {
             "Not possible in this version; cutweave_search_commands may find another way"
         }

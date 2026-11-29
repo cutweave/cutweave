@@ -366,6 +366,32 @@ impl MediaSink for ImportSink {
         }
     }
 
+    fn recording(
+        &mut self,
+        batch: cutweave_ops::audio::RecordingBatch,
+    ) -> Result<cutweave_ops::audio::RecordingPlaced, CmdError> {
+        let mut s = self.state.lock().unwrap();
+        let tx = s.begin_tx(&self.ctx, TxKind::Batch, "Record voiceover")?.id;
+        let mut steps = TxSteps {
+            state: &mut s,
+            ctx: &self.ctx,
+            tx,
+        };
+        match cutweave_ops::audio::place_recording(&mut steps, &batch) {
+            Ok(placed) => {
+                if let Err(e) = s.commit_tx(&self.ctx, tx) {
+                    let _ = s.cancel_tx(&self.ctx, tx);
+                    return Err(e);
+                }
+                Ok(placed)
+            }
+            Err(e) => {
+                s.cancel_tx(&self.ctx, tx).unwrap();
+                Err(e)
+            }
+        }
+    }
+
     fn register_frame(
         &mut self,
         register: MediaRegister,
@@ -450,6 +476,34 @@ impl SlideshowSteps for TxSteps<'_> {
     }
 }
 
+impl cutweave_ops::audio::RecordSteps for TxSteps<'_> {
+    fn doc(&self) -> Project {
+        self.state.doc().clone()
+    }
+
+    fn register(&mut self, register: &MediaRegister) -> Result<MediaRegistered, CmdError> {
+        self.run("media.register", register)
+    }
+
+    fn rename(&mut self, rename: &cutweave_ops::media::MediaRename) -> Result<(), CmdError> {
+        self.run::<Value>("media.rename", rename).map(drop)
+    }
+
+    fn add_track(
+        &mut self,
+        add: &cutweave_ops::track::TrackAdd,
+    ) -> Result<cutweave_ops::track::TrackAddOutput, CmdError> {
+        self.run("track.add", add)
+    }
+
+    fn insert(
+        &mut self,
+        insert: &cutweave_ops::timeline::TimelineInsert,
+    ) -> Result<cutweave_ops::timeline::TimelineInsertOutput, CmdError> {
+        self.run("timeline.insert", insert)
+    }
+}
+
 /// The relink commands' sink: `media.set_location` for each asset in one transaction on a
 /// connection of its own, as the engine does.
 struct RelinkTx {
@@ -485,6 +539,9 @@ struct Harness<'s> {
     /// The `export.*` queue (never started: exports wait in line), on `jobs`.
     exports: ExportQueue<ExportPlan>,
     presets: Arc<PresetStore>,
+    /// The `audio.record_*` recorder (WP-2E.04): one for the whole run, so a take started by
+    /// one request is the one the next request stops. It opens no device and writes no file.
+    takes: Arc<testing::FakeTakes>,
     clock: Arc<ManualClock>,
     initial: Project,
     mirror: JsonMirror,
@@ -535,6 +592,7 @@ impl<'s> Harness<'s> {
             jobs,
             exports,
             presets: Arc::default(),
+            takes: Arc::new(testing::FakeTakes::new()),
             clock,
             mirror: JsonMirror::new(&initial, Rev::ZERO),
             initial,
@@ -642,6 +700,9 @@ impl<'s> Harness<'s> {
         // `media.import_frame` takes its frames from a store that sees the live document.
         let frames = Arc::new(FakeFrames::new(self.lock().doc().clone()));
         let mut ctx_any = ImportCtx::new(Arc::new(fake_probe()), Box::new(sink))
+            .with_recorder(Some(
+                Arc::clone(&self.takes) as Arc<dyn cutweave_ops::audio::Recorder>
+            ))
             .with_analysis(analyzer(&self.jobs))
             .with_frames(frames);
         self.registry
@@ -718,6 +779,18 @@ impl<'s> Harness<'s> {
         let mut call = LevelsCtx {
             snapshot: Arc::new(self.lock().snapshot()),
             analyzer: Some(Arc::new(Silence)),
+        };
+        self.registry
+            .invoke_engine_json(name, params.clone(), &mut call, ctx.access())
+    }
+
+    /// Runs `audio.list_devices` and `audio.record_start` (WP-2E.04) against the harness's
+    /// recorder: it has no device and no disk, so starting a take changes nothing but the
+    /// recorder's own state.
+    fn record(&self, ctx: &ActorCtx, name: &str, params: &Value) -> Result<Value, CmdError> {
+        let mut call = cutweave_ops::audio::RecordCtx {
+            recorder: Some(Arc::clone(&self.takes) as Arc<dyn cutweave_ops::audio::Recorder>),
+            snapshot: Some(Arc::new(self.lock().snapshot())),
         };
         self.registry
             .invoke_engine_json(name, params.clone(), &mut call, ctx.access())
@@ -864,6 +937,12 @@ impl<'s> Harness<'s> {
             }
             Some(c) if c == TypeId::of::<LevelsCtx>() => {
                 self.levels(ctx, name, params).map(|output| Done {
+                    output,
+                    applied: None,
+                })
+            }
+            Some(c) if c == TypeId::of::<cutweave_ops::audio::RecordCtx>() => {
+                self.record(ctx, name, params).map(|output| Done {
                     output,
                     applied: None,
                 })

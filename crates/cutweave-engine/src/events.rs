@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use cutweave_commands::{ConnId, DocEvent};
 use cutweave_jobs::JobEvent;
+use cutweave_ops::audio::AudioEvent;
 use cutweave_ops::media::MediaEvent;
 use cutweave_ops::view::ViewChanged;
 use cutweave_plugins::{MissingPlugin, PluginChange};
@@ -136,6 +137,8 @@ pub enum EngineEvent {
     Job(JobEvent),
     /// `media.indexed`, `media.analysis_failed`, `media.import_progress`.
     Media(MediaEvent),
+    /// `audio.recording`: how the take being recorded is going (WP-2E.04).
+    Audio(AudioEvent),
     /// `view.changed`; `origin` is the connection that made the change (WP-1I.02 skips it),
     /// `None` when the engine changed the view (a selected item was deleted).
     View {
@@ -184,6 +187,8 @@ impl EngineEvent {
             EngineEvent::Media(MediaEvent::AnalysisFailed(_)) => "media.analysis_failed",
             EngineEvent::Media(MediaEvent::ImportProgress(_)) => "media.import_progress",
             EngineEvent::Media(_) => "media.unknown",
+            EngineEvent::Audio(AudioEvent::Recording(_)) => "audio.recording",
+            EngineEvent::Audio(_) => "audio.unknown",
             EngineEvent::View { .. } => "view.changed",
             EngineEvent::Subsystem { name, .. } => name,
             EngineEvent::Plugin(PluginEvent::Changed(_)) => "plugin.changed",
@@ -203,6 +208,7 @@ impl EngineEvent {
             EngineEvent::Session(e) => untagged(e, "event"),
             EngineEvent::Job(e) => untagged(e, "event"),
             EngineEvent::Media(e) => untagged(e, "event"),
+            EngineEvent::Audio(e) => untagged(e, "event"),
             EngineEvent::View { change, .. } => {
                 serde_json::to_value(change).unwrap_or_else(|_| empty())
             }

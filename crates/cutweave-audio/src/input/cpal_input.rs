@@ -256,9 +256,7 @@ impl InputBackend for CpalInput {
             SampleFormat::U64 => build::<u64>(&device, config, sink, keep, errors),
             other => {
                 drop(sink);
-                return Err(InputError::Unsupported(format!(
-                    "sample format {other:?}"
-                )));
+                return Err(InputError::Unsupported(format!("sample format {other:?}")));
             }
         }
         .map_err(|e| backend_error("opening the input stream", &e))?;

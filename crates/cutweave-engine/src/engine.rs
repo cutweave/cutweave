@@ -42,7 +42,7 @@ use cutweave_commands::{
 use cutweave_jobs::queue::Attach;
 use cutweave_jobs::{JobKind, JobManager};
 use cutweave_model::{SeededGen, Time};
-use cutweave_ops::audio::{LevelsAnalyzer, LevelsCtx};
+use cutweave_ops::audio::{LevelsAnalyzer, LevelsCtx, RecordCtx};
 use cutweave_ops::export::ExportCtx;
 use cutweave_ops::export::presets::{PresetCtx, PresetStore};
 use cutweave_ops::media::proxy::ProxyCall;
@@ -357,6 +357,38 @@ impl Core {
 
     // ----- engine commands ---------------------------------------------------------------------
 
+    /// `audio.get_levels` (WP-2E.02) with a per-call [`LevelsCtx`]. It decodes and mixes the
+    /// range on this (non-async) thread, like `job.wait` blocks it; the document of the moment
+    /// is measured.
+    fn levels(&self, ctx: &ActorCtx, name: &str, params: Value) -> Result<Reply, CmdError> {
+        let mut call = LevelsCtx {
+            snapshot: self.doc()?.snapshot(),
+            analyzer: self.deps.subsystems.export_services().map(|services| {
+                Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
+            }),
+        };
+        let output =
+            self.deps
+                .registry
+                .invoke_engine_json(name, params, &mut call, ctx.access())?;
+        Ok(self.reply(output))
+    }
+
+    /// `audio.list_devices` and `audio.record_start` (WP-2E.04) with a per-call [`RecordCtx`]:
+    /// they touch the device, not the document, and listing the inputs answers before a project
+    /// is open (the settings page asks then).
+    fn record(&self, ctx: &ActorCtx, name: &str, params: Value) -> Result<Reply, CmdError> {
+        let mut call = RecordCtx {
+            recorder: self.deps.subsystems.recorder(),
+            snapshot: self.doc().ok().map(|handle| handle.snapshot()),
+        };
+        let output =
+            self.deps
+                .registry
+                .invoke_engine_json(name, params, &mut call, ctx.access())?;
+        Ok(self.reply(output))
+    }
+
     /// Runs an engine command whose context is not the doc actor's.
     pub(crate) fn run_engine(
         self: &Arc<Self>,
@@ -385,17 +417,11 @@ impl Core {
         if context == TypeId::of::<ExportCtx>() {
             return self.export(ctx, name, params);
         }
+        if context == TypeId::of::<RecordCtx>() {
+            return self.record(ctx, name, params);
+        }
         if context == TypeId::of::<LevelsCtx>() {
-            // `audio.get_levels` decodes and mixes the range on this (non-async) thread, like
-            // `job.wait` blocks it; the document of the moment is measured.
-            let mut call = LevelsCtx {
-                snapshot: self.doc()?.snapshot(),
-                analyzer: self.deps.subsystems.export_services().map(|services| {
-                    Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
-                }),
-            };
-            let output = registry.invoke_engine_json(name, params, &mut call, ctx.access())?;
-            return Ok(self.reply(output));
+            return self.levels(ctx, name, params);
         }
         if context == TypeId::of::<VisualCall>() {
             return self.visual(ctx, name, params);
@@ -600,6 +626,7 @@ impl Core {
         let bus = Arc::new(BusAnalysisSink(self.deps.events.clone()));
         let analyzer = Analyzer::new(self.deps.jobs.clone(), stages, bus.clone());
         let mut import = ImportCtx::new(prober, Box::new(sink))
+            .with_recorder(self.deps.subsystems.recorder())
             .with_policy(policy)
             .with_analysis(analyzer)
             .with_events(bus)

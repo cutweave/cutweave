@@ -34,6 +34,7 @@ use std::sync::{Arc, Weak};
 
 use cutweave_commands::{ActorCtx, CmdError, ConnId, DocHandle, Registry, RegistryError};
 use cutweave_model::Time;
+use cutweave_ops::audio::Recorder;
 use cutweave_ops::media::{AnalysisStages, MediaProbe, ProxyService};
 use cutweave_ops::view::UiState;
 use cutweave_render::query::SharedBackend;
@@ -118,6 +119,12 @@ pub const SUBSYSTEM_EVENTS: &[(&str, &str)] = &[
 pub struct SubsystemEvents(pub(crate) EventBus);
 
 impl SubsystemEvents {
+    /// The fan-out itself, for a subsystem that publishes a catalogued event of its own (the
+    /// recorder's `audio.recording`) rather than a `(name, payload)` pair.
+    pub(crate) fn bus(&self) -> EventBus {
+        self.0.clone()
+    }
+
     /// Sends `name` with `payload` (a JSON object) to every subscriber.
     pub fn publish(&self, name: &'static str, payload: Value) {
         self.0.publish(EngineEvent::Subsystem { name, payload });
@@ -301,6 +308,13 @@ pub trait Subsystems: Send + Sync {
     /// this engine makes none (`media.proxy_status` reports none, `media.generate_proxy` is
     /// unsupported).
     fn proxy_service(&self) -> Option<Arc<dyn ProxyService>> {
+        None
+    }
+
+    /// Records the voiceover of `audio.record_start` / `audio.record_stop` and lists the inputs
+    /// of `audio.list_devices` (WP-2E.04); `None`: this engine has no audio, and all three
+    /// answer `Unsupported`.
+    fn recorder(&self) -> Option<Arc<dyn Recorder>> {
         None
     }
 

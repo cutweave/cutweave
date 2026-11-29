@@ -350,6 +350,9 @@ purpose = "what the user sees in the app: playhead, selection, zoom"
 
 [keywords]
 "audio.get_levels" = ["loud", "loudness", "meter", "measure", "level", "lufs", "clipping", "quiet"]
+"audio.list_devices" = ["microphone", "mic", "input", "device", "record"]
+"audio.record_start" = ["record", "voiceover", "narration", "microphone", "mic", "speak", "commentary"]
+"audio.record_stop" = ["record", "stop", "voiceover", "take", "finish"]
 "audio.set" = ["sound", "music", "louder", "quieter"]
 "audio.set_fade" = ["music", "sound", "crossfade"]
 "audio.set_gain" = ["boost", "louder", "quieter", "normalize"]

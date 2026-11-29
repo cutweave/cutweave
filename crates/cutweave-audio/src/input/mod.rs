@@ -37,7 +37,8 @@
 //! place: silence, a sine or a click train, paced by the wall clock like a device, or
 //! ([`Pace::Fast`]) as fast as the machine can for a fixed number of frames. Everything above the
 //! backend seam — the WAV, the checkpoints, the frame count, the level, the stop paths — is
-//! exercised by the unit tests without any hardware; only [`cpal_input`] needs a real device.
+//! exercised by the unit tests without any hardware; only the cpal backend itself needs a real
+//! device, and the manual checklist of WP-2E.04 covers it per operating system.
 
 mod fake;
 #[cfg(test)]
@@ -69,8 +70,7 @@ pub const INPUT_ENV: &str = "CUTWEAVE_AUDIO_INPUT";
 /// The frames per callback requested by default, as the output asks for
 /// ([`DEFAULT_BUFFER_FRAMES`](crate::DEFAULT_BUFFER_FRAMES)).
 pub const DEFAULT_INPUT_FRAMES: u32 = 256;
-/// How much audio the ring holds before frames are lost: far more than a writer thread that is
-/// descheduled for a moment can need.
+/// How much audio the ring holds at 48 kHz before frames are lost.
 pub const RING_SECONDS: u32 = 2;
 /// How often the WAV header's lengths are written again (WBS 2E.04: every 5 s, so a crash leaves
 /// a recoverable file).
@@ -595,7 +595,8 @@ impl std::fmt::Debug for AudioInput {
 
 impl AudioInput {
     /// Opens the device `config` names and records it into a new file at `path`, which must not
-    /// exist yet. Returns once the device is capturing and the file is open.
+    /// exist yet. Returns once its stream is open and the file is created; the first samples
+    /// land a device period later ([`wait_for_frames`](Self::wait_for_frames) waits for them).
     ///
     /// # Errors
     /// [`InputError::PermissionDenied`] when the operating system refuses the microphone,
@@ -837,8 +838,10 @@ fn run(
     shared: &Arc<InputShared>,
     ready: &std::sync::mpsc::SyncSender<Result<InputInfo, InputError>>,
 ) -> Result<u64, InputError> {
-    // The ring is sized from the request's channel count; the stream's own count is known only
-    // once it is open, and never exceeds it.
+    // The ring must exist before the stream it feeds, so it is sized from the request: the
+    // channel count the stream will keep at most, and 48 kHz, which makes it `RING_SECONDS` at
+    // the usual rate and half that at 96 kHz. Either is far more than a writer thread that is
+    // descheduled for a moment can need.
     let slots = (48_000 * RING_SECONDS as usize * usize::from(request.channels.max(1)))
         .max(usize::from(request.channels.max(1)) * 4096);
     let (producer, mut consumer) = RingBuffer::<f32>::new(slots);
@@ -875,7 +878,9 @@ fn run(
         }
     };
     let _ = ready.send(Ok(info.clone()));
-    let millis = u64::try_from(checkpoint.as_millis()).unwrap_or(5_000).max(1);
+    let millis = u64::try_from(checkpoint.as_millis())
+        .unwrap_or(5_000)
+        .max(1);
     let every = u64::from(info.rate.hz()) * millis / 1000;
     let mut failure = None;
     let mut stream = Some(stream);

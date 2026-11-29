@@ -96,6 +96,7 @@ A failed call answers `{"jsonrpc":"2.0","id":…,"error":{"code":…,"message":�
 | -32003 | `conflict` | `stale_rev` (with `current_rev`), `request_id_reused`, `history_target_modified`, `item_in_gesture` (with `holder` and `retry_after_ms`; see below) | `reason`, `current_rev?`, `retry_after_ms?`, `holder?`, `detail` |
 | -32004 | `forbidden` | The credential lacks the scope (UI-only commands from an agent token) | `scope`, `msg` |
 | -32005 | `unsupported` | A valid request this engine cannot do (a missing subsystem, the engine shutting down) | `msg` |
+| -32006 | `permission_denied` | The operating system refuses a device or folder (the microphone of a voiceover); only the person can allow it | `what`, `msg` |
 
 ### Soft locks: `conflict` / `item_in_gesture`
 

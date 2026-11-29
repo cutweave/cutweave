@@ -2,7 +2,7 @@
 //! Recorder tests (WP-2E.04). Everything here runs without a microphone: the synthetic device
 //! ([`FakeInput`]) takes the cpal backend's place, so the WAV, the checkpoints, the frame count,
 //! the level meter and all three stop paths (finish, cancel, device loss) are covered on a
-//! machine with no audio hardware at all. Only [`super::cpal_input`] needs a real device; the
+//! machine with no audio hardware at all. Only the cpal backend needs a real device; the
 //! manual checklist in the module docs covers it.
 #![allow(clippy::unwrap_used)]
 
@@ -88,11 +88,7 @@ fn five_minutes_of_audio_drops_nothing() {
     let dir = Temp::new("long");
     let frames = 48_000 * 60 * 5;
     let fake = FakeInput::of(Signal::Silence).fast(frames);
-    let input = AudioInput::start(
-        InputConfig::default().with_fake(fake),
-        &dir.take(),
-    )
-    .unwrap();
+    let input = AudioInput::start(InputConfig::default().with_fake(fake), &dir.take()).unwrap();
     assert!(
         input.wait_for_frames(frames, StdDuration::from_secs(120)),
         "the synthetic device did not finish handing 5 minutes in"
@@ -237,7 +233,10 @@ fn a_refused_microphone_fails_before_any_file_is_made() {
         }),
     )
     .unwrap_err();
-    assert!(matches!(error, InputError::PermissionDenied(_)), "{error:?}");
+    assert!(
+        matches!(error, InputError::PermissionDenied(_)),
+        "{error:?}"
+    );
     assert!(
         !path.exists(),
         "a start that failed must leave nothing behind"

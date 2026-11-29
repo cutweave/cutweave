@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `audio` namespace (WP-2E.01; arch §9, §5.1): per-clip fades, volume and pan.
+//! The `audio` namespace (WP-2E.01; arch §9, §5.1): per-clip fades, volume and pan, the mix and
+//! its levels, and recording a voiceover.
 //!
 //! * [`AudioSet`] (`audio.set`, the one core MCP tool of the namespace): a discriminated union
 //!   over `kind: fade | volume | pan`.
@@ -34,10 +35,10 @@ pub use levels::{
 pub use master::{AudioSetMaster, AudioSetMasterOutput, LimiterChange, MasterLimiter, update_mix};
 pub use record::{
     AudioEvent, AudioInputDevice, AudioListDevices, AudioListDevicesOutput, AudioRecordStart,
-    AudioRecordStartOutput, AudioRecordStop, AudioRecordStopOutput, AudioRecording, EVENTS,
-    MAX_COUNT_IN_SECS, MAX_LATENCY_MS, RecordCtx, RecordPlacement, RecordRequest, RecordSteps,
-    Recorder, RecordingBatch, RecordingPlaced, RecordingState, RecordingStarted, RecordingStopped,
-    place_recording, recording_name,
+    AudioRecordStartOutput, AudioRecordStop, AudioRecordStopOutput, AudioRecording,
+    DEFAULT_TAKE_NAME, EVENTS, MAX_COUNT_IN_SECS, MAX_LATENCY_MS, RecordCtx, RecordPlacement,
+    RecordRequest, RecordSteps, Recorder, RecordingBatch, RecordingPlaced, RecordingStarted,
+    RecordingState, RecordingStopped, place_recording, recording_name,
 };
 
 use crate::{

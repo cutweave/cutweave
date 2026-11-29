@@ -21,6 +21,10 @@
       "summary": "The caller's credential lacks the scope the command needs"
     },
     {
+      "code": "permission_denied",
+      "summary": "The operating system refuses a device or folder; only the person can allow it"
+    },
+    {
       "code": "unsupported",
       "summary": "A valid request this version cannot do"
     },

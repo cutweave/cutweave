@@ -30,15 +30,17 @@
 //! report; `latency_ms` overrides it, and Settings > Audio (WP-2E.08) will be where a measured
 //! round trip is kept.
 //!
-//! **What the person chooses elsewhere.** `device`, `count_in`, `latency_ms` and `monitor` are
-//! arguments with documented defaults, because the Audio settings page that will hold those rows
-//! is WP-2E.08: nothing here reads a setting.
+//! **What the person chooses elsewhere.** `device`, `count_in` and `latency_ms` are arguments
+//! with documented defaults, because the Audio settings page that will hold those rows is
+//! WP-2E.08: nothing here reads a setting. Monitoring is not among them: recording does not
+//! touch the transport, so the timeline is heard while a take runs exactly as `view.play` and
+//! the mixer leave it, and a monitoring switch belongs with that page and the mixer.
 
 use std::sync::Arc;
 
 use cutweave_commands::{
-    Annotations, CmdError, Command, CommandSpec, Described, EngineCommand, EntryKind, McpExposure,
-    Registrable, Registry, RegistryError, Scope, Tx, command, wire,
+    Annotations, CmdError, Command, CommandSpec, Described, DocSnapshot, EngineCommand, EntryKind,
+    McpExposure, Registrable, Registry, RegistryError, Scope, Tx, command, wire,
 };
 use cutweave_jobs::JobId;
 use cutweave_model::{
@@ -47,14 +49,14 @@ use cutweave_model::{
 };
 
 use crate::media::{
-    ImportCtx, MediaRegister, MediaRegistered, MediaRename, Probed, announce, asset_name, policy,
+    ImportCtx, MediaRegister, MediaRegistered, MediaRename, Probed, announce, policy,
 };
 use crate::timeline::{PlacementMode, TimelineInsert, TimelineInsertOutput};
 use crate::track::{TrackAdd, TrackAddOutput};
 use crate::util::check_name;
 
-/// The longest count-in a take may have: three beats of a slow song, and well past the 3-2-1 the
-/// editor counts down.
+/// The longest count-in a take may have: far past the 3-2-1 the editor counts down, and short
+/// enough that a mistyped value is not a minute of waiting.
 pub const MAX_COUNT_IN_SECS: i64 = 10;
 /// The largest latency compensation a take may be given, in milliseconds (a round trip through a
 /// loose Bluetooth headset is a few hundred).
@@ -68,15 +70,15 @@ pub const EVENTS: &[(&str, &str)] = &[(
      the file (WP-2E.04)",
 )];
 
-/// Where a recording stands.
-// The states are documented above, not one by one: undocumented variants keep the schema a
-// plain string `enum`, as the placement modes do.
-#[allow(missing_docs)]
+/// Where a recording stands. The states carry their own descriptions, unlike the placement
+/// modes: these commands are catalog ones, so their schema is not on the core tools' token
+/// budget, and an agent that reads an `audio.recording` event needs to know what each means.
 #[wire]
 #[derive(Copy, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordingState {
-    /// Counting in: the device is open and metering, nothing is written yet.
+    /// Counting in: the device is open and metering, and what it captures is skipped at the
+    /// front of the take.
     CountIn,
     /// Capturing into the file.
     Recording,
@@ -163,8 +165,6 @@ pub struct RecordRequest {
     pub count_in: Duration,
     /// Latency compensation (`None`: what the devices report).
     pub latency: Option<Duration>,
-    /// Whether the timeline is heard while recording.
-    pub monitor: bool,
     /// Where the clip goes when the take stops.
     pub placement: RecordPlacement,
 }
@@ -178,11 +178,11 @@ pub struct RecordingStarted {
     pub rate: u32,
     /// The channels it records.
     pub channels: u16,
-    /// Where the take starts on the timeline, before latency compensation.
+    /// Where the take starts on the timeline: where its clip will go.
     pub at: Time,
     /// The count-in it is waiting out.
     pub count_in: Duration,
-    /// The latency the clip will be moved earlier by.
+    /// The latency that will be skipped at the front of the take.
     pub latency: Duration,
 }
 
@@ -241,8 +241,9 @@ pub trait Recorder: Send + Sync {
 pub struct RecordCtx {
     /// The engine's recorder; `None` in an engine without audio (`Unsupported`).
     pub recorder: Option<Arc<dyn Recorder>>,
-    /// The document of the moment; `None` when no project is open.
-    pub doc: Option<Project>,
+    /// The document of the moment; `None` when no project is open (listing the inputs still
+    /// works then).
+    pub snapshot: Option<Arc<DocSnapshot>>,
 }
 
 impl RecordCtx {
@@ -323,11 +324,11 @@ pub struct AudioRecordStartOutput {
     pub channels: u16,
     /// The sequence the take is for.
     pub sequence: SequenceId,
-    /// Where the take starts on the timeline, before latency compensation.
+    /// Where the take starts on the timeline: where its clip will go.
     pub at: Time,
     /// The count-in being waited out.
     pub count_in: Duration,
-    /// How much the clip will be moved earlier to make up for the input and output latency.
+    /// How much of the file's front is skipped to make up for the input and output latency.
     pub latency: Duration,
 }
 
@@ -339,9 +340,9 @@ pub struct AudioRecordStartOutput {
 /// input), `at` where the take starts (default: the playhead), `count_in` how long to meter
 /// before writing (default: none; the editor's countdown passes `"3s"`), `latency_ms` the round
 /// trip to make up for (default: what the devices report) and `mode` what happens to what is
-/// already on the range (default: `new_track`, which never cuts anything). `monitor` keeps the
-/// timeline audible while recording (default: `true`); it does not start playback, which is
-/// `view.play`.
+/// already on the range (default: `new_track`, which never cuts anything). Recording does not
+/// start playback: `view.play` does, and the timeline is heard while a take runs as it is
+/// normally heard.
 ///
 /// Fails with `conflict` while a take is already running, `permission_denied` when the operating
 /// system refuses the microphone (the person must allow it in the system settings), `invalid`
@@ -372,11 +373,10 @@ pub struct AudioRecordStart {
     pub channels: Option<u16>,
     /// Round-trip latency to make up for, in ms, `0..=1000` (default: what the devices report).
     pub latency_ms: Option<f64>,
-    /// Keep the timeline audible while recording (default `true`).
-    pub monitor: Option<bool>,
     /// What happens to what is already on the range (default `new_track`).
     pub mode: Option<PlacementMode>,
-    /// The bin name for the take (default: `Voiceover` and its timecode).
+    /// The bin name for the take (default: `Voiceover`, with the timecode of `at` when `at` is
+    /// given).
     pub name: Option<String>,
 }
 
@@ -431,7 +431,10 @@ fn audio_track_of<'a>(
     if track.kind != TrackKind::Audio {
         return Err(CmdError::invalid(
             "/track",
-            format!("track `{id}` is a {} track; a voiceover needs an audio track", track.kind),
+            format!(
+                "track `{id}` is a {} track; a voiceover needs an audio track",
+                track.kind
+            ),
         ));
     }
     if track.locked {
@@ -440,8 +443,11 @@ fn audio_track_of<'a>(
     Ok(track)
 }
 
-/// The bin name a take gets when the caller gives none: `Voiceover` and the timecode it starts
-/// at, as an imported frame is named after its source and its timecode.
+/// The bin name of a take whose start is not known yet (it begins at the playhead).
+pub const DEFAULT_TAKE_NAME: &str = "Voiceover";
+
+/// The bin name a take gets when the caller gives none but says where it starts: `Voiceover` and
+/// the timecode, as an imported frame is named after its source and its timecode.
 #[must_use]
 pub fn recording_name(at: Time, rate: FrameRate) -> String {
     let frame = rate.time_to_frame(at, Rounding::Floor).max(0);
@@ -506,9 +512,12 @@ impl AudioRecordStart {
         {
             return Err(CmdError::invalid("/channels", "record 1 or 2 channels"));
         }
-        let name = match &self.name {
-            Some(name) => check_name("/name", name)?,
-            None => recording_name(at.unwrap_or(Time::ZERO), rate),
+        let name = match (&self.name, at) {
+            (Some(name), _) => check_name("/name", name)?,
+            (None, Some(at)) => recording_name(at, rate),
+            // Without `at` the take starts at the playhead, which only the engine knows: a
+            // timecode made up here would name the take after the wrong frame.
+            (None, None) => DEFAULT_TAKE_NAME.to_owned(),
         };
         Ok(RecordRequest {
             device: self.device.clone(),
@@ -516,7 +525,6 @@ impl AudioRecordStart {
             at,
             count_in,
             latency,
-            monitor: self.monitor.unwrap_or(true),
             placement: RecordPlacement {
                 sequence: sequence.id,
                 track: self.track,
@@ -533,7 +541,7 @@ impl EngineCommand for AudioRecordStart {
 
     fn run(&self, ctx: &mut RecordCtx) -> Result<AudioRecordStartOutput, CmdError> {
         let recorder = ctx.recorder()?;
-        let Some(doc) = ctx.doc.as_ref() else {
+        let Some(doc) = ctx.snapshot.as_ref().map(|s| &s.doc) else {
             return Err(CmdError::invalid(
                 "",
                 "no project is open to record into; open or create one first",
@@ -582,14 +590,15 @@ pub struct AudioRecordStopOutput {
     pub at: Time,
     /// How long the take is.
     pub duration: Duration,
-    /// Absolute path of the WAV, when one was kept.
+    /// Absolute path of the WAV the take became; `null` when the same audio was already in the
+    /// project (its asset and file are used, and the take's file is removed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
-    /// The name the bin shows for it.
+    /// The name the take was given in the bin; `null` for an asset that was already there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Frames the writer could not keep up with (0 in a healthy take; anything else is a gap).
-    pub dropped: u64,
+    pub dropped: u32,
     /// Why the take ended early, if it did (the device went away mid-take).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interrupted: Option<String>,
@@ -640,14 +649,17 @@ pub struct RecordingBatch {
 pub struct RecordingPlaced {
     /// The registration: the new asset, or the existing one with the same audio.
     pub registered: MediaRegistered,
-    /// The file that asset points at.
-    pub path: String,
-    /// The name the bin shows for it.
-    pub name: String,
+    /// The file the take was written to, when it became an asset of its own; `None` when the
+    /// same audio was already in the project, which keeps its own file (and the take's file is
+    /// removed afterwards).
+    pub path: Option<String>,
+    /// The name the take was given; `None` for an asset that was already there, which keeps the
+    /// name it has.
+    pub name: Option<String>,
     /// The clip, when one was placed.
     pub item: Option<ItemId>,
-    /// The track it went on.
-    pub track: TrackId,
+    /// The track it went on; `None` when the take went to the bin only.
+    pub track: Option<TrackId>,
     /// Where it starts (the placement may have snapped or clamped it).
     pub at: Time,
     /// Tracks the placement created.
@@ -658,7 +670,9 @@ pub struct RecordingPlaced {
 /// [`MediaSink`](crate::media::MediaSink) runs them: [`Tx`] implements it, and the engine
 /// implements it by submitting them into one batch transaction.
 pub trait RecordSteps {
-    /// The document as the transaction sees it now.
+    /// The document the transaction started from. What its own steps have changed need not be
+    /// in it: the engine and the property harness submit them over the actor's seam, which
+    /// publishes them on commit, so only what was there before a step is readable here.
     fn doc(&self) -> Project;
 
     /// `media.register`.
@@ -700,16 +714,21 @@ impl RecordSteps for Tx<'_> {
     }
 }
 
-/// The audio track a take goes on: the one it was started for, else the first unlocked audio
-/// track. `None` when the sequence has none and one must be added.
+/// The audio track a take goes on: the one it was started for while that is still an unlocked
+/// audio track of the sequence, else the first unlocked audio track. `None` when the sequence has
+/// none and one must be added.
+///
+/// A track that was deleted or locked during the take does not cost the person their recording:
+/// the take goes to another track instead.
 fn target_track(sequence: &Sequence, chosen: Option<TrackId>) -> Option<TrackId> {
-    if let Some(id) = chosen {
-        return Some(id);
+    let usable = |track: &Track| track.kind == TrackKind::Audio && !track.locked;
+    if let Some(track) = chosen
+        .and_then(|id| sequence.track(&id))
+        .filter(|t| usable(t))
+    {
+        return Some(track.id);
     }
-    sequence
-        .tracks_in_order()
-        .find(|t| t.kind == TrackKind::Audio && !t.locked)
-        .map(|t| t.id)
+    sequence.tracks_in_order().find(|t| usable(t)).map(|t| t.id)
 }
 
 /// Registers a take, names it and places its clip, for
@@ -735,10 +754,11 @@ pub fn place_recording(
         })?;
     }
     let doc = steps.doc();
-    let sequence = doc
-        .sequences
-        .get(&batch.placement.sequence)
-        .ok_or_else(|| CmdError::not_found(EntityKind::Sequence, batch.placement.sequence))?;
+    let Some(sequence) = doc.sequences.get(&batch.placement.sequence) else {
+        // The sequence was deleted while the take ran. The recording is worth more than its
+        // place on a timeline that is gone: the asset stays in the bin, with no clip.
+        return Ok(bin_only(registered, batch));
+    };
     let mut created_tracks = Vec::new();
     let track = if let Some(id) = target_track(sequence, batch.placement.track) {
         id
@@ -769,22 +789,50 @@ pub fn place_recording(
         ripple_all_tracks: None,
     })?;
     created_tracks.extend(placed.created_tracks.iter().copied());
-    let media = steps
-        .doc()
-        .media
-        .get(&registered.media_id)
-        .cloned()
-        .ok_or_else(|| CmdError::internal("the take's asset is gone"))?;
+    // What the take is on disk and in the bin is what was just registered: the document cannot
+    // be read back here, because a transaction's own changes are visible only to it (the engine
+    // and the property harness run these steps over a seam, not over a `Tx`).
+    let (path, name) = take_file(&registered, batch);
     Ok(RecordingPlaced {
         registered,
-        path: media.path_abs.clone().unwrap_or_default(),
-        name: asset_name(&media).into_owned(),
+        path,
+        name,
         item: placed.clips.first().copied(),
         // `new_track` may have moved the clip to a track of its own above the target.
-        track: placed.created_tracks.last().copied().unwrap_or(track),
+        track: Some(placed.created_tracks.last().copied().unwrap_or(track)),
         at: placed.at,
         created_tracks,
     })
+}
+
+/// The file and the bin name of a take that was just registered; both `None` when the same
+/// audio was already in the project, which keeps its own.
+fn take_file(
+    registered: &MediaRegistered,
+    batch: &RecordingBatch,
+) -> (Option<String>, Option<String>) {
+    if registered.created {
+        (
+            Some(batch.take.path.clone()),
+            Some(batch.placement.name.clone()),
+        )
+    } else {
+        (None, None)
+    }
+}
+
+/// The take as a bin asset with no clip, for a sequence that is no longer there.
+fn bin_only(registered: MediaRegistered, batch: &RecordingBatch) -> RecordingPlaced {
+    let (path, name) = take_file(&registered, batch);
+    RecordingPlaced {
+        registered,
+        path,
+        name,
+        item: None,
+        track: None,
+        at: Time::ZERO,
+        created_tracks: Vec::new(),
+    }
 }
 
 /// Reads the finished file back and registers it, which also places its clip; the caller
@@ -816,6 +864,12 @@ fn register_take(
         duration: stopped.duration,
     })?;
     Ok((take, placed))
+}
+
+/// The dropped-frame count for the wire, saturated: the figure is a health signal, and any
+/// value at all means the take has a gap.
+fn dropped_count(frames: u64) -> u32 {
+    u32::try_from(frames).unwrap_or(u32::MAX)
 }
 
 /// Probes the one file a recording wrote, as `media.import` probes the files it is given.
@@ -856,7 +910,7 @@ impl EngineCommand for AudioRecordStop {
                 duration: stopped.duration,
                 path: None,
                 name: None,
-                dropped: stopped.dropped,
+                dropped: dropped_count(stopped.dropped),
                 interrupted: stopped.interrupted,
                 job_ids: Vec::new(),
             });
@@ -878,13 +932,13 @@ impl EngineCommand for AudioRecordStop {
             recorded: true,
             media: Some(imported.media_id),
             item: placed.item,
-            track: Some(placed.track),
+            track: placed.track,
             created_tracks: placed.created_tracks,
             at: placed.at,
             duration: stopped.duration,
-            path: Some(placed.path),
-            name: Some(placed.name),
-            dropped: stopped.dropped,
+            path: placed.path,
+            name: placed.name,
+            dropped: dropped_count(stopped.dropped),
             interrupted: stopped.interrupted,
             job_ids,
         })
@@ -954,10 +1008,12 @@ mod tests {
         assert_eq!(request.at, None, "the engine fills in the playhead");
         assert_eq!(request.count_in, Duration::ZERO);
         assert_eq!(request.latency, None, "the devices decide");
-        assert!(request.monitor);
         assert_eq!(request.placement.track, None);
         assert_eq!(request.placement.mode, PlacementMode::NewTrack);
-        assert_eq!(request.placement.name, "Voiceover 00:00:00:00");
+        assert_eq!(
+            request.placement.name, "Voiceover",
+            "the playhead's timecode is the engine's to know"
+        );
         assert_eq!(request.placement.sequence, SequenceId::from_u128(SEQ));
     }
 
@@ -971,7 +1027,6 @@ mod tests {
             "count_in": "3s",
             "latency_ms": 12.5,
             "channels": 2,
-            "monitor": false,
             "mode": "overwrite",
             "name": "Take 2",
         }))
@@ -982,7 +1037,6 @@ mod tests {
         assert_eq!(request.count_in, Duration::from_secs(3).unwrap());
         assert_eq!(request.latency, Some(flicks_of_ms(12.5)));
         assert_eq!(request.channels, Some(2));
-        assert!(!request.monitor);
         assert_eq!(request.placement.mode, PlacementMode::Overwrite);
         assert_eq!(request.placement.name, "Take 2");
         for bad in [
@@ -1004,6 +1058,15 @@ mod tests {
 
     #[test]
     fn a_take_is_named_after_the_time_it_starts_at() {
+        let doc = doc();
+        assert_eq!(
+            params(json!({"at": "2s"}))
+                .request(&doc)
+                .unwrap()
+                .placement
+                .name,
+            "Voiceover 00:00:02:00"
+        );
         assert_eq!(
             recording_name(Time::from_secs(2).unwrap(), FrameRate::FPS_30),
             "Voiceover 00:00:02:00"
@@ -1071,7 +1134,16 @@ mod tests {
     }
 
     fn ctx(recorder: Option<Arc<dyn Recorder>>, doc: Option<Project>) -> RecordCtx {
-        RecordCtx { recorder, doc }
+        RecordCtx {
+            recorder,
+            snapshot: doc.map(|doc| {
+                Arc::new(DocSnapshot {
+                    rev: cutweave_commands::Rev::ZERO,
+                    committed_rev: cutweave_commands::Rev::ZERO,
+                    doc,
+                })
+            }),
+        }
     }
 
     #[test]
@@ -1101,7 +1173,10 @@ mod tests {
     #[test]
     fn a_started_take_reports_the_device_the_count_in_and_the_latency() {
         let recorder = FakeRecorder::new(None);
-        let mut ctx = ctx(Some(Arc::clone(&recorder) as Arc<dyn Recorder>), Some(doc()));
+        let mut ctx = ctx(
+            Some(Arc::clone(&recorder) as Arc<dyn Recorder>),
+            Some(doc()),
+        );
         let out = params(json!({"count_in": "3s", "at": "1s"}))
             .run(&mut ctx)
             .unwrap();
@@ -1112,7 +1187,14 @@ mod tests {
         assert_eq!(out.count_in, Duration::from_secs(3).unwrap());
         assert_eq!(out.latency, flicks_of_ms(20.0));
         assert_eq!(
-            recorder.start.lock().unwrap().as_ref().unwrap().placement.mode,
+            recorder
+                .start
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .placement
+                .mode,
             PlacementMode::NewTrack
         );
         let out = params(json!({})).run(&mut ctx).unwrap();
@@ -1270,10 +1352,14 @@ mod tests {
             "the first unlocked audio track is used, and no track is added"
         );
         assert_eq!(placed.at, at);
-        assert_eq!(placed.track, TrackId::from_u128(AUDIO));
-        assert!(placed.created_tracks.is_empty());
+        assert_eq!(placed.track, Some(TrackId::from_u128(AUDIO)));
+        assert_eq!(placed.created_tracks, Vec::new());
         assert!(placed.item.is_some());
-        assert_eq!(placed.name, "Voiceover 00:00:01:00");
+        assert_eq!(placed.name.as_deref(), Some("Voiceover 00:00:01:00"));
+        assert_eq!(
+            placed.path.as_deref(),
+            Some("/p/generated/recordings/take.wav")
+        );
     }
 
     #[test]
@@ -1286,7 +1372,43 @@ mod tests {
             steps.log
         );
         assert_eq!(placed.created_tracks.len(), 1);
-        assert_eq!(placed.track, placed.created_tracks[0]);
+        assert_eq!(placed.track, Some(placed.created_tracks[0]));
+    }
+
+    #[test]
+    fn a_track_that_went_away_during_the_take_does_not_cost_the_recording() {
+        // The take was started for the locked track; by the time it stops that track cannot be
+        // written to, so the take goes to the other audio track instead of failing.
+        let mut steps = FakeSteps::new(doc(), true);
+        let placed = place_recording(
+            &mut steps,
+            &batch(Some(TrackId::from_u128(LOCKED)), Time::ZERO),
+        )
+        .unwrap();
+        assert_eq!(placed.track, Some(TrackId::from_u128(AUDIO)));
+        // And a track that is gone altogether falls back the same way.
+        let mut steps = FakeSteps::new(doc(), true);
+        let placed = place_recording(
+            &mut steps,
+            &batch(Some(TrackId::from_u128(404)), Time::ZERO),
+        )
+        .unwrap();
+        assert_eq!(placed.track, Some(TrackId::from_u128(AUDIO)));
+    }
+
+    #[test]
+    fn a_sequence_that_went_away_leaves_the_take_in_the_bin() {
+        let mut steps = FakeSteps::new(Project::new("Empty"), true);
+        let placed = place_recording(&mut steps, &batch(None, Time::ZERO)).unwrap();
+        assert_eq!(placed.item, None, "there is nowhere to place it");
+        assert_eq!(placed.track, None);
+        assert!(placed.registered.created, "but the asset is kept");
+        assert_eq!(placed.name.as_deref(), Some("Voiceover 00:00:01:00"));
+        assert!(
+            !steps.log.iter().any(|s| s.starts_with("insert")),
+            "{:?}",
+            steps.log
+        );
     }
 
     #[test]
@@ -1299,5 +1421,7 @@ mod tests {
             steps.log
         );
         assert!(!placed.registered.created);
+        assert_eq!(placed.path, None, "the asset that was there keeps its file");
+        assert_eq!(placed.name, None);
     }
 }

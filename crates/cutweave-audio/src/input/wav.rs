@@ -18,8 +18,8 @@
 //! [`repair`] finishes the job after a crash: it takes the lengths from the file's own size, so
 //! even the samples written after the last checkpoint are kept.
 //!
-//! 32-bit float is what the devices hand us (cpal's `F32`) and what the mixer reads, so nothing
-//! is quantised on the way in; it costs twice the bytes of 24-bit, which a voiceover can afford.
+//! 32-bit float is what the capture callback converts to and what the mixer reads, so nothing is
+//! quantised on the way in; it costs twice the bytes of 24-bit, which a voiceover can afford.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -37,7 +37,7 @@ const BITS: u16 = 32;
 const RIFF_LEN_AT: u64 = 4;
 /// Where the `data` chunk's length sits.
 const DATA_LEN_AT: u64 = 40;
-/// The largest `data` chunk a 32-bit length can describe, as whole 8-byte stereo frames.
+/// The largest `data` chunk a 32-bit RIFF length can describe.
 const MAX_DATA_BYTES: u64 = u32::MAX as u64 - HEADER_BYTES;
 
 /// A WAV file being recorded into: samples are appended, the header's lengths are rewritten at
@@ -292,7 +292,10 @@ mod tests {
         head.copy_from_slice(&bytes[..HEADER_LEN]);
         assert_eq!(read_header(&head), Some((48_000, 2, 16)));
         assert_eq!(bytes.len() as u64, HEADER_BYTES + 16);
-        assert_eq!(f32::from_le_bytes([bytes[44], bytes[45], bytes[46], bytes[47]]), 0.5);
+        assert_eq!(
+            f32::from_le_bytes([bytes[44], bytes[45], bytes[46], bytes[47]]),
+            0.5
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -358,7 +361,11 @@ mod tests {
     fn a_file_that_is_not_our_wav_is_refused() {
         let dir = temp("foreign");
         let path = dir.join("not.wav");
-        std::fs::write(&path, b"RIFF....WAVEfmt junk and more junk, padded out to 44+").unwrap();
+        std::fs::write(
+            &path,
+            b"RIFF....WAVEfmt junk and more junk, padded out to 44+",
+        )
+        .unwrap();
         assert_eq!(
             repair(&path).unwrap_err().kind(),
             std::io::ErrorKind::InvalidData

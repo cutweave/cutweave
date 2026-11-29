@@ -9,6 +9,7 @@
  */
 export const READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "audio.get_levels",
+  "audio.list_devices",
   "audio.waveform",
   "edit.history",
   "edit.list_checkpoints",

@@ -84,11 +84,11 @@ pub use relink::{
     RelinkFiles, RelinkMatch, RelinkSink, Relinked, relocate_batch,
 };
 pub use sequence::{MediaImportSequence, MediaImportSequenceOutput};
+pub(crate) use slideshow::announce;
 pub use slideshow::{
     MediaImportImagesAsSlideshow, MediaSlideshowOutput, SlideshowBatch, SlideshowOrder,
     SlideshowPlaced, SlideshowSteps, place_slideshow,
 };
-pub(crate) use slideshow::announce;
 pub use tags::{
     MAX_TAG_MEDIA, MAX_TAGS_PER_CALL, MediaAddTags, MediaListTags, MediaListTagsOutput,
     MediaNoteSet, MediaRemoveTags, MediaRenameTag, MediaSetNote, MediaSetRating, MediaTagged,
