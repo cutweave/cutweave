@@ -16,6 +16,9 @@
 //! - `media.import` gets a per-call import context (the caller's path policy, a batch
 //!   transaction on a connection of its own, analysis jobs).
 //! - `view.*` run against the session's view state (`view.changed` to the other clients).
+//! - the transport commands (the `view.*` family the playback subsystem registers) take their
+//!   turn in the connection's transport queue first: the engine applies one client's transport
+//!   commands in the order that client sent them ([`Connection::send_transport`], ADR-0049).
 //! - `project.*` session commands swap or save the session.
 //! - Anything else is offered to the [`Subsystems`](crate::Subsystems).
 //!
@@ -36,6 +39,7 @@ use cutweave_commands::{
 use serde_json::{Map, Value};
 
 use crate::engine::Core;
+use crate::transport_order::Pending;
 
 /// One request: a registered name, its params and the envelope (`_meta` on the wire).
 #[derive(Clone, Debug, PartialEq)]
@@ -123,6 +127,7 @@ impl Drop for Inner {
         if self.ctx.conn() == ConnId::INTERNAL {
             return;
         }
+        self.core.transport.closed(self.ctx.conn());
         if let Ok(doc) = self.core.doc() {
             drop(doc.close_connection(self.ctx.conn()));
         }
@@ -187,9 +192,49 @@ impl Connection {
         &self.inner.ctx
     }
 
+    /// Whether `name` is a transport command: one of the family the engine applies in the
+    /// order this connection sent them ([`send_transport`](Self::send_transport), ADR-0049).
+    #[must_use]
+    pub fn is_transport(&self, name: &str) -> bool {
+        self.inner.core.is_transport(name)
+    }
+
+    /// Hands a transport command to this connection's transport queue and returns at once,
+    /// without applying it (ADR-0049). The command's place in the order is taken here, by this
+    /// call returning, so a client that sends a seek and then a play without awaiting either
+    /// gets them applied in that order: call this in the order the client sent them.
+    ///
+    /// The ordering is confined to that family, so anything else is refused here and goes
+    /// through [`call`](Self::call) as before; ask [`is_transport`](Self::is_transport) first.
+    pub fn send_transport(&self, call: Call) -> Result<Pending, CmdError> {
+        if !self.is_transport(&call.name) {
+            return Err(CmdError::unsupported(format!(
+                "`{}` is not a transport command: it is not ordered per client",
+                call.name
+            )));
+        }
+        let conn = self.clone();
+        let id = self.inner.ctx.conn();
+        Ok(self
+            .inner
+            .core
+            .transport
+            .submit(id, Box::new(move || conn.call_now(call))))
+    }
+
     /// Runs `call` and waits for the result (blocking: never call it on an async worker; use
-    /// [`call_async`](Self::call_async) there).
+    /// [`call_async`](Self::call_async) there). A transport command takes its turn in this
+    /// connection's transport queue first (ADR-0049).
     pub fn call(&self, call: Call) -> Result<Reply, CmdError> {
+        if self.is_transport(&call.name) {
+            return self.send_transport(call)?.wait();
+        }
+        self.call_now(call)
+    }
+
+    /// [`call`](Self::call) without the transport queue: what the queue itself runs, and the
+    /// path of every call that is not a transport command.
+    fn call_now(&self, call: Call) -> Result<Reply, CmdError> {
         let project_info = call.name == PROJECT_INFO;
         let history_limit = call.name == SET_HISTORY_LIMIT;
         let mut reply = self.dispatch(call)?;
@@ -303,11 +348,16 @@ impl Connection {
     /// [`call`](Self::call) from async code: runs on the engine runtime's blocking pool, so
     /// waits (the doc actor's reply, `job.wait`, probing) never stall an async worker.
     pub async fn call_async(&self, call: Call) -> Result<Reply, CmdError> {
+        // A transport command is queued here and awaited, rather than run on a blocking thread
+        // that would only sit waiting for the queue's own (ADR-0049).
+        if self.is_transport(&call.name) {
+            return self.send_transport(call)?.wait_async().await;
+        }
         let conn = self.clone();
         self.inner
             .core
             .runtime
-            .spawn_blocking(move || conn.call(call))
+            .spawn_blocking(move || conn.call_now(call))
             .await
             .map_err(|e| CmdError::internal(format!("the request task failed: {e}")))?
     }

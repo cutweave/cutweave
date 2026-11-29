@@ -544,12 +544,11 @@ fn resolve(kind: Kind, args: Args) -> syn::Result<Spec> {
         }
         _ => true,
     };
-    let menu = match &args.menu {
-        Some(lit) => {
-            check_menu(lit)?;
-            quote!(::core::option::Option::Some(#lit))
-        }
-        None => quote!(::core::option::Option::None),
+    let menu = if let Some(lit) = &args.menu {
+        check_menu(lit)?;
+        quote!(::core::option::Option::Some(#lit))
+    } else {
+        quote!(::core::option::Option::None)
     };
     Ok(Spec {
         name,
