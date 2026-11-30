@@ -209,3 +209,111 @@ describe("what the meters cost", () => {
     expect(screen.getAllByRole("button", { name: "Clip" }).length).toBe(clip.length - 1);
   });
 });
+
+describe("the master's limiter readout", () => {
+  // `playback.meters` sends the depth of the limiter's reduction as a positive number of dB (the
+  // engine's `gr_db`); the readout shows the gain change. It once only showed negative values,
+  // so a limiter that was working read 0.0.
+  it("shows the limiter reduction the engine reports, as a gain change", async () => {
+    mount();
+    const row = (): HTMLElement | null =>
+      screen.getByText("Limiter reduction (dB)").parentElement?.querySelector("[data-cell]") ??
+      null;
+    act(() => meterBus.publish({ ...frame(-3), master: { ...frame(-3).master, gr_db: 3.2 } }));
+    await waitFor(() => expect(row()?.textContent).toBe("-3.2"));
+    act(() => meterBus.publish(frame(-3)));
+    await waitFor(() => expect(row()?.textContent).toBe("0.0"));
+  });
+});
+
+describe("ducking (WP-2E.06)", () => {
+  const ducked = (enabled = true): Project => {
+    const project = structuredClone(sampleProject()) as unknown as {
+      sequences: { seq_1: { tracks: Record<string, Record<string, unknown>> } };
+    };
+    const track = project.sequences.seq_1.tracks.trk_a;
+    if (track !== undefined) {
+      track.ducking = {
+        enabled,
+        sources: [],
+        threshold_db: -35,
+        reduction_db: -12,
+        attack_ms: 50,
+        release_ms: 400,
+        hold_ms: 100,
+        lookahead_ms: 10,
+      };
+    }
+    return project as unknown as Project;
+  };
+
+  it("ducks a track under the voice tracks in one named change", async () => {
+    mount();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Duck TRK_A under the voice tracks" }),
+    );
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.names()).toEqual(["edit.begin_tx", "audio.auto_duck", "edit.commit_tx"]);
+    expect(engine.calls[0]?.input).toMatchObject({ label: "Duck under voice" });
+    expect(engine.calls[1]?.input).toMatchObject({ track: "trk_a" });
+  });
+
+  it("sets the role of a track", async () => {
+    mount();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "TRK_A role" }), "voice");
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.calls.find((c) => c.name === "track.set_role")?.input).toMatchObject({
+      track: "trk_a",
+      role: "voice",
+    });
+  });
+
+  it("switches a ducker off without losing its settings, and back on", async () => {
+    load(ducked());
+    mount();
+    const button = screen.getByRole("button", { name: "Duck TRK_A under the voice tracks" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(button);
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.calls.find((c) => c.name === "audio.set_ducking")?.input).toMatchObject({
+      track: "trk_a",
+      enabled: false,
+    });
+  });
+
+  it("fills the track's name into every ducking label", () => {
+    load(ducked());
+    mount();
+    expect(screen.getByText("Ducking of TRK_A")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "TRK_A ducking now" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "TRK_A role" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Duck TRK_A under the voice tracks" })).toBeTruthy();
+  });
+
+  it("changes the amount from its field when it is left", async () => {
+    load(ducked());
+    mount();
+    const field = screen.getByLabelText("Amount (dB)");
+    await userEvent.clear(field);
+    await userEvent.type(field, "-9");
+    fireEvent.blur(field);
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.calls.find((c) => c.name === "audio.set_ducking")?.input).toMatchObject({
+      reduction_db: -9,
+    });
+  });
+
+  it("shows the gain reduction as it happens, without a render", async () => {
+    load(ducked());
+    const commits = mount();
+    const before = commits.n;
+    act(() =>
+      meterBus.publish({
+        ...frame(-20),
+        buses: [{ track: "trk_a", peak_db: [-20, -20], rms_db: [null, null], gr_db: 6.5 }],
+      }),
+    );
+    await waitFor(() => expect(screen.getByText("-6.5")).toBeTruthy());
+    expect(commits.n - before).toBe(0);
+  });
+});

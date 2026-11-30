@@ -283,19 +283,23 @@ pub fn analyze_levels(
             .unwrap_or(usize::MAX)
             .min(MIXDOWN_CHUNK_FRAMES);
         let block = &mut out[..frames * CHANNELS];
-        graph.render(block, &mut |bus, lane_pos, post_fader| {
-            // Only the lane samples inside the range (the lanes run ahead of the output).
-            let a = usize::try_from(start.saturating_sub(lane_pos)).unwrap_or(0);
-            let b = usize::try_from(end.saturating_sub(lane_pos)).unwrap_or(0);
-            let n = post_fader.len() / CHANNELS;
-            let (a, b) = (a.min(n), b.min(n));
-            if a < b
-                && let Some(analyzer) = per_bus.get_mut(bus)
-                && let Err(e) = analyzer.add(&post_fader[a * CHANNELS..b * CHANNELS])
-            {
-                failure.get_or_insert(e);
-            }
-        });
+        graph.render(
+            block,
+            &mut |bus, lane_pos, post_fader| {
+                // Only the lane samples inside the range (the lanes run ahead of the output).
+                let a = usize::try_from(start.saturating_sub(lane_pos)).unwrap_or(0);
+                let b = usize::try_from(end.saturating_sub(lane_pos)).unwrap_or(0);
+                let n = post_fader.len() / CHANNELS;
+                let (a, b) = (a.min(n), b.min(n));
+                if a < b
+                    && let Some(analyzer) = per_bus.get_mut(bus)
+                    && let Err(e) = analyzer.add(&post_fader[a * CHANNELS..b * CHANNELS])
+                {
+                    failure.get_or_insert(e);
+                }
+            },
+            &mut |_, _, _| {},
+        );
         if let Some(e) = failure.take() {
             return Err(e);
         }

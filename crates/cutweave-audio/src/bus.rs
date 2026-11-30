@@ -29,6 +29,9 @@
 //! side attenuated with the constant-power curve (the stereo law of the clip pan, WP-2E.01).
 //! It is the track's `pan` (ADR-0034).
 //!
+//! **Ducking (WP-2E.06).** A bus can be pulled down by the level of other buses ([`DuckParams`],
+//! [`BusGraph::set_ducking`]); the stage that does it is in [`duck`](crate::duck).
+//!
 //! **Changes ramp.** The real-time mixer moves a bus's gains to new values over the mixer's ramp
 //! length (10 ms), so muting, soloing and gain changes during playback never click, and the
 //! lane keeps its prefetched audio (a muted track keeps rendering, so unmuting is immediate).
@@ -39,6 +42,7 @@ use cutweave_render::AudioSegment;
 
 use crate::automation::pan_gains;
 use crate::dsp::{CHANNELS, Ramp, db_to_gain};
+use crate::duck::DuckParams;
 use crate::limiter::{Limiter, LimiterConfig};
 
 /// The master bus settings of a mix (ADR-0034): the document's master gain before the limiter,
@@ -140,6 +144,8 @@ pub struct BusGraph {
     buses: Vec<BusParams>,
     /// Keyframed track gains (dB over sequence time), applied by the lanes.
     envelopes: Vec<(TrackId, Animatable<f64>)>,
+    /// The duckers (WP-2E.06), one per ducked track.
+    ducking: Vec<DuckParams>,
     master: MasterParams,
 }
 
@@ -158,6 +164,7 @@ impl BusGraph {
         let mut graph = BusGraph {
             buses: Vec::new(),
             envelopes: Vec::new(),
+            ducking: Vec::new(),
             master: MasterParams::of_mix(&sequence.mix()),
         };
         for t in sequence
@@ -177,6 +184,19 @@ impl BusGraph {
                 muted: t.muted,
                 solo: t.solo,
             });
+            if let Some(d) = &t.ducking {
+                graph.ducking.push(DuckParams {
+                    target: t.id,
+                    enabled: d.enabled,
+                    sources: d.sources.clone(),
+                    threshold_db: d.threshold_db,
+                    reduction_db: d.reduction_db,
+                    attack_ms: d.attack_ms,
+                    release_ms: d.release_ms,
+                    hold_ms: d.hold_ms,
+                    lookahead_ms: d.lookahead_ms,
+                });
+            }
         }
         graph
     }
@@ -221,6 +241,53 @@ impl BusGraph {
     #[must_use]
     pub fn with_gain_envelope(mut self, track: TrackId, gain: Animatable<f64>) -> BusGraph {
         self.set_gain_envelope(track, Some(gain));
+        self
+    }
+
+    /// This graph with only the ducker of `track`, the master at unity and no limiter, for
+    /// computing a gain curve (the buses and the keyframed gains are kept).
+    #[must_use]
+    pub(crate) fn for_duck_curve(&self, track: TrackId) -> BusGraph {
+        let mut graph = self.clone();
+        graph.ducking.retain(|d| d.target == track);
+        graph.master = MasterParams {
+            gain_db: 0.0,
+            limiter: Some(false),
+            ceiling_dbtp: None,
+        };
+        graph
+    }
+
+    /// The duckers of this mix (WP-2E.06), in the order they were set.
+    #[must_use]
+    pub fn ducking(&self) -> &[DuckParams] {
+        &self.ducking
+    }
+
+    /// The ducker of `track`, if it has one.
+    #[must_use]
+    pub fn ducking_of(&self, track: TrackId) -> Option<&DuckParams> {
+        self.ducking.iter().find(|d| d.target == track)
+    }
+
+    /// Sets (or replaces) the ducker of `params.target`: the bus is pulled down while its
+    /// sources are loud (see [`DuckParams`]). Changing a ducker during playback is continuous.
+    pub fn set_ducking(&mut self, params: DuckParams) {
+        match self.ducking.iter_mut().find(|d| d.target == params.target) {
+            Some(d) => *d = params,
+            None => self.ducking.push(params),
+        }
+    }
+
+    /// Removes the ducker of `track` (the bus plays unducked).
+    pub fn clear_ducking(&mut self, track: TrackId) {
+        self.ducking.retain(|d| d.target != track);
+    }
+
+    /// [`set_ducking`](Self::set_ducking), by value.
+    #[must_use]
+    pub fn with_ducking(mut self, params: DuckParams) -> BusGraph {
+        self.set_ducking(params);
         self
     }
 
@@ -389,15 +456,6 @@ impl StereoRamp {
     }
 }
 
-/// The track bus stage shared by the real-time mixer and the offline mixdown: `lane` gets the
-/// bus gains (in place, so meters read the post-fader signal), then is added to `out`.
-pub(crate) fn mix_bus(gains: &mut StereoRamp, lane: &mut [f32], out: &mut [f32]) {
-    gains.apply(lane);
-    for (o, s) in out.iter_mut().zip(lane.iter()) {
-        *o += *s;
-    }
-}
-
 /// Peak and energy of a signal over a meter window, per channel.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct LevelAccumulator {
@@ -448,6 +506,9 @@ pub struct BusLevel {
     pub peak: [f32; CHANNELS],
     /// RMS, left and right (a full-scale sine reads 0.707).
     pub rms: [f32; CHANNELS],
+    /// The smallest gain the track's ducker applied over the window (linear; 1.0: not ducked,
+    /// or no ducker). The levels above are before the ducker.
+    pub duck_gain: f32,
 }
 
 impl BusLevel {
@@ -456,6 +517,7 @@ impl BusLevel {
         track: TrackId::from_u128(0),
         peak: [0.0; CHANNELS],
         rms: [0.0; CHANNELS],
+        duck_gain: 1.0,
     };
 }
 

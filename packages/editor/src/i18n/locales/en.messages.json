@@ -11714,6 +11714,82 @@
     "message": "Integrated (LUFS)",
     "args": []
   },
+  "mixer.ducking.role": {
+    "message": "{track} role",
+    "args": [
+      {
+        "name": "track",
+        "kind": "argument"
+      }
+    ]
+  },
+  "mixer.ducking.roles.none": {
+    "message": "No role",
+    "args": []
+  },
+  "mixer.ducking.roles.voice": {
+    "message": "Voice",
+    "args": []
+  },
+  "mixer.ducking.roles.music": {
+    "message": "Music",
+    "args": []
+  },
+  "mixer.ducking.roles.sfx": {
+    "message": "Effects",
+    "args": []
+  },
+  "mixer.ducking.button": {
+    "message": "Duck",
+    "args": []
+  },
+  "mixer.ducking.buttonLabel": {
+    "message": "Duck {track} under the voice tracks",
+    "args": [
+      {
+        "name": "track",
+        "kind": "argument"
+      }
+    ]
+  },
+  "mixer.ducking.section": {
+    "message": "Ducking of {track}",
+    "args": [
+      {
+        "name": "track",
+        "kind": "argument"
+      }
+    ]
+  },
+  "mixer.ducking.sources": {
+    "message": "Ducked by",
+    "args": []
+  },
+  "mixer.ducking.amount": {
+    "message": "Amount (dB)",
+    "args": []
+  },
+  "mixer.ducking.attack": {
+    "message": "Attack (ms)",
+    "args": []
+  },
+  "mixer.ducking.release": {
+    "message": "Release (ms)",
+    "args": []
+  },
+  "mixer.ducking.reduction": {
+    "message": "Ducking now (dB)",
+    "args": []
+  },
+  "mixer.ducking.reductionLabel": {
+    "message": "{track} ducking now",
+    "args": [
+      {
+        "name": "track",
+        "kind": "argument"
+      }
+    ]
+  },
   "mixer.history.gain": {
     "message": "Change {track} level",
     "args": [
@@ -11771,6 +11847,38 @@
   },
   "mixer.history.limiterOff": {
     "message": "Turn the limiter off",
+    "args": []
+  },
+  "mixer.history.role": {
+    "message": "Set track role",
+    "args": []
+  },
+  "mixer.history.duck": {
+    "message": "Duck under voice",
+    "args": []
+  },
+  "mixer.history.unduck": {
+    "message": "Turn ducking off",
+    "args": []
+  },
+  "mixer.history.reenable": {
+    "message": "Turn ducking on",
+    "args": []
+  },
+  "mixer.history.duckSources": {
+    "message": "Change what ducks the track",
+    "args": []
+  },
+  "mixer.history.duckAmount": {
+    "message": "Change the ducking amount",
+    "args": []
+  },
+  "mixer.history.duckAttack": {
+    "message": "Change the ducking attack",
+    "args": []
+  },
+  "mixer.history.duckRelease": {
+    "message": "Change the ducking release",
     "args": []
   },
   "audioLine.volume": {
@@ -11837,6 +11945,10 @@
   },
   "audioLine.normalized": {
     "message": "Normalized",
+    "args": []
+  },
+  "audioLine.sessionOnly": {
+    "message": "Shows what was normalized in this editing session. It is not saved with the project, so it is gone after a restart. The clip keeps its gain.",
     "args": []
   },
   "audioLine.limited": {

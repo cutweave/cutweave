@@ -169,6 +169,18 @@ pub struct LevelsRequest {
 pub trait LevelsAnalyzer: Send + Sync {
     /// Mixes `request`'s range of `doc` and measures it.
     fn analyze(&self, doc: &Project, request: &LevelsRequest) -> Result<LevelsMeasured, CmdError>;
+
+    /// The gain reduction of a track's ducker over a range (`audio.get_duck_curve`, WP-2E.06),
+    /// as breakpoints. The default answers `Unsupported`.
+    fn duck_curve(
+        &self,
+        _doc: &Project,
+        _request: &super::duck::DuckCurveRequest,
+    ) -> Result<Vec<super::duck::DuckBreakpoint>, CmdError> {
+        Err(CmdError::unsupported(
+            "this analyzer cannot compute duck curves",
+        ))
+    }
 }
 
 /// The context of `audio.get_levels`: the document of the moment and the engine's analyzer.

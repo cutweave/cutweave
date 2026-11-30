@@ -11,9 +11,9 @@ const PAYLOAD = {
     lufs_momentary: -14.2,
     lufs_short_term: null,
     lufs_integrated: -15,
-    gr_db: -1.5,
+    gr_db: 1.5,
   },
-  buses: [{ track: "trk_a", peak_db: [-3, -4], rms_db: [null, null] }, { nope: true }],
+  buses: [{ track: "trk_a", peak_db: [-3, -4], rms_db: [null, null], gr_db: 4.5 }, { nope: true }],
 };
 
 describe("playback.meters", () => {
@@ -21,8 +21,10 @@ describe("playback.meters", () => {
     const frame = parseMeters(PAYLOAD);
     expect(frame?.master.peak).toEqual([-6, null]);
     expect(frame?.master.lufsShortTerm).toBeNull();
-    expect(frame?.master.reduction).toBe(-1.5);
-    expect(frame?.buses).toEqual([{ track: "trk_a", peak: [-3, -4], rms: [null, null] }]);
+    expect(frame?.master.reduction).toBe(1.5);
+    expect(frame?.buses).toEqual([
+      { track: "trk_a", peak: [-3, -4], rms: [null, null], reduction: 4.5 },
+    ]);
   });
 
   it("ignores a payload that is not a frame", () => {

@@ -102,8 +102,9 @@ const REGRESSIONS: &str = concat!(
 /// them up rather than more cases (issue #184). Raised from 160 to 176 with the two commands
 /// of issue #222 (`timeline.update_marker`, `item.set_label_color`), and to 192 with them and
 /// `edit.set_history_limit` together, and to 200 with `sequence.set_background` (WP-2B.02), and
-/// to 208 with `text.layout` (WP-3A.03).
-const COVERAGE_CASES: u32 = 208;
+/// to 208 with `text.layout` (WP-3A.03), and to 260 with the four ducking commands (WP-2E.06:
+/// `audio.auto_duck` needs a second audio track with the voice role to succeed).
+const COVERAGE_CASES: u32 = 260;
 
 static REGISTRY: LazyLock<Arc<Registry>> = LazyLock::new(|| Arc::new(testing::registry()));
 
@@ -1402,5 +1403,17 @@ impl LevelsAnalyzer for Silence {
             limiter_reduction_db: 0.0,
             source_errors: 0,
         })
+    }
+
+    fn duck_curve(
+        &self,
+        doc: &Project,
+        request: &cutweave_ops::audio::DuckCurveRequest,
+    ) -> Result<Vec<cutweave_ops::audio::DuckBreakpoint>, CmdError> {
+        assert!(doc.sequences.contains_key(&request.sequence));
+        Ok(vec![cutweave_ops::audio::DuckBreakpoint {
+            t: request.start,
+            gr_db: 0.0,
+        }])
     }
 }
