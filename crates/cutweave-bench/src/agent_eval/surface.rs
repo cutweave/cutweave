@@ -276,6 +276,16 @@ fn drain(mut pipe: impl std::io::Read + Send + 'static) -> std::thread::JoinHand
     })
 }
 
+/// What every process the model's tool starts is given: no standard input, pipes for its
+/// output, and **never the key the runner uses to reach the API** (`ANTHROPIC_API_KEY`).
+fn confine(command: &mut Command) -> &mut Command {
+    command
+        .env_remove(super::anthropic::KEY_ENV)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+}
+
 /// The command line with a skill: a `bash` tool that runs `cutweave` on the engine of the
 /// session. It is the real command (`cutweave-bench cli` runs the `cutweave` binary's own
 /// code), attached to the engine through its run-file, as an agent on a user's machine would
@@ -336,15 +346,12 @@ impl CliSurface {
     }
 
     fn run(&self, words: &[String]) -> Result<Outcome, BenchError> {
-        let mut child = Command::new(&self.exe)
+        let mut command = Command::new(&self.exe);
+        command
             .arg("cli")
             .args(self.arguments(words))
-            .current_dir(&self.cwd)
-            // The model's tool never gets the key the runner uses.
-            .env_remove(super::anthropic::KEY_ENV)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
+            .current_dir(&self.cwd);
+        let mut child = confine(&mut command)
             .spawn()
             .map_err(|e| BenchError::io("start", &self.exe, e))?;
         let out = child.stdout.take().map(drain);
@@ -574,6 +581,35 @@ pub fn replace_text(value: &Value, from: &str, to: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The tool's child never sees the API key, tested on a real process: the program is the
+    /// system's own environment printer, the key is put on its command explicitly (a fake
+    /// value) so that nothing real is read or needed, and `confine` must take it off again.
+    /// This proves what `confine` does to a process; that `CliSurface::run` calls it is one
+    /// line of code, and the shell cannot be made to print its own environment.
+    #[test]
+    fn the_child_of_the_shell_never_gets_the_api_key() {
+        const FAKE: &str = "sk-fake-value-for-the-environment-test";
+        let mut printer = if cfg!(windows) {
+            let mut c = Command::new("cmd");
+            c.args(["/c", "set"]);
+            c
+        } else {
+            Command::new("env")
+        };
+        printer
+            .env(super::super::anthropic::KEY_ENV, FAKE)
+            .env("EVAL_TEST_MARK", "kept");
+        // Without the confinement the value is there ...
+        let plain = printer.output().unwrap();
+        assert!(String::from_utf8_lossy(&plain.stdout).contains(FAKE));
+        // ... with it, it is not, and the rest of the environment still is.
+        let confined = confine(&mut printer).output().unwrap();
+        let text = String::from_utf8_lossy(&confined.stdout);
+        assert!(!text.contains(FAKE), "the key reached the child");
+        assert!(!text.contains(super::super::anthropic::KEY_ENV));
+        assert!(text.contains("EVAL_TEST_MARK=kept"), "{text}");
+    }
 
     #[test]
     fn a_listed_tool_becomes_a_definition_with_its_always_load_mark() {
