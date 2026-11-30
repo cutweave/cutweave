@@ -13,12 +13,17 @@
 // last accepted position and the gesture open. Anything else (`conflict` with another actor's
 // gesture, a lost transaction) aborts at once: rolled back and reported through `onAbort`.
 import {
+  type AudioSetFade,
+  type AudioSetMaster,
   type ClipTrim,
   type ItemMove,
   type ItemSetProps,
+  type KeyframeSet,
   type RpcClient,
   RpcError,
   type TimelineMoveMarker,
+  type TrackSet,
+  type TrackSetGain,
   type TxId,
 } from "@cutweave/protocol";
 import { activeDocument, framesOf } from "../shell/windows.ts";
@@ -35,7 +40,19 @@ export interface MarkerMove {
   readonly input: TimelineMoveMarker;
 }
 
-type Update = GestureUpdate | MarkerMove;
+/**
+ * What a drag of the audio controls sends (WP-2E.05): a fade handle, the volume line and the
+ * mixer's faders. Each is absolute (it names the whole value, not a change), so the newest
+ * position alone is enough and a position that is skipped costs nothing.
+ */
+export type AudioMove =
+  | { readonly name: "audio.set_fade"; readonly input: AudioSetFade }
+  | { readonly name: "keyframe.set"; readonly input: KeyframeSet }
+  | { readonly name: "track.set"; readonly input: TrackSet }
+  | { readonly name: "track.set_gain"; readonly input: TrackSetGain }
+  | { readonly name: "audio.set_master"; readonly input: AudioSetMaster };
+
+type Update = GestureUpdate | MarkerMove | AudioMove;
 
 /** One position of the gesture: a command, or several that move together (a multi-selection). */
 export type GestureStep = GestureUpdate | readonly GestureUpdate[];
@@ -88,7 +105,7 @@ export function toRpcError(error: unknown): RpcError {
 const keyOf = (updates: readonly Update[]): string =>
   updates.map((u) => `${u.name}${JSON.stringify(u.input)}`).join("|");
 
-const asList = (step: GestureStep | MarkerMove): readonly Update[] =>
+const asList = (step: GestureStep | MarkerMove | AudioMove): readonly Update[] =>
   Array.isArray(step) ? (step as readonly Update[]) : [step as Update];
 
 export class GestureSession {
@@ -129,7 +146,7 @@ export class GestureSession {
   }
 
   /** The newest position; sent on the next frame unless a newer one replaces it first. */
-  update(update: GestureStep | MarkerMove): void {
+  update(update: GestureStep | MarkerMove | AudioMove): void {
     if (this.#closing) return;
     this.#pending = asList(update);
     this.#schedule();
@@ -182,7 +199,14 @@ export class GestureSession {
           await this.#rpc.call(update.name, update.input, { tx });
         } else if (update.name === "timeline.move_marker") {
           await this.#rpc.call(update.name, update.input, { tx });
-        } else await this.#rpc.call(update.name, update.input, { tx });
+        } else if (update.name === "item.set_props") {
+          await this.#rpc.call(update.name, update.input, { tx });
+        } else {
+          // The audio controls' commands (`AudioMove`): their names and inputs pair up in the type.
+          await (
+            this.#rpc.call as (n: string, i: unknown, m: { tx: TxId }) => Promise<unknown>
+          ).call(this.#rpc, update.name, update.input, { tx });
+        }
       }
       this.#lastError = null;
     } catch (error) {

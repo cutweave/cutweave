@@ -93,6 +93,7 @@ describe("the panel registry", () => {
       "history",
       "exports",
       "graph-editor",
+      "mixer",
     ]);
   });
 
@@ -194,6 +195,7 @@ describe("closing and reopening panels (WP-2H.01)", () => {
       History: "false",
       Exports: "false",
       "Graph editor": "false",
+      Mixer: "false",
     });
 
     await togglePanelInMenu(user, "Inspector");

@@ -35,6 +35,7 @@ import type { agentsStore } from "../agents/agentsStore.ts";
 import { bindCompoundTrail } from "../compound/actions.ts";
 import type { binStore } from "../media/binStore.ts";
 import type { mediaStore } from "../media/mediaStore.ts";
+import { connectMeters } from "../mixer/feed.ts";
 import type { prefsStore } from "../prefs/prefsStore.ts";
 import { parseRingAnnouncement } from "../preview/ringPreview.ts";
 import type { sessionStore } from "../session/sessionStore.ts";
@@ -421,6 +422,8 @@ export function startEngineRuntime(
         rpc.onUntyped("playback.state", (payload) =>
           stores.playback.getState().applyState(payload),
         ),
+        // The mixer's meters (WP-2E.05): a bus of their own, not a store the timeline reads.
+        connectMeters(rpc, stores.playback),
         rpc.on("audio.recording", (e) => stores.recording?.getState().apply(e)),
         // A take belongs to the engine that is recording it: another project, or another
         // engine, has none.

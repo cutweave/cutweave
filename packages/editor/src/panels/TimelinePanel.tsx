@@ -18,6 +18,7 @@ import { useDocStore } from "../state/docStore.ts";
 import { usePlaybackStore } from "../state/playbackStore.ts";
 import { selectInOut, selectTimelineModel } from "../state/selectors.ts";
 import { useViewStore, viewStore } from "../state/viewStore.ts";
+import { AudioOverlays } from "../timeline/AudioOverlays.tsx";
 import { InUseMarks } from "../timeline/InUseMarks.tsx";
 import { lanesRelaid, lanesShapeOf } from "../timeline/keyframes.ts";
 import { LengthMarks } from "../timeline/LengthMarks.tsx";
@@ -130,6 +131,7 @@ const EngineTimeline = memo(function EngineTimeline({
       <TrackRenameInput controller={intents.host} />
       <InUseMarks controller={intents.host} />
       <LengthMarks controller={intents.host} />
+      <AudioOverlays controller={intents.host} />
     </>
   );
 });

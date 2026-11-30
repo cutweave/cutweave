@@ -4,14 +4,19 @@
 // the fades (`audio.set_fade`). It shows for clips on audio tracks. The section's reset puts
 // volume, pan and fades back (`item.reset_props` group `audio`).
 //
-// Not here, because the engine has none yet: preserve pitch (WP-2D.02) and normalize.
-import type { FadeCurve, Project } from "@cutweave/protocol";
+// Normalize (WP-2E.03) is a row of the loudness presets: each one runs `audio.normalize` on the
+// selected clips as one undo step, and the answer goes to the ledger the clip's badge reads
+// (`mixer/normalizeLedger.ts`). Not here, because the engine has none yet: preserve pitch
+// (WP-2D.02).
+import type { FadeCurve, LoudnessPreset, Project } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
-import { type JsonSchema, mergeSelection, SchemaForm } from "@cutweave/ui";
+import { Button, type JsonSchema, mergeSelection, SchemaForm } from "@cutweave/ui";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TKey } from "../i18n/index.ts";
+import { recordNormalize } from "../mixer/normalizeLedger.ts";
 import { useViewStore } from "../state/viewStore.ts";
+import { audioEditor } from "../timeline/audioEdits.ts";
 import type { InspectorEditor } from "./editor.ts";
 import type { SelectedClip } from "./fields.ts";
 import { useEvaluated } from "./useEvaluated.ts";
@@ -24,6 +29,14 @@ const CURVE_LABEL: Readonly<Record<FadeCurve, TKey>> = {
   log: "inspector.audio.curves.log",
   equal_power: "inspector.audio.curves.equalPower",
   s_curve: "inspector.audio.curves.sCurve",
+};
+
+const PRESETS: readonly LoudnessPreset[] = ["social", "podcast", "broadcast", "streaming_music"];
+const PRESET_LABEL: Readonly<Record<LoudnessPreset, TKey>> = {
+  social: "inspector.audio.normalizePresets.social",
+  podcast: "inspector.audio.normalizePresets.podcast",
+  broadcast: "inspector.audio.normalizePresets.broadcast",
+  streaming_music: "inspector.audio.normalizePresets.streamingMusic",
 };
 
 const FADE_NAME: Readonly<Record<"fade_in" | "fade_out" | "fade_curve", TKey>> = {
@@ -95,13 +108,16 @@ export function AudioSection({
       mixed={merged.mixed}
       extraModified={modified}
       extra={
-        <Fades
-          clips={sound}
-          editor={editor}
-          locked={locked}
-          value={fades.value}
-          mixed={fades.mixed}
-        />
+        <>
+          <Fades
+            clips={sound}
+            editor={editor}
+            locked={locked}
+            value={fades.value}
+            mixed={fades.mixed}
+          />
+          <Normalize clips={sound} locked={locked} />
+        </>
       }
     />
   );
@@ -186,5 +202,41 @@ function Fades({
         void editor.setFades(clips, patch, t(FADE_NAME[key]));
       }}
     />
+  );
+}
+
+/** The loudness presets: one click normalizes the selected clips to that target. */
+function Normalize({
+  clips,
+  locked,
+}: {
+  readonly clips: readonly SelectedClip[];
+  readonly locked: boolean;
+}) {
+  const { t } = useTranslation();
+  const run = (preset: LoudnessPreset): void => {
+    const label = t("inspector.audio.normalize");
+    void audioEditor().run(label, t("inspector.audio.normalizeName"), async (rpc, tx) => {
+      const output = await rpc.call(
+        "audio.normalize",
+        { items: clips.map((c) => c.item.id), preset },
+        { tx },
+      );
+      recordNormalize(output);
+    });
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a labelled group of buttons, not a form
+    <div
+      className="cw-inspector__normalize"
+      role="group"
+      aria-label={t("inspector.audio.normalize")}
+    >
+      {PRESETS.map((preset) => (
+        <Button key={preset} size="sm" disabled={locked} onClick={() => run(preset)}>
+          {t(PRESET_LABEL[preset])}
+        </Button>
+      ))}
+    </div>
   );
 }
