@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it, vi } from "vitest";
-import { MeterBus, parseMeters, SILENT_FRAME } from "./meters.ts";
+import { MeterBus, parseMeters, SILENT_FRAME, STALE_MS } from "./meters.ts";
 
 const PAYLOAD = {
   t: 705_600_000,
@@ -54,6 +54,27 @@ describe("the meter bus", () => {
     bus.reset();
     expect(bus.frame).toBe(SILENT_FRAME);
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a frame that nothing followed fall silent, as when one lands after a stop", () => {
+    vi.useFakeTimers();
+    try {
+      const bus = new MeterBus();
+      const heard = vi.fn();
+      bus.subscribe(heard);
+      bus.publish(PAYLOAD);
+      vi.advanceTimersByTime(STALE_MS - 1);
+      expect(bus.frame).not.toBe(SILENT_FRAME);
+      // A newer frame holds it for another while.
+      bus.publish(PAYLOAD);
+      vi.advanceTimersByTime(STALE_MS - 1);
+      expect(bus.frame).not.toBe(SILENT_FRAME);
+      vi.advanceTimersByTime(2);
+      expect(bus.frame).toBe(SILENT_FRAME);
+      expect(heard).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does nothing for a frame it cannot read", () => {

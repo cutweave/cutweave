@@ -59,7 +59,9 @@ export function Meter({ pick, label }: { readonly pick: Pick; readonly label: st
         const goal = target[i] ?? 0;
         const was = shown[i] ?? 0;
         // Up at once, down at a steady rate: a peak is seen however brief it was.
-        const next = goal >= was ? goal : Math.max(goal, was - FALL_PER_SECOND * dt);
+        const fell = goal >= was ? goal : Math.max(goal, was - FALL_PER_SECOND * dt);
+        // Close enough is there: the bar rests exactly on its level, not a hair off it.
+        const next = Math.abs(fell - goal) <= ARRIVED ? goal : fell;
         shown[i] = next;
         bars[i]?.style.setProperty("--cut", `${(1 - next) * 100}%`);
         if (Math.abs(next - goal) > ARRIVED) moving = true;

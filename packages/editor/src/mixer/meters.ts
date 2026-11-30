@@ -85,8 +85,16 @@ export const SILENT_FRAME: MeterFrame = {
   buses: [],
 };
 
+/**
+ * How long the newest frame stands without a successor. The engine sends nothing while paused, and
+ * a frame already on its way when playback stops can land after the stop: without this the last
+ * loud frame would hang on the meters. About six frames at the engine's rate.
+ */
+export const STALE_MS = 200;
+
 export class MeterBus {
   #frame: MeterFrame = SILENT_FRAME;
+  #stale: ReturnType<typeof setTimeout> | null = null;
   readonly #listeners = new Set<() => void>();
   /** Frames received since the bus was made (the perf probe reads it). */
   received = 0;
@@ -105,11 +113,15 @@ export class MeterBus {
     if (frame === null) return;
     this.#frame = frame;
     this.received += 1;
+    if (this.#stale !== null) clearTimeout(this.#stale);
+    this.#stale = setTimeout(() => this.reset(), STALE_MS);
     for (const listener of this.#listeners) listener();
   }
 
   /** Playback stopped or the project closed: the meters fall back to silence. */
   reset(): void {
+    if (this.#stale !== null) clearTimeout(this.#stale);
+    this.#stale = null;
     if (this.#frame === SILENT_FRAME) return;
     this.#frame = SILENT_FRAME;
     for (const listener of this.#listeners) listener();

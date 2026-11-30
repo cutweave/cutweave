@@ -6,8 +6,9 @@
 // 0 dB) run the commands. The Mixer opens from View > Panels with a strip for the sound track:
 // the fader and mute are undoable, the meters move while the project plays and fall back after,
 // and the same strip works from a window of its own.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { editorCall, expect, test } from "../fixtures.ts";
+import { copyCorpusClips, corpusDir } from "./export-helpers.ts";
 import {
   clickClip,
   createProject,
@@ -20,10 +21,11 @@ import {
   item,
   launchFlowApp,
   layout,
+  mediaCards,
+  pickFiles,
   sec,
   sequence,
   snapshot,
-  timelineCanvas,
   timelineGeometry,
   workspace,
   xAt,
@@ -31,6 +33,37 @@ import {
 
 const BOUND = { timeout: 15_000 };
 const FRAME = FLICKS / 30;
+
+/** The corpus clip the meter steps play: it has sound a meter can read (the demo media does not). */
+const CLIP = "sintel_trailer_480p.mp4";
+
+/** The level bar of a strip, as the stylesheet's custom property the meter writes (100%: empty). */
+const cutOf = (strip: Locator) =>
+  strip
+    .locator("[data-bar='l']")
+    .evaluate((el) => (el as HTMLElement).style.getPropertyValue("--cut") || "100%");
+
+/** A project with the corpus clip at 0 s, played through real media; skips without them. */
+async function realProject(name: string) {
+  const corpus = corpusDir();
+  test.skip(corpus === null, "the corpus is not fetched (just corpus)");
+  const work = workspace();
+  const launched = await launchFlowApp(work, undefined, { realMedia: true });
+  const { app, page } = launched;
+  const caps = await editorCall<{ available?: boolean }>(page, "media.capabilities");
+  test.skip(
+    caps.available !== true,
+    "this engine has no media backend; build it with --features cutweave-engine/ffmpeg",
+  );
+  await createProject(app, page, name, work.dir);
+  await pickFiles(app, copyCorpusClips(corpus ?? "", work.media, [CLIP]));
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(mediaCards(page)).toHaveCount(1);
+  await dropCard(page, CLIP, "V1", 0);
+  await expect.poll(async () => (await layout(page))[0]?.clips.length ?? 0).toBe(1);
+  await editorCaughtUp(page);
+  return { work, ...launched };
+}
 
 /** View > Panels > Mixer, with real clicks (it toggles). */
 async function toggleMixer(page: Page): Promise<void> {
@@ -57,12 +90,10 @@ const gainOf = async (page: Page, id: string) =>
 
 /** The sound track's gain, mute and solo as the engine has them. */
 const soundTrack = async (page: Page) => {
-  const seq = await sequence(page);
-  const track = seq.tracks.find((t) => t.name === "A1");
-  if (track === undefined) throw new Error("no sound track");
+  const info = await editorCall<{ sequences: { id: string }[] }>(page, "project.info");
   const listed = await editorCall<{
     tracks: { name: string; gain: number | { keyframes: unknown[] }; muted: boolean }[];
-  }>(page, "track.list", {});
+  }>(page, "track.list", { sequence: info.sequences[0]?.id });
   return listed.tracks.find((t) => t.name === "A1");
 };
 
@@ -109,7 +140,8 @@ test.describe("F75 audio controls", () => {
       const fadeIn = page.getByRole("slider", { name: /^Fade in of / });
       await expect(fadeIn).toBeVisible(BOUND);
       await expect(page.getByRole("slider", { name: /^Fade out of / })).toBeVisible();
-      await expect(page.getByRole("slider", { name: /^Volume of / })).toBeVisible();
+      // The line is a stretch with no area of its own (it is hit on its stroke): attached, not "visible".
+      await expect(page.getByRole("slider", { name: /^Volume of / })).toBeAttached();
       await snapshot(page, info, "handles shown");
 
       // 2. Drag the fade in handle from the clip's start (1 s) to 2 s: a fade of one second.
@@ -129,8 +161,11 @@ test.describe("F75 audio controls", () => {
 
       // 3. Drag it away and back to where it was: nothing was committed, so the depth is as it was.
       const home = await centre(page, /^Fade in of /);
-      await dragBy(page, home, { x: home.x + 80, y: home.y });
-      await dragBy(page, { x: home.x + 80, y: home.y }, home);
+      await page.mouse.move(home.x, home.y);
+      await page.mouse.down();
+      await page.mouse.move(home.x + 80, home.y, { steps: 6 });
+      await page.mouse.move(home.x, home.y, { steps: 6 });
+      await page.mouse.up();
       await editorCaughtUp(page);
       expect(await undoDepth(page)).toBe(before + 1);
       expect(
@@ -182,10 +217,9 @@ test.describe("F75 audio controls", () => {
         y: (await centre(page, /^Volume of /)).y - 14,
       });
       await expect.poll(async () => typeof (await gainOf(page, sound.id)), BOUND).toBe("object");
-      await page
-        .getByRole("slider", { name: /^Volume of / })
-        .first()
-        .click({ button: "right" });
+      // The line has no area for a locator to click: right-click where it is, as a person would.
+      const onLine = await centre(page, /^Volume of /);
+      await page.mouse.click(onLine.x, onLine.y, { button: "right" });
       await page
         .getByRole("menu", { name: "Volume actions" })
         .getByRole("menuitem", { name: "Reset to 0 dB" })
@@ -216,17 +250,26 @@ test.describe("F75 audio controls", () => {
       await undo();
       await expect.poll(async () => (await soundTrack(page))?.muted, BOUND).toBe(false);
       await snapshot(page, info, "mixer");
+    } finally {
+      await close();
+      work.remove();
+    }
+  });
 
-      // 9. The meters move while the project plays and are still afterwards.
-      const cut = () =>
-        strip
-          .locator("[data-bar='l']")
-          .evaluate((el) => (el as HTMLElement).style.getPropertyValue("--cut"));
-      await timelineCanvas(page).locator("canvas").focus();
-      await page.keyboard.press("Space");
-      await expect.poll(async () => parseFloat(await cut()), BOUND).toBeLessThan(100);
-      await page.keyboard.press("Space");
-      await expect.poll(cut, { timeout: 10_000 }).toBe("100%");
+  test("the meters move while the project plays and fall back when it stops", async () => {
+    test.setTimeout(240_000);
+    const { work, page, close } = await realProject("Meters");
+    try {
+      await toggleMixer(page);
+      const strip = page.getByRole("group", { name: "A1", exact: true });
+      await expect(strip).toBeVisible(BOUND);
+      expect(await cutOf(strip)).toBe("100%");
+      // The first seconds of the clip are silent: play from 20 s.
+      await editorCall(page, "view.seek", { t: "20s" });
+      await page.getByRole("button", { name: "Play", exact: true }).click();
+      await expect.poll(async () => Number.parseFloat(await cutOf(strip)), BOUND).toBeLessThan(100);
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      await expect.poll(() => cutOf(strip), { timeout: 10_000 }).toBe("100%");
     } finally {
       await close();
       work.remove();
@@ -234,14 +277,9 @@ test.describe("F75 audio controls", () => {
   });
 
   test("the mixer in a window of its own edits the same project and keeps its meters", async () => {
-    const work = workspace();
-    const { app, page, close } = await launchFlowApp(work);
+    test.setTimeout(240_000);
+    const { work, app, page, close } = await realProject("Mixer window");
     try {
-      await freeMainTrack(app, page);
-      await createProject(app, page, "Mixer window", work.dir);
-      await importWithButton(app, page, [work.file("interview.mp4")]);
-      await dropCard(page, "interview.mp4", "V1", 1);
-      await editorCaughtUp(page);
       await toggleMixer(page);
       await expect(page.getByRole("tabpanel", { name: "Mixer", exact: true })).toBeVisible(BOUND);
 
@@ -268,8 +306,9 @@ test.describe("F75 audio controls", () => {
         .toBeLessThan(0);
 
       // Played from the main window, the meters in the detached one move.
-      await timelineCanvas(page).locator("canvas").focus();
-      await page.keyboard.press("Space");
+      // The first seconds of the clip are silent: play from 20 s.
+      await editorCall(page, "view.seek", { t: "20s" });
+      await page.getByRole("button", { name: "Play", exact: true }).click();
       await expect
         .poll(
           async () =>
@@ -281,7 +320,7 @@ test.describe("F75 audio controls", () => {
           BOUND,
         )
         .toBeLessThan(100);
-      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
     } finally {
       await close();
       work.remove();
