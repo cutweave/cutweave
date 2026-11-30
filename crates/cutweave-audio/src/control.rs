@@ -46,6 +46,7 @@ use rtrb::{Producer, RingBuffer};
 
 use crate::bus::{BusGraph, MasterParams};
 use crate::dsp::{CHANNELS, db_to_gain};
+use crate::duck::{DUCK_WINDOW_MS, DuckParams, DuckStage};
 use crate::error::MixError;
 use crate::lane::LaneRenderer;
 use crate::limiter::{Limiter, LimiterConfig};
@@ -206,6 +207,10 @@ pub(crate) struct Control {
     desired: Vec<BusPlan>,
     /// The master bus of the last `set_mix`.
     master: MasterParams,
+    /// The duckers of the last `set_mix`.
+    ducking: Vec<DuckParams>,
+    /// Frames the real-time thread mixes per step (the size of the ducking scratch).
+    max_frames: usize,
     desired_seek: Option<i64>,
     dirty: bool,
     model: Vec<BusModel>,
@@ -218,10 +223,12 @@ pub(crate) struct Control {
 
 impl Control {
     /// The buses and master the next plan should have; marks the state dirty when they differ.
-    fn set_desired(&mut self, plan: Vec<BusPlan>, master: MasterParams) {
-        if self.desired != plan || self.master != master {
+    fn set_desired(&mut self, plan: Vec<BusPlan>, buses: &BusGraph) {
+        let master = buses.master();
+        if self.desired != plan || self.master != master || self.ducking != buses.ducking() {
             self.desired = plan;
             self.master = master;
+            self.ducking = buses.ducking().to_vec();
             self.dirty = true;
         }
     }
@@ -352,12 +359,20 @@ impl Control {
                 )
             })
             .collect();
+        // Every buffer of the ducking stage is allocated here, not on the real-time thread.
+        let duck = DuckStage::new(
+            self.rate,
+            self.max_frames,
+            self.model.iter().map(|m| m.track),
+            &self.ducking,
+        );
         Box::new(RtPlan {
             seq,
             seek,
             buses,
             deliver,
             master: self.master,
+            duck,
         })
     }
 
@@ -480,6 +495,11 @@ impl Mixer {
             ));
         }
         config.limiter.validate()?;
+        if config.limiter.lookahead_ms + DUCK_WINDOW_MS >= config.edit_latency_ms {
+            return Err(MixError::Config(
+                "the limiter look-ahead and the ducking window must be shorter than edit_latency_ms",
+            ));
+        }
         let rate = config.rate;
         let frames = |ms| ms_to_frames(rate, ms);
         let ring_frames = usize::try_from(frames(config.prefetch_ms)?)
@@ -509,6 +529,8 @@ impl Mixer {
             graph: BusGraph::new(),
             desired: Vec::new(),
             master: MasterParams::UNITY,
+            ducking: Vec::new(),
+            max_frames: config.max_render_frames,
             desired_seek: None,
             dirty: false,
             model: Vec::new(),
@@ -620,7 +642,7 @@ impl MixerHandle {
         let mut c = self.control();
         c.segments = segments.to_vec();
         c.graph = buses.clone();
-        c.set_desired(plan, buses.master());
+        c.set_desired(plan, buses);
         c.flush();
         Ok(())
     }
@@ -632,7 +654,7 @@ impl MixerHandle {
         let mut c = self.control();
         let plan = plan_buses(&c.segments, self.rate, buses)?;
         c.graph = buses.clone();
-        c.set_desired(plan, buses.master());
+        c.set_desired(plan, buses);
         c.flush();
         Ok(())
     }

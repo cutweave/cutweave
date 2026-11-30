@@ -24,8 +24,9 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
 use cutweave_model::{SampleRate, TrackId};
 use rtrb::{Consumer, Producer};
 
-use crate::bus::{BusLevel, LevelAccumulator, MasterBus, MasterParams, StereoRamp, mix_bus};
+use crate::bus::{BusLevel, LevelAccumulator, MasterBus, MasterParams, StereoRamp};
 use crate::dsp::{CHANNELS, Ramp};
+use crate::duck::DuckStage;
 use crate::limiter::{Limiter, LimiterConfig};
 
 /// Reader id of a silent lane (no ring).
@@ -227,6 +228,8 @@ pub(crate) struct RtPlan {
     pub deliver: Vec<Option<LaneReader>>,
     /// The document's master bus.
     pub master: MasterParams,
+    /// The buses' delay lines and the duckers (WP-2E.06), one tap per entry of `buses`.
+    pub duck: DuckStage,
 }
 
 impl RtPlan {
@@ -237,6 +240,7 @@ impl RtPlan {
             buses: Vec::new(),
             deliver: Vec::new(),
             master: MasterParams::UNITY,
+            duck: DuckStage::empty(),
         }
     }
 }
@@ -284,6 +288,8 @@ pub struct Mixer {
     /// Seeks applied so far.
     seeks: u64,
     master: MasterBus,
+    /// Frames of the ducking window (every bus's delay); the same for every plan.
+    duck_window: usize,
     master_bits: u32,
     /// The limiter as configured; a plan's master overrides its switch and ceiling.
     limiter_base: LimiterConfig,
@@ -314,6 +320,7 @@ impl Mixer {
     ) -> Mixer {
         let master_bits = shared.master_gain.load(Ordering::Relaxed);
         let limiter_base = limiter.config();
+        let rate = cfg.rate;
         Mixer {
             lane: vec![0.0; cfg.max_frames * CHANNELS],
             preroll_buf: vec![0.0; cfg.max_frames * CHANNELS],
@@ -331,6 +338,7 @@ impl Mixer {
                 limiter,
                 gain: Ramp::at(f32::from_bits(master_bits)),
             },
+            duck_window: DuckStage::window_frames(rate),
             master_bits,
             limiter_base,
             shared,
@@ -349,10 +357,12 @@ impl Mixer {
         self.pos - self.delay
     }
 
-    /// Frames the master limiter delays the mix (the lanes run this far ahead of the output).
+    /// Frames the mixer delays the mix (the lanes run this far ahead of the output): the
+    /// ducking window, which every bus is delayed by, and the master limiter's look-ahead. Fixed
+    /// for the life of the mixer.
     #[must_use]
     pub fn latency(&self) -> usize {
-        self.master.latency()
+        self.master.latency() + self.duck_window
     }
 
     /// The master limiter's configuration.
@@ -365,12 +375,14 @@ impl Mixer {
     /// restarts the measurement; returns how many were written. Allocation- and lock-free.
     pub fn take_bus_levels(&mut self, out: &mut [BusLevel]) -> usize {
         let mut n = 0;
-        for (slot, bus) in out.iter_mut().zip(self.live.buses.iter_mut()) {
+        let RtPlan { buses, duck, .. } = &mut *self.live;
+        for (slot, bus) in out.iter_mut().zip(buses.iter_mut()) {
             let (peak, rms) = bus.level.take();
             *slot = BusLevel {
                 track: bus.track,
                 peak,
                 rms,
+                duck_gain: duck.take_min_gain(bus.track),
             };
             n += 1;
         }
@@ -529,12 +541,16 @@ impl Mixer {
     }
 
     /// Mixes `out.len() / 2` frames of every bus at the mix position into `out` (overwritten);
-    /// returns missing lane frames.
+    /// returns missing lane frames. Each bus's post-fader signal goes to the ducking stage, which
+    /// adds the buses back delayed by the window and ducked where a ducker says so.
     fn mix(&mut self, out: &mut [f32]) -> u64 {
         out.fill(0.0);
+        let frames = out.len() / CHANNELS;
         let lane = &mut self.lane[..out.len()];
         let mut missing = 0;
-        for bus in &mut self.live.buses {
+        let RtPlan { buses, duck, .. } = &mut *self.live;
+        duck.begin(frames);
+        for (i, bus) in buses.iter_mut().enumerate() {
             missing += bus
                 .current
                 .as_mut()
@@ -542,9 +558,11 @@ impl Mixer {
             if bus.current.is_none() {
                 lane.fill(0.0);
             }
-            mix_bus(&mut bus.ramp, lane, out);
+            bus.ramp.apply(lane);
             bus.level.add(lane);
+            duck.push(i, lane);
         }
+        duck.finish(frames, out);
         missing
     }
 
@@ -624,6 +642,11 @@ impl Mixer {
                     .next_id
                     .map(|id| take_reader(id, &mut self.live, deliver));
             }
+        }
+        // A seek starts every delay line and follower from silence; any other plan continues
+        // them, so adding or changing a ducker does not interrupt the audio.
+        if plan.seek.is_none() {
+            plan.duck.adopt(&mut self.live.duck);
         }
         self.shared.applied_seq.store(plan.seq, Ordering::Release);
         let old = std::mem::replace(&mut self.live, plan);
