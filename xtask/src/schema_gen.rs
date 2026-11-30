@@ -321,6 +321,7 @@ fn engine_event_payload(name: &str) -> &'static str {
         "media.indexed" => "MediaIndexed",
         "media.analysis_failed" => "MediaAnalysisFailed",
         "media.import_progress" => "MediaImportProgress",
+        "audio.recording" => "AudioRecording",
         "plugin.changed" => "PluginChange",
         "plugin.missing" => "MissingPlugin",
         _ => "unknown",
@@ -328,13 +329,15 @@ fn engine_event_payload(name: &str) -> &'static str {
 }
 
 /// Every engine event, as `(name, summary)`: project file and session events
-/// (`cutweave-engine`), background jobs (`cutweave-jobs`) and media analysis (`cutweave-ops`).
+/// (`cutweave-engine`), background jobs (`cutweave-jobs`), media analysis and voiceover
+/// recording (`cutweave-ops`).
 fn engine_events() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
     cutweave_engine::autosave::PROJECT_EVENTS
         .iter()
         .chain(cutweave_engine::SESSION_EVENTS)
         .chain(cutweave_jobs::EVENTS)
         .chain(cutweave_ops::media::EVENTS)
+        .chain(cutweave_ops::audio::EVENTS)
         .chain(cutweave_plugins::EVENTS)
 }
 
@@ -804,7 +807,7 @@ mod tests {
             .filter(|e| e.meta.menu.is_some())
             .map(|e| e.meta.name)
             .collect();
-        assert!(!declared.is_empty());
+        assert_ne!(declared, [] as [&str; 0]);
         for name in &declared {
             assert!(
                 text.contains(&format!("{{ command: \"{name}\", label: ")),

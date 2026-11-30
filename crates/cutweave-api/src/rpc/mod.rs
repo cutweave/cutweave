@@ -18,7 +18,11 @@
 //!   `resync_required` on overflow ([`hub`]).
 //! - **Ordering:** a connection's mutating calls run one at a time in the order received; a
 //!   read-only call waits for the mutating calls received before it, then runs concurrently
-//!   (so a long `job.wait` never holds up later edits).
+//!   (so a long `job.wait` never holds up later edits). The transport commands (`view.play`,
+//!   `view.seek`, …) are a family of their own (ADR-0049): the engine applies this
+//!   connection's in the order received, but they are not in the document lane, so a seek
+//!   sent while a long edit is in flight is not made to wait for it. Ordering is per
+//!   connection throughout: two clients' calls are never ordered against each other.
 //! - **Connections:** each WebSocket gets one engine connection ([`RpcBackend::connect`], a
 //!   connection id of its own); closing the socket closes it, which rolls back its open
 //!   transaction (WP-1B.09).
@@ -127,6 +131,18 @@ pub struct RpcStatus {
     pub project: Value,
     /// The preview shared-memory ring, once the playback subsystem publishes one (WP-1I.05).
     pub shm: Option<String>,
+    /// Subsystems that have reported `engine.degraded` (ADR-0051): a client that connects after
+    /// one failed learns it here instead of missing the event. Empty when nothing is degraded.
+    pub degraded: Vec<DegradedSubsystem>,
+}
+
+/// One subsystem running in a reduced way, as `engine.degraded{subsystem, reason}` reported it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DegradedSubsystem {
+    /// `gpu`, `audio`, `media`, `cache`, `preview` or `playback`.
+    pub subsystem: String,
+    /// What failed, and what the engine does instead.
+    pub reason: String,
 }
 
 /// One engine event.
@@ -164,6 +180,27 @@ pub trait RpcConnection: Send + Sync + 'static {
 
     /// Runs `call` without blocking the async runtime.
     fn call(&self, call: RpcCall) -> BoxFuture<'static, Result<RpcReply, CmdError>>;
+
+    /// Whether `name` is a transport command: one of the family whose order the engine keeps
+    /// per client (ADR-0049). Which commands are in it is the engine's to say; the default is
+    /// an engine with no transport, which orders nothing.
+    fn is_transport(&self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
+
+    /// Hands a transport command (`view.play`, `view.seek`, …) to this connection's transport
+    /// queue and returns the future for its reply, without applying it (ADR-0049). The
+    /// command's place in this client's order is taken by this call returning, so the server
+    /// calls it from the task that reads the socket, in the order the frames arrived; the
+    /// engine then applies this connection's transport commands in that order.
+    ///
+    /// Only called for a `call.name` that [`is_transport`](Self::is_transport) accepted. The
+    /// ordering is confined to that family, so a transport command never waits behind a
+    /// document edit.
+    fn send_transport(&self, call: RpcCall) -> BoxFuture<'static, Result<RpcReply, CmdError>> {
+        self.call(call)
+    }
 }
 
 /// What the RPC layer needs from the engine.
@@ -246,6 +283,12 @@ pub struct RpcServerHello {
     /// The preview shared-memory ring, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shm: Option<String>,
+    /// Subsystems running in a reduced way (ADR-0051), so a client that connects after one
+    /// failed sees it without having been subscribed when `engine.degraded` was sent. Left out
+    /// of the JSON entirely when nothing is degraded, which is the usual case, so a client that
+    /// does not know the field is unaffected.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub degraded: Vec<DegradedSubsystem>,
 }
 
 /// The shared state of a mounted RPC router.

@@ -15,6 +15,7 @@ import { i18n } from "../i18n/index.ts";
 import { preferences, prefsStore } from "../prefs/prefsStore.ts";
 import { docStore } from "../state/docStore.ts";
 import { initialPlaybackState, playbackStore } from "../state/playbackStore.ts";
+import { recordingStore } from "../state/recordingStore.ts";
 import { initialViewState, viewStore } from "../state/viewStore.ts";
 import { FLICKS, sampleProject } from "../testing/fixtures.ts";
 import { useTransportWiring } from "../transport/useTransport.ts";
@@ -55,6 +56,7 @@ beforeEach(() => {
   docStore.setState({ status: "empty", rev: 0, committedRev: 0, project: null });
   mock = new MockTransport();
   engineStore.setState({ rpc: null, connection: "none" });
+  recordingStore.getState().clear();
 });
 afterEach(cleanup);
 
@@ -120,6 +122,57 @@ describe("TransportBar", () => {
       ["view.step", { frames: 1 }],
       ["view.step", { frames: -1 }],
     ]);
+  });
+
+  it("has no transport while a voiceover records, and has it back after (#296)", async () => {
+    for (const m of ["view.play", "view.pause", "view.set_rate", "view.step", "view.seek"]) {
+      mock.handle(m, () => state());
+    }
+    connect();
+    renderBar();
+    const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+    expect(button("Play").disabled).toBe(false);
+
+    // A take is running: the engine refuses a pause, a seek, a shuttle and a rate change, so
+    // the buttons are unavailable and the keys do nothing.
+    act(() => {
+      recordingStore.getState().apply({
+        state: "recording",
+        level: [null, null],
+        at: 0,
+        duration: 0,
+        device: "Built-in Microphone",
+      } as never);
+    });
+    expect(button("Play").disabled).toBe(true);
+    // The rest of the group, each where the bar's width has it (the narrow bar moves some into
+    // the More menu).
+    for (const name of [
+      "Go to start",
+      "Go to end",
+      "Step back one frame",
+      "Step forward one frame",
+    ]) {
+      const found = screen.queryByRole("button", { name });
+      if (found !== null) expect((found as HTMLButtonElement).disabled).toBe(true);
+    }
+    await act(async () => {
+      for (const key of [" ", "l", "j", "k", "ArrowRight", "ArrowLeft", "Home", "End"]) {
+        fireEvent.keyDown(document.body, { key });
+      }
+      fireEvent.keyDown(document.body, { key: " ", shiftKey: true });
+    });
+    expect(mock.requests).toEqual([]);
+
+    // The take stops and the transport is the person's again.
+    act(() => {
+      recordingStore.getState().clear();
+    });
+    expect(button("Play").disabled).toBe(false);
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: " " });
+    });
+    expect(mock.requests.map((r) => r.method)).toEqual(["view.play"]);
   });
 
   it("the timecode follows playback.state, drop-frame at 29.97", () => {

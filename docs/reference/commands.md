@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (193 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (196 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -11,7 +11,10 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | audio | `audio.analyze_loudness` | Measure the integrated loudness (LUFS) and true peak of clips or of the mix, cached | engine, read-only, idempotent | catalog |
 | audio | `audio.extract` | Put the sound of a picture clip on an audio track as its own clip | command, undoable | catalog |
 | audio | `audio.get_levels` | Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range | engine, read-only, idempotent | catalog |
+| audio | `audio.list_devices` | List the inputs this computer can record a voiceover from | engine, read-only, idempotent | catalog |
 | audio | `audio.normalize` | Set clip or master gain so the loudness meets a LUFS target without passing the true-peak ceiling | engine, undoable, idempotent | catalog |
+| audio | `audio.record_start` | Start recording a voiceover from an input device | engine | catalog |
+| audio | `audio.record_stop` | Stop the voiceover being recorded and place the take on its audio track | engine | catalog |
 | audio | `audio.set` | Set a clip's fades, volume (dB) or pan | command, undoable, idempotent | core |
 | audio | `audio.set_fade` | Set a clip's fade in and fade out (length and curve) | command, undoable, idempotent | catalog |
 | audio | `audio.set_gain` | Give a clip one flat gain in dB, removing its volume keys | command, undoable, idempotent | catalog |

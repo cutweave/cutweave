@@ -9,8 +9,17 @@
 //! - `rpc.subscribe` / `rpc.unsubscribe`, unknown methods and envelope errors are answered at
 //!   once, so a subscription is active before the next message is read;
 //! - mutating calls go to the connection's **lane**: one at a time, in the order received;
+//! - transport commands (`view.play`, `view.seek`, …) go to the connection's **transport
+//!   queue** on the engine, which applies them in the order received (ADR-0049). They are not
+//!   in the lane, so one is never made to wait for a document edit in flight;
 //! - read-only calls (queries, `job.wait`, `edit.history`, `rpc.hello`, `project.snapshot`)
 //!   wait until the mutating calls received before them are done, then run concurrently.
+//!
+//! The two orders meet in one place only: a `view.*` call, which goes to the lane, and a
+//! read-only call both wait for the transport commands received before them, because the view
+//! state and the transport share the playhead — so a `view.get` after a `view.seek` reads where
+//! the seek landed. A document edit never waits for a transport command, nor the other way
+//! round.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,7 +33,10 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch};
 
 use super::hub::{CloseReason, Subscriber};
 use super::wire::{self, Failure, Request, codes};
-use super::{ALL_EVENTS, RpcCall, RpcClientHello, RpcConnection, RpcServerHello, RpcState};
+use super::{
+    ALL_EVENTS, BoxFuture, RpcCall, RpcClientHello, RpcConnection, RpcReply, RpcServerHello,
+    RpcState,
+};
 
 /// How long the server waits to deliver its close frame before dropping the socket.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -63,6 +75,20 @@ impl Dest {
 struct LaneJob {
     seq: u64,
     request: Request,
+    /// For a `view.*` call: the transport commands received before it must be applied first.
+    /// The view state and the transport share the playhead, so `view.get` after `view.seek`
+    /// reads where the seek landed. A document edit carries `None`: it must not be made to
+    /// wait for a transport command, nor the other way round (ADR-0049).
+    after_transport: Option<u64>,
+    dest: Dest,
+    _permit: Option<OwnedSemaphorePermit>,
+}
+
+/// A transport command already queued on the engine, waiting only for its reply (ADR-0049).
+struct TransportJob {
+    seq: u64,
+    id: Option<Value>,
+    reply: BoxFuture<'static, Result<RpcReply, CmdError>>,
     dest: Dest,
     _permit: Option<OwnedSemaphorePermit>,
 }
@@ -87,31 +113,23 @@ impl Exec {
             "rpc.hello" => self.hello(params).await,
             "project.snapshot" => self.snapshot(params).await,
             _ => {
-                let call = RpcCall {
-                    name: method,
-                    params: Value::Object(params),
-                    request_id: meta.request_id,
-                    expected_rev: meta.expected_rev,
-                    tx: meta.tx,
-                    replace: meta.replace,
-                };
-                let reply = self.conn.call(call).await?;
-                let mut output = reply.output;
-                if let Value::Object(fields) = &mut output {
-                    let mut envelope = Map::new();
-                    envelope.insert("rev".into(), Value::from(reply.rev.0));
-                    envelope.insert("committed_rev".into(), Value::from(reply.committed_rev.0));
-                    if let Some(id) = reply.request_id {
-                        envelope.insert("request_id".into(), Value::String(id.to_string()));
-                    }
-                    if let Some(tx) = reply.tx_id {
-                        envelope.insert("tx_id".into(), Value::String(tx.to_string()));
-                    }
-                    fields.insert("_meta".into(), Value::Object(envelope));
-                }
-                Ok(output)
+                let call = as_call(method, params, &meta);
+                Ok(enveloped(self.conn.call(call).await?))
             }
         }
+    }
+
+    /// Puts `request` in this connection's transport queue on the engine, in the order it
+    /// arrived, and returns the future for its reply (ADR-0049). Queueing it here rather than
+    /// in the lane is the point: a transport command must not wait behind a document edit.
+    fn queue_transport(&self, request: Request) -> BoxFuture<'static, Result<RpcReply, CmdError>> {
+        let Request {
+            method,
+            params,
+            meta,
+            ..
+        } = request;
+        self.conn.send_transport(as_call(method, params, &meta))
     }
 
     async fn hello(&self, params: Map<String, Value>) -> Result<Value, Failure> {
@@ -129,6 +147,7 @@ impl Exec {
             actor: self.conn.ctx().actor().to_string(),
             project: status.project,
             shm: status.shm,
+            degraded: status.degraded,
         };
         serde_json::to_value(out)
             .map_err(|e| Failure::from_cmd(CmdError::internal(format!("rpc.hello: {e}"))))
@@ -150,6 +169,37 @@ impl Exec {
     }
 }
 
+/// The wire request as a call for the engine.
+fn as_call(method: String, params: Map<String, Value>, meta: &wire::Meta) -> RpcCall {
+    RpcCall {
+        name: method,
+        params: Value::Object(params),
+        request_id: meta.request_id,
+        expected_rev: meta.expected_rev,
+        tx: meta.tx,
+        replace: meta.replace,
+    }
+}
+
+/// A reply as the wire carries it: the output with `_meta{rev, committed_rev, request_id?,
+/// tx_id?}` added.
+fn enveloped(reply: RpcReply) -> Value {
+    let mut output = reply.output;
+    if let Value::Object(fields) = &mut output {
+        let mut envelope = Map::new();
+        envelope.insert("rev".into(), Value::from(reply.rev.0));
+        envelope.insert("committed_rev".into(), Value::from(reply.committed_rev.0));
+        if let Some(id) = reply.request_id {
+            envelope.insert("request_id".into(), Value::String(id.to_string()));
+        }
+        if let Some(tx) = reply.tx_id {
+            envelope.insert("tx_id".into(), Value::String(tx.to_string()));
+        }
+        fields.insert("_meta".into(), Value::Object(envelope));
+    }
+    output
+}
+
 /// Runs `f` on the blocking pool.
 async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, CmdError> + Send + 'static,
@@ -165,18 +215,28 @@ struct Conn {
     subscriber: Arc<Subscriber>,
     responses: mpsc::UnboundedSender<String>,
     lane: mpsc::UnboundedSender<LaneJob>,
+    /// The transport lane (ADR-0049), separate from the document one.
+    transport: mpsc::UnboundedSender<TransportJob>,
     /// Sequence number of the last mutating call handed to the lane.
     queued: u64,
     /// Sequence number of the last mutating call the lane finished.
     done: watch::Receiver<u64>,
+    /// Sequence number of the last transport command queued on the engine.
+    transport_queued: u64,
+    /// Sequence number of the last transport command that has been applied.
+    transport_done: watch::Receiver<u64>,
 }
 
 /// How a parsed request is handled.
 enum Route {
     /// Answered at once.
     Now(Result<Value, Failure>),
-    /// A mutating call: the lane.
-    Lane,
+    /// A mutating call: the lane. `true` for a `view.*` call, which the lane holds until this
+    /// connection's transport commands have been applied (ADR-0049).
+    Lane(bool),
+    /// A transport command: queued on the engine at once, in the order it arrived, and never
+    /// behind the document lane (ADR-0049).
+    Transport,
     /// A read-only call: concurrent, after the earlier mutations.
     Read,
 }
@@ -208,7 +268,10 @@ impl Conn {
                     )
                     .into()));
                 }
-                Route::Lane
+                if self.exec.conn.is_transport(name) {
+                    return Route::Transport;
+                }
+                Route::Lane(meta.view)
             }
         }
     }
@@ -217,11 +280,12 @@ impl Conn {
     fn dispatch(&mut self, request: Request, dest: Dest, permit: Option<OwnedSemaphorePermit>) {
         match self.route(&request) {
             Route::Now(outcome) => dest.deliver(request.id, outcome),
-            Route::Lane => {
+            Route::Lane(view) => {
                 self.queued += 1;
                 let job = LaneJob {
                     seq: self.queued,
                     request,
+                    after_transport: view.then_some(self.transport_queued),
                     dest,
                     _permit: permit,
                 };
@@ -232,14 +296,39 @@ impl Conn {
                     );
                 }
             }
+            Route::Transport => {
+                // The place in the order is taken now, on the loop that read the frames, so
+                // the engine applies them in the order the client sent them. The lane below
+                // only awaits the replies, to answer in the same order.
+                self.transport_queued += 1;
+                let job = TransportJob {
+                    seq: self.transport_queued,
+                    id: request.id.clone(),
+                    reply: self.exec.queue_transport(request),
+                    dest,
+                    _permit: permit,
+                };
+                if let Err(mpsc::error::SendError(job)) = self.transport.send(job) {
+                    // The command is queued on the engine either way; only its answer is lost.
+                    job.dest.deliver(
+                        job.id,
+                        Err(CmdError::unsupported("the connection is closing").into()),
+                    );
+                }
+            }
             Route::Read => {
                 let exec = self.exec.clone();
                 let mut done = self.done.clone();
+                let mut transport_done = self.transport_done.clone();
                 let barrier = self.queued;
+                let transport_barrier = self.transport_queued;
                 tokio::spawn(async move {
                     let _permit = permit;
                     // An error means the lane ended: nothing is left to wait for.
                     let _ = done.wait_for(|d| *d >= barrier).await;
+                    // A read sent after a seek reads where the seek landed, not where the
+                    // playhead was before it (ADR-0049).
+                    let _ = transport_done.wait_for(|d| *d >= transport_barrier).await;
                     let id = request.id.clone();
                     let outcome = exec.execute(request).await;
                     dest.deliver(id, outcome);
@@ -373,20 +462,44 @@ async fn lane(
     exec: Exec,
     mut jobs: mpsc::UnboundedReceiver<LaneJob>,
     done: watch::Sender<u64>,
+    mut transport_done: watch::Receiver<u64>,
     closed: Arc<AtomicBool>,
 ) {
     while let Some(job) = jobs.recv().await {
         let LaneJob {
             seq,
             request,
+            after_transport,
             dest,
             _permit,
         } = job;
+        if let Some(barrier) = after_transport {
+            // An error means the transport lane ended: nothing is left to wait for.
+            let _ = transport_done.wait_for(|d| *d >= barrier).await;
+        }
         if !closed.load(Ordering::Acquire) {
             let id = request.id.clone();
             let outcome = exec.execute(request).await;
             dest.deliver(id, outcome);
         }
+        done.send_replace(seq);
+    }
+}
+
+/// The transport lane: the commands are already queued on the engine and already in order, so
+/// this only awaits their replies in that order, so the responses leave in it too. A command
+/// whose reply nobody waits for is still applied by the engine.
+async fn transport_lane(mut jobs: mpsc::UnboundedReceiver<TransportJob>, done: watch::Sender<u64>) {
+    while let Some(job) = jobs.recv().await {
+        let TransportJob {
+            seq,
+            id,
+            reply,
+            dest,
+            _permit,
+        } = job;
+        let outcome = reply.await.map(enveloped).map_err(Failure::from_cmd);
+        dest.deliver(id, outcome);
         done.send_replace(seq);
     }
 }
@@ -444,19 +557,31 @@ pub(super) async fn run(state: Arc<RpcState>, conn: Arc<dyn RpcConnection>, mut 
     let (response_tx, mut responses) = mpsc::unbounded_channel::<String>();
     let (lane_tx, lane_rx) = mpsc::unbounded_channel();
     let (done_tx, done_rx) = watch::channel(0u64);
+    let (transport_tx, transport_rx) = mpsc::unbounded_channel();
+    let (transport_done_tx, transport_done_rx) = watch::channel(0u64);
     let closed = Arc::new(AtomicBool::new(false));
     let exec = Exec {
         state: Arc::clone(&state),
         conn,
     };
-    tokio::spawn(lane(exec.clone(), lane_rx, done_tx, Arc::clone(&closed)));
+    tokio::spawn(lane(
+        exec.clone(),
+        lane_rx,
+        done_tx,
+        transport_done_rx.clone(),
+        Arc::clone(&closed),
+    ));
+    tokio::spawn(transport_lane(transport_rx, transport_done_tx));
     let mut me = Conn {
         exec,
         subscriber,
         responses: response_tx,
         lane: lane_tx,
+        transport: transport_tx,
         queued: 0,
         done: done_rx,
+        transport_queued: 0,
+        transport_done: transport_done_rx,
     };
     let in_flight = Arc::new(Semaphore::new(config.max_in_flight.max(1)));
     let mut permit: Option<OwnedSemaphorePermit> = None;

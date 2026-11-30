@@ -8,6 +8,7 @@ import { prefsStore } from "../prefs/prefsStore.ts";
 import { sessionStore } from "../session/sessionStore.ts";
 import { docStore } from "../state/docStore.ts";
 import { playbackStore } from "../state/playbackStore.ts";
+import { recordingStore } from "../state/recordingStore.ts";
 import { toastStore } from "../state/toastStore.ts";
 import { viewStore } from "../state/viewStore.ts";
 import { keymap, useKeymapListener } from "./keymap.ts";
@@ -27,6 +28,8 @@ export function transportController(): TransportController {
     project: () => sessionStore.getState().path,
     // Settings > Playback (WP-2H.10): read at each stop, so a change applies at once.
     returnToStart: () => prefsStore.getState().values["playback.return_to_start"],
+    // A take locks the transport (issue #296): what the engine would refuse is not sent.
+    recording: () => recordingStore.getState().live !== null,
     onUnsupported: () =>
       toastStore.getState().push({
         tone: "info",

@@ -1,6 +1,12 @@
 {
   "events": [
     {
+      "name": "audio.recording",
+      "payload": "AudioRecording",
+      "source": "engine",
+      "summary": "How the voiceover being recorded is going: its state, its input level and how much is in the file (WP-2E.04)"
+    },
+    {
       "name": "doc.command_panicked",
       "payload": "CommandPanicked",
       "source": "doc",

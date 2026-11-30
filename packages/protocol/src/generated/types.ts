@@ -314,6 +314,23 @@ export type AudioInfo = {
 	channels: number,
 };
 
+/**  An input device, as `audio.list_devices` reports it. */
+export type AudioInputDevice = {
+	/**
+	 *  Backend-specific id (`device` of `audio.record_start` accepts it, as it accepts a part of
+	 *  the name).
+	 */
+	id: string,
+	/**  What to show. */
+	name: string,
+	/**  Whether it is the system default input. */
+	default: boolean,
+	/**  Its rate in Hz, if it reports one (a take is recorded at the device's own rate). */
+	rate?: number | null,
+	/**  Its channel count, if it reports one. */
+	channels?: number | null,
+};
+
 /**  The levels of a waveform's range. */
 export type AudioLevels = {
 	/**  The loudest sample peak in dBFS; null when the range is silent. */
@@ -330,6 +347,19 @@ export type AudioLevels = {
 	lufs_integrated?: number | null,
 	/**  Short-term loudness (3 s window) over the range (with `loudness`). */
 	lufs_short_term?: LoudnessPoint[],
+};
+
+/**
+ *  Lists the microphones and other inputs this computer can record from, with the ids
+ *  `audio.record_start` accepts. Read-only, and it needs no open project. An engine without
+ *  audio answers `unsupported`; a build without a device backend answers an empty list.
+ */
+export type AudioListDevices = Record<string, never>;
+
+/**  Result of `audio.list_devices`. */
+export type AudioListDevicesOutput = {
+	/**  The inputs, the system default first when the backend says which. */
+	devices: AudioInputDevice[],
 };
 
 /**
@@ -405,6 +435,157 @@ export type AudioProps = {
 	/**  Fade to silence at the end of the clip (WP-2E.01). Absent in older documents: no fade. */
 	fade_out?: Fade,
 } & { [key in string]: unknown };
+
+/**
+ *  Starts recording a voiceover from an input device. The take is written into the project's
+ *  `generated/recordings/` folder as it is captured and `audio.record_stop` puts it on the
+ *  timeline; `audio.recording` events carry the input level and the countdown meanwhile.
+ * 
+ *  `device` is an id or a part of a name from `audio.list_devices` (default: the system default
+ *  input), `at` where the take starts (default: the playhead), `count_in` how long to meter
+ *  before writing (default: none; the editor's countdown passes `"3s"`), `latency_ms` the round
+ *  trip to make up for (default: what the devices report) and `mode` what happens to what is
+ *  already on the range (default: `new_track`, which never cuts anything). Recording does not
+ *  start playback: `view.play` does, and the timeline is heard while a take runs as it is
+ *  normally heard.
+ * 
+ *  Fails with `conflict` while a take is already running, `permission_denied` when the operating
+ *  system refuses the microphone (the person must allow it in the system settings), `invalid`
+ *  while the project has never been saved (it has no folder to record into) and `unsupported` on
+ *  an engine without audio. Not undoable and never journaled: a recording is a device action, and
+ *  only the registration `audio.record_stop` commits is replayed.
+ */
+export type AudioRecordStart = {
+	/**  Input device: an id or a part of a name (default: the system default input). */
+	device?: string | null,
+	/**  Sequence; optional when the project has one. */
+	sequence?: SequenceId | null,
+	/**  The audio track to record onto (default: the first unlocked audio track, or a new one). */
+	track?: TrackId | null,
+	/**  Where the take starts: flicks, `"2.5s"`, `"f:60"` or a timecode (default: the playhead). */
+	at?: TimeInput | null,
+	/**  Meter for this long before writing anything, at most 10 s (default: none). */
+	count_in?: TimeInput | null,
+	/**  Channels to record, 1 or 2 (default: what the device gives, up to stereo). */
+	channels?: number | null,
+	/**
+	 *  Extra compensation in ms, `0..=1000`, on top of the clock anchor and what the devices
+	 *  report: a positive value moves the take earlier (default: none). The measured round trip
+	 *  of Settings > Audio goes here.
+	 */
+	latency_ms?: number | null,
+	/**  What happens to what is already on the range (default `new_track`). */
+	mode?: PlacementMode | null,
+	/**
+	 *  The bin name for the take (default: `Voiceover`, with the timecode of `at` when `at` is
+	 *  given).
+	 */
+	name?: string | null,
+};
+
+/**  Result of `audio.record_start`. */
+export type AudioRecordStartOutput = {
+	/**  Where it stands: `count_in` with a count-in, else `recording`. */
+	state: RecordingState,
+	/**  The device being recorded from. */
+	device: string,
+	/**  The rate the file is written at (the device's own). */
+	rate: number,
+	/**  Channels in the file. */
+	channels: number,
+	/**  The sequence the take is for. */
+	sequence: SequenceId,
+	/**  Where the take starts on the timeline: where its clip will go. */
+	at: Time,
+	/**  The count-in being waited out. */
+	count_in: Duration,
+	/**
+	 *  What the take will skip for latency if nothing plays during it; with the transport
+	 *  running the clock anchor measures it instead, and `audio.record_stop` reports what was
+	 *  really skipped.
+	 */
+	latency: Duration,
+};
+
+/**
+ *  Stops the voiceover being recorded, puts the take in the bin and places it on the audio
+ *  track `audio.record_start` chose, at the position the take was started for, in one undo
+ *  step. The count-in and the latency compensation are skipped at the front of the clip, so
+ *  what is heard at a position is what happened there. `cancel` throws the take away instead:
+ *  the file is removed and the document is untouched.
+ * 
+ *  A take that captured nothing is treated as a cancel. When the same audio is already in the
+ *  project the existing asset is used and the new file is removed. Fails with `conflict` when
+ *  nothing is being recorded.
+ */
+export type AudioRecordStop = {
+	/**  Throw the take away: remove the file and leave the document alone (default `false`). */
+	cancel?: boolean | null,
+};
+
+/**  Result of `audio.record_stop`. */
+export type AudioRecordStopOutput = {
+	/**
+	 *  Whether anything was recorded: `false` when the take was cancelled or captured nothing
+	 *  (then the file is gone and the document is untouched).
+	 */
+	recorded: boolean,
+	/**  The take's asset; the existing one when the same audio was already in the project. */
+	media?: MediaId | null,
+	/**  The clip the take was placed as. */
+	item?: ItemId | null,
+	/**  The track it went on. */
+	track?: TrackId | null,
+	/**  Tracks the placement created. */
+	created_tracks: TrackId[],
+	/**  Where the clip starts. */
+	at: Time,
+	/**  How long the take is. */
+	duration: Duration,
+	/**
+	 *  Absolute path of the WAV the take became; `null` when the same audio was already in the
+	 *  project (its asset and file are used, and the take's file is removed).
+	 */
+	path?: string | null,
+	/**  The name the take was given in the bin; `null` for an asset that was already there. */
+	name?: string | null,
+	/**  Frames the writer could not keep up with (0 in a healthy take; anything else is a gap). */
+	dropped: number,
+	/**
+	 *  How much of the take the clip skips: the count-in, and the latency the clock and the
+	 *  device measured.
+	 */
+	source_in: Duration,
+	/**
+	 *  Whether the master clock anchored the take: `true` when the timeline played during it,
+	 *  so the clip sits where the sound happened; `false` when it was placed from the count-in
+	 *  and the latency the devices report.
+	 */
+	anchored: boolean,
+	/**  Why the take ended early, if it did (the device went away mid-take). */
+	interrupted?: string | null,
+	/**  Background analysis jobs queued for the new asset (wait with `job.wait`). */
+	job_ids: JobId[],
+};
+
+/**
+ *  `audio.recording`: how the take is going, sent about 30 times a second while it runs and once
+ *  on every change of state.
+ */
+export type AudioRecording = {
+	/**  Where it stands. */
+	state: RecordingState,
+	/**  Input peak of each channel over the window, in dBFS; null for silence. */
+	level: [(number | null), (number | null)],
+	/**  Where the take will be placed (sequence time). */
+	at: Time,
+	/**  How much audio is in the file. */
+	duration: Duration,
+	/**  What is left of the count-in (null once it is over). */
+	count_in_left?: Duration | null,
+	/**  The device being recorded from. */
+	device: string,
+};
 
 /**
  *  Sets a clip's fades, volume or pan: `{item, set:{kind:"fade", in:"0.5s", out:"1s",
@@ -1416,6 +1597,14 @@ scope: Scope;
 msg: string; 
 /**  Human message. */
 message: string } | 
+/**  The operating system refuses a device or a folder. */
+{ code: "permission_denied"; 
+/**  What was refused. */
+what: string; 
+/**  What the system said, and what the person can do about it. */
+msg: string; 
+/**  Human message. */
+message: string } | 
 /**  A valid request this version cannot do. */
 { code: "unsupported"; 
 /**  What is unsupported. */
@@ -1765,7 +1954,13 @@ export type ConflictReason =
  *  meant for a project the engine has left and is refused whole (ADR-0050, issue #253).
  *  The detail names the project that was asked for and the one that is open.
  */
-"wrong_project";
+"wrong_project" | 
+/**
+ *  A voiceover is being recorded, and the request would move or stop what it is recorded
+ *  against (WP-2E.04, issue #296): the transport is locked until the take stops. Playback
+ *  and the recording carry on.
+ */
+"recording";
 
 /**  The file format of the output. */
 export type Container = 
@@ -7453,6 +7648,24 @@ export type RateMode =
 "vbr" | 
 /**  Constant quality capped at `max_bitrate_kbps` (`crf`). */
 "cq";
+
+/**
+ *  Where a recording stands. The states carry their own descriptions, unlike the placement
+ *  modes: these commands are catalog ones, so their schema is not on the core tools' token
+ *  budget, and an agent that reads an `audio.recording` event needs to know what each means.
+ */
+export type RecordingState = 
+/**
+ *  Counting in: the device is open and metering, and what it captures is skipped at the
+ *  front of the take.
+ */
+"count_in" | 
+/**  Capturing into the file. */
+"recording" | 
+/**  The device went away; the file holds what was captured. */
+"interrupted" | 
+/**  Nothing is being recorded. */
+"stopped";
 
 /**  Unsaved work from a previous session (what a restore would bring back). */
 export type RecoveryInfo = {

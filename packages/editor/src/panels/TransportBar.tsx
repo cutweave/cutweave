@@ -22,6 +22,7 @@ import { observeSize, windowOf } from "../shell/windows.ts";
 import { hasAnyItem } from "../state/docIndex.ts";
 import { useDocStore } from "../state/docStore.ts";
 import { usePlaybackStore } from "../state/playbackStore.ts";
+import { useRecordingStore } from "../state/recordingStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
 import { useViewStore } from "../state/viewStore.ts";
 import { displayTime } from "../timeline/prefs.ts";
@@ -147,9 +148,13 @@ export function TransportBar() {
     const id = selectActiveSequenceId(s.project);
     return hasAnyItem(id === null ? undefined : s.project?.sequences[id]);
   });
+  // A voiceover being recorded locks the transport (issue #296): the engine refuses a pause, a
+  // seek, a shuttle and a rate change while a take runs, so the controls that send them (and
+  // their keys) are unavailable until it stops rather than clickable and then refused.
+  const recording = useRecordingStore((s) => s.live !== null);
   // A source plays whatever the timeline holds, and the buttons then act on it.
   const live = connected && (hasContent || source !== null) && support !== "unsupported";
-  const off = !live;
+  const off = !live || recording;
   const volume = Math.round(gain * 100);
   // Settings > Timeline: timecode (drop-frame at 29.97 and 59.94 unless turned off), frames or
   // seconds.
@@ -157,6 +162,9 @@ export function TransportBar() {
   const dropFrame = usePref("timeline.drop_frame");
   const shown = { "timeline.time_display": timeDisplay, "timeline.drop_frame": dropFrame };
   const playLabel = playing ? t("transport.pause") : t("transport.play");
+  // What the hover says on a control a take has locked: the label alone would leave the person
+  // guessing why it is greyed out.
+  const hint = (label: string) => (recording ? t("transport.recordingLock") : label);
   const muteLabel = muted ? t("transport.unmute") : t("transport.mute");
   const sourceLabel = showsProxy ? t("transport.source.proxy") : t("transport.source.original");
   const qualityLabel = t("transport.qualityValue", { quality: t(QUALITY_LABEL[quality]) });
@@ -301,7 +309,7 @@ export function TransportBar() {
       </output>
       <Toolbar aria-label={t("transport.label")} className="cw-transport__bar">
         {inMore.has("toStart") ? null : (
-          <Tooltip label={t("transport.toStart")} keys={keymap.keysFor("transport:toStart")}>
+          <Tooltip label={hint(t("transport.toStart"))} keys={keymap.keysFor("transport:toStart")}>
             <IconButton
               icon="skip-back"
               label={t("transport.toStart")}
@@ -311,7 +319,10 @@ export function TransportBar() {
           </Tooltip>
         )}
         {inMore.has("stepBack") ? null : (
-          <Tooltip label={t("transport.stepBack")} keys={keymap.keysFor("transport:stepBack")}>
+          <Tooltip
+            label={hint(t("transport.stepBack"))}
+            keys={keymap.keysFor("transport:stepBack")}
+          >
             <IconButton
               icon="step-back"
               label={t("transport.stepBack")}
@@ -320,7 +331,7 @@ export function TransportBar() {
             />
           </Tooltip>
         )}
-        <Tooltip label={playLabel} keys={keymap.keysFor("transport:togglePlay")}>
+        <Tooltip label={hint(playLabel)} keys={keymap.keysFor("transport:togglePlay")}>
           <IconButton
             icon={playing ? "pause" : "play"}
             label={playLabel}
@@ -330,7 +341,7 @@ export function TransportBar() {
         </Tooltip>
         {inMore.has("stepForward") ? null : (
           <Tooltip
-            label={t("transport.stepForward")}
+            label={hint(t("transport.stepForward"))}
             keys={keymap.keysFor("transport:stepForward")}
           >
             <IconButton
@@ -342,7 +353,7 @@ export function TransportBar() {
           </Tooltip>
         )}
         {inMore.has("toEnd") ? null : (
-          <Tooltip label={t("transport.toEnd")} keys={keymap.keysFor("transport:toEnd")}>
+          <Tooltip label={hint(t("transport.toEnd"))} keys={keymap.keysFor("transport:toEnd")}>
             <IconButton
               icon="skip-forward"
               label={t("transport.toEnd")}

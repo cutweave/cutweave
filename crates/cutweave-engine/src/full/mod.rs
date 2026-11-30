@@ -16,11 +16,11 @@
 //!   ones when a document is attached; scrub frames of the preview use them.
 //! - **Render** ([`gpu`]): a wgpu device per `EngineConfig::gpu` (`auto`: the best adapter,
 //!   honouring `CUTWEAVE_GPU`; `software`: WARP / lavapipe), opened on its own thread while the
-//!   rest starts. One compositor serves `render.frame` and export (its lock is the GPU budget), a
-//!   second one preview. A GPU that fails within [`GPU_START_WAIT`] exits a `Gui` engine with
-//!   code 11; otherwise (headless, or a device still opening) the engine falls back to the
-//!   software adapter, then to the CPU reference renderer, and says so with
-//!   `engine.degraded{subsystem: "gpu"}`. A device lost for good is reported the same way.
+//!   rest starts, which no engine waits for (ADR-0051). One compositor serves `render.frame` and
+//!   export (its lock is the GPU budget), a second one preview. A GPU that cannot be opened
+//!   leaves the engine serving: it falls back to the software adapter, then to the CPU reference
+//!   renderer, and says so with `engine.degraded{subsystem: "gpu"}`. A device lost for good is
+//!   reported the same way.
 //! - **Audio** ([`audio`]): the mixer over the current document's clips, on the output
 //!   `EngineConfig::audio` names (`CUTWEAVE_AUDIO` picks the device); when the device fails the
 //!   mixer plays on the null clock and `engine.degraded{subsystem: "audio"}` is sent.
@@ -72,9 +72,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
+use cutweave_audio::InputDevice;
 use cutweave_cache::FrameCache;
 use cutweave_commands::{CmdError, DocHandle, Registry, RegistryError};
 use cutweave_media::{HwMode, MediaBackend};
+use cutweave_ops::audio::Recorder;
 use cutweave_ops::media::{AnalysisStages, MediaProbe, ProxyService};
 use cutweave_ops::view::UiState;
 use cutweave_playback::shm::{
@@ -92,7 +94,7 @@ use serde_json::Value;
 pub use audio::AudioMode;
 use frames::DecodePolicy;
 pub use frames::MediaFrames;
-pub use gpu::{GPU_START_WAIT, RENDER_WAIT};
+pub use gpu::RENDER_WAIT;
 pub use media::{BackendProbe, CurrentDoc, MediaFile, MediaState, total_ram};
 
 use self::audio::{Audio, AudioFeed, LivePcm, TargetedAudio};
@@ -101,13 +103,14 @@ use self::media::{Caches, IndexStage, ThumbStage, WaveformStage};
 use self::preview::{CompositorSlot, DocSources, PreviewSource};
 use self::proxy::FullProxies;
 use self::watch::{DocWatcher, Targets};
-use crate::config::{EngineMode, GpuConfig};
+use crate::config::{AudioConfig, EngineMode, GpuConfig};
 use crate::export::{DecoderSources, ExportServices};
 use crate::media_cache::{
     CacheControl, CacheKind, CacheKindStatus, CacheLimits, ClearedKind, DEFAULT_PROXY_JOBS,
     DEFAULT_PROXY_SIZE, DecodeHw, MediaCacheStatusOutput,
 };
 use crate::project_io::ProjectLayout;
+use crate::record::EngineRecorder;
 use crate::startup::Phases;
 use crate::subsystems::{
     EngineLink, SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost, SubsystemKind,
@@ -249,6 +252,8 @@ struct Started {
     /// Opens the GPU (joined at shutdown).
     gpu_thread: Option<JoinHandle<()>>,
     audio: Audio,
+    /// Records voiceovers (WP-2E.04): it owns the input device and the one take that may run.
+    recorder: Arc<EngineRecorder>,
     /// The frame sink between documents (the ring publisher in `Gui` mode).
     sink_home: Option<Box<dyn FrameSink>>,
     clock_writer: Option<ClockWriter>,
@@ -305,6 +310,36 @@ fn degrade(inner: &Inner, events: &SubsystemEvents, subsystem: &str, reason: &st
 
 /// What starts next to the GPU: the caches, audio and the preview ring.
 type Devices = (Caches, Audio, Option<(Box<dyn FrameSink>, ClockWriter)>);
+
+/// The transport commands a take locks out (WP-2E.04, issue #296): everything that would move
+/// the playhead, stop it, change its rate or play something else. A take is recorded against
+/// what the person hears, and the engine anchors it to the clock once, so a seek or a pause in
+/// the middle would leave the clip describing a timeline that no longer ran that way.
+///
+/// `view.play` is not here: a take wants the transport running, and starting it again while it
+/// runs changes nothing. Neither are the view commands that touch nothing but the picture
+/// (`view.set_preview_size`, `view.set_preview_quality`, `view.set_loop`).
+const LOCKED_BY_RECORDING: [&str; 6] = [
+    "view.pause",
+    "view.seek",
+    "view.set_rate",
+    "view.step",
+    "view.play_from_start",
+    "view.set_source",
+];
+
+/// Why a transport command is refused while a voiceover is recorded. The reason is machine
+/// readable (`conflict{reason: "recording"}`), so an agent and the editor both know to stop the
+/// take rather than retry.
+fn locked_by_recording(name: &str) -> CmdError {
+    CmdError::conflict(
+        cutweave_commands::ConflictReason::Recording,
+        format!(
+            "a voiceover is being recorded, so `{name}` is refused until it stops \
+             (`audio.record_stop`); playback and the recording carry on"
+        ),
+    )
+}
 
 /// Media, render, audio and playback for the core engine (see the module docs).
 pub struct FullSubsystems {
@@ -464,7 +499,6 @@ impl FullSubsystems {
             GpuConfig::Auto => AdapterChoice::from_env_or(AdapterChoice::Auto),
         };
         let late = Arc::new(LateGpu::new());
-        let gui = host.mode == EngineMode::Gui;
         let (inner, events, gpu) = (
             Arc::clone(&self.inner),
             host.events.clone(),
@@ -481,9 +515,11 @@ impl FullSubsystems {
                         "the GPU did not open"
                     );
                 });
+                // The engine is already serving (ADR-0051), so a failure is reported from here
+                // rather than failing the start: the software adapter, then the CPU, and
+                // `engine.degraded{gpu}` either way, which the desktop app surfaces.
                 let opened = match opened {
                     Ok(opened) => Some(opened),
-                    Err(reason) if gui && gpu.fail_start(&reason) => return,
                     Err(reason) => {
                         let software = (choice != AdapterChoice::Software)
                             .then(|| gpu::open(&AdapterChoice::Software).ok())
@@ -513,6 +549,35 @@ impl FullSubsystems {
                 message: format!("cannot start the GPU thread: {e}"),
             })?;
         Ok((late, thread))
+    }
+
+    /// The recorder of voiceovers (WP-2E.04). No device is opened here: it waits for an
+    /// `audio.record_start`. In an engine told to be silent (CI, headless MCP) its input is
+    /// silent too, so a recording there writes a file of digital silence instead of failing.
+    /// It is given the output, whose reported latency is one leg of the round trip a take is
+    /// compensated by, and where to read the playhead, the default start of a take.
+    fn start_recorder(&self, host: &SubsystemHost, audio: &Audio) -> Arc<EngineRecorder> {
+        let recorder = Arc::new(EngineRecorder::new(
+            host.events.bus(),
+            match host.audio {
+                AudioConfig::Null => InputDevice::Null,
+                AudioConfig::Default => InputDevice::from_env(),
+            },
+            host.deterministic_ids,
+        ));
+        let inner = Arc::clone(&self.inner);
+        recorder.attach(
+            match audio {
+                Audio::Output { output, .. } => Some(Arc::clone(output)),
+                Audio::Manual { .. } => None,
+            },
+            Some(Arc::new(move || {
+                lock(&inner.per_doc)
+                    .as_ref()
+                    .map(|p| p.transport.position())
+            })),
+        );
+        recorder
     }
 
     /// The preview ring of a `Gui` engine, its clock writer and sink.
@@ -1010,33 +1075,15 @@ impl Subsystems for FullSubsystems {
     }
 
     fn start(&self, host: &SubsystemHost) -> Result<(), SubsystemError> {
-        // The GPU device takes most of the start (about a second for the driver, far more on a
-        // fresh user profile or a busy machine): it opens on its own thread while the caches,
-        // audio and the ring start here, and the start waits for it only until
-        // `GPU_START_WAIT` after it began to open (`gpu` module docs).
+        // The GPU device costs 1.8-2.6 s whatever the backend and adapter (issue #232), which
+        // was most of an engine start, so nothing here waits for it (ADR-0051): it opens on its
+        // own thread while the caches, audio and the ring start, and whoever needs a device
+        // waits for it then (`gpu` module docs). The start therefore fails only on the devices
+        // that are quick to open, or if the GPU thread cannot be started at all.
         let mut phases = Phases::new();
         let (gpu, gpu_thread) = self.spawn_gpu(host)?;
         phases.mark("gpu_spawn");
-        let rest = self.start_devices(host, &mut phases);
-        // The window counts from the GPU thread's start: the devices above ran inside it.
-        let waited = gpu.wait_start(if host.mode == EngineMode::Gui {
-            GPU_START_WAIT
-        } else {
-            std::time::Duration::ZERO
-        });
-        phases.mark("gpu_wait");
-        let failed = match (rest, waited) {
-            (Ok(devices), Ok(())) => Ok(devices),
-            (Err(e), _) => Err(e),
-            (Ok(devices), Err(reason)) => {
-                drop(devices);
-                Err(SubsystemError {
-                    kind: SubsystemKind::Gpu,
-                    message: reason,
-                })
-            }
-        };
-        let (caches, audio, ring) = match failed {
+        let (caches, audio, ring) = match self.start_devices(host, &mut phases) {
             Ok(devices) => devices,
             Err(e) => {
                 *lock(&self.inner.ring) = None;
@@ -1073,6 +1120,7 @@ impl Subsystems for FullSubsystems {
                 .map(|b| Arc::new(BackendProbe::new(Arc::clone(b))) as Arc<dyn MediaProbe>)
         });
         let stages = self.analysis(&caches);
+        let recorder = self.start_recorder(host, &audio);
         let mut started = Started {
             mode: host.mode,
             events: host.events.clone(),
@@ -1083,6 +1131,7 @@ impl Subsystems for FullSubsystems {
             gpu,
             gpu_thread: Some(gpu_thread),
             audio,
+            recorder,
             sink_home,
             clock_writer,
             stages,
@@ -1122,6 +1171,12 @@ impl Subsystems for FullSubsystems {
             .map(|s| Arc::clone(&s.stages))
     }
 
+    fn recorder(&self) -> Option<Arc<dyn Recorder>> {
+        lock(&self.inner.started)
+            .as_ref()
+            .map(|s| Arc::clone(&s.recorder) as Arc<dyn Recorder>)
+    }
+
     fn export_services(&self) -> Option<ExportServices> {
         let started = lock(&self.inner.started);
         let started = started.as_ref()?;
@@ -1139,10 +1194,14 @@ impl Subsystems for FullSubsystems {
     }
 
     fn on_document(&self, doc: &DocHandle, project: Option<&ProjectLayout>) {
-        let _ = project;
         self.inner.doc.set(Some(doc.clone()));
         let mut started = lock(&self.inner.started);
         if let Some(started) = started.as_mut() {
+            // Takes go into this project's folder from now on; an untitled document has none
+            // and recording asks to save first.
+            started
+                .recorder
+                .set_document(Some(doc.clone()), project.map(|p| p.root.clone()));
             self.attach(started, doc);
             reconcile_proxies(started.proxies.as_ref(), doc);
         }
@@ -1150,6 +1209,12 @@ impl Subsystems for FullSubsystems {
 
     fn on_document_closing(&self) {
         let mut started = lock(&self.inner.started);
+        if let Some(started) = started.as_ref() {
+            // A take has nowhere to go once the project is gone: the stream closes and the
+            // file is removed, so no recording outlives the project it was for.
+            started.recorder.project_closing();
+            started.recorder.set_document(None, None);
+        }
         self.detach(started.as_mut());
         drop(started);
         self.inner.doc.set(None);
@@ -1182,6 +1247,10 @@ impl Subsystems for FullSubsystems {
         }
     }
 
+    fn transport_context(&self) -> Option<TypeId> {
+        Some(TypeId::of::<Transport>())
+    }
+
     fn invoke(&self, call: SubsystemCall<'_>) -> Option<Result<Value, CmdError>> {
         if call.context != TypeId::of::<Transport>() {
             return None;
@@ -1191,6 +1260,15 @@ impl Subsystems for FullSubsystems {
                 "playback is not running (no document is open)",
             )));
         };
+        // A take locks the transport (issue #296): the clip is anchored to the clock once, so
+        // nothing may move or stop what it is being recorded against.
+        if LOCKED_BY_RECORDING.contains(&call.name)
+            && lock(&self.inner.started)
+                .as_ref()
+                .is_some_and(|s| s.recorder.is_recording())
+        {
+            return Some(Err(locked_by_recording(call.name)));
+        }
         // The document watcher follows edits asynchronously; a command right after an edit
         // (insert, then play) must already see the new extent.
         let timing = preview::timing_of(&call.doc.snapshot().doc, self.inner.shown.get());
@@ -1288,6 +1366,10 @@ impl Subsystems for FullSubsystems {
             .map(|backend| backend.capabilities())
     }
 
+    fn degraded(&self) -> Vec<(String, String)> {
+        lock(&self.inner.degraded).clone()
+    }
+
     fn gpu_adapter(&self) -> Option<crate::media_caps::GpuAdapterInfo> {
         let info = lock(&self.inner.started)
             .as_ref()
@@ -1330,6 +1412,7 @@ impl Subsystems for FullSubsystems {
             gpu_thread,
             caps_thread,
             audio,
+            recorder,
             sink_home,
             clock_writer,
             caches,
@@ -1340,7 +1423,10 @@ impl Subsystems for FullSubsystems {
         if let Some(proxies) = &proxies {
             proxies.stop();
         }
-        // 2. Audio: the output (device thread) before the mixer workers.
+        // 2. Audio: a take nobody stopped (its stream and its file go), then the output
+        // (device thread) before the mixer workers.
+        recorder.project_closing();
+        drop(recorder);
         audio.stop();
         // 3. The preview ring (marked closed for readers, then unmapped) and its clock.
         drop(clock_writer);

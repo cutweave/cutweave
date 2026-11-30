@@ -41,6 +41,7 @@ import { type OpenNotice, SessionSync } from "../session/sessionSync.ts";
 import { docSink, type docStore } from "../state/docStore.ts";
 import type { jobStore } from "../state/jobStore.ts";
 import type { playbackStore } from "../state/playbackStore.ts";
+import type { recordingStore } from "../state/recordingStore.ts";
 import { bindShownSequence } from "../state/shownSequence.ts";
 import type { viewStore } from "../state/viewStore.ts";
 import { ViewSync, type ViewSyncOptions } from "../state/viewSync.ts";
@@ -83,6 +84,8 @@ export interface RuntimeStores {
   readonly session?: typeof sessionStore;
   /** The agent connections open on the engine (WP-1J.05); optional for tests. */
   readonly agents?: typeof agentsStore;
+  /** The voiceover being recorded (`audio.recording`, WP-2E.04); optional for tests. */
+  readonly recording?: typeof recordingStore;
 }
 
 export interface EngineRuntime {
@@ -415,6 +418,10 @@ export function startEngineRuntime(
         rpc.onUntyped("playback.state", (payload) =>
           stores.playback.getState().applyState(payload),
         ),
+        rpc.on("audio.recording", (e) => stores.recording?.getState().apply(e)),
+        // A take belongs to the engine that is recording it: another project, or another
+        // engine, has none.
+        rpc.on("project.closed", () => stores.recording?.getState().clear()),
       );
       await docSync.start();
     } else {

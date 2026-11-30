@@ -693,11 +693,35 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
     expect(within(settings).getByTestId("hw-decode").textContent).toBe("None found");
   });
 
-  it("says when no graphics adapter is in use", async () => {
+  // ADR-0051: no adapter means two opposite things — the device is still opening, which is the
+  // usual case for the first second or two of a launch now that the ready line does not wait for
+  // it, or it could not be opened at all. The words must not send the person off to wait for a
+  // device that is never coming.
+  it("says a graphics adapter is still starting while nothing reports it failed", async () => {
     fakeEngine({ thumbnails: 0, waveforms: 0, gpu: false });
     const { settings } = await openPage("Performance and hardware");
     await waitFor(() =>
-      expect(within(settings).getByTestId("gpu-name").textContent).toContain("None in use"),
+      expect(within(settings).getByTestId("gpu-name").textContent).toBe(
+        "Starting up — the processor draws until it is ready",
+      ),
+    );
+  });
+
+  it("says the processor draws once the engine reports the GPU as degraded", async () => {
+    fakeEngine({ thumbnails: 0, waveforms: 0, gpu: false });
+    const { settings } = await openPage("Performance and hardware");
+    act(() =>
+      engineStore.setState({
+        supervisor: {
+          state: "ready",
+          degraded: [{ subsystem: "gpu", reason: "no adapter; rendering on the CPU (slow)" }],
+        },
+      }),
+    );
+    await waitFor(() =>
+      expect(within(settings).getByTestId("gpu-name").textContent).toBe(
+        "None: the processor draws the preview and exports, slowly",
+      ),
     );
   });
 

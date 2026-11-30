@@ -213,6 +213,34 @@ describe("EngineSupervisor with the fake engine", () => {
     rpc.close();
   });
 
+  // ADR-0051, the broken-machine path at the app's end: a GPU that cannot be opened no longer
+  // exits 11, so the engine stays `ready` and reports it instead. If main did not carry that
+  // through, such a machine would get a working editor on a CPU renderer and no word of why.
+  it("stays ready and reports a GPU that could not be opened", async () => {
+    const reason = "no adapter matches `auto`; rendering on the CPU (slow)";
+    const logged: string[] = [];
+    sup = new EngineSupervisor({
+      launch,
+      port: await pickFreePort(),
+      env: { FAKE_ENGINE_DEGRADED: `gpu:${reason}` },
+      log: (line) => logged.push(line),
+    });
+    const statuses: EngineStatus[] = [];
+    sup.onStatus((s) => statuses.push(s));
+    // The engine serves: this is a warning to show, not a failed start.
+    const status = await sup.start();
+    expect(status).toMatchObject({ state: "ready", degraded: [{ subsystem: "gpu", reason }] });
+    expect(status.lastError).toBeUndefined();
+    // Main says so in the log the person attaches to a bug, once per report.
+    expect(logged.filter((l) => l.includes("engine degraded"))).toEqual([
+      `engine degraded: gpu — ${reason}`,
+    ]);
+    // The `engine.degraded` event that follows the ready line says the same thing, so the
+    // status is not sent again for it.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(statuses.filter((s) => s.degraded !== undefined)).toHaveLength(1);
+  });
+
   it("fails when the engine exits with a fatal code, keeping the error line", async () => {
     sup = new EngineSupervisor({
       launch,

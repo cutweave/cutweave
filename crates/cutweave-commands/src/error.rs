@@ -195,6 +195,10 @@ pub enum ConflictReason {
     /// meant for a project the engine has left and is refused whole (ADR-0050, issue #253).
     /// The detail names the project that was asked for and the one that is open.
     WrongProject,
+    /// A voiceover is being recorded, and the request would move or stop what it is recorded
+    /// against (WP-2E.04, issue #296): the transport is locked until the take stops. Playback
+    /// and the recording carry on.
+    Recording,
 }
 
 impl ConflictReason {
@@ -208,6 +212,7 @@ impl ConflictReason {
             ConflictReason::ItemInGesture => "item_in_gesture",
             ConflictReason::UnsavedChanges => "unsaved_changes",
             ConflictReason::WrongProject => "wrong_project",
+            ConflictReason::Recording => "recording",
         }
     }
 }
@@ -293,6 +298,16 @@ pub enum CmdError {
         /// The scope the command needs.
         scope: Scope,
         /// What to do instead.
+        msg: String,
+    },
+    /// The operating system refuses a device or a folder this computer has, and only the person
+    /// can allow it: the microphone of a voiceover (WP-2E.04) above all. A retry cannot help,
+    /// which is what tells it apart from [`Unsupported`](Self::Unsupported).
+    #[error("{what} not allowed: {msg}")]
+    PermissionDenied {
+        /// What was refused (`microphone`).
+        what: String,
+        /// What the system said, and what the person can do about it.
         msg: String,
     },
     /// A valid request this version cannot do (e.g. a track kind schema v1 does not edit).
@@ -386,6 +401,14 @@ impl CmdError {
         }
     }
 
+    /// `PermissionDenied` for a device or folder the operating system refuses.
+    pub fn permission_denied(what: impl Into<String>, msg: impl Into<String>) -> CmdError {
+        CmdError::PermissionDenied {
+            what: what.into(),
+            msg: msg.into(),
+        }
+    }
+
     /// `Unsupported`.
     pub fn unsupported(msg: impl Into<String>) -> CmdError {
         CmdError::Unsupported { msg: msg.into() }
@@ -416,12 +439,16 @@ impl CmdError {
             "forbidden",
             "The caller's credential lacks the scope the command needs",
         ),
+        (
+            "permission_denied",
+            "The operating system refuses a device or folder; only the person can allow it",
+        ),
         ("unsupported", "A valid request this version cannot do"),
         ("internal", "A bug or panic in the engine"),
     ];
 
     /// The machine code: `not_found`, `locked`, `conflict`, `invalid`, `forbidden`,
-    /// `unsupported` or `internal`.
+    /// `permission_denied`, `unsupported` or `internal`.
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
@@ -430,6 +457,7 @@ impl CmdError {
             CmdError::Conflict { .. } => "conflict",
             CmdError::Invalid { .. } => "invalid",
             CmdError::Forbidden { .. } => "forbidden",
+            CmdError::PermissionDenied { .. } => "permission_denied",
             CmdError::Unsupported { .. } => "unsupported",
             CmdError::Internal { .. } => "internal",
         }
@@ -617,6 +645,15 @@ mod wire {
             /// Human message.
             message: String,
         },
+        /// The operating system refuses a device or a folder.
+        PermissionDenied {
+            /// What was refused.
+            what: String,
+            /// What the system said, and what the person can do about it.
+            msg: String,
+            /// Human message.
+            message: String,
+        },
         /// A valid request this version cannot do.
         Unsupported {
             /// What is unsupported.
@@ -674,6 +711,9 @@ mod wire {
                     msg,
                     message,
                 },
+                CmdError::PermissionDenied { what, msg } => {
+                    CmdErrorWire::PermissionDenied { what, msg, message }
+                }
                 CmdError::Unsupported { msg } => CmdErrorWire::Unsupported { msg, message },
                 CmdError::Internal { msg } => CmdErrorWire::Internal { msg, message },
             }
@@ -712,6 +752,9 @@ mod wire {
                 },
                 CmdErrorWire::Invalid { path, msg, .. } => CmdError::Invalid { path, msg },
                 CmdErrorWire::Forbidden { scope, msg, .. } => CmdError::Forbidden { scope, msg },
+                CmdErrorWire::PermissionDenied { what, msg, .. } => {
+                    CmdError::PermissionDenied { what, msg }
+                }
                 CmdErrorWire::Unsupported { msg, .. } => CmdError::Unsupported { msg },
                 CmdErrorWire::Internal { msg, .. } => CmdError::Internal { msg },
             }
@@ -781,6 +824,7 @@ mod tests {
                 scope: Scope::UiOnly,
                 msg: "only the editor UI may set API keys".into(),
             },
+            CmdError::permission_denied("microphone", "allow Cutweave to listen, then retry"),
             CmdError::unsupported("text tracks"),
             CmdError::internal("boom"),
         ];
@@ -793,7 +837,11 @@ mod tests {
             assert_eq!(back, e);
             codes.insert(e.code());
         }
-        assert_eq!(codes.len(), 7);
+        assert_eq!(codes.len(), 8);
+        // Every code a variant returns is in the catalogued list, and nothing else is.
+        let listed: std::collections::BTreeSet<&str> =
+            CmdError::CODES.iter().map(|(code, _)| *code).collect();
+        assert_eq!(codes, listed);
     }
 
     #[test]
@@ -815,6 +863,10 @@ mod tests {
         assert_eq!(
             CmdError::invalid("", "expected an object").message(),
             "invalid params: expected an object"
+        );
+        assert_eq!(
+            CmdError::permission_denied("microphone", "turn it on in Settings > Privacy").message(),
+            "microphone not allowed: turn it on in Settings > Privacy"
         );
         assert_eq!(
             CmdError::invalid("/at", "x").under("/steps/2/params"),

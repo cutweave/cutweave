@@ -20,6 +20,11 @@
 //     follows, `onPortChange`); 2, 10, 11, 13 and a spawn error are `failed` at once (a retry
 //     cannot fix them); anything else (exit 1, a signal, a hung start) counts as a crash. An
 //     exit is a crash at once: no timer is involved.
+//   - A running engine may also report a subsystem working in a reduced way
+//     (`engine.degraded`, and `rpc.hello`'s `degraded` for what happened before main
+//     connected): it stays `ready`, and the status carries `degraded` so the window can tell
+//     the person. Since ADR-0051 a GPU that cannot be opened arrives this way rather than as
+//     exit 11, so an engine that reports nothing of the kind really is whole.
 //   - Before every restart the previous port is checked; if it is taken, a new one is picked.
 //
 // Supervised restart vs. cold open (arch §17): a restart reopens the project the crashed
@@ -37,6 +42,7 @@ import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import type {
+  EngineDegraded,
   EngineErrorInfo,
   EngineRecovery,
   EngineState,
@@ -91,6 +97,17 @@ const PROJECT_EVENTS = [
   "project.recovery_available",
   "doc.reset",
 ];
+
+/**
+ * `engine.degraded{subsystem, reason}`: a subsystem of the running engine works in a reduced
+ * way. Since ADR-0051 the ready line no longer waits for the GPU device, so a machine that
+ * cannot open one reports it here instead of exiting 11 during launch — if main did not listen,
+ * such a machine would get a working editor with a CPU renderer and no word of why.
+ */
+const DEGRADED_EVENT = "engine.degraded";
+
+/** Everything main's control connection subscribes to. */
+const CONTROL_EVENTS = [...PROJECT_EVENTS, DEGRADED_EVENT];
 
 /** The parts of a spawned process the supervisor uses (tests pass a fake). */
 export interface ChildLike {
@@ -209,6 +226,23 @@ function helloProject(result: unknown): HelloProject {
   };
 }
 
+/**
+ * The degraded subsystems of a `rpc.hello` answer or an `engine.degraded` notification. An
+ * engine too old to send either simply has none; anything malformed is ignored rather than
+ * believed.
+ */
+function degradedOf(payload: unknown): EngineDegraded[] {
+  const one = (value: unknown): EngineDegraded | null => {
+    const { subsystem, reason } = (value ?? {}) as { subsystem?: unknown; reason?: unknown };
+    if (typeof subsystem !== "string" || subsystem === "") return null;
+    return { subsystem, reason: typeof reason === "string" ? reason : "" };
+  };
+  const list = (payload as { degraded?: unknown } | null)?.degraded;
+  if (Array.isArray(list)) return list.map(one).filter((d): d is EngineDegraded => d !== null);
+  const single = one(payload);
+  return single === null ? [] : [single];
+}
+
 export class EngineSupervisor {
   readonly #o: SupervisorOptions;
   readonly #listeners = new Set<StatusListener>();
@@ -233,6 +267,8 @@ export class EngineSupervisor {
   #project: string | null;
   /** A recovery decision was pending in the editor when the engine went down. */
   #recoveryPending = false;
+  /** Subsystems of the running engine working in a reduced way, by subsystem (ADR-0051). */
+  #degraded = new Map<string, string>();
   /** Whether the app window has the focus; a new engine is told at once (WP-1J.04). */
   #windowFocused = false;
 
@@ -395,6 +431,8 @@ export class EngineSupervisor {
   async #launch(kind: "start" | "restart"): Promise<void> {
     const epoch = ++this.#epoch;
     this.#recovery = undefined;
+    // Degradation belongs to one engine process: the next one may open its GPU.
+    this.#degraded.clear();
     this.#set(kind === "start" ? "starting" : "restarting");
     if (kind === "restart") {
       // The previous port may have been taken while the engine was down.
@@ -571,7 +609,11 @@ export class EngineSupervisor {
     let recoveryError: EngineErrorInfo | undefined;
     try {
       const rpc = await this.#openControl(run, ready.port);
-      const hello = helloProject(await this.#hello(rpc));
+      const answer = await this.#hello(rpc);
+      const hello = helloProject(answer);
+      // What already went wrong before main connected: a GPU that could not be opened arrives
+      // here, since the ready line does not wait for the device any more (ADR-0051).
+      this.#noteDegraded(degradedOf(answer));
       if (!live()) return;
       if (run.recover && run.project !== null) {
         let applied = 0;
@@ -639,6 +681,22 @@ export class EngineSupervisor {
     this.#set("ready");
   }
 
+  /**
+   * Records subsystems the engine reports as degraded and logs each new one. The engine keeps
+   * serving, so this never changes the state; while `ready` the status is sent again, so the
+   * window can tell the person (for a GPU failure: the renderer is on the CPU, and why).
+   */
+  #noteDegraded(reports: readonly EngineDegraded[]): void {
+    let news = false;
+    for (const { subsystem, reason } of reports) {
+      if (this.#degraded.get(subsystem) === reason) continue;
+      this.#degraded.set(subsystem, reason);
+      news = true;
+      this.#log(`engine degraded: ${subsystem}${reason === "" ? "" : ` — ${reason}`}`);
+    }
+    if (news && this.#status.state === "ready") this.#set("ready");
+  }
+
   #now(): number {
     return (this.#o.now ?? Date.now)();
   }
@@ -652,8 +710,9 @@ export class EngineSupervisor {
       throw new Error("the engine went away");
     }
     this.#rpc = rpc;
-    rpc.onNotification((method) => {
+    rpc.onNotification((method, params) => {
       if (PROJECT_EVENTS.includes(method)) void this.#refreshProject(rpc);
+      if (method === DEGRADED_EVENT) this.#noteDegraded(degradedOf(params));
     });
     rpc.onClose(() => {
       if (this.#rpc !== rpc) return;
@@ -667,7 +726,7 @@ export class EngineSupervisor {
           .catch((err: unknown) => this.#log(`engine control reconnect failed: ${errorText(err)}`));
       }, CONTROL_RECONNECT_MS);
     });
-    await rpc.call("rpc.subscribe", { events: PROJECT_EVENTS });
+    await rpc.call("rpc.subscribe", { events: CONTROL_EVENTS });
     return rpc;
   }
 
@@ -836,6 +895,12 @@ export class EngineSupervisor {
       ...(lastError === undefined ? {} : { lastError }),
       ...(state === "ready" && this.#recovery !== undefined ? { recovery: this.#recovery } : {}),
       ...(extra.restartInMs === undefined ? {} : { restartInMs: extra.restartInMs }),
+      // Of the running engine only: a new process starts whole again (ADR-0051).
+      ...(state === "ready" && this.#degraded.size > 0
+        ? {
+            degraded: [...this.#degraded].map(([subsystem, reason]) => ({ subsystem, reason })),
+          }
+        : {}),
     };
     for (const listener of [...this.#listeners]) listener(this.#status);
   }

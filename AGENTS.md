@@ -38,7 +38,7 @@ Cutweave is an open-source desktop video editor and agent-native video environme
 - **Determinism:** no wall clock or unseeded RNG in render or command code; seed from item IDs. Tests may use `--deterministic-ids` (ADR-0015).
 - **Secrets never leave the engine:** no API keys in the renderer, plugins, logs or MCP results.
 - **Contracts change only via ADR:** command schemas, WIT, project format, plugin manifest, MCP surface.
-- **No `unsafe`** outside the crates that need it for FFI, SHM or GPU interop. Justify each block in a `// SAFETY:` comment.
+- **No `unsafe`** outside the crates that need it for FFI, SHM or GPU interop, and `cutweave-api`, whose run-file sets its Windows DACL through Win32 rather than `icacls` child processes, which cost seconds before the engine's ready line (issue #232; decided by the product owner on 2026-11-29). Justify each block in a `// SAFETY:` comment.
 - **No new dependency** without a justification in the PR. It must pass `cargo-deny` and the JS license check (GPL-3.0-compatible; policy in §21).
 - **No network in tests. No committing media**: the corpus is fetched (`just corpus`), goldens go in LFS.
 - **UI uses the design system only:** `packages/ui` components and `var(--token)` values from `design/tokens.json`. No literal colors, sizes or font stacks. Follow `design/README.md` (voice, states, marigold = "here", agent blue = AI/agent). Missing a value? Add a token with a usage note in the same PR.

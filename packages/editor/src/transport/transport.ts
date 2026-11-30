@@ -75,7 +75,27 @@ export interface TransportDeps {
   /** The engine has no transport commands (the first `not_found`). */
   readonly onUnsupported?: () => void;
   readonly onError?: (error: unknown) => void;
+  /**
+   * Whether a voiceover is being recorded, read at each command: the engine locks the transport
+   * while a take runs (issue #296), so the commands it would refuse are not sent. Never locked
+   * when left out.
+   */
+  readonly recording?: () => boolean;
 }
+
+/**
+ * The commands the engine refuses while a take is being recorded (issue #296): everything that
+ * would move the playhead, stop it, change its rate or play something else. `view.play` is not
+ * one of them — a take wants the transport running.
+ */
+export const LOCKED_BY_RECORDING: ReadonlySet<string> = new Set([
+  "view.pause",
+  "view.seek",
+  "view.set_rate",
+  "view.step",
+  "view.play_from_start",
+  "view.set_source",
+]);
 
 /** `view.*` transport commands are not in the generated schema until the engine registers them. */
 type UntypedCall = (method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -130,6 +150,10 @@ export class TransportController {
   }
 
   togglePlay(): Promise<void> {
+    // The person is offered no play/pause while a take runs (issue #296), so the key that
+    // reaches this does nothing either. `play()` itself stays open: the record button uses it
+    // to start the timeline under the take.
+    if (this.#deps.recording?.() === true) return Promise.resolve();
     return this.#deps.playback.getState().playing ? this.pause() : this.play();
   }
 
@@ -213,6 +237,10 @@ export class TransportController {
    * playhead (its own time) that moves, never the timeline's.
    */
   seek(t: number): Promise<void> {
+    // A take locks the transport (issue #296). The check is here rather than only in `#call`
+    // because a seek shows the playhead where the person put it before the engine answers: with
+    // a take running there is nowhere to put it, so the ruler and the keys do nothing at all.
+    if (this.#deps.recording?.() === true) return Promise.resolve();
     const at = Math.max(0, Math.round(t));
     const { playback, view } = this.#deps;
     // A seek while playing is the person's new place: a stop comes back here.
@@ -361,6 +389,10 @@ export class TransportController {
 
   /** Runs a transport command; `undefined` when there is no engine or it failed. */
   async #call(method: string, params: Record<string, unknown>): Promise<unknown> {
+    // A take locks the transport (issue #296). The controls and the keys are unavailable while
+    // one runs, so nothing should reach here; a press that arrives anyway is dropped instead of
+    // sent for the engine to refuse.
+    if (LOCKED_BY_RECORDING.has(method) && this.#deps.recording?.() === true) return undefined;
     const rpc = this.#deps.engine.getState().rpc;
     if (rpc === null) return undefined;
     const call = rpc.call as unknown as UntypedCall;

@@ -21,7 +21,7 @@ A genuinely usable everyday editor for both long-form and short-form (M2 Dogfood
 | **2D Speed basics** | Constant speed with pitch preservation, reverse, freeze frame. |
 | **2E Audio features** | Fades, keyframed volume, pan, track buses, master limiter, loudness normalization, auto-ducking, basic voice effects, voiceover recording, extract audio, audio UI, the Audio settings page. |
 | **2F Media management** | Proxy pipeline (auto + manual), relink, collect & archive, image and image-sequence import, bin tags/smart collections, media folders (ADR-0020) and importing folders with their structure. |
-| **2G Export presets & queue** | Presets (YouTube, Shorts, Instagram Reels/Stories/feed, TikTok, X with dated platform limits and safe areas; GIF, audio-only, ProRes), HEVC/AV1, advanced encode controls (CBR/VBR/CRF, GOP, color tags, audio codec/bitrate), background queue, range/marker-set export. |
+| **2G Export presets & queue** | Presets (YouTube, Shorts, Instagram Reels/Stories/feed, TikTok, X with dated platform limits and safe areas; ProRes; GIF and audio-only moved to Phase 7), HEVC/AV1, advanced encode controls (CBR/VBR/CRF, GOP, color tags, audio codec/bitrate), background queue, range/marker-set export. |
 | **2H Workspace UI** | Dockable Short-form/Long-form workspaces, schema-driven inspector, command palette, shortcut editor with NLE and CapCut presets, preview overlays, i18n scaffold, the Project settings dialog, the Appearance and Playback settings pages, closing and reopening panels (View > Panels), a History panel, context menus on every surface (framework WP-2H.12, today's surfaces WP-2H.13). |
 | **2I MCP core tool set** | ~30 core tools complete, `view_get`/`view_set`, contact sheet, filmstrip, waveform image, checkpoints, `expected_rev`, per-endpoint tool profiles (`/mcp/minimal`, `/mcp`, `/mcp/full`), scripted-agent e2e. |
 | **2J Performance, reliability & dogfood** | Benchmarks in CI against §19, background render cache, crash-injection harness, and the dogfood exit review (human). |
@@ -764,6 +764,46 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
   - Permission denied path returns `PermissionDenied` and the UI shows guidance.
 - **Tests:** mock-device integration, header-recovery unit, manual platform checklist on 3 OSes.
 - **Out of scope:** noise reduction, multi-take comping.
+- **As built (2026-11-29):**
+  - **The take is anchored from the audio clock.** The capture callback reads `AudioOutput::clock()`
+    at the first frame it is running for and stores that position with the file offset it belongs
+    to (`cutweave_audio::input::ClockAnchor`), with the device's reported capture latency taken
+    off. The clip's position follows from that one reading, so the count-in, the pre-roll while
+    the transport starts and the input latency are measured, not summed; `latency_ms` is a trim on
+    top (the measured round trip WP-2E.08 will keep). `audio.record_stop` reports the skip it used
+    and `anchored`. With nothing playing there is no anchor and the arithmetic stands in. The
+    anchor wins over the position asked for: a take recorded while the timeline was before it goes
+    where it was sung rather than being discarded.
+  - **Residual error.** The arithmetic adds none: against a clock whose position is known exactly
+    (`ManualClock`) the anchor is the position less the reported capture latency, to the flick
+    (unit test). What is left is the device's own reported-latency accuracy, which cannot be
+    measured without hardware: on the hardware-free path (the synthetic input and the null output)
+    both ends approximate their own clocks by the wall clock, and the gap measured on the
+    developer machine was +23.6 ms at the anchor, drifting a few ms over 0.4 s — about one input
+    period plus one output period plus scheduler jitter, i.e. a property of the two fakes, not of
+    the anchor. **The ±10 ms acceptance criterion therefore still needs a real loopback** (a
+    virtual cable, or a microphone in front of a speaker) and `latency_ms` is the knob for
+    whatever it shows. No timing-dependent assertion was added to the suite.
+  - **Stopping during the count-in throws the take away** (F72): nothing has been written yet,
+    so the button cancels instead of stopping, and no asset, clip or file is left behind.
+  - **Not built here:** the device chooser, count-in, monitoring and latency rows (WP-2E.08; the
+    toolbar takes the documented 3 s count-in), input monitoring, the recovery *offer* for a take
+    a crash left behind (`cutweave_audio::input::wav::repair` exists and is unit-tested, nothing
+    scans `generated/recordings/` on open), and `NSMicrophoneUsageDescription` (no packaging
+    configuration exists yet).
+  - **The transport is locked during a take** (issue #296, the owner's answer to the question
+    this work raised). While a take runs the engine refuses `view.pause`, `view.seek`,
+    `view.set_rate`, `view.step`, `view.play_from_start` and `view.set_source` with
+    `conflict{reason: "recording"}`, naming the command and `audio.record_stop`; `view.play` is
+    not refused, because a take wants the transport running. Playback and the recording carry on
+    through the refusal. The editor does not offer what the engine would refuse: the transport
+    bar's go-to-start, step, play/pause and go-to-end buttons are disabled while a take runs,
+    with the hover saying why, and the keys behind them (Space, Shift+Space, J/K/L, the arrows,
+    Home and End) do nothing. Every stop path releases the lock -- a stop, a cancel, a device
+    that goes away (which frees the transport at once while the take stays stoppable), a project
+    that closes and shutdown -- and a start that is refused never takes it. The record button
+    rewinds by the count-in *before* it starts the take, since that seek would otherwise be
+    refused.
 
 ### WP-2E.05 — Audio UI: waveforms, fade and volume handles, mixer panel
 - **Area:** packages/timeline (audio drawing), packages/editor/src/mixer/
@@ -1111,7 +1151,7 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
 - **Tests:** ffprobe matrix, PSNR checks, HW nightly.
 - **Out of scope:** VP9/WebM beyond what ffmpeg already exposes (listed as optional, not preset), ProRes RAW, DNxHR.
 - **Built (2026-11-26, the encoder half):** HEVC (`libx265` and the hardware `hevc_*` encoders, 8 and 10 bit, tagged `hvc1`), AV1 (`libsvtav1` and hardware `av1_*`), ProRes (`prores_ks`, proxy to 4444 XQ with alpha, 24-bit PCM in MOV), `export.list_encoders` (catalog query; hardware verified by an 8-frame trial encode), the `av1-small` preset, Rec.709 tags and faststart for every codec, and the `ffprobe` matrix (software encoders, `crates/cutweave-media/tests/ffmpeg_export_codecs.rs`, `crates/cutweave-engine/tests/export_codecs_ffmpeg.rs`). An encoder that fails midway restarts the whole encode in software from frame 0 (WP-1E.02), not only the encoder: the muxed file cannot change codec partway.
-- **Proposed WP-2G.02b (not built):** GIF (palette, dither, loop), audio-only exports (WAV, MP3, AAC, FLAC, Opus), PNG/JPEG sequences and `export.frame{t, path, format}`; the `gif` and `audio-*` presets keep resolving and report `supported: false` until then. 10-bit from a 16-bit pipeline waits for the ADR-0032 follow-up (the renderer produces 8-bit RGBA today).
+- **Proposed WP-2G.02b (not built; moved to Phase 7 (product owner, 2026-11-29), issue #194):** GIF (palette, dither, loop), audio-only exports (WAV, MP3, AAC, FLAC, Opus), PNG/JPEG sequences and `export.frame{t, path, format}`; the `gif` and `audio-*` presets keep resolving and report `supported: false` until then. 10-bit from a 16-bit pipeline waits for the ADR-0032 follow-up (the renderer produces 8-bit RGBA today).
 
 ### WP-2G.03a — Background export queue
 - **Area:** crates/cutweave-jobs, crates/cutweave-ops/src/export/queue.rs, crates/cutweave-engine (export job runner, queue store), docs/reference

@@ -1119,6 +1119,37 @@ body {
   border-bottom: var(--border-thin) solid var(--border-subtle);
   border-radius: 0;
 }
+/* The voiceover recorder in the toolbar (WP-2E.04): the countdown, then the level and the
+   length of the take. Both sit in the row of buttons and take their size from the type scale. */
+.cw-record__countdown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-md);
+  padding: 0 var(--space-1);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.cw-record__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-1);
+}
+.cw-record__meter {
+  /* As wide as a track header's label area: enough to read a level at a glance in a row of
+     buttons, and it wraps with them in a narrow Timeline. */
+  width: calc(var(--layer-width-sm) / 3);
+}
+.cw-record__clock {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.cw-record__lost {
+  color: var(--warning);
+}
 .cw-timeline__body {
   position: relative;
   flex: 1;

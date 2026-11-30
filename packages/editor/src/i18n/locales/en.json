@@ -632,7 +632,8 @@
     },
     "performance": {
       "reading": "Reading…",
-      "noGpu": "None in use (the CPU draws, or the graphics card is still starting)",
+      "noGpu": "None: the processor draws the preview and exports, slowly",
+      "gpuStarting": "Starting up — the processor draws until it is ready",
       "softwareGpu": "{{name}} (software rendering)",
       "noneFound": "None found"
     },
@@ -1447,7 +1448,8 @@
       "original": "Original"
     },
     "unsupportedTitle": "Playback not available",
-    "unsupported": "This engine can't play the timeline yet. You can still edit and move the playhead."
+    "unsupported": "This engine can't play the timeline yet. You can still edit and move the playhead.",
+    "recordingLock": "Locked while a voiceover records. Stop the recording to move the playhead."
   },
   "inspector": {
     "emptyTitle": "Nothing selected",
@@ -1971,6 +1973,11 @@
     "emptyBody": "Drag a clip from Media onto a track to start cutting.",
     "canvasLabel": "Timeline",
     "split": "Split at playhead",
+    "record": "Record a voiceover",
+    "recordStop": "Stop recording",
+    "recordLevel": "Input level",
+    "recordElapsed": "Recorded so far",
+    "recordLost": "The microphone stopped",
     "history": {
       "move": "Move clip",
       "trim": "Trim clip",
@@ -2006,7 +2013,8 @@
       "keyframeDelete": "Keyframe not deleted",
       "keyframeAdd": "Keyframe not added",
       "keyframeCopy": "Keyframes not copied",
-      "keyframePaste": "Keyframes not pasted"
+      "keyframePaste": "Keyframes not pasted",
+      "record": "Voiceover not recorded"
     },
     "rename": {
       "label": "Track name",
@@ -2063,6 +2071,9 @@
       "none": "Engine not connected",
       "connecting": "Connecting",
       "ready": "Engine connected",
+      "degraded": "Engine running with less",
+      "degradedGpu": "No graphics card: preview and export render on the processor, slowly",
+      "degradedOther": "Engine running without {{subsystems}}",
       "reconnecting": "Reconnecting",
       "stopped": "Engine stopped",
       "mismatch": "Engine mismatch"
