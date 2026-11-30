@@ -96,7 +96,10 @@ export interface ViewSyncOptions {
 
 /** What `viewSync` compares and sends: the engine view plus the layout part of the store. */
 interface Mirrored extends EngineViewState {
-  readonly panel: PanelLayout;
+  readonly panel: Omit<PanelLayout, "customWorkspaces"> & {
+    /** The person's workspaces (WP-2H.01b); left out, none. */
+    readonly customWorkspaces?: PanelLayout["customWorkspaces"] | undefined;
+  };
 }
 
 const sameSelection = (a: readonly SelectionRef[], b: readonly SelectionRef[]) =>
@@ -114,6 +117,7 @@ function mirrored(state: ViewStore): Mirrored {
       workspaceId: state.workspaceId,
       aspect: state.aspect,
       layouts: state.layouts,
+      customWorkspaces: state.customWorkspaces,
       sequenceTabs: state.sequenceTabs,
       compoundTrail: state.compoundTrail,
     },
@@ -139,6 +143,7 @@ export function diffView(sent: Mirrored | null, now: Mirrored): ViewPatch | null
     sent.panel.workspaceId !== now.panel.workspaceId ||
     sent.panel.aspect !== now.panel.aspect ||
     sent.panel.layouts !== now.panel.layouts ||
+    sent.panel.customWorkspaces !== now.panel.customWorkspaces ||
     sent.panel.sequenceTabs !== now.panel.sequenceTabs ||
     sent.panel.compoundTrail !== now.panel.compoundTrail
   ) {

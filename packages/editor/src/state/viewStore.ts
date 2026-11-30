@@ -10,8 +10,12 @@ import type { TKey } from "../i18n/index.ts";
 // preferences store (src/prefs, WP-1M.11). The persisted blob this store wrote before that may
 // still hold them; `migrateLegacyView` (src/prefs/legacy.ts) moves them once and removes them.
 
-export const WORKSPACES = ["short-form", "long-form"] as const;
-export type WorkspaceId = (typeof WORKSPACES)[number];
+/** The workspaces that ship with the app: always there, never renamed or deleted. */
+export const BUILTIN_WORKSPACES = ["short-form", "long-form"] as const;
+export type BuiltinWorkspaceId = (typeof BUILTIN_WORKSPACES)[number];
+
+/** A built-in workspace id, or the id of a custom one (`custom-…`, see `CustomWorkspace`). */
+export type WorkspaceId = string;
 
 export const ASSET_TABS = [
   "media",
@@ -42,9 +46,9 @@ export const ASPECTS = [
 ] as const satisfies readonly AspectDef[];
 export type AspectId = (typeof ASPECTS)[number]["id"];
 
-/** A saved workspace: where the panels sit (ratios, never pixels) and the preview it opens with. */
+/** A built-in workspace: where the panels sit (ratios, never pixels) and the preview it opens with. */
 export interface WorkspaceDef {
-  id: WorkspaceId;
+  id: BuiltinWorkspaceId;
   labelKey: TKey;
   defaultAspect: AspectId;
   /** Share of the dock width given to the asset browser and the inspector. */
@@ -54,7 +58,7 @@ export interface WorkspaceDef {
   timelineHeight: number;
 }
 
-export const WORKSPACE_DEFS: Record<WorkspaceId, WorkspaceDef> = {
+export const WORKSPACE_DEFS: Record<BuiltinWorkspaceId, WorkspaceDef> = {
   "short-form": {
     id: "short-form",
     labelKey: "workspace.short-form",
@@ -72,6 +76,53 @@ export const WORKSPACE_DEFS: Record<WorkspaceId, WorkspaceDef> = {
     timelineHeight: 0.42,
   },
 };
+
+/**
+ * A workspace the person saved with "Save layout as…" (WP-2H.01b). It lives with the person, in
+ * the persisted view state (localStorage), because a layout is a taste, not project data: it is
+ * there in every project. The project's `panel_layout` carries a copy of each one the project
+ * uses (`PanelLayout.customWorkspaces`), so the project opens the same on another machine.
+ */
+export interface CustomWorkspace {
+  /** `custom-` and a token; stable across renames, so a project's reference survives one. */
+  readonly id: WorkspaceId;
+  readonly name: string;
+  /** The preview aspect it opens with: the one showing when it was saved. */
+  readonly defaultAspect: AspectId;
+  /**
+   * The layout as it was saved: what "Reset layout" returns the workspace to. The layout being
+   * edited is `ViewState.layouts[id]`, per project, like the built-ins'.
+   */
+  readonly layout: SerializedDockview;
+}
+
+export const CUSTOM_WORKSPACE_PREFIX = "custom-";
+/** The most custom workspaces kept; the engine caps `panel_layout` at 256 KiB. */
+export const MAX_CUSTOM_WORKSPACES = 16;
+export const MAX_WORKSPACE_NAME = 40;
+
+export const isBuiltinWorkspace = (id: string): id is BuiltinWorkspaceId =>
+  (BUILTIN_WORKSPACES as readonly string[]).includes(id);
+
+/** The built-in a workspace is shaped like: its own, or for a custom one the closest by aspect. */
+export function workspaceShape(
+  id: WorkspaceId,
+  customs: readonly CustomWorkspace[] = viewStore.getState().customWorkspaces,
+): WorkspaceDef {
+  if (isBuiltinWorkspace(id)) return WORKSPACE_DEFS[id];
+  const aspect = ASPECTS.find((a) => a.id === customs.find((c) => c.id === id)?.defaultAspect);
+  return aspect !== undefined && aspect.height > aspect.width
+    ? WORKSPACE_DEFS["short-form"]
+    : WORKSPACE_DEFS["long-form"];
+}
+
+/** The layout to show for `id`: the one being edited, else the saved one of a custom workspace. */
+export function layoutToShow(
+  s: Pick<ViewState, "layouts" | "customWorkspaces">,
+  id: WorkspaceId,
+): SerializedDockview | undefined {
+  return s.layouts[id] ?? s.customWorkspaces.find((c) => c.id === id)?.layout;
+}
 
 export const TOOL_MODES = ["select", "razor", "ripple"] as const;
 export type ToolMode = (typeof TOOL_MODES)[number];
@@ -168,6 +219,8 @@ export interface ViewState extends EngineViewState {
   aspect: AspectId;
   /** Last dockview layout per workspace; absent means "use the workspace default". */
   layouts: Partial<Record<WorkspaceId, SerializedDockview>>;
+  /** The workspaces the person saved (WP-2H.01b), in the order they were made. */
+  customWorkspaces: readonly CustomWorkspace[];
   /** Bumped when a layout must be rebuilt from its default (reset). */
   layoutRevision: number;
   /** The project's sequence tabs: their order and the closed ones (WP-2B.03). */
@@ -180,6 +233,18 @@ export interface ViewActions {
   switchWorkspace: (id: WorkspaceId) => void;
   saveLayout: (id: WorkspaceId, layout: SerializedDockview) => void;
   resetWorkspace: (id: WorkspaceId) => void;
+  /**
+   * Adds a saved workspace and shows it: its layout is also the one being edited, so the project
+   * carries it from now on. Refused (`false`) over the limit or for an id already taken.
+   */
+  addCustomWorkspace: (workspace: CustomWorkspace) => boolean;
+  /** Changes a custom workspace's name; the built-ins cannot be renamed. */
+  renameCustomWorkspace: (id: WorkspaceId, name: string) => void;
+  /**
+   * Removes a custom workspace and its layout. When it is the one showing, the dock goes to
+   * `fallback` (a built-in). The built-ins cannot be deleted.
+   */
+  deleteCustomWorkspace: (id: WorkspaceId, fallback?: BuiltinWorkspaceId) => void;
   setAssetTab: (tab: AssetTabId) => void;
   setAspect: (aspect: AspectId) => void;
   setToolMode: (mode: ToolMode) => void;
@@ -233,6 +298,7 @@ export const initialViewState: ViewState = {
   assetTab: "media",
   aspect: WORKSPACE_DEFS["short-form"].defaultAspect,
   layouts: {},
+  customWorkspaces: [],
   layoutRevision: 0,
   sequenceTabs: NO_SEQUENCE_TABS,
   compoundTrail: NO_COMPOUND_TRAIL,
@@ -243,24 +309,72 @@ export const VIEW_STORAGE_KEY = "cutweave.view";
 const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
   typeof value === "string" && (list as readonly string[]).includes(value);
 
+const isAspect = (value: unknown): value is AspectId =>
+  typeof value === "string" && ASPECTS.some((a) => a.id === value);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The name a custom workspace keeps: trimmed, one line, at most `MAX_WORKSPACE_NAME` letters. */
+export function cleanWorkspaceName(name: string): string {
+  return name.replace(/\s+/g, " ").trim().slice(0, MAX_WORKSPACE_NAME).trim();
+}
+
+/** The well-formed custom workspaces of a persisted or stored list; the rest is dropped. */
+export function customWorkspacesFrom(value: unknown): CustomWorkspace[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: CustomWorkspace[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string") continue;
+    const name = cleanWorkspaceName(item.name);
+    if (
+      !item.id.startsWith(CUSTOM_WORKSPACE_PREFIX) ||
+      item.id.length <= CUSTOM_WORKSPACE_PREFIX.length ||
+      name === "" ||
+      !isRecord(item.layout) ||
+      seen.has(item.id) ||
+      out.length >= MAX_CUSTOM_WORKSPACES
+    ) {
+      continue;
+    }
+    seen.add(item.id);
+    out.push({
+      id: item.id,
+      name,
+      defaultAspect: isAspect(item.defaultAspect) ? item.defaultAspect : "16:9",
+      layout: item.layout as unknown as SerializedDockview,
+    });
+  }
+  return out;
+}
+
+/** The layouts of a stored map that belong to a workspace in `known`; the rest is dropped. */
+function layoutsFrom(
+  value: unknown,
+  known: (id: string) => boolean,
+): Partial<Record<WorkspaceId, SerializedDockview>> {
+  const layouts: Partial<Record<WorkspaceId, SerializedDockview>> = {};
+  if (!isRecord(value)) return layouts;
+  for (const [id, layout] of Object.entries(value)) {
+    if (known(id) && isRecord(layout)) layouts[id] = layout as unknown as SerializedDockview;
+  }
+  return layouts;
+}
+
 /** Keeps only well-formed persisted values so a stale or hand-edited blob cannot break startup. */
 function sanitize(persisted: unknown): Partial<ViewState> {
-  if (typeof persisted !== "object" || persisted === null) return {};
-  const p = persisted as Record<string, unknown>;
+  if (!isRecord(persisted)) return {};
+  const p = persisted;
   const out: Partial<ViewState> = {};
-  if (isOneOf(WORKSPACES, p.workspaceId)) out.workspaceId = p.workspaceId;
+  const customs = customWorkspacesFrom(p.customWorkspaces);
+  const known = (id: string) => isBuiltinWorkspace(id) || customs.some((c) => c.id === id);
+  if (p.customWorkspaces !== undefined) out.customWorkspaces = customs;
+  // A workspace that is gone (deleted, or never saved on this machine) falls back to the default.
+  if (typeof p.workspaceId === "string" && known(p.workspaceId)) out.workspaceId = p.workspaceId;
   if (isOneOf(ASSET_TABS, p.assetTab)) out.assetTab = p.assetTab;
-  if (typeof p.aspect === "string" && ASPECTS.some((a) => a.id === p.aspect)) {
-    out.aspect = p.aspect as AspectId;
-  }
-  if (typeof p.layouts === "object" && p.layouts !== null) {
-    const layouts: Partial<Record<WorkspaceId, SerializedDockview>> = {};
-    for (const id of WORKSPACES) {
-      const layout = (p.layouts as Record<string, unknown>)[id];
-      if (typeof layout === "object" && layout !== null) layouts[id] = layout as SerializedDockview;
-    }
-    out.layouts = layouts;
-  }
+  if (isAspect(p.aspect)) out.aspect = p.aspect;
+  if (isRecord(p.layouts)) out.layouts = layoutsFrom(p.layouts, known);
   return out;
 }
 
@@ -269,6 +383,12 @@ export interface PanelLayout {
   workspaceId: WorkspaceId;
   aspect: AspectId;
   layouts: Partial<Record<WorkspaceId, SerializedDockview>>;
+  /**
+   * The custom workspaces this project uses (the one showing, and any with a layout here), with
+   * their saved layouts. Absent in a blob written before custom workspaces: none then. Optional
+   * and read with a default, so the blob's version does not change (WP-2H.01b).
+   */
+  customWorkspaces: readonly CustomWorkspace[];
   /** Absent in a blob written before there were tabs: every sequence then has a tab. */
   sequenceTabs: SequenceTabs;
   /** Absent in a blob written before compound clips could be entered: no way in. */
@@ -278,20 +398,33 @@ export interface PanelLayout {
 /** Version tag of the `panel_layout` blob; bump when its shape changes. */
 export const PANEL_LAYOUT_VERSION = 1;
 
+/** The custom workspaces a project uses: the one showing and those with a layout of its own. */
+function usedCustoms(
+  s: Pick<ViewState, "workspaceId" | "layouts"> & {
+    customWorkspaces?: readonly CustomWorkspace[] | undefined;
+  },
+): CustomWorkspace[] {
+  return (s.customWorkspaces ?? []).filter((c) => c.id === s.workspaceId || c.id in s.layouts);
+}
+
 /** The `panel_layout` value to store in the engine for the current view state. */
 export function panelLayoutOf(
   s: Pick<ViewState, "workspaceId" | "aspect" | "layouts"> & {
+    customWorkspaces?: readonly CustomWorkspace[] | undefined;
     sequenceTabs?: SequenceTabs;
     compoundTrail?: CompoundTrail;
   },
 ): unknown {
   const tabs = s.sequenceTabs ?? NO_SEQUENCE_TABS;
   const trail = s.compoundTrail ?? NO_COMPOUND_TRAIL;
+  const customs = usedCustoms(s);
   return {
     v: PANEL_LAYOUT_VERSION,
     workspaceId: s.workspaceId,
     aspect: s.aspect,
     layouts: s.layouts,
+    // Left out while the project uses none, so a blob without custom workspaces reads as before.
+    ...(customs.length > 0 && { customWorkspaces: customs }),
     // Left out while the person never ordered or closed a tab, so the blob reads as before.
     ...((tabs.order.length > 0 || tabs.closed.length > 0) && {
       sequenceTabs: { order: tabs.order, closed: tabs.closed },
@@ -324,12 +457,20 @@ export function panelLayoutFrom(value: unknown): PanelLayout | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
   if (v.v !== PANEL_LAYOUT_VERSION) return null;
-  const clean = sanitize({ workspaceId: v.workspaceId, aspect: v.aspect, layouts: v.layouts });
+  const clean = sanitize({
+    workspaceId: v.workspaceId,
+    aspect: v.aspect,
+    layouts: v.layouts,
+    customWorkspaces: v.customWorkspaces,
+  });
+  // A workspace this blob names but does not carry (a custom one it lost) is a layout this build
+  // cannot show: the project then opens with the editor's own.
   if (clean.workspaceId === undefined || clean.aspect === undefined) return null;
   return {
     workspaceId: clean.workspaceId,
     aspect: clean.aspect,
     layouts: clean.layouts ?? {},
+    customWorkspaces: clean.customWorkspaces ?? [],
     sequenceTabs: sequenceTabsFrom(v.sequenceTabs),
     compoundTrail: idList(v.compoundTrail),
   };
@@ -341,14 +482,26 @@ const sameIds = (a: readonly string[], b: readonly string[]): boolean =>
 /** Whether a layout read from the engine is, field for field, the one the store already holds. */
 function samePanelLayout(
   layout: PanelLayout,
-  s: Pick<ViewState, "workspaceId" | "aspect" | "layouts" | "sequenceTabs">,
+  s: Pick<ViewState, "workspaceId" | "aspect" | "layouts" | "sequenceTabs" | "customWorkspaces">,
 ): boolean {
   return (
     layout.workspaceId === s.workspaceId &&
     layout.aspect === s.aspect &&
     JSON.stringify(layout.layouts) === JSON.stringify(s.layouts) &&
-    JSON.stringify(layout.sequenceTabs) === JSON.stringify(s.sequenceTabs)
+    JSON.stringify(layout.sequenceTabs) === JSON.stringify(s.sequenceTabs) &&
+    // A workspace the project carries and this person lacks is news; their own copy of one the
+    // project also carries wins (see `fillInWorkspaces`), so that is not a difference.
+    layout.customWorkspaces.every((c) => s.customWorkspaces.some((own) => own.id === c.id))
   );
+}
+
+/** `own` plus the project's workspaces that `own` lacks: the person's copy of one wins. */
+function fillInWorkspaces(
+  own: readonly CustomWorkspace[],
+  fromProject: readonly CustomWorkspace[],
+): readonly CustomWorkspace[] {
+  const missing = fromProject.filter((c) => !own.some((o) => o.id === c.id));
+  return missing.length === 0 ? own : [...own, ...missing].slice(0, MAX_CUSTOM_WORKSPACES);
 }
 
 /** The browser's localStorage when it works; `undefined` (no persistence) when it does not. */
@@ -381,19 +534,66 @@ export function createViewStore(storage?: StateStorage) {
   const medium = storage ?? memoryStorage();
   return createStore<ViewStore>()(
     persist(
-      (set) => ({
+      (set, get) => ({
         ...initialViewState,
         switchWorkspace: (id) =>
-          set((s) =>
-            s.workspaceId === id
-              ? {}
-              : { workspaceId: id, aspect: WORKSPACE_DEFS[id].defaultAspect },
-          ),
+          set((s) => {
+            if (s.workspaceId === id) return {};
+            const custom = s.customWorkspaces.find((c) => c.id === id);
+            if (custom === undefined && !isBuiltinWorkspace(id)) return {};
+            return {
+              workspaceId: id,
+              aspect: custom?.defaultAspect ?? workspaceShape(id, s.customWorkspaces).defaultAspect,
+            };
+          }),
         saveLayout: (id, layout) => set((s) => ({ layouts: { ...s.layouts, [id]: layout } })),
         resetWorkspace: (id) =>
           set((s) => {
             const { [id]: _dropped, ...layouts } = s.layouts;
             return { layouts, layoutRevision: s.layoutRevision + 1 };
+          }),
+        addCustomWorkspace: (workspace) => {
+          const [clean] = customWorkspacesFrom([workspace]);
+          const s = get();
+          if (
+            clean === undefined ||
+            s.customWorkspaces.length >= MAX_CUSTOM_WORKSPACES ||
+            s.customWorkspaces.some((c) => c.id === clean.id)
+          ) {
+            return false;
+          }
+          set({
+            customWorkspaces: [...s.customWorkspaces, clean],
+            layouts: { ...s.layouts, [clean.id]: clean.layout },
+            workspaceId: clean.id,
+            aspect: clean.defaultAspect,
+          });
+          return true;
+        },
+        renameCustomWorkspace: (id, name) =>
+          set((s) => {
+            const clean = cleanWorkspaceName(name);
+            if (clean === "" || !s.customWorkspaces.some((c) => c.id === id && c.name !== clean)) {
+              return {};
+            }
+            return {
+              customWorkspaces: s.customWorkspaces.map((c) =>
+                c.id === id ? { ...c, name: clean } : c,
+              ),
+            };
+          }),
+        deleteCustomWorkspace: (id, fallback = "long-form") =>
+          set((s) => {
+            if (!s.customWorkspaces.some((c) => c.id === id)) return {};
+            const { [id]: _dropped, ...layouts } = s.layouts;
+            return {
+              customWorkspaces: s.customWorkspaces.filter((c) => c.id !== id),
+              layouts,
+              ...(s.workspaceId === id && {
+                workspaceId: fallback,
+                aspect: WORKSPACE_DEFS[fallback].defaultAspect,
+              }),
+            };
           }),
         setAssetTab: (assetTab) => set(() => ({ assetTab })),
         setAspect: (aspect) => set(() => ({ aspect })),
@@ -452,7 +652,11 @@ export function createViewStore(storage?: StateStorage) {
             // again and again while someone works (issue #276).
             const layout = panelLayoutFrom(ui.panel_layout);
             if (layout !== null && !samePanelLayout(layout, s)) {
-              Object.assign(next, layout, { layoutRevision: s.layoutRevision + 1 });
+              const { customWorkspaces: theirs, ...rest } = layout;
+              Object.assign(next, rest, {
+                customWorkspaces: fillInWorkspaces(s.customWorkspaces, theirs),
+                layoutRevision: s.layoutRevision + 1,
+              });
             } else if (layout !== null && !sameIds(layout.compoundTrail, s.compoundTrail)) {
               // The way into a compound clip is no reason to rebuild the dock.
               next.compoundTrail = layout.compoundTrail;
@@ -478,6 +682,7 @@ export function createViewStore(storage?: StateStorage) {
           assetTab: s.assetTab,
           aspect: s.aspect,
           layouts: s.layouts,
+          customWorkspaces: s.customWorkspaces,
         }),
         merge: (persisted, current) => ({ ...current, ...sanitize(persisted) }),
       },

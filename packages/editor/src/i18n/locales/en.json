@@ -912,6 +912,34 @@
     "long-form": "Long-form",
     "reset": "Reset layout",
     "resetAll": "Reset all workspaces",
+    "saveAs": "Save layout as…",
+    "rename": "Rename workspace…",
+    "delete": "Delete workspace…",
+    "menu": {
+      "label": "Workspaces",
+      "yours": "Your workspaces",
+      "renameNamed": "Rename “{name}”…",
+      "deleteNamed": "Delete “{name}”…"
+    },
+    "dialog": {
+      "saveTitle": "Save layout as…",
+      "saveBody": "Keeps the panels as they are now as a workspace you can switch to. It is kept on this computer, and in each project that uses it.",
+      "nameLabel": "Workspace name",
+      "namePlaceholder": "Colour and audio",
+      "save": "Save",
+      "cancel": "Cancel",
+      "renameTitle": "Rename workspace",
+      "renameConfirm": "Rename",
+      "deleteTitle": "Delete “{name}”?",
+      "deleteBody": "The workspace and its layout are removed. A project that was showing it opens in Long-form. Your clips are not touched.",
+      "deleteConfirm": "Delete",
+      "problem": {
+        "empty": "Give the workspace a name.",
+        "taken": "A workspace with this name already exists. Choose another.",
+        "limit": "You can keep up to {count} workspaces. Delete one first.",
+        "noDock": "The panels are not ready yet. Try again in a moment."
+      }
+    },
     "recovered": {
       "title": "Layout reset",
       "body": "The saved panel layout could not be restored, so the default layout is showing."
@@ -927,7 +955,9 @@
       "togglePanel": "Show or hide a panel",
       "togglePanelNamed": "Show or hide the {name} panel",
       "reopenPanels": "Reopen panels",
-      "switch": "Switch workspace"
+      "switch": "Switch workspace",
+      "renameNamed": "Rename workspace “{name}”…",
+      "deleteNamed": "Delete workspace “{name}”…"
     }
   },
   "dock": {
@@ -2454,6 +2484,7 @@
       "noKeyframeHere": "No keyframe at the playhead",
       "keyframeHere": "A keyframe is already here",
       "cannotSave": "The project cannot be saved now",
+      "builtinWorkspace": "Short-form and Long-form stay as they are. Save a layout of your own first.",
       "nothingToExport": "Nothing to export",
       "noExportRunning": "No export is running",
       "nothingToUndo": "Nothing to undo",

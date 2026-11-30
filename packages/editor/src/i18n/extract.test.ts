@@ -94,7 +94,7 @@ describe("i18n:extract", () => {
 
 describe("ICU plurals in the en catalog", () => {
   const i18n = createI18n("en");
-  const t = i18n.t.bind(i18n) as (key: string, vars?: object) => string;
+  const t = i18n.t.bind(i18n) as unknown as (key: string, vars?: object) => string;
 
   it("picks the plural form from the count", () => {
     expect(t("mediaBin.import.file", { count: 1 })).toBe("1 file");

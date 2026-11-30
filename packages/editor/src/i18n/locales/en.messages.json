@@ -3005,6 +3005,114 @@
     "message": "Reset all workspaces",
     "args": []
   },
+  "workspace.saveAs": {
+    "message": "Save layout as…",
+    "args": []
+  },
+  "workspace.rename": {
+    "message": "Rename workspace…",
+    "args": []
+  },
+  "workspace.delete": {
+    "message": "Delete workspace…",
+    "args": []
+  },
+  "workspace.menu.label": {
+    "message": "Workspaces",
+    "args": []
+  },
+  "workspace.menu.yours": {
+    "message": "Your workspaces",
+    "args": []
+  },
+  "workspace.menu.renameNamed": {
+    "message": "Rename “{name}”…",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "workspace.menu.deleteNamed": {
+    "message": "Delete “{name}”…",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "workspace.dialog.saveTitle": {
+    "message": "Save layout as…",
+    "args": []
+  },
+  "workspace.dialog.saveBody": {
+    "message": "Keeps the panels as they are now as a workspace you can switch to. It is kept on this computer, and in each project that uses it.",
+    "args": []
+  },
+  "workspace.dialog.nameLabel": {
+    "message": "Workspace name",
+    "args": []
+  },
+  "workspace.dialog.namePlaceholder": {
+    "message": "Colour and audio",
+    "args": []
+  },
+  "workspace.dialog.save": {
+    "message": "Save",
+    "args": []
+  },
+  "workspace.dialog.cancel": {
+    "message": "Cancel",
+    "args": []
+  },
+  "workspace.dialog.renameTitle": {
+    "message": "Rename workspace",
+    "args": []
+  },
+  "workspace.dialog.renameConfirm": {
+    "message": "Rename",
+    "args": []
+  },
+  "workspace.dialog.deleteTitle": {
+    "message": "Delete “{name}”?",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "workspace.dialog.deleteBody": {
+    "message": "The workspace and its layout are removed. A project that was showing it opens in Long-form. Your clips are not touched.",
+    "args": []
+  },
+  "workspace.dialog.deleteConfirm": {
+    "message": "Delete",
+    "args": []
+  },
+  "workspace.dialog.problem.empty": {
+    "message": "Give the workspace a name.",
+    "args": []
+  },
+  "workspace.dialog.problem.taken": {
+    "message": "A workspace with this name already exists. Choose another.",
+    "args": []
+  },
+  "workspace.dialog.problem.limit": {
+    "message": "You can keep up to {count} workspaces. Delete one first.",
+    "args": [
+      {
+        "name": "count",
+        "kind": "argument"
+      }
+    ]
+  },
+  "workspace.dialog.problem.noDock": {
+    "message": "The panels are not ready yet. Try again in a moment.",
+    "args": []
+  },
   "workspace.recovered.title": {
     "message": "Layout reset",
     "args": []
@@ -3053,6 +3161,24 @@
   "workspace.commands.switch": {
     "message": "Switch workspace",
     "args": []
+  },
+  "workspace.commands.renameNamed": {
+    "message": "Rename workspace “{name}”…",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "workspace.commands.deleteNamed": {
+    "message": "Delete workspace “{name}”…",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
   },
   "dock.empty.title": {
     "message": "Every panel is closed",
@@ -9304,6 +9430,10 @@
   },
   "contextMenu.reason.cannotSave": {
     "message": "The project cannot be saved now",
+    "args": []
+  },
+  "contextMenu.reason.builtinWorkspace": {
+    "message": "Short-form and Long-form stay as they are. Save a layout of your own first.",
     "args": []
   },
   "contextMenu.reason.nothingToExport": {

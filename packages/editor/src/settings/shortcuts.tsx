@@ -39,7 +39,7 @@ import { type CatalogCommand, commandCatalog, listedCatalog } from "../palette/c
 import { preferences } from "../prefs/prefsStore.ts";
 import { menuPlatform } from "../shell/appMenu.ts";
 import { BINDING_GROUPS } from "../shortcuts/bindings.ts";
-import { WORKSPACES } from "../state/viewStore.ts";
+import { BUILTIN_WORKSPACES } from "../state/viewStore.ts";
 import { panelRegistry, registeredPanels } from "../workspace/panelRegistry.ts";
 import {
   type ChoiceOption,
@@ -391,7 +391,7 @@ function workspaceRows(): SettingRowDef[] {
     ...WORKSPACE_ROWS.map((r) =>
       commandRow(r.id, { label: r.label }, { label: "shortcuts.cell.commandHelp" }, section, false),
     ),
-    ...WORKSPACES.map((workspace) =>
+    ...BUILTIN_WORKSPACES.map((workspace) =>
       commandRow(
         bindingId("workspace.switch_workspace", { workspace }),
         { text: i18n.t("palette.switchTo", { name: i18n.t(`workspace.${workspace}`) }) },

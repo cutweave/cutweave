@@ -6,7 +6,14 @@
 // (WP-2H.05) binds their ids. Each panel also has its own toggle command (`workspace.toggle_panel.<id>`)
 // so a key or a palette entry can name one panel without arguments.
 import type { TKey } from "../i18n/index.ts";
-import { viewStore, WORKSPACES, type WorkspaceId } from "../state/viewStore.ts";
+import { menuDialogStore } from "../menus/dialogs.ts";
+import {
+  BUILTIN_WORKSPACES,
+  isBuiltinWorkspace,
+  viewStore,
+  type WorkspaceId,
+} from "../state/viewStore.ts";
+import { deleteWorkspace, renameWorkspace, saveLayoutAs } from "./customWorkspaces.ts";
 import {
   activePanelId,
   closePanel,
@@ -31,6 +38,10 @@ export interface WorkspaceCommand {
 export interface WorkspaceCommandArgs {
   readonly panel?: PanelId;
   readonly workspace?: WorkspaceId;
+  /** `save_layout_as` and `rename_workspace`: the name; left out, the command asks for one. */
+  readonly name?: string;
+  /** `delete_workspace`: true skips the question (scripts); left out, the command asks. */
+  readonly confirmed?: boolean;
 }
 
 const BASE: readonly WorkspaceCommand[] = [
@@ -44,6 +55,10 @@ const BASE: readonly WorkspaceCommand[] = [
   { id: "workspace.reset_layout", title: "workspace.reset" },
   { id: "workspace.reset_all", title: "workspace.resetAll" },
   { id: "workspace.switch_workspace", title: "workspace.commands.switch" },
+  // Named custom workspaces (WP-2H.01b).
+  { id: "workspace.save_layout_as", title: "workspace.saveAs" },
+  { id: "workspace.rename_workspace", title: "workspace.rename" },
+  { id: "workspace.delete_workspace", title: "workspace.delete" },
 ];
 
 export const TOGGLE_PANEL_PREFIX = "workspace.toggle_panel.";
@@ -71,7 +86,9 @@ export function resetCurrentWorkspace(): void {
 /** Resets every workspace to its default layout. */
 export function resetAllWorkspaces(): void {
   const view = viewStore.getState();
-  for (const id of WORKSPACES) view.resetWorkspace(id);
+  for (const id of [...BUILTIN_WORKSPACES, ...view.customWorkspaces.map((c) => c.id)]) {
+    view.resetWorkspace(id);
+  }
 }
 
 /** Runs a workspace command; `false` when the id is unknown or its argument is missing. */
@@ -111,6 +128,28 @@ export function runWorkspaceCommand(id: string, args: WorkspaceCommandArgs = {})
       if (args.workspace === undefined) return false;
       viewStore.getState().switchWorkspace(args.workspace);
       return true;
+    case "workspace.save_layout_as": {
+      if (args.name === undefined) {
+        menuDialogStore.getState().open({ kind: "save-layout-as" });
+        return true;
+      }
+      return saveLayoutAs(args.name).ok;
+    }
+    case "workspace.rename_workspace":
+    case "workspace.delete_workspace": {
+      // Without an argument, the workspace showing; only the person's own can change.
+      const target = args.workspace ?? viewStore.getState().workspaceId;
+      if (isBuiltinWorkspace(target)) return false;
+      if (!viewStore.getState().customWorkspaces.some((c) => c.id === target)) return false;
+      if (id === "workspace.rename_workspace") {
+        if (args.name !== undefined) return renameWorkspace(target, args.name).ok;
+        menuDialogStore.getState().open({ kind: "rename-workspace", workspace: target });
+        return true;
+      }
+      if (args.confirmed === true) return deleteWorkspace(target);
+      menuDialogStore.getState().open({ kind: "delete-workspace", workspace: target });
+      return true;
+    }
     default:
       return false;
   }

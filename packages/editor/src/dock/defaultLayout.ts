@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { DockviewApi, IDockviewPanel } from "dockview-react";
-import { WORKSPACE_DEFS, type WorkspaceId } from "../state/viewStore.ts";
+import { type WorkspaceId, workspaceShape } from "../state/viewStore.ts";
 import { panelOptions } from "../workspace/panelOptions.ts";
 import { type PanelDef, registeredPanels } from "../workspace/panelRegistry.ts";
 
@@ -12,7 +12,7 @@ import { type PanelDef, registeredPanels } from "../workspace/panelRegistry.ts";
  * from the registry's layout tokens, so no pixel literal lives here.
  */
 export function applyDefaultLayout(api: DockviewApi, workspace: WorkspaceId): void {
-  const def = WORKSPACE_DEFS[workspace];
+  const def = workspaceShape(workspace);
   api.clear();
 
   const added = new Map<string, IDockviewPanel>();
