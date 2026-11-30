@@ -244,7 +244,8 @@ impl ClipVoice {
         let frames = out.len() / CHANNELS;
         self.fill(frames)?;
         if let Some(from) = self.mute_from {
-            let first = usize::try_from((from - self.pos).clamp(0, frames as i64)).unwrap_or(0);
+            let first = usize::try_from(from - self.pos).map_or(0, |n| n.min(frames));
+            // A mute point already behind the voice (negative) leaves `first` at 0: all silent.
             let at = self.fifo_at;
             self.fifo[at + first * CHANNELS..at + frames * CHANNELS].fill(0.0);
         }

@@ -799,7 +799,7 @@ fn an_echo_tail_plays_past_the_clip_and_stops_where_the_next_clip_starts() {
     assert!(bounded[21_600..].iter().all(|&x| x == 0.0));
 
     let free = echo_mix(true, false);
-    assert!(near(repeat(&free, 5), 0.01875) && near(repeat(&free, 8), 0.00234375));
+    assert!(near(repeat(&free, 5), 0.01875) && near(repeat(&free, 8), 0.002_343_75));
 }
 
 /// The null test of the acceptance criteria: the mix an export makes (it renders the effect
