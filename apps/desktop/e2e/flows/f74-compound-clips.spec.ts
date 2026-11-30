@@ -177,8 +177,10 @@ test.describe("F74 compound clips", () => {
       const insideBefore = await tracksOf(page, inner.id);
       const lastBefore = insideBefore[0]?.items.at(-1);
       if (lastBefore === undefined) throw new Error("no clip inside");
-      // The last clip's end is past the right edge of the canvas at this zoom, so the trim is the
-      // engine's own command (the same one the drag sends); what the flow tests is what follows it.
+      // Not a drag, on purpose, and measured: at the default zoom (100 px/s) the last clip inside
+      // ends at 21 s, so its end edge is at page x 2295 while the canvas ends at x 1435, and
+      // `elementFromPoint` there is nothing. The edge cannot be grabbed without scrolling the
+      // timeline first. The command is the one the drag sends; what the flow tests is what follows.
       await editorCall(page, "clip.trim", {
         item: lastBefore.id,
         edge: "end",
