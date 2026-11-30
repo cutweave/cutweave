@@ -253,7 +253,7 @@ pub fn place_slideshow(
     let mut registered = Vec::with_capacity(batch.pictures.len());
     for (i, picture) in batch.pictures.iter().enumerate() {
         let result = steps.register(picture).map_err(|e| match e {
-            CmdError::Invalid { path, msg } => {
+            CmdError::Invalid { path, msg, .. } => {
                 CmdError::invalid(format!("/pictures/{i}{path}"), msg)
             }
             other => other,
@@ -280,7 +280,7 @@ pub fn place_slideshow(
                 ripple_all_tracks: None,
             })
             .map_err(|e| match e {
-                CmdError::Invalid { path, msg } if path == "/duration" => {
+                CmdError::Invalid { path, msg, .. } if path == "/duration" => {
                     CmdError::invalid("/per_image", msg)
                 }
                 other => other,
@@ -537,7 +537,13 @@ impl EngineCommand for MediaImportImagesAsSlideshow {
 /// Rewrites the `/pictures/<batch index>` pointer of a sink error ([`place_slideshow`]) to the
 /// file's index in the request (`/files/<i>`).
 fn files_pointer(error: CmdError, origin: &[usize]) -> CmdError {
-    let CmdError::Invalid { path, msg } = error else {
+    let CmdError::Invalid {
+        path,
+        msg,
+        reason,
+        limit,
+    } = error
+    else {
         return error;
     };
     let rewritten = path.strip_prefix("/pictures/").and_then(|rest| {
@@ -548,6 +554,8 @@ fn files_pointer(error: CmdError, origin: &[usize]) -> CmdError {
     CmdError::Invalid {
         path: rewritten.unwrap_or(path),
         msg,
+        reason,
+        limit,
     }
 }
 

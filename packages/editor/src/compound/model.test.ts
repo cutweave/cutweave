@@ -2,7 +2,7 @@
 // What the editor reads about compound clips from the document (WP-2B.05): which clips play which
 // sequence, how many play each, why a compound clip cannot be broken apart, and how much of the
 // way into a sequence is still true.
-import type { Project, SequenceId, Track } from "@cutweave/protocol";
+import { type Project, RpcError, type SequenceId, type Track } from "@cutweave/protocol";
 import { describe, expect, it } from "vitest";
 import { compoundInfoKey, compoundInfoOfKey, selectMediaCards } from "../media/cards.ts";
 import { selectTimelineModel } from "../state/selectors.ts";
@@ -167,54 +167,57 @@ describe("why a compound clip cannot be broken apart", () => {
 describe("the engine's refusals in the person's words", () => {
   const t = (key: string, vars?: Readonly<Record<string, string>>) =>
     vars === undefined ? key : `${key} ${JSON.stringify(vars)}`;
-  const said = (message: string) => describeCompoundRefusal(message, t as never);
+  // What an `invalid` carries on the wire (ADR-0052): the message is not read, only the reason.
+  const said = (reason: string, extra: Record<string, unknown> = {}, message = "reworded") =>
+    describeCompoundRefusal(
+      new RpcError("invalid", message, "/item", { code: "invalid", reason, ...extra }),
+      t as never,
+    );
 
-  it("recognizes what compound.break_apart says (crates/cutweave-ops/src/compound/break_apart.rs)", () => {
-    const base = (problem: string) =>
-      `this compound clip cannot be broken apart because ${problem}; reset its trim, speed, direction and freeze first, or enter the sequence and edit it there`;
-    expect(said(base("it starts part-way into the sequence"))).toBe(
-      "compoundClip.reason.trimmedStart",
-    );
-    expect(said(base("it is not as long as the sequence it plays"))).toBe(
-      "compoundClip.reason.trimmedEnd",
-    );
-    expect(said(base("its speed is not normal"))).toBe("compoundClip.reason.speed");
-    expect(said(base("it plays backwards"))).toBe("compoundClip.reason.reversed");
-    expect(said(base("it is a freeze frame"))).toBe("compoundClip.reason.frozen");
+  it("words every code of the compound family (crates/cutweave-commands/src/error.rs)", () => {
+    const keyOf: Record<string, string> = {
+      cycle: "cycle",
+      sequence_in_use: "inUse",
+      selection_gap: "gap",
+      no_length: "noLength",
+      no_track: "noTrack",
+      empty_sequence: "empty",
+      trimmed_start: "trimmedStart",
+      trimmed_end: "trimmedEnd",
+      speed: "speed",
+      reversed: "reversed",
+      frozen: "frozen",
+      no_room: "noRoom",
+      too_wide: "tooWide",
+    };
+    for (const [code, key] of Object.entries(keyOf)) {
+      expect(said(`compound.${code}`)).toBe(`compoundClip.reason.${key}`);
+    }
   });
 
-  it("recognizes what the cycle, depth and width checks say (cutweave-model/src/compound.rs)", () => {
-    expect(
-      said(
-        "a sequence cannot play itself, directly or through other compound clips: seq_1 > seq_2 > seq_1",
-      ),
-    ).toBe("compoundClip.reason.cycle");
-    expect(said("compound clips may nest 8 sequences deep; this would make 9")).toBe(
+  it("takes the nesting limit from the engine's number, not from its message", () => {
+    expect(said("compound.too_deep", { limit: 8 }, "nest at most 3 deep")).toBe(
       'compoundClip.reason.tooDeep {"limit":"8"}',
     );
-    expect(
-      said(
-        "one frame may draw at most 64 nested sequences; this would need 70. Compound clips multiply",
-      ),
-    ).toBe("compoundClip.reason.tooWide");
+    expect(said("compound.too_wide", { limit: 64 })).toBe("compoundClip.reason.tooWide");
   });
 
-  it("recognizes what compound.create and the delete check say", () => {
+  it("leaves a refusal with no reason, or one this build does not know, to its caller", () => {
+    expect(said("compound.something_new")).toBeNull();
+    expect(said("clip.something")).toBeNull();
+    expect(said("toString")).toBeNull();
+    // A limit that is not there is not guessed at.
+    expect(said("compound.too_deep")).toBeNull();
+    // The old wording alone, with no reason, is no longer recognized.
     expect(
-      said(
-        "item `itm_x` on track `V1` sits inside the selection's span but is not selected; add it, or move it out of the way first",
+      describeCompoundRefusal(
+        new RpcError("invalid", "a sequence cannot play itself, directly", "/media"),
+        t as never,
       ),
-    ).toBe("compoundClip.reason.gap");
-    expect(said("compound clips use this sequence (media med_c); remove them first")).toBe(
-      "compoundClip.reason.inUse",
-    );
-    expect(said("sequence `seq_2` is empty, so there is nothing to play")).toBe(
-      "compoundClip.reason.empty",
-    );
-  });
-
-  it("leaves a message about something else to its caller", () => {
-    expect(said("the track is locked")).toBeNull();
+    ).toBeNull();
+    expect(
+      describeCompoundRefusal(new RpcError("invalid", "the track is locked"), t as never),
+    ).toBeNull();
   });
 });
 

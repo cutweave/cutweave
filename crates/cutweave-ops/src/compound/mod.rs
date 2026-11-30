@@ -30,6 +30,7 @@
 pub mod break_apart;
 pub mod create;
 
+use cutweave_commands::CompoundReason;
 use cutweave_commands::{
     CmdError, EngineCommand, Query, QueryCtx, Registry, RegistryError, command, query, wire,
 };
@@ -64,13 +65,18 @@ pub(crate) fn check_edge(
     outer: SequenceId,
     inner: SequenceId,
 ) -> Result<(), CmdError> {
+    let refused = |e: &CompoundEdgeError, reason: CompoundReason| {
+        CmdError::invalid(path, e.to_string()).with_reason(reason)
+    };
     match doc.compound_edge_allowed(outer, inner) {
         Ok(()) => Ok(()),
-        Err(
-            e @ (CompoundEdgeError::Cycle { .. }
-            | CompoundEdgeError::TooDeep { .. }
-            | CompoundEdgeError::TooWide { .. }),
-        ) => Err(CmdError::invalid(path, e.to_string())),
+        Err(e @ CompoundEdgeError::Cycle { .. }) => Err(refused(&e, CompoundReason::Cycle)),
+        Err(e @ CompoundEdgeError::TooDeep { limit, .. }) => {
+            Err(refused(&e, CompoundReason::TooDeep).with_limit(limit))
+        }
+        Err(e @ CompoundEdgeError::TooWide { limit, .. }) => {
+            Err(refused(&e, CompoundReason::TooWide).with_limit(limit))
+        }
     }
 }
 
@@ -86,7 +92,8 @@ pub(crate) fn inner_duration(doc: &Project, inner: SequenceId) -> Result<Duratio
         return Err(CmdError::invalid(
             "/sequence",
             format!("sequence `{inner}` is empty, so there is nothing to play"),
-        ));
+        )
+        .with_reason(CompoundReason::EmptySequence));
     }
     Ok(duration)
 }

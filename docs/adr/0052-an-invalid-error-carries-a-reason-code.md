@@ -159,3 +159,32 @@ on the kind, to solve a problem an optional field solves additively.
 **Leave it, and keep pinning the strings in tests.** This is the status quo, and it works inside
 this repository only because the editor and engine share a test run. Rejected: it is not a contract
 anyone outside can rely on, and it makes every message improvement a risk.
+
+## As built (issue #302, 2026-11-30)
+
+- **Engine.** `CmdError::Invalid` is `{path, msg, reason: Option<InvalidReason>, limit: Option<u32>}`.
+  `InvalidReason` is `Compound(CompoundReason)`, serialized by hand as the one string
+  `"compound.<code>"`; `CompoundReason` has the fourteen codes above. Both are `#[non_exhaustive]`.
+  `reason` and `limit` are absent on the wire when `None`, so every call site without a code
+  keeps its wire form (pinned by a test). `CmdError::invalid(..).with_reason(..).with_limit(..)`
+  is how a site gets a code; `under()` and the media sinks that rewrite a path keep both.
+- **Open question: (a), shaped as one number.** The two codes that name a number name the same
+  kind of number, a ceiling (`MAX_COMPOUND_DEPTH`, `MAX_COMPOUND_SCENES`), and the editor uses
+  only that. So the field is `limit: Option<u32>`, on `Invalid` beside `reason`, set for
+  `compound.too_deep` and `compound.too_wide` and nowhere else. The depth the edit would have
+  reached and the canvases it would have needed stay in the message: nothing needs them as data,
+  and adding them would have been the general-purpose bag the ADR warns against. A code that
+  needs a different number later adds its own field.
+- **Unknown reasons.** A Rust client reading a wire reason it does not know yields
+  `reason: None` (the error still parses). `reasons.ts` treats a missing or unknown reason as
+  not recognized and the caller says what it said before; a `compound.too_deep` that arrives
+  without its `limit` is treated the same way rather than worded with a blank.
+- **Where the codes are attached.** `check_edge` (cycle, too_deep, too_wide: `sequence.insert_as_compound`,
+  `timeline.insert` of a compound asset, `timeline.paste`), `inner_duration` (empty_sequence),
+  `compound.create` (selection_gap, no_length, no_track, too_deep, too_wide),
+  `compound.break_apart` (trimmed_start, trimmed_end, speed, reversed, frozen, no_room), and
+  `sequence.delete` (sequence_in_use).
+- **Editor.** `describeCompoundRefusal(error, t)` reads `error.data.reason` through a map from
+  code to `TKey`; the fourteen regular expressions are gone, and the tests send a reworded message
+  with a code.
+- **Not done:** no other family has codes.

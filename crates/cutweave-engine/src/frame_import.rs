@@ -111,7 +111,7 @@ impl EngineFrames {
 /// `Invalid` at `/source/media` for what [`source_info`] refuses at `/media`.
 fn source_pointer(error: CmdError) -> CmdError {
     match error {
-        CmdError::Invalid { path, msg } if path == "/media" => {
+        CmdError::Invalid { path, msg, .. } if path == "/media" => {
             CmdError::invalid("/source/media", msg)
         }
         other => other,
@@ -253,7 +253,7 @@ mod tests {
         let error = frames(None, None)
             .grab(FrameOf::Sequence, TimeInput::from(Time::ZERO))
             .unwrap_err();
-        let CmdError::Invalid { path, msg } = error else {
+        let CmdError::Invalid { path, msg, .. } = error else {
             panic!("expected Invalid, got {error:?}");
         };
         assert_eq!(path, "");

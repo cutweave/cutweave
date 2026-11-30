@@ -91,7 +91,7 @@ A failed call answers `{"jsonrpc":"2.0","id":…,"error":{"code":…,"message":�
 | -32700 | `invalid` | The frame is not JSON (the response `id` is `null`) | `path`, `msg` |
 | -32600 | `invalid` | Not a JSON-RPC 2.0 request object, an empty batch, a binary frame | `path`, `msg` |
 | -32601 | `not_found` | No such method (`kind: "command"`) | `kind`, `id` |
-| -32602 | `invalid` | A param or `_meta` field failed validation; `path` is a JSON Pointer into the params (`/_meta/request_id` for a missing key) | `path`, `msg` |
+| -32602 | `invalid` | A param or `_meta` field failed validation; `path` is a JSON Pointer into the params (`/_meta/request_id` for a missing key). A semantic refusal may also carry a `reason` (`"<family>.<code>"`, ADR-0052; today the `compound` family: `compound.cycle`, `compound.too_deep` with its `limit`, ...). **A client treats a `reason` it does not know as no reason and reads the `msg`**, as it does for a `conflict` reason | `path`, `msg`, `reason?`, `limit?` |
 | -32603 | `internal` | A bug or panic in the engine | `msg` |
 | -32001 | `not_found` | An ID does not exist | `kind`, `id` |
 | -32002 | `locked` | A locked track or item, or another connection's transaction | `kind`, `id`, `by?`, `tx?` |

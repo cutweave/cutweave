@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn the_refusal_points_at_the_first_asset_and_names_them_all() {
         let one = refusal(&[media(7, "a.mp4")]);
-        let CmdError::Invalid { path, msg } = &one else {
+        let CmdError::Invalid { path, msg, .. } = &one else {
             panic!("{one:?}")
         };
         assert_eq!(path, &format!("/media/{}", MediaId::from_u128(7)));
@@ -159,7 +159,7 @@ mod tests {
         assert!(msg.contains("allow_offline: true"), "{msg}");
 
         let two = refusal(&[media(7, "a.mp4"), media(9, "b.wav")]);
-        let CmdError::Invalid { path, msg } = &two else {
+        let CmdError::Invalid { path, msg, .. } = &two else {
             panic!("{two:?}")
         };
         assert_eq!(path, &format!("/media/{}", MediaId::from_u128(7)));

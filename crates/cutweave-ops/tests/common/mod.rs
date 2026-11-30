@@ -316,7 +316,7 @@ pub fn group_id(v: &Value) -> Option<GroupId> {
 #[track_caller]
 pub fn assert_invalid(r: Result<Value, CmdError>, path: &str) {
     match r {
-        Err(CmdError::Invalid { path: p, msg }) => {
+        Err(CmdError::Invalid { path: p, msg, .. }) => {
             assert_eq!(p, path, "wrong path (msg: {msg})");
             assert_ne!(msg, "");
         }

@@ -789,7 +789,7 @@ mod tests {
     #[test]
     fn an_untitled_document_is_asked_to_be_saved_first() {
         let error = recorder(None).start(request()).unwrap_err();
-        let CmdError::Invalid { path, msg } = error else {
+        let CmdError::Invalid { path, msg, .. } = error else {
             panic!("expected Invalid");
         };
         assert_eq!(path, "");

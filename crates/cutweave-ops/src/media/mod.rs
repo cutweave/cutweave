@@ -342,7 +342,7 @@ pub fn register_batch(
             r.validate(&tx.query_ctx())
                 .and_then(|()| r.apply(tx))
                 .map_err(|e| match e {
-                    CmdError::Invalid { path, msg } => {
+                    CmdError::Invalid { path, msg, .. } => {
                         CmdError::invalid(format!("/paths/{i}{path}"), msg)
                     }
                     other => other,
@@ -678,7 +678,13 @@ impl MediaImport {
 /// Rewrites the `/paths/<batch index>` pointer of a sink error (see [`register_batch`]) to the
 /// file's index in the request, since files that failed to probe are not in the batch.
 fn request_pointer(error: CmdError, origin: &[usize]) -> CmdError {
-    let CmdError::Invalid { path, msg } = error else {
+    let CmdError::Invalid {
+        path,
+        msg,
+        reason,
+        limit,
+    } = error
+    else {
         return error;
     };
     let rewritten = path.strip_prefix("/paths/").and_then(|rest| {
@@ -689,6 +695,8 @@ fn request_pointer(error: CmdError, origin: &[usize]) -> CmdError {
     CmdError::Invalid {
         path: rewritten.unwrap_or(path),
         msg,
+        reason,
+        limit,
     }
 }
 

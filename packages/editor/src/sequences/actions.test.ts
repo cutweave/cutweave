@@ -176,10 +176,10 @@ describe("duplicate, rename, delete, aspect", () => {
     const s = setup();
     s.transport.handle("sequence.references", () => ({ references: [], deletable: true }));
     s.transport.handle("sequence.delete", () => {
-      throw new RpcError(
-        "invalid",
-        "compound clips use this sequence (media med_c); remove them first",
-      );
+      throw new RpcError("invalid", "a reworded sentence", "/sequence", {
+        code: "invalid",
+        reason: "compound.sequence_in_use",
+      });
     });
     expect(await deleteSequence(B, s.deps)).toBe(false);
     expect(s.toasts.getState().notices.at(-1)).toMatchObject({

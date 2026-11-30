@@ -122,7 +122,7 @@ fn project() -> Fixture {
 
 fn invalid(out: Result<Value, CmdError>) -> (String, String) {
     match out {
-        Err(CmdError::Invalid { path, msg }) => (path, msg),
+        Err(CmdError::Invalid { path, msg, .. }) => (path, msg),
         other => panic!("expected Invalid, got {other:?}"),
     }
 }

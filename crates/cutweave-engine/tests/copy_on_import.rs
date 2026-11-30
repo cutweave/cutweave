@@ -67,7 +67,7 @@ fn asset_paths(conn: &Connection) -> Vec<String> {
 
 fn refused(conn: &Connection, params: Value) -> String {
     match conn.call(Call::new("media.import", params)) {
-        Err(CmdError::Invalid { path, msg }) => {
+        Err(CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/copy_to_project", "{msg}");
             msg
         }
