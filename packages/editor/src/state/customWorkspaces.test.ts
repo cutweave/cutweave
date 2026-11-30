@@ -296,4 +296,61 @@ describe("custom workspaces in the project panel_layout", () => {
     store.getState().applyEngineView({ panel_layout: panelLayoutOf(store.getState()) });
     expect(store.getState().layoutRevision).toBe(before);
   });
+
+  it("a workspace the person deleted does not come back from a project that carries it", () => {
+    const store = createViewStore();
+    store.getState().addCustomWorkspace(custom("a", "Review"));
+    const blob = panelLayoutOf(store.getState());
+    store.getState().deleteCustomWorkspace("custom-a");
+    expect(store.getState().deletedWorkspaces).toEqual(["custom-a"]);
+    store.getState().switchWorkspace("short-form");
+    const before = store.getState().layoutRevision;
+
+    // The project was showing it: Long-form shows instead, and nothing of it is taken in.
+    store.getState().applyEngineView({ panel_layout: blob });
+    const s = store.getState();
+    expect(s.customWorkspaces).toEqual([]);
+    expect(s.layouts).toEqual({});
+    expect(s.workspaceId).toBe("long-form");
+    expect(s.layoutRevision).toBe(before + 1);
+    // The same blob again changes nothing (no rebuild on every view.changed).
+    store.getState().applyEngineView({ panel_layout: blob });
+    expect(store.getState().layoutRevision).toBe(before + 1);
+  });
+
+  it("keeps the other workspaces of the project when one of them was deleted here", () => {
+    const store = createViewStore();
+    const blob = panelLayoutOf({
+      workspaceId: "custom-keep",
+      aspect: "16:9",
+      layouts: { "custom-gone": layout("g"), "custom-keep": layout("k") },
+      customWorkspaces: [custom("gone"), custom("keep")],
+    });
+    store.getState().addCustomWorkspace(custom("gone"));
+    store.getState().deleteCustomWorkspace("custom-gone");
+    store.getState().applyEngineView({ panel_layout: blob });
+    const s = store.getState();
+    expect(s.customWorkspaces.map((c) => c.id)).toEqual(["custom-keep"]);
+    expect(Object.keys(s.layouts)).toEqual(["custom-keep"]);
+    expect(s.workspaceId).toBe("custom-keep");
+  });
+
+  it("a new workspace with the name of a deleted one is a new workspace", () => {
+    const store = createViewStore();
+    store.getState().addCustomWorkspace(custom("a", "Review"));
+    store.getState().deleteCustomWorkspace("custom-a");
+    expect(store.getState().addCustomWorkspace(custom("b", "Review"))).toBe(true);
+    expect(store.getState().customWorkspaces.map((c) => c.id)).toEqual(["custom-b"]);
+    // An id that was deleted is not accepted again.
+    expect(store.getState().addCustomWorkspace(custom("a", "Again"))).toBe(false);
+  });
+
+  it("remembers what was deleted after a relaunch", () => {
+    const storage = memory();
+    const first = createViewStore(storage);
+    first.getState().addCustomWorkspace(custom("a"));
+    first.getState().deleteCustomWorkspace("custom-a");
+    const second = createViewStore(storage);
+    expect(second.getState().deletedWorkspaces).toEqual(["custom-a"]);
+  });
 });

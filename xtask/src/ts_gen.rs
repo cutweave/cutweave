@@ -197,7 +197,7 @@ export interface NativeMenu {
 /// facts as TypeScript: for each menu, its lines in the layout's order, a command line for each
 /// registry command that declares `menu`, and the editor's own commands by id (Quit, Select all)
 /// for main to give a role to. Lines the native bar has no use for (Open recent, Panels, the
-/// workspace commands) are left out. A menu item whose text is missing from `en.json` fails the
+/// other workspace commands) are left out. A menu item whose text is missing from `en.json` fails the
 /// run rather than shipping blank.
 fn native_menus(registry: &Registry) -> Result<String, String> {
     let layout: Value =
@@ -245,6 +245,14 @@ fn native_menus(registry: &Registry) -> Result<String, String> {
             let dev = line["dev"].as_bool() == Some(true);
             if let Some(sep) = line["separator"].as_str() {
                 push(&mut rows, format!("separator: {}", quote(sep)), dev);
+            } else if line["workspace"].as_str() == Some("workspace.save_layout_as") {
+                // The one workspace command the native bar lists (WP-2H.01b): a Mac user looks for
+                // Save layout as... in View. Main gives it its text and sends the id.
+                push(
+                    &mut rows,
+                    format!("app: {}", quote("workspace.save_layout_as")),
+                    dev,
+                );
             } else if let Some(cmd) = line["command"].as_str() {
                 if let Some((name, (menu, key))) = declared.iter().find(|(n, _)| *n == cmd) {
                     if menu == id {

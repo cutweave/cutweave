@@ -124,6 +124,7 @@ describe("viewStore", () => {
       "aspect",
       "assetTab",
       "customWorkspaces",
+      "deletedWorkspaces",
       "layouts",
       "workspaceId",
     ]);

@@ -100,6 +100,8 @@ export const CUSTOM_WORKSPACE_PREFIX = "custom-";
 /** The most custom workspaces kept; the engine caps `panel_layout` at 256 KiB. */
 export const MAX_CUSTOM_WORKSPACES = 16;
 export const MAX_WORKSPACE_NAME = 40;
+/** The tombstones kept; the oldest go first. */
+export const MAX_DELETED_WORKSPACES = 200;
 
 export const isBuiltinWorkspace = (id: string): id is BuiltinWorkspaceId =>
   (BUILTIN_WORKSPACES as readonly string[]).includes(id);
@@ -221,6 +223,13 @@ export interface ViewState extends EngineViewState {
   layouts: Partial<Record<WorkspaceId, SerializedDockview>>;
   /** The workspaces the person saved (WP-2H.01b), in the order they were made. */
   customWorkspaces: readonly CustomWorkspace[];
+  /**
+   * Ids of custom workspaces the person deleted (a tombstone each), newest last. A project that
+   * was saved while using one carries a copy of it; without this the copy would bring it back on
+   * this computer. Ids are random, so saving a new workspace with the same name is a new id and
+   * is not held back. Persisted with the person's list.
+   */
+  deletedWorkspaces: readonly string[];
   /** Bumped when a layout must be rebuilt from its default (reset). */
   layoutRevision: number;
   /** The project's sequence tabs: their order and the closed ones (WP-2B.03). */
@@ -299,6 +308,7 @@ export const initialViewState: ViewState = {
   aspect: WORKSPACE_DEFS["short-form"].defaultAspect,
   layouts: {},
   customWorkspaces: [],
+  deletedWorkspaces: [],
   layoutRevision: 0,
   sequenceTabs: NO_SEQUENCE_TABS,
   compoundTrail: NO_COMPOUND_TRAIL,
@@ -370,6 +380,15 @@ function sanitize(persisted: unknown): Partial<ViewState> {
   const customs = customWorkspacesFrom(p.customWorkspaces);
   const known = (id: string) => isBuiltinWorkspace(id) || customs.some((c) => c.id === id);
   if (p.customWorkspaces !== undefined) out.customWorkspaces = customs;
+  if (Array.isArray(p.deletedWorkspaces)) {
+    out.deletedWorkspaces = [
+      ...new Set(
+        p.deletedWorkspaces.filter(
+          (id): id is string => typeof id === "string" && id.startsWith(CUSTOM_WORKSPACE_PREFIX),
+        ),
+      ),
+    ].slice(-MAX_DELETED_WORKSPACES);
+  }
   // A workspace that is gone (deleted, or never saved on this machine) falls back to the default.
   if (typeof p.workspaceId === "string" && known(p.workspaceId)) out.workspaceId = p.workspaceId;
   if (isOneOf(ASSET_TABS, p.assetTab)) out.assetTab = p.assetTab;
@@ -495,6 +514,28 @@ function samePanelLayout(
   );
 }
 
+/**
+ * `layout` without the workspaces this person deleted: their copies, their layouts, and, when the
+ * project was showing one, the workspace (Long-form shows instead, keeping the project's aspect).
+ */
+function withoutDeleted(layout: PanelLayout, deleted: readonly string[]): PanelLayout {
+  if (deleted.length === 0) return layout;
+  const gone = (id: string) => deleted.includes(id);
+  if (
+    !gone(layout.workspaceId) &&
+    !layout.customWorkspaces.some((c) => gone(c.id)) &&
+    !Object.keys(layout.layouts).some(gone)
+  ) {
+    return layout;
+  }
+  return {
+    ...layout,
+    workspaceId: gone(layout.workspaceId) ? "long-form" : layout.workspaceId,
+    layouts: Object.fromEntries(Object.entries(layout.layouts).filter(([id]) => !gone(id))),
+    customWorkspaces: layout.customWorkspaces.filter((c) => !gone(c.id)),
+  };
+}
+
 /** `own` plus the project's workspaces that `own` lacks: the person's copy of one wins. */
 function fillInWorkspaces(
   own: readonly CustomWorkspace[],
@@ -558,7 +599,8 @@ export function createViewStore(storage?: StateStorage) {
           if (
             clean === undefined ||
             s.customWorkspaces.length >= MAX_CUSTOM_WORKSPACES ||
-            s.customWorkspaces.some((c) => c.id === clean.id)
+            s.customWorkspaces.some((c) => c.id === clean.id) ||
+            s.deletedWorkspaces.includes(clean.id)
           ) {
             return false;
           }
@@ -588,6 +630,7 @@ export function createViewStore(storage?: StateStorage) {
             const { [id]: _dropped, ...layouts } = s.layouts;
             return {
               customWorkspaces: s.customWorkspaces.filter((c) => c.id !== id),
+              deletedWorkspaces: [...s.deletedWorkspaces, id].slice(-MAX_DELETED_WORKSPACES),
               layouts,
               ...(s.workspaceId === id && {
                 workspaceId: fallback,
@@ -650,7 +693,9 @@ export function createViewStore(storage?: StateStorage) {
             // `view.changed` carries the whole state after any change, the engine's own pruning
             // of a deleted selection included, so the layout the editor already has arrives
             // again and again while someone works (issue #276).
-            const layout = panelLayoutFrom(ui.panel_layout);
+            const read = panelLayoutFrom(ui.panel_layout);
+            // What this person deleted stays deleted, whatever the project still carries.
+            const layout = read === null ? null : withoutDeleted(read, s.deletedWorkspaces);
             if (layout !== null && !samePanelLayout(layout, s)) {
               const { customWorkspaces: theirs, ...rest } = layout;
               Object.assign(next, rest, {
@@ -683,6 +728,7 @@ export function createViewStore(storage?: StateStorage) {
           aspect: s.aspect,
           layouts: s.layouts,
           customWorkspaces: s.customWorkspaces,
+          deletedWorkspaces: s.deletedWorkspaces,
         }),
         merge: (persisted, current) => ({ ...current, ...sanitize(persisted) }),
       },
