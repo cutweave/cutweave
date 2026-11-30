@@ -104,9 +104,7 @@ export function MediaOrganize({ media }: { readonly media: MediaAsset }) {
         <RatingStars
           value={media.rating ?? null}
           aria-label={t("mediaBin.rating.label")}
-          starLabel={(count) =>
-            count === 1 ? t("mediaBin.rating.starOne") : t("mediaBin.rating.starMany", { count })
-          }
+          starLabel={(count) => t("mediaBin.rating.star", { count })}
           disabled={!ready}
           onChange={(rating) => void setRating(binDeps(), [media.id], rating)}
         />

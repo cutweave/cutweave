@@ -40,6 +40,7 @@
     ],
     "view": [
       { "panels": true },
+      { "workspace": "workspace.save_layout_as", "label": "workspace.saveAs" },
       { "workspace": "workspace.reset_layout", "label": "workspace.reset" },
       { "workspace": "workspace.reset_all", "label": "workspace.resetAll" },
       { "separator": "view-seq" },

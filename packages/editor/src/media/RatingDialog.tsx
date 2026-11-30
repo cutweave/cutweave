@@ -49,9 +49,7 @@ export function RatingDialog({ media }: { readonly media: readonly string[] }) {
         <RatingStars
           value={shared === "mixed" ? null : shared}
           aria-label={t("mediaBin.rating.label")}
-          starLabel={(count) =>
-            count === 1 ? t("mediaBin.rating.starOne") : t("mediaBin.rating.starMany", { count })
-          }
+          starLabel={(count) => t("mediaBin.rating.star", { count })}
           disabled={!ready || cards.length === 0}
           onChange={(rating) =>
             void setRating(

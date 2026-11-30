@@ -80,4 +80,23 @@ describe("JobProgress", () => {
     await user.keyboard("{Enter}");
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it("says what the labels prop says, not the English defaults", () => {
+    const labels = {
+      queued: "In Warteschlange",
+      done: "Fertig",
+      retry: "Wiederholen",
+      retryNamed: (name: string) => `${name} wiederholen`,
+      cancelNamed: (name: string) => `${name} abbrechen`,
+    };
+    const { rerender } = render(
+      h(JobProgress, { name: "Job", state: "queued", progress: 0, labels }),
+    );
+    expect(screen.getByText("In Warteschlange")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Job abbrechen" })).toBeTruthy();
+    rerender(h(JobProgress, { name: "Job", state: "done", progress: 100, labels }));
+    expect(screen.getByText("Fertig")).toBeTruthy();
+    rerender(h(JobProgress, { name: "Job", state: "failed", progress: 50, labels }));
+    expect(screen.getByRole("button", { name: "Job wiederholen" }).textContent).toBe("Wiederholen");
+  });
 });

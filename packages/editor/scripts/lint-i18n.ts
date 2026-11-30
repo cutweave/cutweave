@@ -17,6 +17,9 @@ import { parseAst } from "vite";
 
 const ALLOW_MARKER = "i18n: allow";
 
+/** What a plain run scans, relative to `packages/editor`: the editor and the design system. */
+const SCAN_ROOTS = ["src", "../ui/src"] as const;
+
 /** Props whose string values are read by people (or assistive tech). */
 export const TEXT_PROPS: ReadonlySet<string> = new Set([
   "aria-label",
@@ -130,7 +133,10 @@ export function lintFiles(files: readonly string[], root: string): number {
 if (import.meta.main) {
   const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const args = process.argv.slice(2);
-  const files = args.length > 0 ? args.map((a) => resolve(a)) : walk(join(root, "src"));
+  const files =
+    args.length > 0
+      ? args.map((a) => resolve(a))
+      : SCAN_ROOTS.flatMap((dir) => walk(join(root, dir)));
   const bad = lintFiles(files, root);
   if (bad > 0) {
     console.error(

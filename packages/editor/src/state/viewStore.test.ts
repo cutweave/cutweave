@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import type { StateStorage } from "zustand/middleware";
 import {
   ASPECTS,
+  BUILTIN_WORKSPACES,
   createViewStore,
   panelLayoutOf,
   VIEW_STORAGE_KEY,
   WORKSPACE_DEFS,
-  WORKSPACES,
 } from "./viewStore.ts";
 
 const layout = (tag: string) => ({ tag }) as unknown as SerializedDockview;
@@ -35,7 +35,7 @@ describe("viewStore", () => {
   });
 
   it("defines exactly the two saved workspaces with distinct proportions", () => {
-    expect([...WORKSPACES]).toEqual(["short-form", "long-form"]);
+    expect([...BUILTIN_WORKSPACES]).toEqual(["short-form", "long-form"]);
     expect(WORKSPACE_DEFS["short-form"].defaultAspect).toBe("9:16");
     expect(WORKSPACE_DEFS["long-form"].defaultAspect).toBe("16:9");
     expect(WORKSPACE_DEFS["long-form"].timelineHeight).toBeGreaterThan(
@@ -123,6 +123,8 @@ describe("viewStore", () => {
     expect(Object.keys(saved.state).sort()).toEqual([
       "aspect",
       "assetTab",
+      "customWorkspaces",
+      "deletedWorkspaces",
       "layouts",
       "workspaceId",
     ]);

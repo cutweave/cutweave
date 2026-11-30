@@ -98,9 +98,7 @@ export async function renameMedia(
 export function renamedNotice(moved: MediaMoved, t: Translate): string | null {
   const count = moved.renamed.length;
   if (count === 0) return null;
-  return count === 1
-    ? t("mediaBin.folder.renamedOne")
-    : t("mediaBin.folder.renamedMany", { count: String(count) });
+  return t("mediaBin.folder.renamed", { count });
 }
 
 /**

@@ -10,6 +10,11 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 
 export type MenuDialog =
+  // View > Save layout as… (WP-2H.01b): a name for the layout on screen.
+  | { readonly kind: "save-layout-as" }
+  // Rename workspace… and Delete workspace…: a custom workspace's name, and a yes.
+  | { readonly kind: "rename-workspace"; readonly workspace: string }
+  | { readonly kind: "delete-workspace"; readonly workspace: string }
   | { readonly kind: "rename-clip"; readonly item: string; readonly name: string }
   // A marker's Edit… and a double-click on it (issue #222): its name, colour and length.
   | { readonly kind: "edit-marker"; readonly marker: string }

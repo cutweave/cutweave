@@ -11,6 +11,8 @@
   },
   "scripts": {
     "lint": "biome check .",
+    "lint:i18n": "pnpm --filter @cutweave/editor run lint:i18n",
+    "i18n:extract": "pnpm --filter @cutweave/editor run i18n:extract",
     "format:check": "biome format .",
     "format": "biome format --write .",
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",

@@ -20,6 +20,7 @@ import { ContextMenuHost, contextMenuStore, openContextMenu } from "../menus/hos
 import { createMenuServices, type MenuServices } from "../menus/services.ts";
 import { setWhenLogger } from "../menus/when.ts";
 import { settingsPages } from "../settings/registry.ts";
+import { viewStore } from "../state/viewStore.ts";
 import "../settings/core.ts";
 import { listBindings } from "../shortcuts/bindings.ts";
 import { listWorkspaceCommands } from "../workspace/commands.ts";
@@ -203,6 +204,40 @@ describe("what the palette lists", () => {
     expect(row?.chips[0]).toBe("Settings");
     const keysOf = entries.map((e) => e.key);
     expect(new Set(keysOf).size).toBe(keysOf.length);
+  });
+});
+
+describe("the person's own workspaces in the palette (WP-2H.01b)", () => {
+  afterEach(() => viewStore.setState({ customWorkspaces: [] }));
+
+  it("lists a switch, a rename and a delete for each, and nothing to rename a built-in", () => {
+    viewStore.setState({
+      customWorkspaces: [
+        { id: "custom-a", name: "Review", defaultAspect: "16:9", layout: {} as never },
+      ],
+    });
+    const entries = buildEntries(makeEnv(makeServices()));
+    const mine = (command: string) => entries.filter((e) => e.command === command);
+    expect(mine("workspace.switch_workspace").map((e) => [e.args?.workspace, e.title])).toEqual([
+      ["short-form", "Switch to Short-form"],
+      ["long-form", "Switch to Long-form"],
+      ["custom-a", "Switch to Review"],
+    ]);
+    expect(mine("workspace.rename_workspace").map((e) => [e.args, e.title])).toEqual([
+      [{ workspace: "custom-a" }, "Rename workspace “Review”…"],
+    ]);
+    expect(mine("workspace.delete_workspace").map((e) => e.title)).toEqual([
+      "Delete workspace “Review”…",
+    ]);
+    expect(mine("workspace.save_layout_as")).toHaveLength(1);
+    const keysOf = entries.map((e) => e.key);
+    expect(new Set(keysOf).size).toBe(keysOf.length);
+  });
+
+  it("has no rename or delete rows while there is nothing of the person's to change", () => {
+    const entries = buildEntries(makeEnv(makeServices()));
+    expect(entries.some((e) => e.command === "workspace.rename_workspace")).toBe(false);
+    expect(entries.some((e) => e.command === "workspace.delete_workspace")).toBe(false);
   });
 });
 

@@ -31,6 +31,7 @@ import { isTextEntry, projectController } from "../session/useProject.ts";
 import { settingsStore } from "../settings/settingsStore.ts";
 import { viewStore } from "../state/viewStore.ts";
 import { translator } from "../timeline/errors.ts";
+import { runWorkspaceCommand } from "../workspace/commands.ts";
 import { useOpenPanels } from "../workspace/dockHost.ts";
 import { useRegisteredPanels } from "../workspace/panelRegistry.ts";
 import {
@@ -175,6 +176,11 @@ export function useNativeMenuCommands(): void {
     if (desktop?.menu === undefined) return;
     return desktop.menu.onCommand((command) => {
       if (NATIVE_HANDLED.has(command)) return;
+      // View > Save layout as… (WP-2H.01b): the editor's own dialog asks for the name.
+      if (command === "workspace.save_layout_as") {
+        runWorkspaceCommand(command);
+        return;
+      }
       const app = command === "selectAll" ? command : appCommandOfId(command);
       if (app !== undefined) runAppCommand(app, { controller: projectController(), desktop });
       else runCommandById(command);

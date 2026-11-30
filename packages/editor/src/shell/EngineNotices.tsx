@@ -84,6 +84,7 @@ function RestartNotice({ notice }: { notice: EngineNotice }) {
         open={open}
         onOpenChange={setOpen}
         tone="warning"
+        dismissLabel={t("ui.dismiss")}
         title={t("engine.restarted.untitledTitle")}
         message={t("engine.restarted.untitled")}
       />
@@ -93,14 +94,13 @@ function RestartNotice({ notice }: { notice: EngineNotice }) {
   const restored =
     recovery.applied === 0
       ? t("engine.restarted.nothingToRestore", { project })
-      : recovery.applied === 1
-        ? t("engine.restarted.appliedOne", { project })
-        : t("engine.restarted.appliedMany", { count: recovery.applied, project });
+      : t("engine.restarted.applied", { count: recovery.applied, project });
   return (
     <Toast
       open={open}
       onOpenChange={setOpen}
       tone="success"
+      dismissLabel={t("ui.dismiss")}
       duration={RESTART_NOTICE_MS}
       title={t("engine.restarted.recoveredTitle")}
       message={recovery.damaged ? `${restored} ${t("engine.restarted.damaged")}` : restored}

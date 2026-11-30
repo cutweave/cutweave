@@ -33,6 +33,11 @@ import { translator } from "../timeline/errors.ts";
 import { KeyframeCurveDialog } from "../timeline/KeyframeCurveDialog.tsx";
 import { MarkerDialog } from "../timeline/MarkerDialog.tsx";
 import { canReplaceWith, pickedMedia, replaceClip } from "../timeline/replacePick.ts";
+import {
+  DeleteWorkspaceDialog,
+  RenameWorkspaceDialog,
+  SaveLayoutDialog,
+} from "../workspace/WorkspaceDialogs.tsx";
 import { menuServices } from "./defaults.ts";
 import { menuDialogStore, useMenuDialog } from "./dialogs.ts";
 
@@ -599,6 +604,12 @@ export function MenuDialogs() {
   const dialog = useMenuDialog();
   if (dialog === null) return null;
   switch (dialog.kind) {
+    case "save-layout-as":
+      return <SaveLayoutDialog />;
+    case "rename-workspace":
+      return <RenameWorkspaceDialog key={dialog.workspace} workspace={dialog.workspace} />;
+    case "delete-workspace":
+      return <DeleteWorkspaceDialog key={dialog.workspace} workspace={dialog.workspace} />;
     case "rename-clip":
       return <RenameClip key={dialog.item} item={dialog.item} name={dialog.name} />;
     case "edit-marker":

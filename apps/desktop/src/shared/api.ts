@@ -126,6 +126,7 @@ type ListedCommand = (typeof NATIVE_MENU_COMMANDS)[number];
 export type MenuCommand =
   | "settings"
   | "selectAll"
+  | "workspace.save_layout_as"
   | {
       [K in ListedCommand]: K extends keyof typeof LEGACY_MENU_NAMES
         ? (typeof LEGACY_MENU_NAMES)[K]
@@ -149,6 +150,7 @@ export function menuCommandName(command: ListedCommand): MenuCommand {
 export const MENU_COMMANDS: readonly MenuCommand[] = [
   "settings",
   "selectAll",
+  "workspace.save_layout_as",
   ...NATIVE_MENU_COMMANDS.map(menuCommandName),
 ];
 

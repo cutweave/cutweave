@@ -83,6 +83,9 @@ function appItem(
         registerAccelerator: false,
         click: () => deps.send("selectAll"),
       };
+    case "workspace.save_layout_as":
+      // View > Save layout as… (WP-2H.01b): the editor asks for the name.
+      return { label: "Save Layout As…", click: () => deps.send("workspace.save_layout_as") };
     case "window.toggle_full_screen":
       return { role: "togglefullscreen" };
     case "window.reload":

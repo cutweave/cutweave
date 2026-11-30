@@ -32,14 +32,15 @@ export const FAILED_TITLE: Readonly<Record<TimelineEdit, TKey>> = {
   duplicate: "timeline.failed.duplicate",
 };
 
-export type Translate = (key: TKey, vars?: Readonly<Record<string, string>>) => string;
+/** `vars` may hold numbers: an ICU plural (`{count, plural, …}`) needs `count` as one. */
+export type Translate = (key: TKey, vars?: Readonly<Record<string, string | number>>) => string;
 
 /**
  * A `Translate` over i18next's `t`. Its typed overloads cannot take a key union together with
  * interpolation values, so the call goes through the plain signature; keys stay checked by `TKey`.
  */
 export function translator(t: unknown): Translate {
-  const plain = t as (key: string, vars?: Readonly<Record<string, string>>) => string;
+  const plain = t as (key: string, vars?: Readonly<Record<string, string | number>>) => string;
   return (key, vars) => plain(key, vars);
 }
 

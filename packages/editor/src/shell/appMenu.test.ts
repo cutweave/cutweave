@@ -99,6 +99,7 @@ describe("the application menu (WP-1M.09)", () => {
       ],
       View: [
         "Panels > Assets (checked), Inspector",
+        "Save layout as…",
         "Reset layout",
         "Reset all workspaces",
         "---",
@@ -122,6 +123,7 @@ describe("the application menu (WP-1M.09)", () => {
   it("adds Reload and developer tools in development builds only", () => {
     expect(outline(buildAppMenu(state({ dev: true }), t)).View).toEqual([
       "Panels > Assets (checked), Inspector",
+      "Save layout as…",
       "Reset layout",
       "Reset all workspaces",
       "---",
@@ -136,6 +138,7 @@ describe("the application menu (WP-1M.09)", () => {
     // Without the desktop app there is nothing to reload or inspect through main.
     expect(outline(buildAppMenu(state({ dev: true, desktop: false }), t)).View).toEqual([
       "Panels > Assets (checked), Inspector",
+      "Save layout as…",
       "Reset layout",
       "Reset all workspaces",
       "---",
