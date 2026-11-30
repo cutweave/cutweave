@@ -127,6 +127,39 @@ It gives a model ten editing tasks over MCP on fresh headless engines (stub medi
 
 Ten sessions written by hand, one per task, are replayed on real engines with no model and no network as an ordinary test (`crates/cutweave-bench/tests/agent_eval.rs`, about 10 s), so a change that breaks the runner, a checker or a tool the tasks use fails `just check-affected`.
 
+## Playback benchmarks (WP-2J.03)
+
+```
+. scripts/ffmpeg/env.sh
+cargo build --release -p cutweave-bench --features ffmpeg
+export CUTWEAVE_BENCH_MACHINE=ref-win-igpu CUTWEAVE_GPU=integrated      # the reference configuration
+python scripts/gpu-lock.py -- target/release/cutweave-bench playback    # 3 runs of 60 s: dropped frames
+python scripts/gpu-lock.py -- target/release/cutweave-bench playback --scene nested3   # WP-2B.04 / #299
+python scripts/gpu-lock.py -- target/release/cutweave-bench scrub       # 200 random seeks, intra 1080p and 4K long-GOP
+python scripts/gpu-lock.py -- target/release/cutweave-bench sync        # flash and click; self-test first
+python scripts/gpu-lock.py -- target/release/cutweave-bench sync --soak 30   # nightly: drift over 30 minutes
+python scripts/gpu-lock.py -- target/release/cutweave-bench export      # 1080p H.264 speed
+cutweave-bench <command> --smoke        # tiny synthetic media, software renderer: seconds, meaningless numbers
+```
+
+Each command runs the full engine in the benchmark's own process (real decoders, the GPU, the transport and its render loop, the preview ring, the null audio clock) on a fresh engine per run (`--runs`, default 3), builds its project through the registered commands, and writes `bench-results/{machine}/{date}.{command}.json` in the shared result format, so `cargo xtask bench-check` judges it with no change. The source media are made with FFmpeg under `target/tmp/bench-scratch/playback/` and never committed. What each probe measures, over how many runs, and what it leaves out is in the module documentation of `crates/cutweave-bench/src/playback/`; the short version:
+
+| Metric | How it is measured |
+|---|---|
+| `playback_1080p60_dropped_frames` | 3 layers of 1080p60 with animated transforms (the top two blended Screen and Multiply: stand-ins for two effects until P4 lands) and an animated caption, played from frame 0 for 60 s at full preview size (the auto quality ladder is off, or it would turn a drop into a smaller picture). **A dropped frame** is a step of the sequence's frame grid that the newest delivered frame passed without a frame having been delivered for it; it is counted from what the sink received, polling the transport every fraction of a millisecond, and cross-checked against the transport's own counter (a disagreement is reported and the larger count is used). Frames shown after a later one (`…_reversed_frames`) and a stall at the end of the run (the audio clock more than 2 frames past the newest delivered frame) are counted apart and in the stall case added. The figure is the **worst of the runs**; `…_dropped_median_frames`, `…_first_2s_frames` (start-up), `…_frame_gap_p99_ms` come with it |
+| `playback_nested3_1080p30_dropped_frames` | the same count on a compound clip of a compound clip of a compound clip (4 layers in 3 nested canvases) at 1080p30 for 30 s: WP-2B.04's criterion (issue #299) |
+| `scrub_proxy_p95_ms`, `scrub_4k_longgop_p95_ms` | from just before `view.seek` is sent to the first frame of that seek reaching the sink (the quarter-size scrub frame, or a cache hit), 200 seeks to distinct random frames each after the last one settled, on a 1080p30 file where every frame is a keyframe (the intra case; the engine's own proxies are not generated) and on a 4K30 file with 250-frame GOPs and no proxy. Median over the runs of each run's p95; `…_worst_run_p95_ms`, `…_p50_ms` and `…_refine_p95_ms` (to the full-quality frame) come with it. The path from the sink to a lit pixel is not in it |
+| `av_sync_offset_ms` | against the audio clock: the clock's position when a frame reached the sink minus the frame's start, for every frame of a 1× play of a clip with a white flash and a 1 kHz click at the start of every second (the file is decoded back with FFmpeg first and refused unless flash and click are on the same instant within 1 ms: `av_sync_reference_skew_ms`). The p95 of the absolute offset, worst run; `…_median_offset_ms`, `…_flash_median_ms`, `…_max_offset_ms`, `…_observer_gap_p99_ms` (the instrument's polling gap) come with it. Before every run a self-test injects a 60 ms display latency into the real render loop in virtual time and the detector must read it back within 5 ms (`av_sync_selftest_error_ms`); a run whose self-test fails reports nothing. `--soak 30` loops a minute-long clip for 30 minutes and reports `av_sync_drift_frames` (last minute's median offset minus the first's, in frames; `[[wp]]` row, below 1) |
+| `export_1080p_h264_realtime_x` | `export.start` with `hw: "auto"` of a 30 s 1080p30 timeline with sound to the job reporting success, speed = timeline seconds / wall seconds, median of the runs. Reported under this id only when the job says a hardware encoder ran; a software export is `export_1080p_h264_sw_realtime_x` and the §19 row is then not measured |
+
+Every command also reports `{probe}_host_jitter_ratio`: a fixed piece of arithmetic is timed 12 times before each run and the slowest over the fastest is that ratio; above 1.5 the output warns that the machine was busy and the figures must be repeated on a quiet one. **On a shared machine these are measurements of the machine as much as of the engine.**
+
+**A metric over its budget** makes the command exit 1, print `OVER BUDGET: <id> = <value>`, and write `{date}.{command}.issue.md` beside the result: the title and body of the tracking issue to file (budget, figure and samples, machine and commit, the command, what to attach). The benchmark never changes a budget; a miss is taken to the product owner, as engine start was (#232, ADR-0051). Rows scoped to the reference machines are judged only with `CUTWEAVE_BENCH_MACHINE` set to one of them.
+
+Not built yet: the **Electron-attached variant** that reads the shared-memory ring from a real window (Playwright, and the ring reader that only exists in the crate's tests), which would add the sink-to-pixel path to every figure here, and a **loopback** A/V test on a real audio device (the engine runs on the null audio clock here, so the audio clock is what is "audible"). Both need the reference machines.
+
+Self-tests: `cargo test -p cutweave-bench --lib playback` (the drop counter against scripted input, then the real transport in virtual time with a slow stretch: the observer's count, the transport's and the ground truth must agree; the 60 ms detector) and `cargo test -p cutweave-bench --test playback` (every command end to end at smoke scale, no FFmpeg, no GPU requirement).
+
 ## Adding a metric
 
 1. Add the budget row (or reuse the §19 id) in `budgets.toml`; keep §19 in sync if a §19 row changes.
