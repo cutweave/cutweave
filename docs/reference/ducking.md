@@ -12,6 +12,13 @@ sources, threshold_db, reduction_db, attack_ms, release_ms, hold_ms, lookahead_m
 default), `audio.get_duck_curve{track, from, to}`. All are catalog tools. Event: `playback.meters`
 `buses[].gr_db` (positive dB of reduction, 0: none).
 
+## Deviation from the WBS entry
+
+The entry asks for an `audio.set` (`audio_set`, core) variant `ducking`. It is not built:
+`audio.set` is addressed to clips (`item`/`items`) and ducking belongs to a track, so a variant
+would need a second addressing mode in a core tool and spend core MCP budget. `track.set_role` and
+`audio.set_ducking` (both catalog) cover the same surface. The WBS entry needs correcting.
+
 ## What it does, in numbers (defaults)
 
 * The detector is the mean square of the summed source buses after their fader (10 ms one-pole),
@@ -41,7 +48,10 @@ interpolation (a 3 % pitch drop for 0.64 s, no step) and the mixer's position fo
 starts at the delay its plan calls for. A cleared ducker stays in the plan, off, until the next
 seek, so its reduction releases instead of stepping. The audio clock reports the heard timeline,
 so a voiceover take anchored to it stays on the timeline; during the 0.64 s glide the clock runs
-3 % slow.
+3 % slow. Measured on the real-time mixer: a click at a known timeline sample is where the reported
+position says it is, exactly before and after the glide and within 7 frames (0.15 ms) during it;
+takes started before and in the middle of a glide, with ducking switched on and off while they
+recorded, anchored between the clock's own readings taken either side of the anchor.
 
 Preview and export run the same stage and agree to the bit (the test renders the real-time mixer
 at 256, 480 and 1000-frame buffers against the offline mix: largest difference 0).

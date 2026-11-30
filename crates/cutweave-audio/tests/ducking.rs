@@ -504,3 +504,194 @@ fn the_delay_is_there_only_while_ducking_is_in_use() {
     assert!(worst <= bound, "{worst} > {bound}");
     assert_eq!(handle.stats().underrun_frames, 0);
 }
+
+/// Where the clock says the audio is, while ducking is switched on and the delay glides: a click
+/// every 4800 frames sits at a known timeline sample, so the position the mixer reports (what the
+/// output clock publishes, and what a voiceover take anchors to) can be checked against where the
+/// click is actually heard. Steady, before and after the glide, it is exact; within a 256-frame
+/// buffer of the glide the position is of the buffer's first frame while the audio moves 1/32 of a
+/// frame less per frame, so a click at the end of a buffer is up to 8 frames (0.17 ms) from where
+/// the buffer-start position puts it.
+#[test]
+fn the_clock_tells_the_truth_while_ducking_is_switched_on() {
+    use cutweave_audio::{PcmFormat, Tone, ToneSpec};
+    let clicks = ToneSpec::new(
+        Tone::Impulse {
+            amplitude: 0.5,
+            period: 4800,
+        },
+        PcmFormat::new(RATE, 2),
+    );
+    let voice = sine(300.0, 0.1, 0.0, RATE, 2);
+    let sources = factory(&[clicks, voice]);
+    let both = segments(&[
+        Seg::new(MUSIC, 10, 1, secs(0.0), secs(8.0)),
+        Seg::new(VOICE, 20, 2, secs(6.0), secs(7.0)),
+    ]);
+    let plain = BusGraph::from_segments(&both);
+    let with = merge(&plain, &ducked(|_| {}));
+    let (mut mixer, handle) = Mixer::new(MixerConfig::new(RATE), sources.clone()).unwrap();
+    handle.set_mix(&both, &plain).unwrap();
+    handle.seek(Time::ZERO);
+
+    let buffer = 256;
+    let mut buf = vec![0.0f32; buffer * 2];
+    let (mut steady, mut gliding): (i64, i64) = (0, 0);
+    let mut clicks_seen = 0;
+    for round in 0..560 {
+        if round == 50 {
+            handle.set_buses(&with).unwrap();
+        }
+        let mut spins = 0;
+        while !mixer.ready(frame(0.1)) {
+            spins += 1;
+            assert!(spins < 20_000, "lanes never filled");
+            std::thread::sleep(StdDuration::from_micros(200));
+        }
+        let info = mixer.render(&mut buf);
+        let Some(position) = info.position else {
+            continue;
+        };
+        let latency = mixer.latency();
+        for i in 0..buffer {
+            // A click, or the larger half of one that interpolation shared between two frames.
+            if buf[i * 2].abs() > 0.2
+                && buf[i * 2].abs() >= buf.get(i * 2 + 2).map_or(0.0, |v| v.abs())
+            {
+                let heard = position + i as i64;
+                let off = (heard + 4800 / 2).rem_euclid(4800) - 4800 / 2;
+                clicks_seen += 1;
+                // The glide is over once the delay has reached its 960 frames: 30720 frames after
+                // the switch at buffer 50, plus the ramp and the lanes' hand-off.
+                if round < 52 || round > 50 + 130 {
+                    steady = steady.max(off.abs());
+                } else {
+                    gliding = gliding.max(off.abs());
+                }
+            }
+        }
+        let _ = latency;
+    }
+    eprintln!(
+        "{clicks_seen} clicks: largest distance from the position the mixer reports {steady} frames steady, {gliding} frames while the delay glides"
+    );
+    assert!(clicks_seen > 20, "{clicks_seen}");
+    assert_eq!(
+        steady, 0,
+        "before and after the glide the position is exact"
+    );
+    assert!(gliding <= 9, "{gliding} frames");
+    assert_eq!(handle.stats().underrun_frames, 0);
+}
+
+/// The take a voiceover records is anchored to the output clock when its first frame is captured
+/// (WP-2E.04). This plays on the null output in real time, switches ducking on and off while a take
+/// records, and starts another take in the middle of the glide, and asks for each take where it
+/// lands on the timeline. The clock is bracketed by readings taken before and after the anchor
+/// (it never reads backwards within a generation), so the take must land between them whatever the
+/// machine's timing; and no seek happens, so the generation the take was anchored to is still the
+/// clock's at the end.
+#[test]
+fn a_take_recorded_while_ducking_is_switched_on_lands_where_the_clock_was() {
+    use cutweave_audio::{AudioInput, AudioOutput, FakeInput, InputConfig, OutputConfig, Signal};
+    let (sources, music, voice) = project();
+    let both = segments(&[music, voice].concat());
+    let plain = BusGraph::from_segments(&both);
+    let with = merge(&plain, &ducked(|_| {}));
+    let (mixer, handle) = Mixer::new(MixerConfig::new(RATE), sources.clone()).unwrap();
+    handle.set_master_gain(f64::NEG_INFINITY);
+    let output = AudioOutput::start(mixer, OutputConfig::null())
+        .map_err(|e| e.error)
+        .unwrap();
+    let clock = output.clock();
+    handle.set_mix(&both, &plain).unwrap();
+    handle.seek(Time::ZERO);
+    let t0 = std::time::Instant::now();
+    while !handle.stats().settled() || clock.generation() == 0 {
+        assert!(
+            t0.elapsed() < StdDuration::from_secs(5),
+            "the seek never applied"
+        );
+        std::thread::sleep(StdDuration::from_millis(1));
+    }
+    output.play();
+    while !clock.is_running() {
+        assert!(
+            t0.elapsed() < StdDuration::from_secs(10),
+            "the clock never ran"
+        );
+        std::thread::sleep(StdDuration::from_millis(1));
+    }
+    let generation = clock.generation();
+    let dir = std::env::temp_dir().join(format!("cutweave-duck-take-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let fake = || FakeInput {
+        latency: StdDuration::ZERO,
+        ..FakeInput::of(Signal::Silence)
+    };
+    let start_take = |name: &str| {
+        let before = clock.position();
+        let input = AudioInput::start_against(
+            InputConfig::default().with_fake(fake()),
+            &dir.join(name),
+            clock.clone(),
+        )
+        .unwrap();
+        let waited = std::time::Instant::now();
+        let anchor = loop {
+            if let Some(a) = input.anchor() {
+                break a;
+            }
+            assert!(
+                waited.elapsed() < StdDuration::from_secs(10),
+                "the take never anchored"
+            );
+            std::thread::sleep(StdDuration::from_millis(1));
+        };
+        (input, anchor, before, clock.position())
+    };
+    let lands = |what: &str,
+                 anchor: cutweave_audio::input::ClockAnchor,
+                 before: Time,
+                 after: Time| {
+        let ms = |t: Time| t.flicks() as f64 * 1000.0 / cutweave_model::FLICKS_PER_SECOND as f64;
+        eprintln!(
+            "{what}: the take lands at {:.3} ms; the clock read {:.3} ms before and {:.3} ms after",
+            ms(anchor.at),
+            ms(before),
+            ms(after)
+        );
+        assert!(
+            before <= anchor.at && anchor.at <= after,
+            "{what}: outside the clock's readings"
+        );
+        assert_eq!(anchor.generation, generation);
+    };
+
+    // A take that starts with ducking off, and ducking is switched on while it records.
+    std::thread::sleep(StdDuration::from_millis(300));
+    let (first, a1, b1, c1) = start_take("first.wav");
+    lands("ducking off at the start", a1, b1, c1);
+    handle.set_buses(&with).unwrap();
+    // A second take starts in the middle of the 0.64 s glide.
+    std::thread::sleep(StdDuration::from_millis(250));
+    let (second, a2, b2, c2) = start_take("second.wav");
+    lands("in the middle of the glide", a2, b2, c2);
+    assert!(a2.at > a1.at, "the second take is later on the timeline");
+    // Ducking is switched off again while both record.
+    std::thread::sleep(StdDuration::from_millis(900));
+    handle.set_buses(&plain).unwrap();
+    std::thread::sleep(StdDuration::from_millis(900));
+    let d_clock = clock.position();
+    assert_eq!(clock.generation(), generation, "nothing seeked");
+    // The first take's anchor did not move when the delay did.
+    assert_eq!(first.anchor(), Some(a1));
+    assert_eq!(second.anchor(), Some(a2));
+    // The clock kept advancing through both glides, never backwards.
+    assert!(d_clock > c2);
+    let one = first.finish().unwrap();
+    let two = second.finish().unwrap();
+    assert!(one.frames > two.frames && two.frames > 0);
+    drop(output.stop().expect("the mixer comes back"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
