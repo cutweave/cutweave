@@ -3051,7 +3051,7 @@
       "integrated": "Integrated (LUFS)"
     },
     "ducking": {
-      "role": "{{track}} role",
+      "role": "{track} role",
       "roles": {
         "none": "No role",
         "voice": "Voice",
@@ -3059,14 +3059,14 @@
         "sfx": "Effects"
       },
       "button": "Duck",
-      "buttonLabel": "Duck {{track}} under the voice tracks",
-      "section": "Ducking of {{track}}",
+      "buttonLabel": "Duck {track} under the voice tracks",
+      "section": "Ducking of {track}",
       "sources": "Ducked by",
       "amount": "Amount (dB)",
       "attack": "Attack (ms)",
       "release": "Release (ms)",
       "reduction": "Ducking now (dB)",
-      "reductionLabel": "{{track}} ducking now"
+      "reductionLabel": "{track} ducking now"
     },
     "history": {
       "gain": "Change {track} level",

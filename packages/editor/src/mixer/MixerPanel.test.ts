@@ -281,6 +281,15 @@ describe("ducking (WP-2E.06)", () => {
     });
   });
 
+  it("fills the track's name into every ducking label", () => {
+    load(ducked());
+    mount();
+    expect(screen.getByText("Ducking of TRK_A")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "TRK_A ducking now" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "TRK_A role" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Duck TRK_A under the voice tracks" })).toBeTruthy();
+  });
+
   it("changes the amount from its field when it is left", async () => {
     load(ducked());
     mount();
