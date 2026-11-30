@@ -13,7 +13,13 @@ export {
   InspectorSection,
   type InspectorSectionProps,
 } from "./InspectorSection.tsx";
-export { JobList, JobProgress, type JobProgressProps, type JobState } from "./JobProgress.tsx";
+export {
+  JobList,
+  JobProgress,
+  type JobProgressLabels,
+  type JobProgressProps,
+  type JobState,
+} from "./JobProgress.tsx";
 export {
   KeyframeGroup,
   type KeyframeGroupProps,

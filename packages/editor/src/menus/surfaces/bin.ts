@@ -219,9 +219,7 @@ const ratingRows: readonly MenuRow[] = RATING_CHOICES.map(
     label:
       rating === null
         ? { key: "contextMenu.item.ratingNone" }
-        : rating === 1
-          ? { key: "mediaBin.rating.starOne" }
-          : { key: "mediaBin.rating.starMany", vars: { count: rating } },
+        : { key: "mediaBin.rating.star", vars: { count: rating } },
     when: "engine.live",
     enabledIf: (ctx) => ctx.ids.length <= MAX_TAG_MEDIA,
     reason: (ctx) =>

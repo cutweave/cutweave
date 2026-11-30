@@ -7,10 +7,7 @@ import type { FolderDeletePlan } from "./folders.ts";
 
 /** "Empty", "1 item", "12 items". */
 export function countText(items: number, t: Translate): string {
-  if (items === 0) return t("mediaBin.folder.countEmpty");
-  return items === 1
-    ? t("mediaBin.folder.countOne")
-    : t("mediaBin.folder.countMany", { count: String(items) });
+  return t("mediaBin.folder.count", { count: items });
 }
 
 export interface FolderDeleteText {

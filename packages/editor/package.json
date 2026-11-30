@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint:i18n": "node scripts/lint-i18n.ts",
+    "i18n:extract": "node scripts/i18n-extract.ts",
     "check:keymaps": "node scripts/check-keymaps.ts",
     "test": "vitest run"
   },
@@ -23,6 +24,8 @@
     "@cutweave/ui": "workspace:*",
     "dockview-react": "8.8.3",
     "i18next": "27.0.1",
+    "i18next-icu": "2.7.1",
+    "intl-messageformat": "12.2.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",

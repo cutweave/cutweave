@@ -17,6 +17,7 @@ export const TOAST_VIEWPORT_CLASS = "cw-toast-viewport--editor";
 
 /** One notice. Right-click or the Menu key: Copy message, Dismiss, Dismiss all (WP-2H.13). */
 function NoticeToast({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
+  const { t } = useTranslation();
   const ref = useContextMenu<HTMLLIElement>("chrome.toast", () => ({
     ids: [String(notice.id)],
     data: { text: [notice.title, notice.message].filter(Boolean).join("\n") },
@@ -25,6 +26,7 @@ function NoticeToast({ notice, onDismiss }: { notice: Notice; onDismiss: () => v
     <Toast
       open
       rootRef={ref}
+      dismissLabel={t("ui.dismiss")}
       tone={notice.tone}
       title={notice.title}
       message={notice.message}
