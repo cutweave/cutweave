@@ -56,5 +56,9 @@ serde_json.workspace = true
 name = "layout"
 harness = false
 
+[[bench]]
+name = "msdf"
+harness = false
+
 [lints]
 workspace = true
