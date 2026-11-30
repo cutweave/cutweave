@@ -22,6 +22,7 @@ import { useDocStore } from "../state/docStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
 import { useViewStore } from "../state/viewStore.ts";
 import { audioEditor } from "../timeline/audioEdits.ts";
+import { DuckingSection } from "./DuckingSection.tsx";
 import { Fader, type FaderDrag } from "./Fader.tsx";
 import { busPeaks, Meter, masterPeaks } from "./Meter.tsx";
 import { type MeterFrame, meterBus } from "./meters.ts";
@@ -154,6 +155,7 @@ const TrackStrip = memo(function TrackStrip({ track }: { readonly track: Track }
           {t("mixer.soloShort")}
         </button>
       </div>
+      <DuckingSection track={track} />
       <div className="cw-strip__level">
         {typeof track.gain === "number" ? (
           <GainFader track={track} at={null} />

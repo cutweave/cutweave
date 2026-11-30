@@ -105,6 +105,7 @@ impl OfflineGraph {
             MIXDOWN_CHUNK_FRAMES,
             buses.iter().map(|b| b.track),
             graph_buses.ducking(),
+            false,
         );
         Ok(OfflineGraph {
             buses,
@@ -128,7 +129,7 @@ impl OfflineGraph {
     /// Frames the mix is delayed by, the ducking window and the master (the lanes run this far
     /// ahead).
     pub fn latency(&self) -> usize {
-        self.duck.window() + self.master.latency()
+        self.duck.delay_frames() + self.master.latency()
     }
 
     /// The limiter's smallest gain since the last call.
@@ -147,7 +148,6 @@ impl OfflineGraph {
         gains: &mut dyn FnMut(usize, i64, &[f32]),
     ) {
         out.fill(0.0);
-        let window = i64::try_from(self.duck.window()).unwrap_or(0);
         for chunk in out.chunks_mut(MIXDOWN_CHUNK_FRAMES * CHANNELS) {
             let frames = chunk.len() / CHANNELS;
             let lane = &mut self.scratch[..chunk.len()];
@@ -161,6 +161,7 @@ impl OfflineGraph {
             self.duck.finish(frames, chunk);
             for k in 0..self.duck.duckers() {
                 // What leaves the stage now is the timeline `window` frames behind the lanes.
+                let window = i64::try_from(self.duck.delay_frames()).unwrap_or(0);
                 gains(k, self.lane_pos - window, self.duck.applied(k, frames));
             }
             self.lane_pos += i64::try_from(frames).unwrap_or(0);

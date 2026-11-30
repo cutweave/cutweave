@@ -209,6 +209,8 @@ pub(crate) struct Control {
     master: MasterParams,
     /// The duckers of the last `set_mix`.
     ducking: Vec<DuckParams>,
+    /// Every ducker since the last seek, cleared ones included.
+    duck_seen: Vec<DuckParams>,
     /// Frames the real-time thread mixes per step (the size of the ducking scratch).
     max_frames: usize,
     desired_seek: Option<i64>,
@@ -270,7 +272,7 @@ impl Control {
 
     // The plan crosses into the real-time thread as a box so that thread never allocates or
     // frees it (it moves the box back through the garbage ring).
-    #[allow(clippy::unnecessary_box_returns)]
+    #[allow(clippy::unnecessary_box_returns, clippy::too_many_lines)]
     fn build(&mut self) -> Box<RtPlan> {
         self.seq += 1;
         let seq = self.seq;
@@ -360,11 +362,27 @@ impl Control {
             })
             .collect();
         // Every buffer of the ducking stage is allocated here, not on the real-time thread.
+        // A ducker that was cleared stays in the stage, switched off, until the next seek: its
+        // reduction then releases instead of stepping, and the delay glides away.
+        if seek.is_some() {
+            self.duck_seen.clear();
+        }
+        let mut duckers = self.ducking.clone();
+        for ghost in &self.duck_seen {
+            if !duckers.iter().any(|d| d.target == ghost.target) {
+                duckers.push(DuckParams {
+                    enabled: false,
+                    ..ghost.clone()
+                });
+            }
+        }
+        self.duck_seen.clone_from(&duckers);
         let duck = DuckStage::new(
             self.rate,
             self.max_frames,
             self.model.iter().map(|m| m.track),
-            &self.ducking,
+            &duckers,
+            !duckers.is_empty(),
         );
         Box::new(RtPlan {
             seq,
@@ -530,6 +548,7 @@ impl Mixer {
             desired: Vec::new(),
             master: MasterParams::UNITY,
             ducking: Vec::new(),
+            duck_seen: Vec::new(),
             max_frames: config.max_render_frames,
             desired_seek: None,
             dirty: false,

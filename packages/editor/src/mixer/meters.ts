@@ -25,6 +25,8 @@ export interface BusMeter {
   readonly track: string;
   readonly peak: Peaks;
   readonly rms: Peaks;
+  /** The track's ducker's deepest gain reduction in dB (0: none, or not ducked). */
+  readonly reduction: number;
 }
 
 export interface MeterFrame {
@@ -65,7 +67,14 @@ export function parseMeters(payload: unknown): MeterFrame | null {
       if (typeof b !== "object" || b === null) return [];
       const bus = b as Record<string, unknown>;
       return typeof bus.track === "string"
-        ? [{ track: bus.track, peak: pair(bus.peak_db), rms: pair(bus.rms_db) }]
+        ? [
+            {
+              track: bus.track,
+              peak: pair(bus.peak_db),
+              rms: pair(bus.rms_db),
+              reduction: level(bus.gr_db) ?? 0,
+            },
+          ]
         : [];
     }),
   };

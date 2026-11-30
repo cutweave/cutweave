@@ -288,8 +288,6 @@ pub struct Mixer {
     /// Seeks applied so far.
     seeks: u64,
     master: MasterBus,
-    /// Frames of the ducking window (every bus's delay); the same for every plan.
-    duck_window: usize,
     master_bits: u32,
     /// The limiter as configured; a plan's master overrides its switch and ceiling.
     limiter_base: LimiterConfig,
@@ -320,7 +318,6 @@ impl Mixer {
     ) -> Mixer {
         let master_bits = shared.master_gain.load(Ordering::Relaxed);
         let limiter_base = limiter.config();
-        let rate = cfg.rate;
         Mixer {
             lane: vec![0.0; cfg.max_frames * CHANNELS],
             preroll_buf: vec![0.0; cfg.max_frames * CHANNELS],
@@ -338,7 +335,6 @@ impl Mixer {
                 limiter,
                 gain: Ramp::at(f32::from_bits(master_bits)),
             },
-            duck_window: DuckStage::window_frames(rate),
             master_bits,
             limiter_base,
             shared,
@@ -354,15 +350,23 @@ impl Mixer {
     /// Output sample of the next frame `render` will produce (the timeline sample it carries).
     #[must_use]
     pub fn position(&self) -> i64 {
-        self.pos - self.delay
+        // Once primed, what is heard is the lanes' position less the limiter's latency and the
+        // delay the buses have now (0 with no ducking in use; see `DuckStage`).
+        let ducking = if self.preroll {
+            0
+        } else {
+            i64::try_from(self.live.duck.delay_frames()).unwrap_or(0)
+        };
+        self.pos - self.delay - ducking
     }
 
-    /// Frames the mixer delays the mix (the lanes run this far ahead of the output): the
-    /// ducking window, which every bus is delayed by, and the master limiter's look-ahead. Fixed
-    /// for the life of the mixer.
+    /// Frames the mixer delays the mix (the lanes run this far ahead of the output): the master
+    /// limiter's look-ahead, and the delay the buses have while a ducker is in use (0 when none
+    /// is; it glides between the two over 0.64 s when ducking is switched on or off, and
+    /// the position follows it).
     #[must_use]
     pub fn latency(&self) -> usize {
-        self.master.latency() + self.duck_window
+        self.master.latency() + self.live.duck.delay_frames()
     }
 
     /// The master limiter's configuration.
@@ -509,7 +513,7 @@ impl Mixer {
             left -= n;
         }
         self.preroll_buf = buf;
-        self.delay = i64::try_from(self.latency()).unwrap_or(0);
+        self.delay = i64::try_from(self.master.latency()).unwrap_or(0);
         missing
     }
 

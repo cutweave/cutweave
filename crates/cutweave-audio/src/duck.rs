@@ -29,13 +29,17 @@
 //! release, 8 dB of the 12), and the next phrase pulls it down again from there at the attack
 //! slope.
 //!
-//! **Lookahead is a delay.** The follower runs on the sources as they are mixed, and every bus
-//! is heard [`DUCK_WINDOW_MS`] later (a delay line per bus; the master limiter's look-ahead comes
-//! on top). The duck gain applied to a sample of the target is the one the follower reached
-//! `lookahead_ms` after it, so the music is already on its way down when the voice arrives. The
-//! mixer's latency includes the window, in playback and in every mixdown alike (it never
-//! changes), so output sample `n` is still timeline sample `n`. `lookahead_ms` ranges from 0
-//! to the window.
+//! **Lookahead is a delay, and only while ducking is in use.** The follower runs on the sources
+//! as they are mixed, and every bus is heard [`DUCK_WINDOW_MS`] (20 ms) later through a delay
+//! line. The duck gain applied to a sample of the target is the one the follower reached
+//! `lookahead_ms` after it (0 to 20 ms), so the music is already on its way down when the voice
+//! arrives. With no enabled ducker in the mix there is no delay and no cost: `latency()` is the
+//! limiter's alone. When a ducker is switched on (or added) while playing, the delay of every
+//! bus glides from 0 to 20 ms at 1/32 frame per frame with linear interpolation (a 3 % pitch
+//! drop for 0.64 s, no step), and the mixer's position follows it, so output sample `n` is still
+//! timeline sample `n`; switching off glides back once the reduction has been released. A seek
+//! starts at the delay its plan calls for. A cleared ducker stays in the plan, off, until the next
+//! seek, so that it releases instead of stepping.
 //!
 //! **Real time.** Everything here is built off the audio thread ([`DuckStage::new`] allocates
 //! every buffer: one delay line per bus, per ducker a sidechain and a gain scratch and the gain
@@ -66,6 +70,10 @@ use crate::dsp::CHANNELS;
 
 /// The time constant of the sidechain's mean-square follower, in milliseconds.
 pub const DETECTOR_MS: f64 = 10.0;
+
+/// How fast the delay of the buses moves when ducking is switched on or off, in frames per
+/// frame (1/32: a pitch change of 3 % for 0.64 s).
+const DELAY_GLIDE: f64 = 1.0 / 32.0;
 
 /// The window every bus is delayed by so that a ducker can look ahead, and the largest
 /// `lookahead_ms`.
@@ -128,7 +136,7 @@ impl DuckParams {
 
     /// The numbers the audio thread runs with: every value inside its range (NaN takes the
     /// default), converted to frames and per-frame steps at `rate`.
-    fn resolve(&self, rate: SampleRate, window: usize) -> Resolved {
+    fn resolve(&self, rate: SampleRate) -> Resolved {
         let hz = f64::from(rate.hz());
         let pick = |v: f64, default: f64, lo: f64, hi: f64| {
             if v.is_nan() { default } else { v.clamp(lo, hi) }
@@ -159,9 +167,7 @@ impl DuckParams {
             attack_step: step(pick(self.attack_ms, DEFAULT_ATTACK_MS, 0.0, 2000.0)),
             release_step: step(pick(self.release_ms, DEFAULT_RELEASE_MS, 0.0, 5000.0)),
             hold_frames: hold as u32,
-            // The gain is read this many frames behind the follower: the window less the
-            // lookahead.
-            tap: window.saturating_sub(ahead as usize),
+            ahead: ahead as usize,
             detector: 1.0 - (-1.0 / (DETECTOR_MS * hz / 1000.0)).exp(),
         }
     }
@@ -178,8 +184,8 @@ struct Resolved {
     attack_step: f64,
     release_step: f64,
     hold_frames: u32,
-    /// Frames the applied gain trails the follower's.
-    tap: usize,
+    /// Frames the gain is applied ahead of the sidechain.
+    ahead: usize,
     /// The follower's smoothing coefficient per frame.
     detector: f64,
 }
@@ -229,6 +235,26 @@ impl DelayLine {
             &self.buf[start * s..(start + first) * s],
             &self.buf[..(frames - first) * s],
         )
+    }
+
+    /// The stereo frame `back` frames before the head (1: the newest).
+    #[inline]
+    fn frame(&self, back: usize) -> [f32; 2] {
+        let i = ((self.head + self.cap - back) % self.cap) * 2;
+        [self.buf[i], self.buf[i + 1]]
+    }
+
+    /// The stereo frame `back` frames before the head, `back` fractional (linear interpolation).
+    #[inline]
+    fn frame_at(&self, back: f64) -> [f32; 2] {
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            clippy::cast_precision_loss
+        )]
+        let (whole, t) = (back as usize, (back - back.floor()) as f32);
+        let (a, b) = (self.frame(whole), self.frame(whole + 1));
+        [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
     }
 
     /// The single sample of a one-sample frame `back` frames before the head (1: the newest).
@@ -286,8 +312,13 @@ struct Tap {
 /// mixer and the offline mixdown (see the module docs).
 #[derive(Debug)]
 pub(crate) struct DuckStage {
-    /// The window, in frames.
+    /// The delay the lines can hold, in frames: the window when a ducker can be (or has been)
+    /// in the mix, otherwise nothing.
     window: usize,
+    /// The delay every bus has now, in frames. 0 with no ducker in use; it moves towards the
+    /// window (when one is) or back to 0 at [`DELAY_GLIDE`] frames per frame, with linear
+    /// interpolation, so switching ducking on or off while playing does not step.
+    delay: f64,
     taps: Vec<Tap>,
     duckers: Vec<Ducker>,
 }
@@ -297,6 +328,7 @@ impl DuckStage {
     pub fn empty() -> DuckStage {
         DuckStage {
             window: 0,
+            delay: 0.0,
             taps: Vec::new(),
             duckers: Vec::new(),
         }
@@ -310,19 +342,27 @@ impl DuckStage {
     }
 
     /// A stage for the buses of `tracks` (in mix order) with the duckers `params`, mixing blocks
-    /// of up to `max_frames` frames. Allocates everything it will ever use.
+    /// of up to `max_frames` frames. Allocates everything it will ever use. With no ducker (and
+    /// `keep_room` false) the lines hold no delay and the stage is a plain sum; `keep_room`
+    /// gives them the window anyway, for a plan that follows one that had a ducker and has to
+    /// let the delay glide away. A stage starts at the delay its duckers call for.
     pub fn new(
         rate: SampleRate,
         max_frames: usize,
         tracks: impl IntoIterator<Item = TrackId>,
         params: &[DuckParams],
+        keep_room: bool,
     ) -> DuckStage {
-        let window = Self::window_frames(rate);
+        let window = if keep_room || !params.is_empty() {
+            Self::window_frames(rate)
+        } else {
+            0
+        };
         let mut taps: Vec<Tap> = tracks
             .into_iter()
             .map(|track| Tap {
                 track,
-                line: DelayLine::new(max_frames + window, CHANNELS, 0.0),
+                line: DelayLine::new(max_frames + window + 1, CHANNELS, 0.0),
                 ducker: None,
             })
             .collect();
@@ -332,7 +372,7 @@ impl DuckStage {
             if duckers.iter().any(|d| d.target == p.target) {
                 continue;
             }
-            let resolved = p.resolve(rate, window);
+            let resolved = p.resolve(rate);
             let target_tap = taps.iter().position(|t| t.track == p.target);
             let sources = p
                 .sources
@@ -354,15 +394,22 @@ impl DuckStage {
                     power: 0.0,
                     reduction_db: 0.0,
                     hold_left: 0,
-                    history: DelayLine::new(max_frames + window, 1, 1.0),
-                    tap: resolved.tap,
+                    history: DelayLine::new(max_frames + window + 1, 1, 1.0),
+                    tap: window.saturating_sub(resolved.ahead),
                     tick: 0,
                     min_gain: 1.0,
                 },
             });
         }
+        #[allow(clippy::cast_precision_loss)]
+        let delay = if params.iter().any(|p| p.enabled) {
+            window as f64
+        } else {
+            0.0
+        };
         DuckStage {
             window,
+            delay,
             taps,
             duckers,
         }
@@ -372,8 +419,9 @@ impl DuckStage {
     /// each ducker's follower, reduction and history, matched by track. Swaps buffers; allocates
     /// and frees nothing.
     pub fn adopt(&mut self, old: &mut DuckStage) {
-        if self.window != old.window {
-            return;
+        #[allow(clippy::cast_precision_loss)]
+        {
+            self.delay = old.delay.min(self.window as f64);
         }
         for tap in &mut self.taps {
             if let Some(o) = old.taps.iter_mut().find(|o| o.track == tap.track)
@@ -391,9 +439,26 @@ impl DuckStage {
         }
     }
 
-    /// Frames every bus is delayed by.
-    pub fn window(&self) -> usize {
-        self.window
+    /// Frames every bus is delayed by now.
+    pub fn delay_frames(&self) -> usize {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let frames = self.delay.round() as usize;
+        frames
+    }
+
+    /// The delay the duckers call for: the window while one is on or still holding a reduction,
+    /// otherwise none.
+    #[allow(clippy::cast_precision_loss)]
+    fn goal(&self) -> f64 {
+        if self
+            .duckers
+            .iter()
+            .any(|d| d.params.enabled || d.state.reduction_db != 0.0)
+        {
+            self.window as f64
+        } else {
+            0.0
+        }
     }
 
     /// Starts a block of `frames` frames.
@@ -421,35 +486,69 @@ impl DuckStage {
     /// Ends the block of `frames` frames: runs the duckers and adds every bus, delayed and (the
     /// targets) ducked, to `out` in mix order.
     pub fn finish(&mut self, frames: usize, out: &mut [f32]) {
-        let window = self.window;
+        let (start, goal) = (self.delay, self.goal());
+        let delay_now = self.delay_frames();
         for d in &mut self.duckers {
-            d.run(frames, window);
+            d.run(frames, delay_now);
         }
-        for tap in &self.taps {
-            let (a, b) = tap.line.read(frames + window, frames);
-            let gains = tap.ducker.map(|k| &self.duckers[k].applied[..frames]);
-            match gains {
-                None => {
-                    for (o, x) in out.iter_mut().zip(a.iter().chain(b)) {
-                        *o += *x;
+        #[allow(clippy::float_cmp)] // both are whole numbers of frames, or the goal reached exactly
+        if start == goal {
+            let back = frames + delay_now;
+            for tap in &self.taps {
+                let (a, b) = tap.line.read(back, frames);
+                let gains = tap.ducker.map(|k| &self.duckers[k].applied[..frames]);
+                match gains {
+                    None => {
+                        for (o, x) in out.iter_mut().zip(a.iter().chain(b)) {
+                            *o += *x;
+                        }
                     }
-                }
-                Some(gains) => {
-                    let samples = a.as_chunks::<CHANNELS>().0.iter();
-                    let samples = samples.chain(b.as_chunks::<CHANNELS>().0);
-                    for ((o, x), g) in out
-                        .as_chunks_mut::<CHANNELS>()
-                        .0
-                        .iter_mut()
-                        .zip(samples)
-                        .zip(gains)
-                    {
-                        o[0] += x[0] * *g;
-                        o[1] += x[1] * *g;
+                    Some(gains) => {
+                        let samples = a.as_chunks::<CHANNELS>().0.iter();
+                        let samples = samples.chain(b.as_chunks::<CHANNELS>().0);
+                        for ((o, x), g) in out
+                            .as_chunks_mut::<CHANNELS>()
+                            .0
+                            .iter_mut()
+                            .zip(samples)
+                            .zip(gains)
+                        {
+                            o[0] += x[0] * *g;
+                            o[1] += x[1] * *g;
+                        }
                     }
                 }
             }
+            return;
         }
+        // The delay is on its way to the goal: every frame is read at its own fractional delay.
+        let step = if goal > start {
+            DELAY_GLIDE
+        } else {
+            -DELAY_GLIDE
+        };
+        let at = |j: usize| {
+            #[allow(clippy::cast_precision_loss)]
+            let d = start + step * (j + 1) as f64;
+            if step > 0.0 { d.min(goal) } else { d.max(goal) }
+        };
+        for tap in &self.taps {
+            let gains = tap.ducker.map(|k| &self.duckers[k].applied[..frames]);
+            for (j, o) in out
+                .as_chunks_mut::<CHANNELS>()
+                .0
+                .iter_mut()
+                .enumerate()
+                .take(frames)
+            {
+                #[allow(clippy::cast_precision_loss)]
+                let x = tap.line.frame_at((frames - j) as f64 + at(j));
+                let g = gains.map_or(1.0, |g| g[j]);
+                o[0] += x[0] * g;
+                o[1] += x[1] * g;
+            }
+        }
+        self.delay = at(frames.saturating_sub(1));
     }
 
     /// The gain applied to the target of ducker `k` over the block just finished (linear, one
@@ -476,7 +575,7 @@ impl DuckStage {
 impl Ducker {
     /// Runs the follower, the gate and the dB ramp over the sidechain of the block, and
     /// leaves in `applied` the gain for each output frame of it.
-    fn run(&mut self, frames: usize, window: usize) {
+    fn run(&mut self, frames: usize, delay: usize) {
         let p = self.params;
         let st = &mut self.state;
         let ln10_20 = std::f64::consts::LN_10 / 20.0;
@@ -515,7 +614,7 @@ impl Ducker {
         // Output frame `j` gets the gain the follower produced `tap` frames before the newest
         // frame of its own position: `window - lookahead` frames before frame `j`'s sidechain
         // time, which is `frames - j` frames behind the head.
-        let want = p.tap.min(window);
+        let want = delay.saturating_sub(p.ahead);
         for (j, applied) in self.applied[..frames].iter_mut().enumerate() {
             st.tick = st.tick.wrapping_add(1);
             if st.tap != want && st.tick.is_multiple_of(8) {
@@ -719,21 +818,21 @@ mod tests {
     #[test]
     fn parameters_are_clamped_and_resolved_to_frames() {
         let mut p = DuckParams::new(t(1), vec![t(2)]);
-        let r = p.resolve(RATE, 960);
+        let r = p.resolve(RATE);
         assert_eq!(r.hold_frames, 4800);
         assert!((r.attack_step - 12.0 / 2400.0).abs() < 1e-12);
         assert!((r.release_step - 12.0 / 19_200.0).abs() < 1e-12);
-        assert_eq!(r.tap, 960 - 480);
+        assert_eq!(r.ahead, 480);
         assert!((r.threshold_power - 10f64.powf(-3.5)).abs() < 1e-12);
         // A positive reduction counts as a reduction; NaN takes the defaults; ranges clamp.
         p.reduction_db = 6.0;
         p.threshold_db = f64::NAN;
         p.lookahead_ms = 500.0;
         p.attack_ms = -3.0;
-        let r = p.resolve(RATE, 960);
+        let r = p.resolve(RATE);
         assert_eq!(r.reduction_db, -6.0);
         assert!((r.threshold_power - 10f64.powf(-3.5)).abs() < 1e-12);
-        assert_eq!(r.tap, 0, "lookahead is at most the window");
+        assert_eq!(r.ahead, 960, "lookahead is at most the window");
         assert_eq!(
             r.attack_step, 6.0,
             "no attack time: the whole reduction at once"
@@ -743,7 +842,13 @@ mod tests {
     /// Feeds a stage a constant-amplitude sidechain for `on` frames, silence for `off` frames,
     /// in blocks of `block`, and returns the applied gain of every frame in dB.
     fn run(params: &DuckParams, amplitude: f32, on: usize, off: usize, block: usize) -> Vec<f64> {
-        let mut stage = DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(params));
+        let mut stage = DuckStage::new(
+            RATE,
+            4096,
+            [t(1), t(2)],
+            std::slice::from_ref(params),
+            false,
+        );
         let total = on + off;
         let mut db = Vec::new();
         let mut done = 0;
@@ -826,7 +931,8 @@ mod tests {
         };
         let gap = |ms: usize| {
             // Phrase of 500 ms, gap, phrase of 500 ms; report the deepest point of the gap.
-            let mut stage = DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p));
+            let mut stage =
+                DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p), false);
             let phrase = 24_000;
             let gap = ms * 48;
             let total = phrase * 2 + gap;
@@ -877,19 +983,21 @@ mod tests {
             lookahead_ms: 0.0,
             ..DuckParams::new(t(1), vec![t(2)])
         };
-        let mut stage = DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p));
+        let mut stage = DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p), false);
         let mut db = Vec::new();
         for block in 0..300 {
             if block == 100 {
                 p.reduction_db = -6.0;
-                let mut next = DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p));
+                let mut next =
+                    DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p), false);
                 next.adopt(&mut stage);
                 stage = next;
             }
             if block == 200 {
                 p.threshold_db = -10.0;
                 p.lookahead_ms = 20.0;
-                let mut next = DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p));
+                let mut next =
+                    DuckStage::new(RATE, 4096, [t(1), t(2)], std::slice::from_ref(&p), false);
                 next.adopt(&mut stage);
                 stage = next;
             }

@@ -2575,6 +2575,43 @@ body {
 .cw-strip__pan {
   color: var(--text-secondary);
 }
+.cw-duck {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: stretch;
+  width: 100%;
+}
+.cw-duck__role,
+.cw-duck__field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-md);
+  color: var(--text-primary);
+  background: var(--surface-3);
+  border: var(--border-thin) solid var(--border-control);
+  border-radius: var(--radius-sm);
+}
+.cw-duck__more {
+  color: var(--text-secondary);
+}
+.cw-duck__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.cw-duck__source {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+.cw-duck__reduction {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
 .cw-strip__switches {
   display: flex;
   gap: var(--space-1);

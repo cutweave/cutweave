@@ -234,6 +234,132 @@
     {
       "annotations": {
         "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "\"Duck under voice\": ducks `track` under every audio track whose role is `voice`, with the\ndefault numbers (any earlier numbers are reset). `Invalid` when no other track has the role:\nset it with `track.set_role`.",
+        "properties": {
+          "track": {
+            "description": "The track to pull down (the music).",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track"
+        ],
+        "title": "AudioAutoDuck",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "audio_auto_duck",
+      "name": "audio.auto_duck",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.set_ducking` and `audio.auto_duck`.",
+        "properties": {
+          "changed": {
+            "description": "Whether anything changed.",
+            "type": "boolean"
+          },
+          "ducking": {
+            "description": "Its ducking now (`null`: none).",
+            "properties": {
+              "attack_ms": {
+                "default": 50.0,
+                "description": "Milliseconds to pull the whole reduction down (`0..=2000`, default 50).",
+                "format": "double",
+                "type": "number"
+              },
+              "enabled": {
+                "default": true,
+                "description": "Off: the track plays unducked (the settings are kept).",
+                "type": "boolean"
+              },
+              "hold_ms": {
+                "default": 100.0,
+                "description": "Milliseconds the reduction stays after the sources fall under the threshold (`0..=2000`,\ndefault 100).",
+                "format": "double",
+                "type": "number"
+              },
+              "lookahead_ms": {
+                "default": 10.0,
+                "description": "Milliseconds the reduction starts before the sources reach the track (`0..=20`, default\n10).",
+                "format": "double",
+                "type": "number"
+              },
+              "reduction_db": {
+                "default": -12.0,
+                "description": "The gain reduction in dB (`-60..=0`, default −12).",
+                "format": "double",
+                "type": "number"
+              },
+              "release_ms": {
+                "default": 400.0,
+                "description": "Milliseconds to give the whole reduction back (`0..=5000`, default 400).",
+                "format": "double",
+                "type": "number"
+              },
+              "sources": {
+                "default": [],
+                "description": "The tracks whose level ducks this one.",
+                "items": {
+                  "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "threshold_db": {
+                "default": -35.0,
+                "description": "The level of the sources, in dB of their RMS, above which the track is ducked\n(`-80..=0`, default −35).",
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "enabled",
+              "sources",
+              "threshold_db",
+              "reduction_db",
+              "attack_ms",
+              "release_ms",
+              "hold_ms",
+              "lookahead_ms"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "track": {
+            "description": "The ducked track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "ducking",
+          "changed"
+        ],
+        "title": "DuckingOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Duck a track under every voice-role track with the default settings",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false
@@ -586,6 +712,143 @@
       "secret_fields": [],
       "summary": "Put the sound of a picture clip on an audio track as its own clip",
       "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "The gain reduction `audio.auto_duck` or `audio.set_ducking` gives a track over a range, as\nbreakpoints in sequence time, for drawing the shading on the music track. The engine runs the\nmixer's own ducker over the sources' audio, so it is the gain playback and export apply.\nRead-only; it decodes the sources of the range, so a long range takes a while.",
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Start: flicks, \"2.5s\", \"f:60\" or a timecode (default 0)."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "End, exclusive, at most the sequence end (default: the sequence end)."
+          },
+          "track": {
+            "description": "The ducked track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track"
+        ],
+        "title": "GetDuckCurve",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "audio_get_duck_curve",
+      "name": "audio.get_duck_curve",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.get_duck_curve`.",
+        "properties": {
+          "from": {
+            "description": "Range start (sequence time).",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "points": {
+            "description": "The breakpoints, first at `from`: the reduction at a time between two is the straight\nline between them in dB (within 0.05 dB of the gain the mixer applies). A track with no\nducker, or one that is switched off, has a flat curve at 0 dB.",
+            "items": {
+              "additionalProperties": false,
+              "description": "A breakpoint of the gain-reduction curve.",
+              "properties": {
+                "gr_db": {
+                  "description": "The gain reduction in dB (0 or negative).",
+                  "format": "double",
+                  "type": "number"
+                },
+                "t": {
+                  "description": "Sequence time (flicks).",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "t",
+                "gr_db"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "to": {
+            "description": "Range end, exclusive.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "track": {
+            "description": "The ducked track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "from",
+          "to",
+          "points"
+        ],
+        "title": "GetDuckCurveOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "The gain reduction a track's ducking applies over a range, as breakpoints",
+      "undoable": false,
       "view": false
     },
     {
@@ -2087,6 +2350,215 @@
       "scope": "any",
       "secret_fields": [],
       "summary": "Set a clip's fades, volume (dB) or pan",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Ducks a track under other tracks (WP-2E.06): while the `sources` are louder than\n`threshold_db` the track is pulled down by `reduction_db`, `attack_ms` to get there, `hold_ms`\nkept after the sources fall quiet, then `release_ms` to come back; `lookahead_ms` starts it\nearly. Absent fields keep their value (a first call starts from the defaults: -35 dB, -12 dB,\n50 ms, 400 ms, 100 ms, 10 ms; enabled; no sources). `enabled: false` plays the track unducked\nand keeps the settings; `clear: true` removes them. `audio.auto_duck` picks the sources by\nrole. Example: `{track, sources: [voice_track], reduction_db: -9}`.",
+        "properties": {
+          "attack_ms": {
+            "default": null,
+            "description": "Milliseconds to pull the whole reduction down, `0..=2000`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "clear": {
+            "default": null,
+            "description": "Remove the ducking (the other fields must be absent).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "enabled": {
+            "default": null,
+            "description": "Switch the ducking on or off.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "hold_ms": {
+            "default": null,
+            "description": "Milliseconds the reduction stays after the sources fall quiet, `0..=2000`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lookahead_ms": {
+            "default": null,
+            "description": "Milliseconds the reduction starts before the sources arrive, `0..=20`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reduction_db": {
+            "default": null,
+            "description": "Gain reduction in dB, `-60..=0`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "release_ms": {
+            "default": null,
+            "description": "Milliseconds to give the whole reduction back, `0..=5000`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sources": {
+            "default": null,
+            "description": "The tracks whose level ducks it (the voices); not the track itself.",
+            "items": {
+              "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+              "pattern": "^trk_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "threshold_db": {
+            "default": null,
+            "description": "Level of the sources in dB RMS above which the track is ducked, `-80..=0`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "track": {
+            "description": "The track to pull down (the music).",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track"
+        ],
+        "title": "AudioSetDucking",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "audio_set_ducking",
+      "name": "audio.set_ducking",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.set_ducking` and `audio.auto_duck`.",
+        "properties": {
+          "changed": {
+            "description": "Whether anything changed.",
+            "type": "boolean"
+          },
+          "ducking": {
+            "description": "Its ducking now (`null`: none).",
+            "properties": {
+              "attack_ms": {
+                "default": 50.0,
+                "description": "Milliseconds to pull the whole reduction down (`0..=2000`, default 50).",
+                "format": "double",
+                "type": "number"
+              },
+              "enabled": {
+                "default": true,
+                "description": "Off: the track plays unducked (the settings are kept).",
+                "type": "boolean"
+              },
+              "hold_ms": {
+                "default": 100.0,
+                "description": "Milliseconds the reduction stays after the sources fall under the threshold (`0..=2000`,\ndefault 100).",
+                "format": "double",
+                "type": "number"
+              },
+              "lookahead_ms": {
+                "default": 10.0,
+                "description": "Milliseconds the reduction starts before the sources reach the track (`0..=20`, default\n10).",
+                "format": "double",
+                "type": "number"
+              },
+              "reduction_db": {
+                "default": -12.0,
+                "description": "The gain reduction in dB (`-60..=0`, default −12).",
+                "format": "double",
+                "type": "number"
+              },
+              "release_ms": {
+                "default": 400.0,
+                "description": "Milliseconds to give the whole reduction back (`0..=5000`, default 400).",
+                "format": "double",
+                "type": "number"
+              },
+              "sources": {
+                "default": [],
+                "description": "The tracks whose level ducks this one.",
+                "items": {
+                  "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+                  "pattern": "^trk_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "threshold_db": {
+                "default": -35.0,
+                "description": "The level of the sources, in dB of their RMS, above which the track is ducked\n(`-80..=0`, default −35).",
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "enabled",
+              "sources",
+              "threshold_db",
+              "reduction_db",
+              "attack_ms",
+              "release_ms",
+              "hold_ms",
+              "lookahead_ms"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "track": {
+            "description": "The ducked track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "ducking",
+          "changed"
+        ],
+        "title": "DuckingOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Duck an audio track under other tracks (sources, threshold, reduction, attack, release)",
       "undoable": true,
       "view": false
     },
@@ -49960,6 +50432,113 @@
       "scope": "any",
       "secret_fields": [],
       "summary": "Make a video track the magnetic main track (gap-free from 0), or turn the magnet off",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Says what an audio track is for: `voice`, `music`, `sfx` or `none`. A `voice` track is a source\nof `audio.auto_duck`. The role changes no sound by itself. Works on a locked track.",
+        "properties": {
+          "role": {
+            "description": "Its role.",
+            "oneOf": [
+              {
+                "const": "none",
+                "description": "No role (the default).",
+                "type": "string"
+              },
+              {
+                "const": "voice",
+                "description": "Speech: ducks the tracks `audio.auto_duck` is applied to.",
+                "type": "string"
+              },
+              {
+                "const": "music",
+                "description": "Music: the usual target of ducking.",
+                "type": "string"
+              },
+              {
+                "const": "sfx",
+                "description": "Sound effects.",
+                "type": "string"
+              }
+            ]
+          },
+          "track": {
+            "description": "The audio track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "role"
+        ],
+        "title": "TrackSetRole",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "track_set_role",
+      "name": "track.set_role",
+      "namespace": "track",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `track.set_role`.",
+        "properties": {
+          "changed": {
+            "description": "Whether the role changed.",
+            "type": "boolean"
+          },
+          "role": {
+            "description": "Its role now.",
+            "oneOf": [
+              {
+                "const": "none",
+                "description": "No role (the default).",
+                "type": "string"
+              },
+              {
+                "const": "voice",
+                "description": "Speech: ducks the tracks `audio.auto_duck` is applied to.",
+                "type": "string"
+              },
+              {
+                "const": "music",
+                "description": "Music: the usual target of ducking.",
+                "type": "string"
+              },
+              {
+                "const": "sfx",
+                "description": "Sound effects.",
+                "type": "string"
+              }
+            ]
+          },
+          "track": {
+            "description": "The track.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track",
+          "role",
+          "changed"
+        ],
+        "title": "TrackSetRoleOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Set an audio track's role (voice, music, sfx, none), which auto-ducking reads",
       "undoable": true,
       "view": false
     },

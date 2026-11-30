@@ -447,22 +447,60 @@ fn changing_the_settings_during_playback_is_silent_and_smooth() {
     );
 }
 
-/// The latency is the same in playback and in the mixdown, so output sample `n` is timeline
-/// sample `n` in both.
+/// The ducking delay exists only while ducking is in use: with none, `latency()` is the limiter's
+/// alone (and the mixdown's the same); with a ducker it is 20 ms more, in both. Switching ducking
+/// on and off while playing glides the delay and does not step the audio.
 #[test]
-fn playback_and_mixdown_have_the_same_latency() {
+fn the_delay_is_there_only_while_ducking_is_in_use() {
     let (sources, music, voice) = project();
     let both = segments(&[music, voice].concat());
-    let (mixer, _handle) = Mixer::new(MixerConfig::new(RATE), sources.clone()).unwrap();
-    let mix = cutweave_audio::mixdown(&sources, &both, Time::ZERO..secs(1.0), RATE).unwrap();
-    assert_eq!(mixer.latency(), mix.latency());
-    // The ducking window (20 ms) and the limiter's own latency (its 5 ms look-ahead and the
-    // true-peak filter).
-    assert!(mixer.latency() > 960 + 240, "{}", mixer.latency());
+    let plain = BusGraph::from_segments(&both);
+    let with = merge(&plain, &ducked(|_| {}));
+    let limiter = cutweave_audio::Limiter::new(LimiterConfig::default(), RATE)
+        .unwrap()
+        .latency();
+
+    let offline_latency = |g: &BusGraph| {
+        mixdown_with(
+            &sources,
+            &both,
+            g,
+            Time::ZERO..secs(1.0),
+            RATE,
+            LimiterConfig::default(),
+        )
+        .unwrap()
+        .latency()
+    };
+    assert_eq!(offline_latency(&plain), limiter);
+    assert_eq!(offline_latency(&with), limiter + 960);
     assert_eq!(
-        mixer.latency(),
-        960 + cutweave_audio::Limiter::new(LimiterConfig::default(), RATE)
-            .unwrap()
-            .latency()
+        offline_latency(&merge(&plain, &ducked(|p| p.enabled = false))),
+        limiter
     );
+
+    let (mut mixer, handle) = Mixer::new(MixerConfig::new(RATE), sources.clone()).unwrap();
+    handle.set_mix(&both, &plain).unwrap();
+    handle.seek(Time::ZERO);
+    let mut heard = render_ready(&mut mixer, frame(0.5), 256);
+    assert_eq!(mixer.latency(), limiter, "no ducking, no delay");
+    handle.set_buses(&with).unwrap();
+    heard.extend(render_ready(&mut mixer, frame(2.0), 256));
+    assert_eq!(mixer.latency(), limiter + 960, "ducking in use");
+    // Clearing the ducker releases it (the voice has ended by then) and the delay glides away.
+    handle.set_buses(&plain).unwrap();
+    heard.extend(render_ready(&mut mixer, frame(3.0), 256));
+    assert_eq!(mixer.latency(), limiter, "ducking cleared");
+
+    // No step anywhere in the three states: the loudest sample-to-sample move of the sum of a
+    // 1 kHz tone at 0.1 and a 300 Hz tone at 0.126 is 2 pi (1000 x 0.1 + 300 x 0.126) / 48000.
+    let bound = (std::f64::consts::TAU * (1000.0 * 0.1 + 300.0 * 0.126) / 48_000.0) as f32 * 1.1;
+    let left: Vec<f32> = heard.iter().step_by(2).copied().collect();
+    let worst = left
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0, f32::max);
+    eprintln!("switching ducking on and off: largest step {worst:.4} (bound {bound:.4})");
+    assert!(worst <= bound, "{worst} > {bound}");
+    assert_eq!(handle.stats().underrun_frames, 0);
 }

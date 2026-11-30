@@ -184,6 +184,19 @@ impl BusGraph {
                 muted: t.muted,
                 solo: t.solo,
             });
+            if let Some(d) = &t.ducking {
+                graph.ducking.push(DuckParams {
+                    target: t.id,
+                    enabled: d.enabled,
+                    sources: d.sources.clone(),
+                    threshold_db: d.threshold_db,
+                    reduction_db: d.reduction_db,
+                    attack_ms: d.attack_ms,
+                    release_ms: d.release_ms,
+                    hold_ms: d.hold_ms,
+                    lookahead_ms: d.lookahead_ms,
+                });
+            }
         }
         graph
     }
