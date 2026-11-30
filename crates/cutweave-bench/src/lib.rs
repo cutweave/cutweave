@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Benchmark fixtures, the engine benchmark suite (WP-2J.01), the crash-injection harness
-//! (WP-2J.05) and the agent evaluation (WP-2I.09).
+//! (WP-2J.05), the agent evaluation (WP-2I.09) and the playback benchmarks (WP-2J.03).
 //!
 //! - [`fixture`]: the seeded projects **P-400**, **P-5K** and **P-short**, built through the
 //!   registered commands (`cargo xtask gen-bench-project`).
@@ -16,8 +16,12 @@
 //!   tasks over MCP on a real engine and how it uses the tools is measured. On demand only;
 //!   the gate replays a recorded session with no model.
 //!
-//! The UI benchmarks (WP-2J.02) and the playback benchmarks (WP-2J.03) open the same fixture
-//! folders and read the same [`fixture::FixtureManifest`].
+//! - [`playback`]: the playback, scrub, A/V sync and export benchmarks (WP-2J.03,
+//!   `cutweave-bench playback|scrub|sync|export`), which run the full engine in this process and
+//!   read the transport's counters.
+//!
+//! The UI benchmarks (WP-2J.02) open the same fixture folders and read the same
+//! [`fixture::FixtureManifest`].
 
 pub mod agent_eval;
 pub mod cli;
@@ -25,6 +29,7 @@ pub mod crash;
 pub mod fixture;
 pub mod harness;
 pub mod media;
+pub mod playback;
 pub mod probes;
 pub mod result;
 pub mod stats;

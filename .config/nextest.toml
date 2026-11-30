@@ -18,6 +18,13 @@ retries = 2
 
 # Wall-clock budget tests also run alone within the run (no other test on the other threads), so
 # the run's own parallel load does not eat their budget; other processes on the machine still can.
+# The engine's launch tests belong here for the same reason (issue #316): they spawn the freshly
+# built engine binary and wait on a 30 s deadline (`WAIT` in crates/cutweave-engine/tests/launch.rs),
+# while the other engine-spawning binaries start their own engines and use the GPU. Measured on an
+# otherwise idle machine: the launch binary alone passes 9 of 9 in 13.3 s, and 9 of 9 serially in
+# 39.7 s, but three of its tests miss the deadline when it runs beside full_engine, media_cache and
+# media_http. The retries above cannot help, because the contention outlives them -- all three
+# failed both attempts.
 [[profile.default.overrides]]
-filter = 'test(/round_trip_p95|reverse_p95|takes_under_/)'
+filter = 'test(/round_trip_p95|reverse_p95|takes_under_/) | binary_id(cutweave-engine::launch)'
 threads-required = "num-test-threads"
