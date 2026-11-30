@@ -138,8 +138,7 @@ fn scaled(value: f64, scale: f64, lo: i64, hi: i64) -> i64 {
 impl VoiceFx {
     /// The effect of a document's [`VoiceEffect`]: the person's units turned into the whole
     /// numbers the render and its cache key use, held inside their ranges (a document written by
-    /// hand or by another version may hold values the commands would have refused). The echo's
-    /// tail is not a document setting yet, so it is off.
+    /// hand or by another version may hold values the commands would have refused).
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     pub fn from_model(effect: &cutweave_model::VoiceEffect) -> VoiceFx {
@@ -175,12 +174,13 @@ impl VoiceFx {
                 delay_ms,
                 feedback,
                 mix,
+                tail,
             } => VoiceFx::Echo {
                 delay_ms: delay_ms.clamp(u32::from(MIN_ECHO_MS), u32::from(MAX_ECHO_MS)) as u16,
                 feedback_permille: scaled(feedback, 1000.0, 0, i64::from(MAX_FEEDBACK_PERMILLE))
                     as u16,
                 mix_permille: scaled(mix, 1000.0, 0, 1000) as u16,
-                tail: false,
+                tail,
             },
             M::Telephone { noise_db } => VoiceFx::Telephone {
                 noise_db: noise_db.map(|db| {

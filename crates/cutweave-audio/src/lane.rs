@@ -81,7 +81,7 @@ impl LaneRenderer {
         out.fill(0.0);
         let frames = i64::try_from(out.len() / CHANNELS).unwrap_or(i64::MAX);
         let (from, to) = (self.pos, self.pos.saturating_add(frames));
-        while self.cursor < self.clips.len() && self.clips[self.cursor].end <= from {
+        while self.cursor < self.clips.len() && self.clips[self.cursor].play_end() <= from {
             self.cursor += 1;
         }
         for index in self.cursor..self.clips.len() {
@@ -89,11 +89,11 @@ impl LaneRenderer {
             if clip.start >= to {
                 break;
             }
-            if clip.end <= from {
+            if clip.play_end() <= from {
                 continue;
             }
             let a = clip.start.max(from);
-            let b = clip.end.min(to);
+            let b = clip.play_end().min(to);
             let slot = if let Some(slot) = self.active.iter().position(|v| v.clip == index) {
                 slot
             } else {
@@ -112,7 +112,7 @@ impl LaneRenderer {
             }
         }
         let clips = &self.clips;
-        self.active.retain(|v| clips[v.clip].end > to);
+        self.active.retain(|v| clips[v.clip].play_end() > to);
         if let Some(gain) = self.track_gain.as_mut() {
             gain.apply(from, out);
         }
@@ -151,6 +151,7 @@ mod tests {
             reverse: false,
             preserve_pitch: true,
             effect: None,
+            tail: 0,
             env: Envelope::flat(gain, start, end - start),
         }
     }

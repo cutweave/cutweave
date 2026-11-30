@@ -51,7 +51,8 @@ fn an_effect_is_stored_with_its_defaults_and_removed_again() {
         Some(VoiceEffect::Echo {
             delay_ms: 300,
             feedback: 0.4,
-            mix: 0.5
+            mix: 0.5,
+            tail: false
         })
     );
     for (name, expect) in [
@@ -61,6 +62,14 @@ fn an_effect_is_stored_with_its_defaults_and_removed_again() {
         h.ok("audio.set_voice_effect", json!({"item": a, "effect": name}));
         assert_eq!(clip_of(&h, a).audio.voice_effect, Some(expect));
     }
+    h.ok(
+        "audio.set_voice_effect",
+        json!({"item": a, "effect": "echo", "params": {"tail": true}}),
+    );
+    assert!(matches!(
+        clip_of(&h, a).audio.voice_effect,
+        Some(VoiceEffect::Echo { tail: true, .. })
+    ));
     h.ok(
         "audio.set_voice_effect",
         json!({"item": a, "effect": "telephone", "params": {"noise_db": -40}}),
@@ -125,6 +134,10 @@ fn parameters_are_checked_against_the_effect() {
     bad(
         json!({"item": a, "effect": "chipmunk", "params": {"semitones": 3}}),
         "/params/semitones",
+    );
+    bad(
+        json!({"item": a, "effect": "pitch", "params": {"semitones": 3, "tail": true}}),
+        "/params/tail",
     );
     bad(
         json!({"item": a, "effect": "echo", "params": {"semitones": 3}}),

@@ -974,6 +974,10 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                                             "description": "The level of the repeats against the voice, 0 to 1.",
                                             "type": "number",
                                             "format": "double"
+                                          },
+                                          "tail": {
+                                            "description": "Lets the repeats play on past the end of the clip (at most 8 s, and no further\nthan the next clip on the track starts). Off, they are cut where the clip ends.\nA fade out that ends in silence silences the tail too.",
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -8788,6 +8792,10 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                                           "description": "The level of the repeats against the voice, 0 to 1.",
                                           "type": "number",
                                           "format": "double"
+                                        },
+                                        "tail": {
+                                          "description": "Lets the repeats play on past the end of the clip (at most 8 s, and no further\nthan the next clip on the track starts). Off, they are cut where the clip ends.\nA fade out that ends in silence silences the tail too.",
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [

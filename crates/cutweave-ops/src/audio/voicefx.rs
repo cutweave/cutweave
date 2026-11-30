@@ -7,9 +7,10 @@
 //! missing the original plays and a job makes it, and every export plays the same file. So the
 //! command is an ordinary undoable edit, and setting the effect back restores the sound exactly.
 //!
-//! Parameters are keyframe-free: one setting for the whole clip. An echo's tail past the end of
-//! the clip is not offered yet (it needs the clip's neighbours to limit it); the echo is cut
-//! where the clip ends, as the clip's own fade out would cut it.
+//! Parameters are keyframe-free: one setting for the whole clip. An echo is cut where the clip
+//! ends, as a fade out would cut it, unless `tail` is on: then its repeats play on past the end,
+//! up to 8 s and no further than the next clip of the track starts (the clip itself stays as long
+//! as it was; the extension is the mixer's, not the timeline's).
 
 use cutweave_commands::{CmdError, Command, Query, QueryCtx, Tx, command, query, wire};
 use cutweave_model::{ItemId, VoiceEffect};
@@ -62,6 +63,10 @@ pub struct VoiceEffectParams {
     /// `echo`: the level of the repeats against the voice, `0..=1` (default 0.5).
     #[specta(type = Option<specta_typescript::Number>)]
     pub mix: Option<f64>,
+    /// `echo`: let the repeats play on past the end of the clip, up to 8 s and no further than
+    /// the next clip on the track (default false). The clip itself is no longer; a fade out
+    /// that ends in silence silences the tail too.
+    pub tail: Option<bool>,
     /// `telephone`: line noise in dBFS, `-60..=-20` (default none).
     #[specta(type = Option<specta_typescript::Number>)]
     pub noise_db: Option<f64>,
@@ -125,6 +130,7 @@ impl VoiceEffectParams {
             ("delay_ms", self.delay_ms.is_some()),
             ("feedback", self.feedback.is_some()),
             ("mix", self.mix.is_some()),
+            ("tail", self.tail.is_some()),
             ("noise_db", self.noise_db.is_some()),
         ]
         .into_iter()
@@ -144,7 +150,7 @@ impl AudioSetVoiceEffect {
             VoiceEffectName::Chipmunk => ("chipmunk", &[]),
             VoiceEffectName::Deep => ("deep", &[]),
             VoiceEffectName::Robot => ("robot", &["carrier_hz", "intensity"]),
-            VoiceEffectName::Echo => ("echo", &["delay_ms", "feedback", "mix"]),
+            VoiceEffectName::Echo => ("echo", &["delay_ms", "feedback", "mix", "tail"]),
             VoiceEffectName::Telephone => ("telephone", &["noise_db"]),
         };
         if let Some(extra) = p.given().into_iter().find(|g| !takes.contains(g)) {
@@ -192,6 +198,7 @@ impl AudioSetVoiceEffect {
                     delay_ms,
                     feedback: within("feedback", p.feedback.unwrap_or(0.4), 0.0, 0.95, "")?,
                     mix: within("mix", p.mix.unwrap_or(0.5), 0.0, 1.0, "")?,
+                    tail: p.tail.unwrap_or(false),
                 })
             }
             VoiceEffectName::Telephone => Some(VoiceEffect::Telephone {
@@ -374,6 +381,18 @@ impl Query for AudioListVoiceEffects {
             ("slider", Some("ms"), 10.0, None),
         );
         "integer".clone_into(&mut delay.kind);
+        let mut tail = number(
+            "tail",
+            "Let it ring on",
+            (0.0, 1.0),
+            None,
+            ("toggle", None, 1.0, None),
+        );
+        "boolean".clone_into(&mut tail.kind);
+        tail.minimum = None;
+        tail.maximum = None;
+        tail.default_on = Some(false);
+        tail.required = false;
         Ok(ListVoiceEffectsOutput {
             effects: vec![
                 effect(N::None, "None", "The voice as recorded.", Vec::new()),
@@ -428,7 +447,7 @@ impl Query for AudioListVoiceEffects {
                 effect(
                     N::Echo,
                     "Echo",
-                    "Repeats that fade away, cut where the clip ends.",
+                    "Repeats that fade away, cut where the clip ends unless they are let ring on.",
                     vec![
                         delay,
                         number(
@@ -445,6 +464,7 @@ impl Query for AudioListVoiceEffects {
                             Some(0.5),
                             ("slider", Some("%"), 0.01, Some("percent")),
                         ),
+                        tail,
                     ],
                 ),
                 effect(

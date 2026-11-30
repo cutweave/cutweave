@@ -282,6 +282,10 @@ impl PcmSource for WavSource {
         PcmFormat::new(self.rate, 2)
     }
 
+    fn has_tail(&self) -> bool {
+        true
+    }
+
     fn seek(&mut self, frame: u64) -> Result<(), SourceError> {
         self.pos = frame;
         Ok(())

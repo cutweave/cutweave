@@ -99,6 +99,12 @@ pub trait PcmSource: Send {
     /// Fills `out` (a whole number of frames) with the next frames and returns how many frames it
     /// wrote. Short reads are allowed; `Ok(0)` means end of stream.
     fn read(&mut self, out: &mut [f32]) -> Result<usize, SourceError>;
+
+    /// Whether the source holds an effect's tail past the clip's range (WP-2E.07): only the
+    /// cached render of an echo does. A clip with a tail plays silence there from any other.
+    fn has_tail(&self) -> bool {
+        false
+    }
 }
 
 /// Opens a [`PcmSource`] per clip. Shared by all worker threads.

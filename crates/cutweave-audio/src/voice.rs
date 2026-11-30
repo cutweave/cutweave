@@ -112,6 +112,9 @@ pub(crate) struct ClipVoice {
     /// Gain, pan and fades, and the output sample of the next frame.
     auto: Automation,
     pos: i64,
+    /// The output sample from which the voice must be silent: where the clip ends, when it has
+    /// a tail its source cannot play (the original, not the render of the effect).
+    mute_from: Option<i64>,
 }
 
 impl ClipVoice {
@@ -142,6 +145,8 @@ impl ClipVoice {
         if clip.reverse {
             source = Box::new(Reversed::new(source));
         }
+        // A tail is the echo in the render of the effect; the original has nothing to say there.
+        let mute_from = (clip.tail > 0 && !source.has_tail()).then_some(clip.end);
         let format = source.format();
         let channels = usize::from(format.channels);
         if channels == 0 {
@@ -184,6 +189,7 @@ impl ClipVoice {
             ended: false,
             auto: Automation::new(clip.env.clone(), rate, channels == 1),
             pos: at,
+            mute_from,
         })
     }
 
@@ -237,6 +243,11 @@ impl ClipVoice {
     pub fn render_add(&mut self, out: &mut [f32]) -> Result<(), SourceError> {
         let frames = out.len() / CHANNELS;
         self.fill(frames)?;
+        if let Some(from) = self.mute_from {
+            let first = usize::try_from((from - self.pos).clamp(0, frames as i64)).unwrap_or(0);
+            let at = self.fifo_at;
+            self.fifo[at + first * CHANNELS..at + frames * CHANNELS].fill(0.0);
+        }
         let src = &self.fifo[self.fifo_at..self.fifo_at + frames * CHANNELS];
         self.auto.mix(self.pos, src, out);
         self.fifo_at += frames * CHANNELS;
@@ -276,6 +287,7 @@ mod tests {
             reverse: false,
             preserve_pitch: true,
             effect: None,
+            tail: 0,
             env: Envelope::flat(1.0, start, end - start),
         }
     }

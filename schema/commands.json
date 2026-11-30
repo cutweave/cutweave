@@ -3121,6 +3121,13 @@
                   "number",
                   "null"
                 ]
+              },
+              "tail": {
+                "description": "`echo`: let the repeats play on past the end of the clip, up to 8 s and no further than\nthe next clip on the track (default false). The clip itself is no longer; a fade out\nthat ends in silence silences the tail too.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               }
             },
             "type": [
@@ -3255,6 +3262,10 @@
                         "description": "The level of the repeats against the voice, 0 to 1.",
                         "format": "double",
                         "type": "number"
+                      },
+                      "tail": {
+                        "description": "Lets the repeats play on past the end of the clip (at most 8 s, and no further\nthan the next clip on the track starts). Off, they are cut where the clip ends.\nA fade out that ends in silence silences the tail too.",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -41475,6 +41486,10 @@
                                               "description": "The level of the repeats against the voice, 0 to 1.",
                                               "format": "double",
                                               "type": "number"
+                                            },
+                                            "tail": {
+                                              "description": "Lets the repeats play on past the end of the clip (at most 8 s, and no further\nthan the next clip on the track starts). Off, they are cut where the clip ends.\nA fade out that ends in silence silences the tail too.",
+                                              "type": "boolean"
                                             }
                                           },
                                           "required": [

@@ -274,6 +274,7 @@ fn an_echoed_impulse_repeats_at_the_delay_and_the_feedback_ratio() {
     let ch = left(&out);
     assert_eq!(ch[at], 1.0, "the dry signal is untouched");
     let mut previous = 1.0;
+    let mut worst_db = 0.0f64;
     for k in 1..=6usize {
         // The repeat is the one sample of the neighbourhood that stands out; look +-1 frame.
         let near = at + k * delay;
@@ -291,6 +292,7 @@ fn an_echoed_impulse_repeats_at_the_delay_and_the_feedback_ratio() {
             db(height / expect).abs() < 0.5,
             "repeat {k}: {height} vs {expect}"
         );
+        worst_db = worst_db.max(db(height / expect).abs());
         if k > 1 {
             assert!(
                 (db(height / previous) - db(feedback)).abs() < 0.5,
@@ -304,6 +306,7 @@ fn an_echoed_impulse_repeats_at_the_delay_and_the_feedback_ratio() {
             "gap after {k}"
         );
     }
+    eprintln!("echo: the repeats' levels are within {worst_db:.6} dB of the configured ratio");
 }
 
 /// The tail: the clip keeps its duration unless asked, then it runs on until the repeats are
@@ -714,4 +717,178 @@ fn a_clip_plays_the_original_until_its_render_exists_and_then_the_render() {
         .map(|(a, b)| (a - b).abs())
         .fold(0.0, f32::max);
     assert_eq!(worst, 0.0, "preview and export differ by {worst}");
+}
+
+// ----- the echo tail in the mix ----------------------------------------------------------------
+
+fn echo_effect(tail: bool) -> VoiceEffect {
+    VoiceEffect::Echo {
+        delay_ms: 100,
+        feedback: 0.5,
+        mix: 1.0,
+        tail,
+    }
+}
+
+/// A 0.25 s clip of a single impulse (0.3) with an echo, and optionally a neighbour that starts
+/// at 0.45 s on the same track; the first second of the offline mix, left channel.
+fn echo_mix(tail: bool, neighbour: bool) -> Vec<f32> {
+    use common::{Seg, secs};
+    use cutweave_audio::{PcmFormat, Tone, ToneSpec};
+    let format = PcmFormat::new(common::RATE, 2);
+    let inner = common::factory(&[
+        ToneSpec::new(
+            Tone::Impulse {
+                amplitude: 0.3,
+                period: 0,
+            },
+            format,
+        ),
+        ToneSpec::new(Tone::Silence, format),
+    ]);
+    let mut segs = vec![Seg::new(1, 1, 1, Time::ZERO, secs(0.25))];
+    if neighbour {
+        segs.push(Seg::new(1, 2, 2, secs(0.45), secs(0.6)));
+    }
+    let mut segs = common::segments(&segs);
+    segs[0].voice_effect = Some(echo_effect(tail));
+    let scratch = Scratch::new(&format!("tail-{tail}-{neighbour}"));
+    let sources: Arc<dyn SourceFactory> = Arc::new(VoiceFxSources::new(
+        inner,
+        VoiceFxCache::new(&scratch.0),
+        |media| Some(format!("media-{media}")),
+        Miss::Render,
+        |_| panic!("renders inline"),
+    ));
+    left(&common::offline(&sources, &segs, Time::ZERO, secs(1.0)))
+}
+
+/// The sample of repeat `k` (every 100 ms) in a mix.
+fn repeat(mix: &[f32], k: usize) -> f32 {
+    mix[k * 4800]
+}
+
+/// Without the tail the echo is cut where the clip ends (0.25 s): the repeats at 0.1 and 0.2 s
+/// are there, the one at 0.3 s is not. With it they play on past the end, and a clip that
+/// starts at 0.45 s stops them there: the repeats at 0.3 and 0.4 s sound, the one at 0.5 s does
+/// not. Heights are the impulse (0.3) times the feedback to the power of repeat - 1.
+#[test]
+fn an_echo_tail_plays_past_the_clip_and_stops_where_the_next_clip_starts() {
+    let near = |got: f32, want: f32| (got - want).abs() < 1e-4;
+    let clipped = echo_mix(false, true);
+    assert!(near(repeat(&clipped, 1), 0.3) && near(repeat(&clipped, 2), 0.15));
+    assert!(
+        clipped[12_000..].iter().all(|&x| x == 0.0),
+        "no tail without `tail`"
+    );
+
+    let bounded = echo_mix(true, true);
+    for (k, want) in [(1, 0.3), (2, 0.15), (3, 0.075), (4, 0.0375)] {
+        assert!(
+            near(repeat(&bounded, k), want),
+            "repeat {k}: {}",
+            repeat(&bounded, k)
+        );
+    }
+    assert_eq!(
+        repeat(&bounded, 5),
+        0.0,
+        "the neighbour starts at 0.45 s and ends the tail"
+    );
+    // The tail is silent between the repeats and ends at the neighbour.
+    assert!(bounded[21_600..].iter().all(|&x| x == 0.0));
+
+    let free = echo_mix(true, false);
+    assert!(near(repeat(&free, 5), 0.01875) && near(repeat(&free, 8), 0.00234375));
+}
+
+/// The null test of the acceptance criteria: the mix an export makes (it renders the effect
+/// itself) against the mix the preview plays (the render a job made earlier), for every effect.
+/// Expressed as the level of their difference in dBFS; identical mixes have none.
+#[test]
+fn an_export_nulls_against_the_preview_mix_for_every_effect() {
+    let effects = [
+        VoiceEffect::Pitch {
+            semitones: 5.0,
+            preserve_formants: true,
+        },
+        VoiceEffect::Chipmunk,
+        VoiceEffect::Deep,
+        VoiceEffect::Robot {
+            carrier_hz: 80.0,
+            intensity: 0.7,
+        },
+        echo_effect(true),
+        VoiceEffect::Telephone {
+            noise_db: Some(-40.0),
+        },
+    ];
+    for effect in effects {
+        let scratch = Scratch::new(&format!("null-{}", VoiceFx::from_model(&effect).id()));
+        let inner = common::factory(&[common::sine(300.0, 0.5, 0.0, common::RATE, 2)]);
+        let mut segs =
+            common::segments(&[common::Seg::new(1, 1, 1, Time::ZERO, common::secs(1.0))]);
+        segs[0].voice_effect = Some(effect.clone());
+        let hash = |_| Some("tone".to_owned());
+        let waiting: Arc<Mutex<Vec<Pending>>> = Arc::default();
+        let sink = Arc::clone(&waiting);
+        let preview: Arc<dyn SourceFactory> = Arc::new(VoiceFxSources::new(
+            Arc::clone(&inner),
+            VoiceFxCache::new(scratch.0.join("preview")),
+            hash,
+            Miss::Original,
+            move |p| sink.lock().unwrap().push(p),
+        ));
+        let _ = mix(&preview, &segs);
+        let cache = VoiceFxCache::new(scratch.0.join("preview"));
+        for p in waiting.lock().unwrap().iter() {
+            render_range(&*inner, &cache, p).unwrap();
+        }
+        let played = common::offline(&preview, &segs, Time::ZERO, common::secs(1.0));
+        let export: Arc<dyn SourceFactory> = Arc::new(VoiceFxSources::new(
+            inner,
+            VoiceFxCache::new(scratch.0.join("export")),
+            hash,
+            Miss::Render,
+            |_| panic!("renders inline"),
+        ));
+        let exported = common::offline(&export, &segs, Time::ZERO, common::secs(1.0));
+        assert_eq!(played.len(), exported.len());
+        let peak = played
+            .iter()
+            .zip(&exported)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        let dbfs = if peak == 0.0 {
+            f64::NEG_INFINITY
+        } else {
+            db(f64::from(peak))
+        };
+        eprintln!(
+            "null test, {}: {dbfs} dBFS",
+            VoiceFx::from_model(&effect).id()
+        );
+        assert!(
+            dbfs < -90.0,
+            "{} nulls only to {dbfs} dBFS",
+            VoiceFx::from_model(&effect).id()
+        );
+        // And the effect is really in it: the mix is not the plain original's.
+        let plain = common::offline(
+            &common::factory(&[common::sine(300.0, 0.5, 0.0, common::RATE, 2)]),
+            &common::segments(&[common::Seg::new(1, 1, 1, Time::ZERO, common::secs(1.0))]),
+            Time::ZERO,
+            common::secs(1.0),
+        );
+        let moved = plain
+            .iter()
+            .zip(&played)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max);
+        assert!(
+            moved > 0.05,
+            "{}: the effect is not in the mix",
+            VoiceFx::from_model(&effect).id()
+        );
+    }
 }

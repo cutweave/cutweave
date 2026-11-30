@@ -301,6 +301,11 @@ pub enum VoiceEffect {
         /// The level of the repeats against the voice, 0 to 1.
         #[specta(type = specta_typescript::Number)]
         mix: f64,
+        /// Lets the repeats play on past the end of the clip (at most 8 s, and no further
+        /// than the next clip on the track starts). Off, they are cut where the clip ends.
+        /// A fade out that ends in silence silences the tail too.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        tail: bool,
     },
     /// A narrow band, 300 to 3400 Hz, with a mild distortion.
     Telephone {

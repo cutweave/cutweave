@@ -10393,7 +10393,13 @@ delay_ms: number;
 /**  How much of each repeat feeds the next, 0 to 0.95. */
 feedback: number; 
 /**  The level of the repeats against the voice, 0 to 1. */
-mix: number } | 
+mix: number; 
+/**
+ *  Lets the repeats play on past the end of the clip (at most 8 s, and no further
+ *  than the next clip on the track starts). Off, they are cut where the clip ends.
+ *  A fade out that ends in silence silences the tail too.
+ */
+tail?: boolean } | 
 /**  A narrow band, 300 to 3400 Hz, with a mild distortion. */
 { effect: "telephone"; 
 /**  Line noise at this level in dBFS, -60 to -20; absent for none. */
@@ -10450,6 +10456,12 @@ export type VoiceEffectParams = {
 	feedback: number | null,
 	/**  `echo`: the level of the repeats against the voice, `0..=1` (default 0.5). */
 	mix: number | null,
+	/**
+	 *  `echo`: let the repeats play on past the end of the clip, up to 8 s and no further than
+	 *  the next clip on the track (default false). The clip itself is no longer; a fade out
+	 *  that ends in silence silences the tail too.
+	 */
+	tail: boolean | null,
 	/**  `telephone`: line noise in dBFS, `-60..=-20` (default none). */
 	noise_db: number | null,
 };

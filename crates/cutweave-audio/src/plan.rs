@@ -47,6 +47,9 @@ pub(crate) struct ClipPlan {
     pub preserve_pitch: bool,
     /// The voice effect the clip's source is rendered through (WP-2E.07).
     pub effect: Option<crate::voicefx::VoiceFx>,
+    /// Output samples after `end` the clip keeps playing: an echo's tail (WP-2E.07), invisible on
+    /// the timeline and cut short where the next clip of the track starts. Zero for most clips.
+    pub tail: i64,
     /// Gain, pan and fades of the whole clip (WP-2E.01), on the output grid.
     pub env: Envelope,
 }
@@ -65,11 +68,18 @@ pub(crate) struct BusPlan {
     pub envelope: Option<Animatable<f64>>,
 }
 
+impl ClipPlan {
+    /// The output sample the clip stops sounding at: its end and its tail.
+    pub fn play_end(&self) -> i64 {
+        self.end + self.tail
+    }
+}
+
 impl BusPlan {
     /// First output sample with audio, and the end of the last clip.
     pub fn span(&self) -> Option<(i64, i64)> {
         let start = self.clips.first()?.start;
-        let end = self.clips.iter().map(|c| c.end).max()?;
+        let end = self.clips.iter().map(ClipPlan::play_end).max()?;
         Some((start, end))
     }
 }
@@ -126,6 +136,7 @@ pub(crate) fn plan_buses(
             speed,
             reverse: seg.reverse,
             preserve_pitch: seg.preserve_pitch,
+            tail: 0,
             effect: seg
                 .voice_effect
                 .as_ref()
@@ -139,6 +150,7 @@ pub(crate) fn plan_buses(
         .filter(|b| !b.2.is_empty())
         .map(|(track, gains, mut clips)| {
             clips.sort_by_key(|c| (c.start, c.end));
+            give_tails(&mut clips, rate);
             BusPlan {
                 track,
                 gains,
@@ -151,6 +163,27 @@ pub(crate) fn plan_buses(
 
 /// Source time played at output sample `at` of `clip` (`at ≥ clip.start`): the timeline offset
 /// times the speed, from `src_start`, backwards when reversed.
+/// Gives the clips with an echo tail (`tail: true`) the room they have: the tail the effect makes,
+/// at the clip's speed, up to where the next clip of the track starts (the clips are in start
+/// order). A reversed clip has none: its echo would come before its sound.
+fn give_tails(clips: &mut [ClipPlan], rate: SampleRate) {
+    for i in 0..clips.len() {
+        let Some(fx) = clips[i].effect else { continue };
+        let wanted = fx.tail_frames(rate.hz());
+        if wanted == 0 || clips[i].reverse {
+            continue;
+        }
+        let speed = clips[i].speed;
+        let wanted = i128::try_from(wanted).unwrap_or(0) * i128::from(speed.den())
+            / i128::from(speed.num().max(1));
+        let room = clips
+            .get(i + 1)
+            .map_or(i64::MAX, |next| next.start - clips[i].end);
+        clips[i].tail = i64::try_from(wanted).unwrap_or(i64::MAX).min(room).max(0);
+        clips[i].env.hold = clips[i].tail;
+    }
+}
+
 pub(crate) fn source_time_at(
     clip: &ClipPlan,
     rate: SampleRate,
