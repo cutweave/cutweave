@@ -852,6 +852,12 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
   - `audio.get_duck_curve` agrees with the rendered gain within 0.2 dB.
 - **Tests:** DSP unit tests, null tests, soak.
 - **Out of scope:** transcript/VAD-driven ducking (P3/P5), multiband ducking.
+- **As built (2026-11-30):** what the package does, in numbers (attack, hold, release, a gap between two phrases), is in [ducking.md](../reference/ducking.md); this records where it departs from the plan or is unverified.
+  - **The `audio.set` `ducking` variant is not built.** The scope asks for it, but `audio.set` is addressed to clips (`item`/`items`) and ducking belongs to a track, so the variant would put a `track` field on a core tool and spend core MCP budget. `track.set_role`, `audio.set_ducking`, `audio.auto_duck` and `audio.get_duck_curve` are all catalog, and cover the same surface. Whether to correct this entry or measure the new core budget is the owner's decision, in issue #312.
+  - **Latency.** The look-ahead is a delay on every bus. `Mixer::latency()` is 245 frames (the limiter's) with no ducking and 1205 (960, 20 ms, more) while an enabled ducker is in the mix; with none there is no delay and no cost. Switching ducking on or off while playing glides the delay at 1/32 frame per frame with linear interpolation (a 3 % pitch drop for 0.64 s, no step) and the mixer's position follows it; a cleared ducker stays in the plan, off, until the next seek so its reduction releases. The audio clock runs 3 % slow during the glide.
+  - **`Track.role` and `Track.ducking` are optional fields left out of the file at their defaults** (`none`, absent), like `Track.pan`. No schema bump and no fill-in step: absent already means none.
+  - **Unverified.** The test that records takes while ducking is switched on and off checks each take's anchor against the audio clock's own readings taken either side of it, not against an independent wall-clock truth. The position the clock reports during the glide is checked separately against clicks at known timeline samples (exact outside the glide, within 7 frames during it).
+  - `playback.meters` `buses[].gr_db` is the track's ducker reduction (positive dB). The listed interface says `playback.meters.gr_db`, which already existed for the master limiter.
 
 ### WP-2E.07 — Basic voice effects (offline DSP)
 - **Area:** crates/cutweave-audio/src/voicefx/, crates/cutweave-ops/src/audio/voicefx.rs, crates/cutweave-jobs
