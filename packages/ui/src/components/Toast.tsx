@@ -77,6 +77,8 @@ export interface ToastProps {
   onCancel?: (() => void) | undefined;
   /** Accessible name of the cancel button, e.g. "Cancel export". */
   cancelLabel?: string | undefined;
+  /** Accessible name of the dismiss button; English when left out (the app passes its own). */
+  dismissLabel?: string | undefined;
   /** Milliseconds before auto-dismiss; defaults by tone. Hover or focus pauses it. */
   duration?: number | undefined;
   className?: string | undefined;
@@ -100,6 +102,7 @@ export function Toast({
   progress,
   onCancel,
   cancelLabel = "Cancel job",
+  dismissLabel = "Dismiss",
   duration,
   className,
   rootRef,
@@ -151,7 +154,7 @@ export function Toast({
         <IconButton size="sm" icon="x" label={cancelLabel} onClick={onCancel} />
       ) : (
         <RadixToast.Close asChild>
-          <IconButton size="sm" icon="x" label="Dismiss" />
+          <IconButton size="sm" icon="x" label={dismissLabel} />
         </RadixToast.Close>
       )}
     </RadixToast.Root>

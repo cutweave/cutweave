@@ -60,4 +60,15 @@ describe("lint:i18n", () => {
     expect(failed.stderr).toContain("jsx-text");
     expect(run(good).status).toBe(0);
   });
+
+  it("scans the editor and the design system when run without files", () => {
+    const run = spawnSync(process.execPath, ["scripts/lint-i18n.ts"], {
+      cwd: PKG,
+      encoding: "utf8",
+    });
+    expect(run.status, run.stderr).toBe(0);
+    // `packages/ui` is in the walk: its components alone are dozens of files.
+    const scanned = Number(/\((\d+) files scanned\)/.exec(run.stdout)?.[1] ?? 0);
+    expect(scanned).toBeGreaterThan(100);
+  });
 });

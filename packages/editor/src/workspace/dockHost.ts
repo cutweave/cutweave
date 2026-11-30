@@ -9,7 +9,7 @@
 // group (`popoutPanel`), from the tab's menu, the palette or a tab dragged out of the window, and
 // back (`dockPanel`, or closing that window). Its window is registered in `shell/windows.ts`, and
 // the popouts are part of the workspace's saved layout, so a relaunch reopens them.
-import type { DockviewApi, IDockviewPanel, TabDragEvent } from "dockview-react";
+import type { DockviewApi, IDockviewPanel, SerializedDockview, TabDragEvent } from "dockview-react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { applyDefaultLayout } from "../dock/defaultLayout.ts";
@@ -208,6 +208,17 @@ function addAt(dock: DockviewApi, def: PanelDef, spot: RememberedSpot): void {
 export function saveLayoutNow(): void {
   if (api === null || workspace === null || unloading || restoring) return;
   viewStore.getState().saveLayout(workspace, withLayoutMeta(api.toJSON(), meta));
+}
+
+/**
+ * The layout on screen as a template for a new workspace ("Save layout as…", WP-2H.01b): the
+ * grid, the floating groups and the closed panels, but not the panels in windows of their own,
+ * which come back in the grid (a template should not open windows). `null` before the dock mounts.
+ */
+export function layoutSnapshot(): SerializedDockview | null {
+  if (api === null) return null;
+  const { popoutGroups: _windows, ...rest } = withLayoutMeta(api.toJSON(), meta);
+  return rest;
 }
 
 /** A loaded layout has detached windows: hold the saves until they are open (or failed). */

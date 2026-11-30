@@ -836,7 +836,7 @@ export function MediaPanel() {
       toasts: toastStore,
       t: (
         key: Parameters<ReturnType<typeof translator>>[0],
-        vars?: Readonly<Record<string, string>>,
+        vars?: Readonly<Record<string, string | number>>,
       ) => tr.current(key, vars),
     }),
     [],

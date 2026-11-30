@@ -94,6 +94,8 @@ export const NATIVE_MENUS: readonly NativeMenu[] = [
     id: "view",
     label: "View",
     lines: [
+      { app: "workspace.save_layout_as" },
+      { separator: "view-seq" },
       { app: "sequences.next" },
       { app: "sequences.previous" },
       { separator: "view-0" },

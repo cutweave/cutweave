@@ -17,6 +17,7 @@ import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { engineStore } from "../engine/engineStore.ts";
+import { jobLabels } from "../i18n/uiLabels.ts";
 import { desktopFromWindow } from "../session/desktop.ts";
 import { projectController } from "../session/useProject.ts";
 import { formatBytes } from "../settings/cacheStatus.ts";
@@ -112,6 +113,7 @@ export function CollectDialog() {
       >
         <JobList aria-label={t("collect.jobLabel")}>
           <JobProgress
+            labels={jobLabels(t)}
             name={t("collect.jobName", { name: state.name.trim() })}
             state={
               phase === "done"

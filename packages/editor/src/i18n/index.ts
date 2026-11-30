@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import i18next, { type ParseKeys } from "i18next";
+import ICU from "i18next-icu";
 import { initReactI18next } from "react-i18next";
 import en from "./locales/en.json";
 
@@ -37,15 +38,19 @@ export function detectLanguage(preferred: readonly string[]): Language {
 /** A fresh, synchronously initialised instance (tests use one per case). */
 export function createI18n(lng: Language = "en") {
   const instance = i18next.createInstance();
-  instance.use(initReactI18next).init({
-    resources,
-    lng,
-    fallbackLng: "en",
-    defaultNS,
-    ns: [defaultNS],
-    interpolation: { escapeValue: false },
-    initAsync: false,
-  });
+  // ICU MessageFormat: `{name}` arguments and `{count, plural, one {…} other {…}}` (WP-2H.01b).
+  instance
+    .use(ICU)
+    .use(initReactI18next)
+    .init({
+      resources,
+      lng,
+      fallbackLng: "en",
+      defaultNS,
+      ns: [defaultNS],
+      interpolation: { escapeValue: false },
+      initAsync: false,
+    });
   return instance;
 }
 

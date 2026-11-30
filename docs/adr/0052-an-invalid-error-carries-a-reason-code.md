@@ -1,0 +1,161 @@
+# ADR-0052: An Invalid error carries a reason code
+
+- **Status:** Accepted (product owner, 2026-11-30); to be built in Phase 2 under issue #302
+- **Date:** 2026-11-30
+- **Deciders:** Product owner (issue #302)
+- **Supersedes:** none
+- **Architecture refs:** `docs/01-architecture.md` §5.1 (commands and errors), §14; issues #302, #278, #279; [ADR-0050](0050-a-view-patch-names-the-project-it-is-for.md) (`ConflictReason::WrongProject`)
+
+## Context
+
+`CmdError` gives every refusal a machine code for its *kind* — `invalid`, `conflict`, `forbidden`,
+`unsupported` — and some kinds narrow it further. A `Conflict` carries a `ConflictReason`, a closed
+enum of seven values with snake_case wire names (`stale_rev`, `item_in_gesture`, `wrong_project`).
+A failed job carries an `error_code` (#238).
+
+`Invalid` carries no such thing. Its fields are a JSON Pointer into the params and a human message:
+
+```rust
+Invalid {
+    /// JSON Pointer (RFC 6901) into the params.
+    path: String,
+    /// What is wrong.
+    msg: String,
+}
+```
+
+`Invalid` is also the busiest refusal in the system, because it is what a semantic check returns.
+So a client that must tell one refusal from another has only the English prose to go on, and two
+places are already doing exactly that.
+
+`packages/editor/src/compound/reasons.ts` holds **fourteen regular expressions** matched against the
+engine's message, to decide what to show a person:
+
+```ts
+{ test: /cannot play itself/i,                  key: "compoundClip.reason.cycle" },
+{ test: /compound clips use this sequence/i,    key: "compoundClip.reason.inUse" },
+{ test: /may nest (\d+) sequences deep/i,       key: "compoundClip.reason.tooDeep", number: "limit" },
+…
+```
+
+One of them even captures a number out of the prose to fill in a limit. The file's own header says
+what this is:
+
+> The messages carry no code of their own yet (WBS 2B.04 "As built": `Invalid` has no `code`), so
+> they are told apart by their wording; a change to a message there breaks a test here, not a
+> person's toast.
+
+That is the honest version of the problem, and it understates it in one way. `model.test.ts` pins
+those strings, so a reworded engine message is caught by a test — but only because the editor and
+the engine are in one repository and one test run. Any other client has no such protection. And a
+message that is ever translated, or reworded for a person rather than an agent, cannot be matched
+at all.
+
+WP-2B.04 (#278) ran into the same wall from the other side: it refuses a compound cycle with a
+clear message rather than a typed code, and left it that way deliberately, because adding a code
+changes the error wire shape for every command.
+
+## Decision drivers
+
+- A refusal a client must act on differently is part of the contract. Prose is not a contract: it
+  changes for good reasons — clarity, translation, a better suggestion — and every such change is
+  a silent breaking change today.
+- The system already has the right pattern in `ConflictReason`. A second, different mechanism for
+  the same job would be worse than either alone.
+- The wire shape of `Invalid` is used by every command. Whatever is added must be additive and
+  optional, so an older client and an unmigrated call site both keep working.
+- The codes are for programs. The message stays for people and for agents reading text.
+- A free-form code string would be the cheapest thing to build and the worst to live with: it
+  invites a new spelling per call site and can never be exhaustively handled.
+
+## Decision
+
+**`Invalid` gains an optional reason code, drawn from a small closed list per family, as
+`ConflictReason` does for conflicts.**
+
+The product owner chose the closed-list-per-family shape over a free-form string, on 2026-11-30.
+
+Concretely:
+
+1. `CmdError::Invalid` gains a third field, `reason: Option<InvalidReason>`. It is optional, and
+   `None` serializes as an absent field, so today's wire form is unchanged for every call site
+   that has not been given a code.
+2. `InvalidReason` is **family-tagged**: a closed Rust enum whose variants each carry that family's
+   own closed enum, for example `InvalidReason::Compound(CompoundReason)`. A family is a coherent
+   area of the model, not a command.
+3. On the wire a reason is a single string, `"<family>.<code>"` — `compound.cycle`,
+   `compound.too_deep` — in snake_case per segment, matching `ConflictReason`'s naming. One string
+   field keeps client matching simple while Rust keeps the list closed and exhaustively matchable.
+4. **The message is unaffected.** `msg` and `path` keep their meaning, and a code never replaces
+   the human text.
+5. **A code carries no data.** Where a client needs a number out of a refusal — the nesting limit
+   behind `compound.too_deep` — that number belongs in a typed field, not parsed from prose. See
+   the open question below.
+
+The first family is `compound`, because two shipped work packages are already matching on its
+wording. Its codes come from the fourteen patterns in `reasons.ts`: `cycle`, `sequence_in_use`,
+`too_deep`, `too_wide`, `selection_gap`, `no_length`, `no_track`, `empty_sequence`,
+`trimmed_start`, `trimmed_end`, `speed`, `reversed`, `frozen`, `no_room`.
+
+Other families get codes when a client needs them, not pre-emptively. An `Invalid` with no reason
+stays perfectly legal — most schema validation failures want the pointer and the message and
+nothing more.
+
+## Consequences
+
+**Good.**
+
+- `reasons.ts` loses its regular expressions and becomes a map from code to text. A reworded engine
+  message stops being a breaking change for the editor, and stops being an undetectable one for
+  everybody else.
+- WP-2B.04's deliberate gap closes: a compound cycle can be refused with a code.
+- Messages become free to improve and to translate.
+- Because the field is optional, this can be built family by family, and the compound family alone
+  pays for the work.
+
+**Bad, or at least a cost.**
+
+- One more thing to get right at each call site. A code that is wrong is worse than no code, since
+  a client will trust it.
+- The closed list is a contract: removing or renaming a code is a breaking change, and adding one
+  means a client may meet a code it does not know. Clients must treat an unknown reason as "no
+  reason" and fall back to the message — this is the same rule that already applies to a `Conflict`
+  with an unfamiliar reason, and it must be stated in the client guidance.
+- Families need judgement. Too many and clients match on a moving target; too few and a family's
+  list stops being small.
+
+**Explicitly not decided here.** This ADR does not add codes to any family other than `compound`,
+does not change `path` or `msg`, and does not touch the other `CmdError` variants.
+
+## Open question for the build
+
+`compound.too_deep` and `compound.too_wide` are refusals whose number a client genuinely needs —
+today `reasons.ts` captures `(\d+)` out of the message to fill in a limit. A code alone does not
+carry it, so either:
+
+- **(a)** `Invalid` also gains an optional typed field for it, or
+- **(b)** the limit keeps coming from the message for now, and those two codes are the ones where
+  prose-parsing survives.
+
+(a) is the cleaner contract and the larger change; (b) leaves a known wart in exactly the place
+this ADR exists to remove. **Recommendation: (a)**, decided when the compound family is built, with
+the field shaped by what the two codes actually need rather than invented here. Whichever is chosen
+goes in the as-built note.
+
+## Alternatives considered
+
+**A free-form code string.** Cheapest to build. Rejected by the product owner: nothing stops a new
+spelling per call site, no client can handle the set exhaustively, and it would diverge from
+`ConflictReason` for no gain.
+
+**One flat global `InvalidReason` enum.** Simpler on the wire, no family segment. Rejected because
+`Invalid` is the busiest refusal in the system: a single list would grow without bound, and every
+client matching it would have to care about codes from areas it never touches.
+
+**A new error kind per family, beside `Invalid`.** Would give each family its own typed variant.
+Rejected: it changes the error kind for existing refusals, which breaks every client that switches
+on the kind, to solve a problem an optional field solves additively.
+
+**Leave it, and keep pinning the strings in tests.** This is the status quo, and it works inside
+this repository only because the editor and engine share a test run. Rejected: it is not a contract
+anyone outside can rely on, and it makes every message improvement a risk.

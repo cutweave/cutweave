@@ -236,4 +236,12 @@ describe("Toast pointer events", () => {
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(onOpen).toHaveBeenCalledWith(false);
   });
+
+  it("names the dismiss button from dismissLabel, in English when left out", () => {
+    const { unmount } = render(h(Harness, {}));
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
+    unmount();
+    render(h(Harness, { dismissLabel: "Schließen" }));
+    expect(screen.getByRole("button", { name: "Schließen" })).toBeTruthy();
+  });
 });

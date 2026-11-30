@@ -1100,6 +1100,7 @@ describe("diffView and panel layout", () => {
       workspaceId: "long-form",
       aspect: "1:1",
       layouts: {},
+      customWorkspaces: [],
       sequenceTabs: { order: [], closed: [] },
       compoundTrail: [],
     });

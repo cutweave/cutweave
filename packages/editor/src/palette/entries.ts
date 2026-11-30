@@ -15,7 +15,7 @@ import type { MenuServices } from "../menus/services.ts";
 import type { LabelSpec, MenuTarget } from "../menus/types.ts";
 import { type ContextValues, evaluateWhen } from "../menus/when.ts";
 import { rowDescription, rowLabel, type SettingsPageDef } from "../settings/registry.ts";
-import { WORKSPACES } from "../state/viewStore.ts";
+import { BUILTIN_WORKSPACES, viewStore } from "../state/viewStore.ts";
 import type { WorkspaceCommand } from "../workspace/commands.ts";
 import { runWorkspaceCommand, TOGGLE_PANEL_PREFIX } from "../workspace/commands.ts";
 import type { PanelDef } from "../workspace/panelRegistry.ts";
@@ -135,12 +135,29 @@ export function buildEntries(env: PaletteEnv): PaletteEntry[] {
         chips: [t("palette.chip.panel")],
       });
     } else if (c.id === "workspace.switch_workspace") {
-      for (const id of WORKSPACES) {
+      const switchTo = (workspace: string, name: string) =>
         add({
           command: c.id,
-          args: { workspace: id },
+          args: { workspace },
           kind: "workspace",
-          title: t("palette.switchTo", { name: t(`workspace.${id}`) }),
+          title: t("palette.switchTo", { name }),
+          chips: [t("palette.chip.workspace")],
+        });
+      for (const id of BUILTIN_WORKSPACES) switchTo(id, t(`workspace.${id}`));
+      // The person's own (WP-2H.01b).
+      for (const custom of viewStore.getState().customWorkspaces) switchTo(custom.id, custom.name);
+    } else if (c.id === "workspace.rename_workspace" || c.id === "workspace.delete_workspace") {
+      // One of each for every workspace the person saved: the built-ins cannot change.
+      const title: TKey =
+        c.id === "workspace.rename_workspace"
+          ? "workspace.commands.renameNamed"
+          : "workspace.commands.deleteNamed";
+      for (const custom of viewStore.getState().customWorkspaces) {
+        add({
+          command: c.id,
+          args: { workspace: custom.id },
+          kind: "workspace",
+          title: t(title, { name: custom.name }),
           chips: [t("palette.chip.workspace")],
         });
       }

@@ -138,6 +138,8 @@ export interface FormStrings {
   addItem: (label: string) => string;
   removeItem: (label: string) => string;
   item: (label: string, index: number) => string;
+  prevKeyframe: string;
+  nextKeyframe: string;
   advanced: string;
   alpha: string;
   hex: string;
@@ -155,6 +157,8 @@ export const DEFAULT_STRINGS: FormStrings = {
   addItem: (label) => `Add ${label}`,
   removeItem: (label) => `Remove ${label}`,
   item: (label, index) => `${label} ${index + 1}`,
+  prevKeyframe: "Previous keyframe (Alt+Left)",
+  nextKeyframe: "Next keyframe (Alt+Right)",
   advanced: "Advanced",
   alpha: "Alpha",
   hex: "hex",

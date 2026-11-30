@@ -94,16 +94,12 @@ export interface ImportOptions {
 
 /** "1 file" / "214 files". */
 function files(n: number, t: Translate): string {
-  return n === 1
-    ? t("mediaBin.import.fileOne")
-    : t("mediaBin.import.fileMany", { count: String(n) });
+  return t("mediaBin.import.file", { count: n });
 }
 
 /** "1 folder" / "12 folders". */
 function folders(n: number, t: Translate): string {
-  return n === 1
-    ? t("mediaBin.import.folderOne")
-    : t("mediaBin.import.folderMany", { count: String(n) });
+  return t("mediaBin.import.folder", { count: n });
 }
 
 /** "9 unsupported, 2 unreadable": what the engine left out of folders; empty when nothing. */
@@ -140,10 +136,7 @@ export async function importMedia(
   const rpc = deps.engine.getState().rpc;
   if (rpc === null || paths.length === 0) return null;
 
-  const working =
-    paths.length === 1
-      ? t("mediaBin.import.workingOne")
-      : t("mediaBin.import.workingMany", { count: String(paths.length) });
+  const working = t("mediaBin.import.working", { count: paths.length });
   const progress = toasts.getState().push({ tone: "info", title: working });
   // The engine says how far it is while it probes a folder's files (`media.import_progress`).
   const stopProgress =
@@ -200,10 +193,7 @@ export async function importMedia(
   const summary: ImportSummary = { added, duplicates, failed, folders: madeFolders, skipped };
   const left = describeSkipped(skipped, t);
   let duplicateNote = "";
-  if (duplicates === 1) duplicateNote = t("mediaBin.import.duplicateOne");
-  else if (duplicates > 1) {
-    duplicateNote = t("mediaBin.import.duplicateMany", { count: String(duplicates) });
-  }
+  if (duplicates > 0) duplicateNote = t("mediaBin.import.duplicate", { count: duplicates });
   if (added > 0 && (madeFolders > 0 || left !== "")) {
     // From a folder: say where the files went and what was left out.
     let message =
@@ -220,11 +210,7 @@ export async function importMedia(
   } else if (added > 0 || duplicates > 0) {
     const parts: string[] = [];
     if (added > 0) {
-      parts.push(
-        added === 1
-          ? t("mediaBin.import.addedOne")
-          : t("mediaBin.import.addedMany", { count: String(added) }),
-      );
+      parts.push(t("mediaBin.import.added", { count: added }));
     }
     if (duplicateNote !== "") parts.push(duplicateNote);
     toasts
