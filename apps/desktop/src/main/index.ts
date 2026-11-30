@@ -398,6 +398,16 @@ function superviseEngine(
   return sup;
 }
 
+/**
+ * One timestamped line for the steps of quitting. A quit that does not finish is otherwise
+ * invisible (issue #305: a report of one could not say whether the window, the engine or
+ * Chromium's own teardown was the slow part), so the steps are logged where they stay in the
+ * field, not only in a debug build.
+ */
+function logQuit(step: string): void {
+  console.warn(`[quit] ${new Date().toISOString()} ${step}`);
+}
+
 function openWindow(): void {
   mainWindow = createMainWindow({
     stateFile: path.join(app.getPath("userData"), "window-state.json"),
@@ -420,6 +430,7 @@ function openWindow(): void {
     const alive = !win.webContents.isDestroyed() && !win.webContents.isCrashed();
     if (closeGuard.holds(alive)) {
       event.preventDefault();
+      logQuit("held for unsaved changes; the editor is asked");
       win.webContents.send("window:closeRequested", true);
     }
   });
@@ -429,6 +440,7 @@ function openWindow(): void {
   mainWindow.on("focus", () => focusGroup.focus());
   mainWindow.on("blur", () => focusGroup.blur());
   mainWindow.on("closed", () => {
+    logQuit("window closed");
     mainWindow = null;
   });
 }
@@ -748,6 +760,8 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform !== "darwin") app.quit();
   });
 
+  app.on("will-quit", () => logQuit("will-quit"));
+
   let quitting = false;
   app.on("before-quit", (event) => {
     // Quitting with unsaved changes goes through the window's close guard first.
@@ -763,6 +777,10 @@ if (!app.requestSingleInstanceLock()) {
     if (quitting || supervisor === null) return;
     event.preventDefault();
     quitting = true;
-    void supervisor.stop().finally(() => app.quit());
+    logQuit("engine stop begins");
+    void supervisor.stop().finally(() => {
+      logQuit("engine stop ends");
+      app.quit();
+    });
   });
 }
