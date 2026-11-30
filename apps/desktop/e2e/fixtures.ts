@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { loadavg, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -253,15 +253,33 @@ export async function quitApp(
         .then((texts) => (texts.length === 0 ? "no dialog open" : texts.join(" | ")))
         .catch(() => "unknown");
   const running = processTree(child.pid);
-  // How late it is: a slow exit and a stuck one need different fixes.
-  const late = (await settleWithin(exited, LATE_EXIT_MS))
-    ? `it exited at ${at()}`
-    : `still running at ${at()}`;
+  // How late it is: a slow exit and a stuck one need different fixes. The CPU sample says which
+  // it is when the app is still there: processes gaining CPU time are working, not stuck.
+  let late: string;
+  let cpu = "n/a (the app exited)";
+  if (await settleWithin(exited, LATE_EXIT_MS)) {
+    late = `it exited at ${at()}`;
+  } else {
+    cpu = cpuSample(child.pid);
+    late = (await settleWithin(exited, 1)) ? `it exited at ${at()}` : `still running at ${at()}`;
+  }
+  // The timing of the failing run too, not only of the ones that pass (see `reportQuit`).
+  try {
+    test.info().annotations.push({
+      type: "quit-time",
+      description:
+        `quit did not finish within ${CLOSE_TIMEOUT_MS / 1000} s; ${late}` +
+        (windowClosed === null ? "" : ` (window closed at ${windowClosed})`) +
+        `, prompt answered ${answered} time(s)`,
+    });
+  } catch {
+    // outside a test
+  }
   killTree(child.pid);
   throw new Error(
     `the app did not quit within ${CLOSE_TIMEOUT_MS / 1000} s (killed so no window stays open); ` +
       `answered the unsaved-changes prompt ${answered} time(s); on screen: ${dialogs}; ` +
-      `processes: ${running}; ${late}` +
+      `processes: ${running}; ${late}; ${cpu}` +
       (mainLog.length === 0 ? "" : `\nmain log (last lines):\n${mainLog.slice(-20).join("\n")}`),
   );
 }
@@ -314,6 +332,39 @@ function processTree(pid: number | undefined): string {
   return `${root === undefined ? "the app process is gone" : `${root.name}(${pid})`}; children: ${
     found.join(", ") || "none"
   }`;
+}
+
+/**
+ * Whether anything left running is doing work: the CPU time of the app and its descendants,
+ * sampled twice `gapMs` apart, and the machine's load. A quit that is slow because the machine
+ * is busy shows processes that are working; a stuck one shows none gaining time (issue #305: a
+ * hang report could not tell the two apart). Windows only, elsewhere the load average alone.
+ * Only the failure path calls it: the sample costs `gapMs` and a PowerShell start.
+ */
+function cpuSample(pid: number | undefined, gapMs = 3_000): string {
+  if (pid === undefined || process.platform !== "win32") {
+    return `load average ${loadavg()
+      .map((n) => n.toFixed(2))
+      .join(" ")}`;
+  }
+  const script = `
+$snap = { Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ Id = [int]$_.ProcessId; Parent = [int]$_.ParentProcessId; Name = $_.Name; Cpu = [double]($_.KernelModeTime + $_.UserModeTime) / 10000 } } }
+$tree = { param($all, $root) $ids = @($root); $grew = $true
+  while ($grew) { $more = @($all | Where-Object { $ids -contains $_.Parent -and $ids -notcontains $_.Id } | ForEach-Object { $_.Id }); $grew = $more.Count -gt 0; $ids += $more }
+  $all | Where-Object { $ids -contains $_.Id } }
+$a = & $tree (& $snap) ${pid}
+Start-Sleep -Milliseconds ${gapMs}
+$b = & $tree (& $snap) ${pid}
+foreach ($p in $b) { $was = $a | Where-Object { $_.Id -eq $p.Id }; $d = if ($was) { [int]($p.Cpu - $was.Cpu) } else { -1 }; "$($p.Name)($($p.Id)) +$($d) ms" }
+"machine CPU load $((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average) %"`;
+  const out = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    timeout: gapMs + 20_000,
+  });
+  const lines = (out.stdout ?? "").split(/\r?\n/).filter((line) => line.trim() !== "");
+  return lines.length === 0
+    ? "unavailable"
+    : `over ${gapMs / 1000} s, CPU time gained: ${lines.join(", ")}`;
 }
 
 /** Launches that kept a video (`CUTWEAVE_E2E_VIDEO_DIR`). */

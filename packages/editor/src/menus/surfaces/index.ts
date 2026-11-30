@@ -7,6 +7,7 @@ import type { CommandInfo } from "../commands.ts";
 import { registerKeyHint } from "../keys.ts";
 import type { MenuServices } from "../services.ts";
 import type { MenuSurfaceDef } from "../types.ts";
+import { AUDIO_FADE, AUDIO_VOLUME, MIXER_FADER } from "./audio.ts";
 import { BIN_BACKGROUND, BIN_CARD, BIN_CHIP, BIN_COLLECTION, BIN_FOLDER } from "./bin.ts";
 import {
   CHROME_ENGINE,
@@ -79,6 +80,11 @@ export const SURFACE_COMMAND_INFO: readonly CommandInfo[] = [
     icon: "film",
     when: "engine.live",
   },
+  // WP-2E.05: the menus of the fade handles, the volume line and the mixer's faders.
+  { name: "audio.set_fade", label: "contextMenu.command.audioSetFade", undoable: true },
+  { name: "audio.set_gain", label: "contextMenu.command.audioSetGain", undoable: true },
+  { name: "audio.set_master", label: "contextMenu.command.audioSetMaster", undoable: true },
+  { name: "track.set_gain", label: "contextMenu.command.trackSetGain", undoable: true },
   {
     name: "item.set_props",
     label: "contextMenu.command.itemSetProps",
@@ -231,6 +237,9 @@ export const SURFACES: readonly MenuSurfaceDef[] = [
   TIMELINE_PLAYHEAD,
   TIMELINE_MARKER,
   TIMELINE_KEYFRAME,
+  AUDIO_FADE,
+  AUDIO_VOLUME,
+  MIXER_FADER,
   SEQUENCE_TAB,
   INSPECTOR_SECTION,
   INSPECTOR_ROW,

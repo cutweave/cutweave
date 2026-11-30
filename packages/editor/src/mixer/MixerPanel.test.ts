@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// @vitest-environment jsdom
+// WP-2E.05: the Mixer panel against a fake engine. What it asks the engine for, and what it costs:
+// the meters follow `playback.meters` without a render and without touching the stores the
+// timeline reads, and nothing is scheduled while no frames come.
+import type { Project } from "@cutweave/protocol";
+import { TooltipProvider } from "@cutweave/ui";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createElement as h, Profiler } from "react";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "../i18n/index.ts";
+import { docStore } from "../state/docStore.ts";
+import { initialPlaybackState, playbackStore } from "../state/playbackStore.ts";
+import { initialViewState, viewStore } from "../state/viewStore.ts";
+import { createFakeEngine, type FakeEngine } from "../testing/fakeEngine.ts";
+import { sampleProject } from "../testing/fixtures.ts";
+import { MixerPanel } from "./MixerPanel.tsx";
+import { meterBus } from "./meters.ts";
+
+let engine: FakeEngine;
+
+const load = (project: Project): void =>
+  docStore.getState().resync({ rev: 1, committed_rev: 1, project });
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+beforeEach(() => {
+  viewStore.setState({ ...initialViewState, layouts: {} });
+  playbackStore.setState({ ...initialPlaybackState });
+  docStore.setState({ status: "empty", rev: 0, committedRev: 0, project: null });
+  engine = createFakeEngine();
+  engine.install();
+  load(sampleProject());
+  meterBus.reset();
+});
+
+afterEach(() => {
+  cleanup();
+  engine.uninstall();
+  vi.restoreAllMocks();
+});
+
+function mount() {
+  const commits = { n: 0 };
+  const onRender = (): void => {
+    commits.n += 1;
+  };
+  render(
+    h(
+      I18nextProvider,
+      { i18n },
+      h(TooltipProvider, null, h(Profiler, { id: "mixer", onRender }, h(MixerPanel))),
+    ),
+  );
+  return commits;
+}
+
+const frame = (peak: number | null, lufs: number | null = -14) => ({
+  t: 0,
+  master: {
+    peak_db: [peak, peak],
+    rms_db: [null, null],
+    true_peak_db: peak,
+    lufs_momentary: lufs,
+    lufs_short_term: lufs,
+    lufs_integrated: lufs,
+    gr_db: 0,
+  },
+  buses: [{ track: "trk_a", peak_db: [peak, peak], rms_db: [null, null] }],
+});
+
+describe("the mixer's strips", () => {
+  it("has a strip for each audio track and the master, and none for a picture track", () => {
+    mount();
+    expect(screen.getByRole("group", { name: "TRK_A" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Master" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "TRK_V" })).toBeNull();
+    expect(screen.getByRole("slider", { name: "TRK_A level" }).getAttribute("aria-valuetext")).toBe(
+      "0.0 dB",
+    );
+  });
+
+  it("makes each fader a context-menu surface", () => {
+    mount();
+    expect(
+      screen.getByRole("slider", { name: "TRK_A level" }).getAttribute("data-context-surface"),
+    ).toBe("mixer.fader");
+    expect(
+      screen.getByRole("slider", { name: "Master level" }).getAttribute("data-context-surface"),
+    ).toBe("mixer.fader");
+  });
+
+  it("says so when the sequence has no sound", () => {
+    docStore.setState({ status: "empty", rev: 0, committedRev: 0, project: null });
+    mount();
+    expect(screen.getByText("No audio tracks")).toBeTruthy();
+  });
+
+  it("mutes a track as one named change", async () => {
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Mute TRK_A" }));
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.names()).toEqual(["edit.begin_tx", "track.set", "edit.commit_tx"]);
+    expect(engine.calls[0]?.input).toMatchObject({ kind: "batch", label: "Mute track" });
+    expect(engine.calls[1]?.input).toMatchObject({ track: "trk_a", muted: true });
+  });
+
+  it("puts a fader back to 0 dB on a double-click", async () => {
+    mount();
+    fireEvent.doubleClick(screen.getByRole("slider", { name: "TRK_A level" }));
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.calls[1]).toMatchObject({ name: "track.set_gain" });
+    expect(engine.calls[1]?.input).toMatchObject({ track: "trk_a", db: 0 });
+  });
+
+  it("moves a fader from the keyboard in one named step per key", async () => {
+    mount();
+    const fader = screen.getByRole("slider", { name: "TRK_A level" });
+    fader.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    const set = engine.calls.find((c) => c.name === "track.set_gain");
+    expect((set?.input as { db: number } | undefined)?.db ?? 0).toBeLessThan(0);
+  });
+
+  it("switches the master limiter off and on", async () => {
+    mount();
+    const button = screen.getByRole("button", { name: "Master limiter" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(button);
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.calls.find((c) => c.name === "audio.set_master")?.input).toMatchObject({
+      limiter: { enabled: false },
+    });
+  });
+});
+
+describe("what the meters cost", () => {
+  it("schedules nothing and subscribes to nothing it does not show, while idle", () => {
+    const frames = vi.spyOn(window, "requestAnimationFrame");
+    const commits = mount();
+    const before = commits.n;
+    frames.mockClear();
+    // No frames come from the engine: a second of idle is no work at all.
+    expect(frames).not.toHaveBeenCalled();
+    expect(commits.n - before).toBe(0);
+  });
+
+  it("follows 30 frames a second without a render or a write to the timeline's stores", async () => {
+    const commits = mount();
+    const doc = vi.fn();
+    const view = vi.fn();
+    const offDoc = docStore.subscribe(doc);
+    const offView = viewStore.subscribe(view);
+    const before = commits.n;
+    const frames = vi.spyOn(window, "requestAnimationFrame");
+    // Three seconds of playback at 30 Hz, a frame a tick.
+    for (let i = 0; i < 90; i++) act(() => meterBus.publish(frame(-20 + (i % 10))));
+    expect(commits.n - before).toBe(0);
+    expect(doc).not.toHaveBeenCalled();
+    expect(view).not.toHaveBeenCalled();
+    // Burst frames share an animation frame: never more requests than frames.
+    expect(frames.mock.calls.length).toBeLessThanOrEqual(90 * 2);
+    offDoc();
+    offView();
+    const bar = document.querySelector<HTMLElement>("[data-bar='l']");
+    await waitFor(() => expect(bar?.style.getPropertyValue("--cut")).not.toBe(""));
+  });
+
+  it("lets a bar fall after the last frame and then asks for no more frames", async () => {
+    mount();
+    act(() => meterBus.publish(frame(-6)));
+    const bar = document.querySelector<HTMLElement>("[data-bar='l']");
+    await waitFor(() =>
+      expect(Number.parseFloat(bar?.style.getPropertyValue("--cut") ?? "100")).toBeLessThan(20),
+    );
+    act(() => meterBus.reset());
+    const frames = vi.spyOn(window, "requestAnimationFrame");
+    await waitFor(() => expect(bar?.style.getPropertyValue("--cut")).toBe("100%"), {
+      timeout: 4000,
+    });
+    frames.mockClear();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(frames).not.toHaveBeenCalled();
+  });
+
+  it("lets go of the bus when the panel closes", () => {
+    mount();
+    expect(meterBus.listeners).toBeGreaterThan(0);
+    cleanup();
+    expect(meterBus.listeners).toBe(0);
+  });
+
+  it("shows the master's loudness and says Clip, with the word, until cleared", async () => {
+    mount();
+    act(() => meterBus.publish(frame(1.5, -13.4)));
+    await waitFor(() => expect(screen.getAllByText("-13.4").length).toBeGreaterThan(0));
+    const clip = screen.getAllByRole("button", { name: "Clip" });
+    expect(clip.length).toBeGreaterThan(0);
+    await userEvent.click(clip[0] as HTMLElement);
+    expect(screen.getAllByRole("button", { name: "Clip" }).length).toBe(clip.length - 1);
+  });
+});

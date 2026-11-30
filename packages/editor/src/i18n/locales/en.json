@@ -955,7 +955,8 @@
     "exports": "Exports",
     "close": "Close panel",
     "closeNamed": "Close {{name}} panel",
-    "graph": "Graph editor"
+    "graph": "Graph editor",
+    "mixer": "Mixer"
   },
   "assets": {
     "tablistLabel": "Asset browser",
@@ -1582,6 +1583,14 @@
       "fadeInName": "fade in",
       "fadeOutName": "fade out",
       "fadeShapeName": "fade shape",
+      "normalize": "Normalize loudness",
+      "normalizeName": "loudness",
+      "normalizePresets": {
+        "social": "Social, -14 LUFS",
+        "podcast": "Podcast, -16 LUFS",
+        "broadcast": "Broadcast, -23 LUFS",
+        "streamingMusic": "Music, -14 LUFS"
+      },
       "curves": {
         "linear": "Linear",
         "log": "Logarithmic",
@@ -2417,6 +2426,8 @@
       "noSelection": "Nothing is selected",
       "emptyField": "The field is empty",
       "trackLocked": "Track is locked",
+      "noFade": "There is no fade here",
+      "volumeAtZero": "The volume is already 0 dB",
       "oneClip": "Select one clip",
       "oneAtATime": "Select one item",
       "playheadOutside": "The playhead is not inside the clip",
@@ -2484,6 +2495,10 @@
       "itemDeleteMany": "Delete {{count}} clips",
       "itemSetProps": "Change clip",
       "itemResetProps": "Reset properties",
+      "audioSetFade": "Change fade",
+      "audioSetGain": "Set volume",
+      "audioSetMaster": "Change master",
+      "trackSetGain": "Set track level",
       "keyframeSet": "Add keyframe",
       "keyframeDelete": "Remove keyframe",
       "jobCancel": "Cancel job",
@@ -2560,6 +2575,9 @@
       "binCollection": "Collection actions for {{name}}",
       "marker": "Marker actions for {{name}}",
       "keyframe": "Keyframe actions",
+      "audioFade": "Fade actions",
+      "audioVolume": "Volume actions",
+      "mixerFader": "Level actions for {{name}}",
       "sequenceTab": "Sequence actions for {{name}}"
     },
     "item": {
@@ -2708,6 +2726,15 @@
       "convertToMarker": "Convert to marker",
       "colorLabel": "Color label",
       "colorLabelNone": "None",
+      "curveLinear": "Linear",
+      "curveLog": "Logarithmic",
+      "curveEqualPower": "Equal power",
+      "curveSCurve": "S-curve",
+      "removeFade": "Remove fade",
+      "resetClipVolume": "Reset to 0 dB",
+      "addVolumePoint": "Add point here",
+      "deleteVolumePoint": "Delete point",
+      "resetLevel": "Reset to 0 dB",
       "interpolation": "Interpolation",
       "easingLinear": "Linear",
       "easingHold": "Hold",
@@ -2963,6 +2990,65 @@
       "formLabel": "Sequence settings",
       "done": "Done",
       "noImages": "To use a picture as the background, import it into the media bin first."
+    }
+  },
+  "mixer": {
+    "label": "Mixer",
+    "empty": {
+      "title": "No audio tracks",
+      "body": "Each track that holds sound gets a fader here. Add audio to the timeline to mix it."
+    },
+    "master": "Master",
+    "masterLevel": "Master level",
+    "level": "{{track}} level",
+    "pan": "{{track}} pan",
+    "panCentre": "Centre",
+    "panLeft": "{{n}} L",
+    "panRight": "{{n}} R",
+    "db": "{{db}} dB",
+    "mute": "Mute {{track}}",
+    "solo": "Solo {{track}}",
+    "muteShort": "M",
+    "soloShort": "S",
+    "limiter": "Limiter",
+    "limiterLabel": "Master limiter",
+    "meter": "{{name}} meter",
+    "clip": "Clip",
+    "reduction": "Limiter reduction (dB)",
+    "lufs": {
+      "momentary": "Momentary (LUFS)",
+      "shortTerm": "Short-term (LUFS)",
+      "integrated": "Integrated (LUFS)"
+    },
+    "history": {
+      "gain": "Change {{track}} level",
+      "pan": "Change {{track}} pan",
+      "resetLevel": "Reset {{track}} level",
+      "masterLevel": "Change master level",
+      "resetMaster": "Reset master level",
+      "mute": "Mute track",
+      "unmute": "Unmute track",
+      "solo": "Solo track",
+      "unsolo": "Unsolo track",
+      "limiterOn": "Turn the limiter on",
+      "limiterOff": "Turn the limiter off"
+    }
+  },
+  "audioLine": {
+    "volume": "Volume of {{clip}}",
+    "point": "Volume point {{n}} of {{count}}, {{clip}}",
+    "db": "{{db}} dB",
+    "fadeIn": "Fade in of {{clip}}",
+    "fadeOut": "Fade out of {{clip}}",
+    "fadeLength": "{{seconds}} s",
+    "normalized": "Normalized",
+    "limited": "Limited",
+    "history": {
+      "volume": "Change volume",
+      "addPoint": "Add volume point",
+      "deletePoint": "Delete volume point",
+      "fadeIn": "Change fade in",
+      "fadeOut": "Change fade out"
     }
   },
   "graph": {

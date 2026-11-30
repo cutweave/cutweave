@@ -73,11 +73,11 @@ test.describe("F73 engine without a usable GPU", () => {
       await editorCaughtUp(page);
       await expect(toolbar(page).getByRole("button", { name: "Undo" })).toBeEnabled();
 
-      // Save before the flow ends. Not tidiness and not part of the claim: quitting with
-      // unsaved changes hangs the app (issue #305 — the engine exits in a second, the Electron
-      // processes stay, and it happens with a working GPU too), so a flow that left the edit
-      // unsaved would fail on that bug instead of proving its own point. Leave the save in
-      // until #305 is fixed.
+      // Save before the flow ends. Not part of the claim, and kept as a precaution: issue #305
+      // reported that quitting with unsaved changes hung the app, but six dirty quits on a
+      // full engine (F73's body without this step) all finished in 5 to 22 s, so the hang was not
+      // reproduced and #305 became a question of how the harness reports a slow quit. Saving
+      // costs a second and keeps this flow off a quit path that was twice not understood.
       await shortcut(app, "Control+S");
       await expect(dirtyDot(page)).toBeHidden();
 

@@ -328,6 +328,8 @@ describe("every key handler in the editor is accounted for", () => {
       "speed field: Enter commits, Escape puts the old text back (dialogs group)",
     "inspector/TrackSection.tsx":
       "track name field: Enter commits, Escape puts the old name back (dialogs group)",
+    "mixer/Fader.tsx":
+      "a slider's own keys while it has the focus: arrows step the level or the pan (Shift takes five steps), Home puts it back; Escape rolls a drag back",
     "palette/CommandPalette.tsx":
       "the palette's search field: Up, Down, Page Up, Page Down and Enter move through and run its list",
     "panels/InspectorPanel.tsx":
@@ -344,6 +346,8 @@ describe("every key handler in the editor is accounted for", () => {
       "the sequence tabs' own keys while a tab has the focus: Left, Right, Home and End move between tabs, F2 renames",
     "settings/shortcuts.tsx": "record-a-shortcut: the next key press is the shortcut",
     "shell/appCommands.ts": "the menu shortcuts: appMenu.ts, from the keymap",
+    "timeline/AudioOverlays.tsx":
+      "the volume line's, its keys' and the fades' handles' own keys while one has the focus: arrows step level and time (Shift takes ten frames), Delete removes a key or a fade; Escape rolls a drag back",
     "timeline/TrackRenameInput.tsx":
       "track name field: Enter commits, Escape puts the old name back (dialogs group)",
     "timeline/useTimelineHost.ts": "the timeline's keys: the keymap's `timeline` context",

@@ -1247,6 +1247,99 @@ body {
   outline: var(--border-thick) solid var(--focus-ring);
   outline-offset: var(--border-thick);
 }
+/* WP-2E.05: the volume line, the fade handles and the normalize badge of audio clips, laid over
+   the canvas. The layer is clipped to the lanes (under the ruler and beside the headers) and lets
+   the pointer through; only the line's hit stretches and the handles take it. Neutral ink, never
+   marigold: nothing here says where you are, and the focus ring says what will act. */
+.cw-audio {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  clip-path: inset(var(--control-md) 0 0 calc(var(--space-12) * 4));
+}
+.cw-audio__clip {
+  position: absolute;
+  pointer-events: none;
+}
+.cw-audio__svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.cw-audio__line {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: var(--border-thick);
+  stroke-linejoin: round;
+}
+.cw-audio__zero {
+  stroke: var(--border-default);
+  stroke-width: var(--border-thin);
+  stroke-dasharray: var(--space-1);
+}
+.cw-audio__fade {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: var(--border-thin);
+}
+.cw-audio__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: var(--hit-min);
+  pointer-events: stroke;
+  cursor: ns-resize;
+}
+.cw-audio__hit:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+}
+.cw-audio__handle {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  margin: calc(var(--hit-min) / -2) 0 0 calc(var(--hit-min) / -2);
+  border-radius: var(--radius-full);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.cw-audio__handle::before {
+  content: "";
+  box-sizing: border-box;
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--surface-0);
+  border: var(--border-thick) solid var(--text-primary);
+  border-radius: var(--radius-full);
+}
+.cw-audio__fade-handle {
+  cursor: ew-resize;
+}
+.cw-audio__fade-handle::before {
+  border-radius: var(--radius-xs);
+}
+.cw-audio__handle:hover::before,
+.cw-audio__handle:active::before {
+  background: var(--text-primary);
+}
+.cw-audio__handle:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+}
+.cw-audio__handle[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+.cw-audio__badge {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  pointer-events: none;
+}
 /* WP-2A.10: the header toggles laid over the ones the canvas draws (same place, same size), so
    they are buttons with tooltips and reach the keyboard. The column is clipped under the ruler. */
 .cw-timeline__headers {
@@ -2436,4 +2529,202 @@ body {
   justify-content: center;
   background: var(--surface-0);
   pointer-events: none;
+}
+
+/* WP-2E.05: the Mixer panel. Strips side by side, the master on the right; levels in neutral ink
+   and the meter's own colours (a level, never a status: the number and the Clip word say it). Pressed
+   toggles invert (light on dark) instead of taking a hue: marigold is for where you are. */
+.cw-mixer {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow-x: auto;
+  color: var(--text-primary);
+  background: var(--surface-1);
+}
+.cw-mixer__strips {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cw-strip {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: calc(var(--space-12) * 2);
+  padding: var(--space-2);
+  border-right: var(--border-thin) solid var(--border-subtle);
+}
+.cw-strip--master {
+  width: calc(var(--space-12) * 3);
+  margin-left: auto;
+  background: var(--surface-2);
+  border-left: var(--border-thin) solid var(--border-default);
+}
+.cw-strip__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-strip__pan {
+  color: var(--text-secondary);
+}
+.cw-strip__switches {
+  display: flex;
+  gap: var(--space-1);
+}
+.cw-strip__level {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-2);
+  min-height: calc(var(--space-12) * 2);
+}
+.cw-strip[data-muted="true"] .cw-strip__level {
+  opacity: var(--opacity-disabled);
+}
+.cw-mixer__toggle {
+  box-sizing: border-box;
+  min-width: var(--control-md);
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  color: var(--text-primary);
+  background: var(--surface-3);
+  border: var(--border-thin) solid var(--border-control);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.cw-mixer__toggle[aria-pressed="true"] {
+  color: var(--surface-0);
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+}
+.cw-mixer__toggle:focus-visible,
+.cw-fader:focus-visible,
+.cw-meter__clip:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: var(--border-thick);
+}
+/* A fader: a rail with a thumb at `--at` of its length (set by the control). */
+.cw-fader {
+  position: relative;
+  box-sizing: border-box;
+  touch-action: none;
+  cursor: pointer;
+}
+.cw-fader[data-orientation="vertical"] {
+  width: var(--hit-min);
+  height: 100%;
+}
+.cw-fader[data-orientation="horizontal"] {
+  width: 100%;
+  height: var(--hit-min);
+}
+.cw-fader__rail {
+  position: absolute;
+  background: var(--border-control);
+  border-radius: var(--radius-full);
+}
+.cw-fader[data-orientation="vertical"] .cw-fader__rail {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--space-1);
+  transform: translateX(-50%);
+}
+.cw-fader[data-orientation="horizontal"] .cw-fader__rail {
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--space-1);
+  transform: translateY(-50%);
+}
+.cw-fader__thumb {
+  position: absolute;
+  box-sizing: border-box;
+  background: var(--text-primary);
+  border: var(--border-thick) solid var(--surface-0);
+  border-radius: var(--radius-sm);
+}
+.cw-fader[data-orientation="vertical"] .cw-fader__thumb {
+  bottom: var(--at);
+  left: 50%;
+  width: var(--space-6);
+  height: var(--space-3);
+  transform: translate(-50%, 50%);
+}
+.cw-fader[data-orientation="horizontal"] .cw-fader__thumb {
+  top: 50%;
+  left: var(--at);
+  width: var(--space-3);
+  height: var(--space-4);
+  transform: translate(-50%, -50%);
+}
+/* A meter: two bars as tall as the strip, filled from the bottom as far as `--cut` allows. */
+.cw-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--space-6);
+}
+.cw-meter__bars {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-0-5);
+  min-height: 0;
+}
+.cw-meter__bar {
+  width: var(--space-2);
+  height: 100%;
+  background: linear-gradient(
+    to top,
+    var(--success) 0%,
+    var(--success) 70%,
+    var(--warning) 70%,
+    var(--warning) 92%,
+    var(--danger) 92%
+  );
+  clip-path: inset(var(--cut, 100%) 0 0 0);
+}
+.cw-meter__readout {
+  min-height: 1lh;
+  color: var(--text-secondary);
+}
+.cw-meter__clip {
+  padding: 0 var(--space-1);
+  color: var(--on-danger);
+  background: var(--danger);
+  border: 0;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.cw-readout {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+}
+.cw-readout__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.cw-readout__row dt {
+  color: var(--text-secondary);
+}
+.cw-readout__row dd {
+  margin: 0;
+}
+.cw-inspector__normalize {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
 }
