@@ -253,7 +253,7 @@ pub fn left(stereo: &[f32]) -> Vec<f32> {
 }
 
 /// In-place radix-2 FFT of `re` + i·`im` (lengths a power of two).
-fn fft(re: &mut [f64], im: &mut [f64]) {
+pub fn fft(re: &mut [f64], im: &mut [f64]) {
     let size = re.len();
     assert!(size.is_power_of_two() && im.len() == size);
     let mut swap_with = 0;
