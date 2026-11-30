@@ -126,7 +126,8 @@
                 "fade_out": {
                   "duration": 0,
                   "curve": "linear"
-                }
+                },
+                "preserve_pitch": true
               },
               "visual": {
                 "transform": {

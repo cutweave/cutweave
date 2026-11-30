@@ -1116,7 +1116,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 7056000000,
@@ -1192,7 +1193,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 7056000000,
@@ -1447,7 +1449,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 7056000000,
@@ -1512,7 +1515,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 7056000000,
@@ -1583,7 +1587,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 7056000000,
@@ -1648,7 +1653,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 7056000000,
@@ -1838,7 +1844,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -1899,7 +1906,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -1975,7 +1983,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -2036,7 +2045,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -2234,7 +2244,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 7056000000,
@@ -2310,7 +2321,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 7056000000,
@@ -2421,7 +2433,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 4233600000,
@@ -2492,7 +2505,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 4233600000,
@@ -2561,7 +2575,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 4233600000,
@@ -2632,7 +2647,8 @@
                 "duration": 0
               },
               "gain": 0.0,
-              "pan": 0.0
+              "pan": 0.0,
+              "preserve_pitch": true
             },
             "custom": {},
             "duration": 4233600000,
@@ -2851,7 +2867,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -2912,7 +2929,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -2988,7 +3006,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -3049,7 +3068,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -3247,7 +3267,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -3308,7 +3329,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -3384,7 +3406,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -3445,7 +3468,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -3716,7 +3740,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -3777,7 +3802,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -3853,7 +3879,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -3914,7 +3941,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -4112,7 +4140,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -4173,7 +4202,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -4249,7 +4279,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -4310,7 +4341,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -4542,7 +4574,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -4603,7 +4636,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -4679,7 +4713,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -4740,7 +4775,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -4938,7 +4974,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -4999,7 +5036,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -5075,7 +5113,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -5136,7 +5175,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -5359,7 +5399,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -5420,7 +5461,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -5496,7 +5538,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -5557,7 +5600,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -5741,7 +5785,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -5802,7 +5847,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -5878,7 +5924,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -5939,7 +5986,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -6214,7 +6262,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -6275,7 +6324,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -6351,7 +6401,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -6412,7 +6463,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -6609,7 +6661,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -6670,7 +6723,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,
@@ -6746,7 +6800,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 2822400000,
@@ -6807,7 +6862,8 @@
                         "duration": 0
                       },
                       "gain": 0.0,
-                      "pan": 0.0
+                      "pan": 0.0,
+                      "preserve_pitch": true
                     },
                     "custom": {},
                     "duration": 4233600000,

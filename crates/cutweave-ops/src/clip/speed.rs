@@ -25,6 +25,10 @@
 //!   leaves keys at their item times; `"scale"` maps each key to `round_half_even(t × old / new)`
 //!   snapped to the frame grid in sequence time, so keys stay on the same media frames; where two
 //!   keys land on one time the later one wins.
+//! - **Sound** (WP-2D.02): `preserve_pitch` sets the clips' `audio.preserve_pitch` (default `true`):
+//!   the mixer time-stretches their sound between 0.25x and 4x so the pitch stays. With it off,
+//!   or beyond that range, the sound is resampled and the pitch follows the speed; each changed
+//!   clip says so in `audio_resampled`.
 //!
 //! # Reverse
 //!
@@ -135,6 +139,12 @@ pub struct SpeedClip {
     pub speed: Speed,
     /// Whether it plays backwards.
     pub reverse: bool,
+    /// Whether its sound keeps its pitch at this speed (`audio.preserve_pitch`, WP-2D.02).
+    pub preserve_pitch: bool,
+    /// Whether its sound plays by resampling, so the pitch follows the speed: at a speed other
+    /// than 1x, when `preserve_pitch` is off or the speed is outside 0.25x to 4x, where the
+    /// time-stretch is not used.
+    pub audio_resampled: bool,
 }
 
 /// Result of `clip.set_speed`, `clip.reverse` and `clip.reset_speed`.
@@ -177,7 +187,10 @@ pub struct ClipFreezeFrameOutput {
 /// frames); with `keep: "duration"` its length stays and it plays more or less media. On the main
 /// track what follows moves with the clip's end; on a free track the clip keeps its start and
 /// may not grow into the next item (`Invalid` at `/speed`) unless `ripple: true`. `keyframes:
-/// "scale"` stretches keys with the speed (default `"keep"`). Stills and freeze frames are
+/// "scale"` stretches keys with the speed (default `"keep"`). `preserve_pitch` (default: the
+/// clip's own setting, on for a new clip) keeps the sound's pitch between 0.25x and 4x by
+/// time-stretching it; beyond that, or off, the sound is resampled and the pitch follows the
+/// speed (the result's `audio_resampled` says so). Stills and freeze frames are
 /// `Unsupported`; reading past the media is `Invalid`; `Locked` if a track involved is locked.
 #[command(
     name = "clip.set_speed",
@@ -200,6 +213,11 @@ pub struct ClipSetSpeed {
     pub ripple: Option<bool>,
     /// `keep` (default): keys stay at their item times; `scale`: they stretch with the speed.
     pub keyframes: Option<KeyframeTiming>,
+    /// Keep the sound's pitch at the new speed (`audio.preserve_pitch`; default: leave the
+    /// clips' own setting, `true` for a new clip). Between 0.25x and 4x the sound is
+    /// time-stretched; beyond, or with `false`, it is resampled and the pitch follows the speed
+    /// (`audio_resampled` in the result says which).
+    pub preserve_pitch: Option<bool>,
 }
 
 /// The requested clips of `item` / `items`.
@@ -227,6 +245,8 @@ struct SpeedRequest {
     keep: SpeedKeep,
     ripple: bool,
     keyframes: KeyframeTiming,
+    /// The new `audio.preserve_pitch` (`None`: each clip keeps its own).
+    preserve_pitch: Option<bool>,
 }
 
 /// A planned speed change: the plan and the changed clips in output order.
@@ -442,6 +462,9 @@ fn plan_speed(req: &SpeedRequest, doc: &Project, ids: &mut dyn Ids) -> Result<Sp
                 if let Some(c) = i.as_clip_mut() {
                     c.speed = speed;
                     c.reverse = reverse;
+                    if let Some(keep) = req.preserve_pitch {
+                        c.audio.preserve_pitch = keep;
+                    }
                     if scale {
                         scale_keys(c, ratio, start, rate);
                     }
@@ -494,6 +517,9 @@ fn speed_output(planned: &SpeedPlan, tx: &mut Tx<'_>) -> Result<ClipSpeedOutput,
             source_in: c.source_in,
             speed: c.speed,
             reverse: c.reverse,
+            preserve_pitch: c.audio.preserve_pitch,
+            audio_resampled: !(c.speed.is_one()
+                || (c.audio.preserve_pitch && c.speed.keeps_pitch_in_range())),
         })
         .collect();
     Ok(ClipSpeedOutput { items, report })
@@ -509,6 +535,7 @@ impl ClipSetSpeed {
             keep: self.keep.unwrap_or(SpeedKeep::InPoint),
             ripple: self.ripple.unwrap_or(false),
             keyframes: self.keyframes.unwrap_or(KeyframeTiming::Keep),
+            preserve_pitch: self.preserve_pitch,
         })
     }
 }
@@ -559,6 +586,7 @@ impl ClipReverse {
             keep: SpeedKeep::Duration,
             ripple: false,
             keyframes: KeyframeTiming::Keep,
+            preserve_pitch: None,
         })
     }
 }
@@ -610,6 +638,7 @@ impl ClipResetSpeed {
             keep: SpeedKeep::InPoint,
             ripple: self.ripple.unwrap_or(false),
             keyframes: self.keyframes.unwrap_or(KeyframeTiming::Keep),
+            preserve_pitch: None,
         })
     }
 }

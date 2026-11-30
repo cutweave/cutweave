@@ -208,6 +208,15 @@ impl Speed {
         self.num == 1 && self.den == 1
     }
 
+    /// Whether sound can keep its pitch at this speed (WP-2D.02): from 0.25x to 4x. Beyond that
+    /// the time-stretch degrades, so the audio plays by resampling and its pitch follows the
+    /// speed.
+    #[must_use]
+    pub const fn keeps_pitch_in_range(self) -> bool {
+        // num/den >= 1/4 and <= 4, in integers.
+        4 * (self.num as u64) >= self.den as u64 && self.num as u64 <= 4 * (self.den as u64)
+    }
+
     /// The speed as `f64`, for display and audio rates only (never for time math).
     #[must_use]
     pub fn as_f64(self) -> f64 {

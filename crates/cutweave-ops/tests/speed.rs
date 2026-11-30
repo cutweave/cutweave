@@ -690,3 +690,36 @@ fn item_get_reports_the_speed() {
     assert_eq!(got["source"]["source_out"], json!(6 * S));
     assert_eq!(got["source"]["freeze"], Value::Null);
 }
+
+/// WP-2D.02: a clip keeps its pitch by default; `preserve_pitch` on `clip.set_speed` sets
+/// `audio.preserve_pitch`, and the result says whether the sound will be resampled (so its pitch
+/// follows the speed): with the flag off, or outside the time-stretch's 0.25x to 4x.
+#[test]
+fn the_pitch_flag_is_kept_and_the_result_says_when_the_sound_is_resampled() {
+    let (mut h, p) = H::project();
+    let m = h.add_video("/m/with-sound.mp4", 60, true);
+    let x = put(&mut h, p, p.video, m, 0, 0, 10);
+    assert!(clip_of(&h, x).audio.preserve_pitch, "on by default");
+    let out = set_speed(&mut h, x, &json!(2));
+    assert_eq!(out["items"][0]["preserve_pitch"], json!(true));
+    assert_eq!(out["items"][0]["audio_resampled"], json!(false));
+    // The flag changes with the speed in one undoable command.
+    let out = h.ok(
+        "clip.set_speed",
+        json!({"item": x, "speed": 2, "preserve_pitch": false}),
+    );
+    assert!(!clip_of(&h, x).audio.preserve_pitch);
+    assert_eq!(out["items"][0]["audio_resampled"], json!(true));
+    // Another speed leaves the flag alone; a speed beyond 4x resamples whatever it says.
+    set_speed(&mut h, x, &json!(3));
+    assert!(!clip_of(&h, x).audio.preserve_pitch);
+    let out = h.ok(
+        "clip.set_speed",
+        json!({"item": x, "speed": 8, "preserve_pitch": true}),
+    );
+    assert!(clip_of(&h, x).audio.preserve_pitch);
+    assert_eq!(out["items"][0]["audio_resampled"], json!(true));
+    // Normal speed never resamples.
+    let out = h.ok("clip.reset_speed", json!({"item": x}));
+    assert_eq!(out["items"][0]["audio_resampled"], json!(false));
+}

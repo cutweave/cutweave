@@ -61,6 +61,9 @@ pub struct Seg {
     pub pan: Animatable<f64>,
     pub fade_in: Fade,
     pub fade_out: Fade,
+    pub speed: (u32, u32),
+    pub reverse: bool,
+    pub preserve_pitch: bool,
 }
 
 impl Seg {
@@ -78,7 +81,28 @@ impl Seg {
             pan: Animatable::Static(0.0),
             fade_in: Fade::default(),
             fade_out: Fade::default(),
+            speed: (1, 1),
+            reverse: false,
+            preserve_pitch: true,
         }
+    }
+
+    /// Plays at `num / den` times normal speed.
+    pub fn speed(mut self, num: u32, den: u32) -> Seg {
+        self.speed = (num, den);
+        self
+    }
+
+    /// Plays backwards from `src_start` (the latest source position).
+    pub fn reversed(mut self) -> Seg {
+        self.reverse = true;
+        self
+    }
+
+    /// Keeps (or gives up) the pitch at another speed.
+    pub fn keep_pitch(mut self, keep: bool) -> Seg {
+        self.preserve_pitch = keep;
+        self
     }
 
     pub fn src(mut self, t: Time) -> Seg {
@@ -116,8 +140,9 @@ impl Seg {
             fade_in: self.fade_in,
             fade_out: self.fade_out,
             track_gain_db: self.track_db,
-            reverse: false,
-            speed: (1, 1),
+            reverse: self.reverse,
+            speed: self.speed,
+            preserve_pitch: self.preserve_pitch,
             sample_rate: RATE,
             enclosing: Vec::new(),
         }
@@ -220,4 +245,71 @@ pub fn eight_sources(seconds: f64) -> (Arc<dyn SourceFactory>, Vec<Seg>) {
         }
     }
     (factory(&specs), segs)
+}
+
+/// The left channel of an interleaved stereo buffer.
+pub fn left(stereo: &[f32]) -> Vec<f32> {
+    stereo.iter().step_by(2).copied().collect()
+}
+
+/// In-place radix-2 FFT of `re` + i·`im` (lengths a power of two).
+fn fft(re: &mut [f64], im: &mut [f64]) {
+    let size = re.len();
+    assert!(size.is_power_of_two() && im.len() == size);
+    let mut swap_with = 0;
+    for at in 1..size {
+        let mut bit = size >> 1;
+        while swap_with & bit != 0 {
+            swap_with ^= bit;
+            bit >>= 1;
+        }
+        swap_with |= bit;
+        if at < swap_with {
+            re.swap(at, swap_with);
+            im.swap(at, swap_with);
+        }
+    }
+    let mut len = 2;
+    while len <= size {
+        let angle = -std::f64::consts::TAU / len as f64;
+        for start in (0..size).step_by(len) {
+            for k in 0..len / 2 {
+                let (sin, cos) = (angle * k as f64).sin_cos();
+                let (lo, hi) = (start + k, start + k + len / 2);
+                let (tr, ti) = (re[hi] * cos - im[hi] * sin, re[hi] * sin + im[hi] * cos);
+                (re[hi], im[hi]) = (re[lo] - tr, im[lo] - ti);
+                (re[lo], im[lo]) = (re[lo] + tr, im[lo] + ti);
+            }
+        }
+        len <<= 1;
+    }
+}
+
+/// The strongest frequency of `mono` (at `rate` Hz): a Hann-windowed FFT of the first
+/// `2^k ≤ len` samples, its largest bin refined by a parabola through the log magnitudes of the
+/// bin and its neighbours (a bin is 1.46 Hz wide at 2^15 points and 48 kHz; the refinement
+/// brings a pure tone to within a few hundredths of a hertz). Computed here, not by the engine,
+/// so the tests do not trust it.
+pub fn fundamental_hz(mono: &[f32], rate: f64) -> f64 {
+    let n = 1usize << (usize::BITS - 1 - mono.len().leading_zeros());
+    let mut re: Vec<f64> = (0..n)
+        .map(|i| {
+            let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / n as f64).cos();
+            f64::from(mono[i]) * w
+        })
+        .collect();
+    let mut im = vec![0.0; n];
+    fft(&mut re, &mut im);
+    let mag: Vec<f64> = (0..n / 2).map(|k| re[k].hypot(im[k])).collect();
+    let peak = (1..n / 2 - 1)
+        .max_by(|&a, &b| mag[a].total_cmp(&mag[b]))
+        .unwrap();
+    let (a, b, c) = (mag[peak - 1].ln(), mag[peak].ln(), mag[peak + 1].ln());
+    let shift = 0.5 * (a - c) / (a - 2.0 * b + c);
+    (peak as f64 + shift) * rate / n as f64
+}
+
+/// Root mean square of `x`.
+pub fn rms(x: &[f32]) -> f64 {
+    (x.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / x.len() as f64).sqrt()
 }

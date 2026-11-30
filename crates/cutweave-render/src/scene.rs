@@ -411,6 +411,9 @@ pub struct AudioSegment {
     /// Constant speed factor `numerator / denominator` (the clip's `speed`, WP-2D.01): source
     /// time moves `num / den` times as fast as the timeline.
     pub speed: (u32, u32),
+    /// Whether the audio keeps its pitch at another speed (the clip's `audio.preserve_pitch`,
+    /// WP-2D.02); inside a compound clip, whether every level asks for it.
+    pub preserve_pitch: bool,
     /// Sample rate of the sequence the segment is mixed into.
     pub sample_rate: SampleRate,
     /// The compound clips this segment plays inside (WP-2B.04), outermost first; empty for a

@@ -149,6 +149,7 @@ mod tests {
                 .unwrap(),
             speed: cutweave_model::Speed::ONE,
             reverse: false,
+            preserve_pitch: true,
             env: Envelope::flat(gain, start, end - start),
         }
     }

@@ -680,6 +680,7 @@ fn lift_audio(
         // direction flips the inner one.
         segment.speed = compose_speed(segment.speed, (clip.speed.num(), clip.speed.den()));
         segment.reverse ^= clip.reverse;
+        segment.preserve_pitch &= clip.audio.preserve_pitch;
         // The track the mixer buses it to stays the inner one: the compound clip's own track
         // gain travels with the clip, in its enclosing entry.
         segment.enclosing.insert(0, enclosing.clone());
@@ -978,6 +979,7 @@ fn segment_in(
         track_gain_db: finite(track.gain.eval(dst_start), 0.0),
         reverse: clip.reverse,
         speed: speed_of(clip),
+        preserve_pitch: clip.audio.preserve_pitch,
         sample_rate: sequence.format.sample_rate,
         enclosing: Vec::new(),
     })

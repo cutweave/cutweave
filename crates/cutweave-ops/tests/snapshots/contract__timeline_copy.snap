@@ -808,13 +808,19 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                                   "duration": 0,
                                   "curve": "linear"
                                 }
+                              },
+                              "preserve_pitch": {
+                                "description": "Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is\ntime-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch\nfollows the speed) whatever this says. `false` always resamples, like a tape. Absent in\ndocuments written before it (the v2 fill-in adds it): `true`.",
+                                "type": "boolean",
+                                "default": true
                               }
                             },
                             "required": [
                               "gain",
                               "pan",
                               "fade_in",
-                              "fade_out"
+                              "fade_out",
+                              "preserve_pitch"
                             ]
                           },
                           "visual": {
@@ -8087,13 +8093,19 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                                 "duration": 0,
                                 "curve": "linear"
                               }
+                            },
+                            "preserve_pitch": {
+                              "description": "Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is\ntime-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch\nfollows the speed) whatever this says. `false` always resamples, like a tape. Absent in\ndocuments written before it (the v2 fill-in adds it): `true`.",
+                              "type": "boolean",
+                              "default": true
                             }
                           },
                           "required": [
                             "gain",
                             "pan",
                             "fade_in",
-                            "fade_out"
+                            "fade_out",
+                            "preserve_pitch"
                           ]
                         },
                         "visual": {

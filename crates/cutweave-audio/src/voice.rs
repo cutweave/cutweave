@@ -2,10 +2,13 @@
 //! One clip's source chain (worker side): [`PcmSource`] (backwards for a reversed clip) → stereo
 //! down-mix → `rubato` resample to the output rate → output-rate stereo frames on demand.
 //!
-//! **Speed** (WP-2D.01): a clip at speed `s` reads its source `s` times as fast, so the
-//! resampler maps the source rate × `s` to the output rate (a sinc resampler at that exact
-//! ratio; the pitch follows the speed until WP-2D.02 adds pitch preservation). At normal speed
-//! the chain is unchanged: no resampler at the output rate, the fixed FFT one otherwise.
+//! **Speed** (WP-2D.01): a clip at speed `s` reads its source `s` times as fast. With
+//! `preserve_pitch` (the default) and `s` from 0.25× to 4×, the chain resamples to the output
+//! rate as at normal speed and then time-stretches ([`StretchNode`], WP-2D.02), so the pitch
+//! stays. Otherwise (the clip asks for it, or the speed is outside that range) the resampler
+//! maps the source rate × `s` to the output rate (a sinc resampler at that exact ratio) and the
+//! pitch follows the speed. At normal speed the chain is unchanged: no resampler at the output
+//! rate, the fixed FFT one otherwise.
 
 use cutweave_model::{Rounding, SampleRate, Speed};
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
@@ -19,6 +22,7 @@ use crate::error::SourceError;
 use crate::plan::{ClipPlan, source_time_at};
 use crate::reverse::Reversed;
 use crate::source::{PcmSource, SourceFactory, SourceRequest};
+use crate::stretch::{StretchNode, preserves_pitch};
 
 /// Source frames read (and resampled) per step.
 const SOURCE_CHUNK: usize = 1024;
@@ -96,6 +100,11 @@ pub(crate) struct ClipVoice {
     raw: Vec<f32>,
     stereo: Vec<f32>,
     resample: Option<Resample>,
+    /// Keeps the pitch of a clip at another speed (after the resampler: it works at the output
+    /// rate).
+    stretch: Option<StretchNode>,
+    /// Output-rate frames between the resampler and the stretcher.
+    pre: Vec<f32>,
     /// Output-rate stereo frames ready to hand out, from `fifo_at`.
     fifo: Vec<f32>,
     fifo_at: usize,
@@ -144,19 +153,28 @@ impl ClipVoice {
         };
         let frame = format.rate.time_to_samples(src_time, rounding);
         source.seek(u64::try_from(frame).unwrap_or(0))?;
-        let resample = if !clip.speed.is_one() {
+        let stretching = clip.preserve_pitch && preserves_pitch(clip.speed);
+        let resample = if stretching {
+            // The stretcher does the speed; the resampler only changes the rate.
+            (format.rate != rate)
+                .then(|| Resample::new(format.rate, rate))
+                .transpose()?
+        } else if !clip.speed.is_one() {
             Some(Resample::varispeed(format.rate, rate, clip.speed)?)
         } else if format.rate == rate {
             None
         } else {
             Some(Resample::new(format.rate, rate)?)
         };
+        let stretch = stretching.then(|| StretchNode::new(rate.hz(), clip.speed));
         Ok(ClipVoice {
             source,
             channels,
             raw: vec![0.0; SOURCE_CHUNK * channels],
             stereo: vec![0.0; SOURCE_CHUNK * CHANNELS],
             resample,
+            stretch,
+            pre: Vec::with_capacity(SOURCE_CHUNK * 4 * CHANNELS),
             fifo: Vec::with_capacity(SOURCE_CHUNK * 4 * CHANNELS),
             fifo_at: 0,
             ended: false,
@@ -192,9 +210,19 @@ impl ClipVoice {
         }
         while self.buffered() < frames {
             self.read_chunk()?;
+            // Source rate → output rate, into `pre` when a stretcher follows.
+            let rated = if self.stretch.is_some() {
+                self.pre.clear();
+                &mut self.pre
+            } else {
+                &mut self.fifo
+            };
             match self.resample.as_mut() {
-                Some(r) => r.process(&self.stereo, &mut self.fifo)?,
-                None => self.fifo.extend_from_slice(&self.stereo),
+                Some(r) => r.process(&self.stereo, rated)?,
+                None => rated.extend_from_slice(&self.stereo),
+            }
+            if let Some(node) = self.stretch.as_mut() {
+                node.process(&self.pre, &mut self.fifo);
             }
         }
         Ok(())
@@ -242,6 +270,7 @@ mod tests {
                 .unwrap(),
             speed: cutweave_model::Speed::ONE,
             reverse: false,
+            preserve_pitch: true,
             env: Envelope::flat(1.0, start, end - start),
         }
     }
@@ -269,6 +298,77 @@ mod tests {
         for (i, f) in out.as_chunks::<2>().0.iter().enumerate() {
             let want = 2.0 * spec.sample(1037 + i as u64);
             assert_eq!(f, &[want, want], "frame {i}");
+        }
+    }
+
+    /// A stretched voice (speed 3/2, pitch kept) hands out the same frames however the requests
+    /// are sized, as every other voice does: the offline mixdown and the workers cut the same
+    /// clip into different blocks and must agree. It also differs from the resampled voice of
+    /// the same clip, so the test is not passing on a stretcher that was never used.
+    #[test]
+    fn a_stretching_voice_is_independent_of_the_request_size() {
+        let noise = ToneSpec::new(
+            Tone::PinkNoise {
+                amplitude: 0.5,
+                seed: 3,
+            },
+            PcmFormat::new(SampleRate::HZ_44_100, 2),
+        );
+        let factory = ToneFactory::new().with(MediaId::from_u128(1), noise);
+        let render = |preserve: bool, block: usize| {
+            let mut c = clip(0, 60_000, Time::ZERO);
+            c.speed = cutweave_model::Speed::new(3, 2).unwrap();
+            c.preserve_pitch = preserve;
+            c.env = Envelope::flat(1.0, 0, 60_000);
+            let mut v = ClipVoice::open(&factory, &c, SampleRate::HZ_48_000, 0).unwrap();
+            let mut out = vec![0.0; 2 * 20_000];
+            for piece in out.chunks_mut(2 * block) {
+                v.render_add(piece).unwrap();
+            }
+            out
+        };
+        let whole = render(true, 20_000);
+        for block in [1, 77, 1024, 4096] {
+            assert_eq!(whole, render(true, block), "block {block}");
+        }
+        assert_ne!(whole, render(false, 20_000));
+        assert!(whole.iter().any(|&s| s.abs() > 0.01));
+    }
+
+    /// WBS: a seek re-primes the stretcher in under 50 ms. A seek opens a new voice (the old lane
+    /// is dropped), so the cost is `open` plus the first block of output. The best of several
+    /// tries is held to the bound, since the others share the machine with other work.
+    #[test]
+    fn a_stretching_voice_is_primed_within_50_ms_of_a_seek() {
+        let factory = ToneFactory::new().with(
+            MediaId::from_u128(1),
+            ToneSpec::new(
+                Tone::PinkNoise {
+                    amplitude: 0.5,
+                    seed: 1,
+                },
+                PcmFormat::new(SampleRate::HZ_48_000, 2),
+            ),
+        );
+        for (num, den) in [(1, 4), (1, 2), (3, 2), (4, 1)] {
+            let best = (0..7)
+                .map(|_| {
+                    let mut c = clip(0, 480_000, Time::ZERO);
+                    c.speed = cutweave_model::Speed::new(num, den).unwrap();
+                    let t = std::time::Instant::now();
+                    let mut v =
+                        ClipVoice::open(&factory, &c, SampleRate::HZ_48_000, 96_000).unwrap();
+                    // 100 ms of output: what the mixer needs before it starts advancing.
+                    v.render_add(&mut vec![0.0; 2 * 4800]).unwrap();
+                    t.elapsed()
+                })
+                .min()
+                .unwrap();
+            eprintln!("{num}/{den}: open and first 100 ms in {best:?}");
+            assert!(
+                best < std::time::Duration::from_millis(50),
+                "{num}/{den}: {best:?}"
+            );
         }
     }
 

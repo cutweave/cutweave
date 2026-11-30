@@ -205,7 +205,8 @@
                 "fade_out": {
                   "duration": 0,
                   "curve": "linear"
-                }
+                },
+                "preserve_pitch": true
               },
               "visual": {
                 "transform": {
@@ -305,7 +306,8 @@
                 "fade_out": {
                   "duration": 0,
                   "curve": "linear"
-                }
+                },
+                "preserve_pitch": true
               },
               "visual": {
                 "transform": {
@@ -367,7 +369,8 @@
                 "fade_out": {
                   "duration": 0,
                   "curve": "linear"
-                }
+                },
+                "preserve_pitch": true
               },
               "visual": {
                 "transform": {
@@ -443,7 +446,8 @@
                 "fade_out": {
                   "duration": 0,
                   "curve": "linear"
-                }
+                },
+                "preserve_pitch": true
               },
               "visual": {
                 "transform": {
@@ -509,7 +513,8 @@
                 "fade_out": {
                   "duration": 0,
                   "curve": "linear"
-                }
+                },
+                "preserve_pitch": true
               },
               "visual": {
                 "transform": {
@@ -586,6 +591,7 @@
                   "duration": 0,
                   "curve": "linear"
                 },
+                "preserve_pitch": true,
                 "x_pan": -0.5
               },
               "visual": {
@@ -647,7 +653,8 @@
                 "fade_out": {
                   "duration": 0,
                   "curve": "linear"
-                }
+                },
+                "preserve_pitch": true
               },
               "visual": {
                 "transform": {

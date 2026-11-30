@@ -662,6 +662,7 @@ mod tests {
             track_gain_db: db,
             reverse: false,
             speed: (1, 1),
+            preserve_pitch: true,
             sample_rate: SampleRate::HZ_48_000,
             enclosing: Vec::new(),
         };

@@ -145,6 +145,10 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.rustfft]
 opt-level = 3
+# The time-stretch behind clip speed (WP-2D.02): a C++ header library built by `cc` with this
+# profile's optimization level, which at 0 is far too slow for real-time work in tests.
+[profile.dev.package.signalsmith-stretch]
+opt-level = 3
 
 # The UI's shared math module (WP-2C.06, `just wasm`): `cutweave-wasm` built for
 # wasm32-unknown-unknown, smallest code, whole-program optimized (budget: 150 KB gzipped). A

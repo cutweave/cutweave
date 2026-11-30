@@ -127,6 +127,11 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         "pan": {
           "$ref": "#/$defs/Animatable_double",
           "description": "Stereo position, -1.0 (left) to 1.0 (right), 0.0 = centre."
+        },
+        "preserve_pitch": {
+          "default": true,
+          "description": "Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is\ntime-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch\nfollows the speed) whatever this says. `false` always resamples, like a tape. Absent in\ndocuments written before it (the v2 fill-in adds it): `true`.",
+          "type": "boolean"
         }
       },
       "required": [

@@ -107,8 +107,17 @@ fn paced_sink(mixer: &mut Mixer, buffer: usize, seconds: f64) -> SinkReport {
 /// Runs the paced sink over 8 tracks for `seconds`. `hot`: every bus at +20 dB, so the master
 /// limiter works all the time (WBS 2E.02 "active limiter").
 fn soak(seconds: f64, hot: bool) {
+    soak_at(seconds, hot, (1, 1));
+}
+
+/// [`soak`] with every clip at `speed` (`num / den`), pitch kept: the eight tracks then each run
+/// the time-stretch on their worker.
+fn soak_at(seconds: f64, hot: bool, speed: (u32, u32)) {
     let (sources, segs) = eight_sources(seconds);
-    let segs = segments(&segs);
+    let mut segs = segments(&segs);
+    for seg in &mut segs {
+        seg.speed = speed;
+    }
     let mut graph = BusGraph::from_segments(&segs);
     if hot {
         for bus in graph.buses().to_vec() {
@@ -127,10 +136,12 @@ fn soak(seconds: f64, hot: bool) {
         .min_lookahead_frames
         .map_or(f64::NAN, |f| f as f64 * 1000.0 / f64::from(RATE.hz()));
     eprintln!(
-        "soak {seconds} s, 8 sources, 256-frame buffers, hot {hot}: {} callbacks, {} underrun \
+        "soak {seconds} s, 8 sources at {}/{}x, 256-frame buffers, hot {hot}: {} callbacks, {} underrun \
          frames ({} callbacks), {} RT heap ops, max callback {:?}, min lane look-ahead \
          {lookahead_ms:.1} ms, {} late sink wake-ups, {} source errors, {} leaked plans, \
          min limiter gain {:.3}, integrated {:.1} LUFS",
+        speed.0,
+        speed.1,
         report.callbacks,
         stats.underrun_frames,
         stats.underrun_callbacks,
@@ -168,6 +179,19 @@ fn realtime_8_sources_256_frames_no_underruns_no_allocations() {
 #[test]
 fn realtime_soak_120_s_with_the_limiter_active() {
     soak(120.0, true);
+}
+
+/// WP-2D.02 acceptance: 8 tracks all at 1.5x with their pitch kept (the stretch node running on
+/// every lane), 256-frame buffers, 120 s: 0 underruns, 0 heap operations in the callback.
+#[test]
+fn realtime_soak_120_s_with_8_tracks_at_one_and_a_half_times() {
+    soak_at(120.0, false, (3, 2));
+}
+
+/// The short variant of the stretching soak, for `just check`.
+#[test]
+fn realtime_8_stretched_sources_256_frames_no_underruns_no_allocations() {
+    soak_at(3.0, false, (3, 2));
 }
 
 /// The 10-minute variant (nightly): `cargo nextest run -p cutweave-audio --run-ignored only`.

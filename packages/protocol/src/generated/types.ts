@@ -434,6 +434,13 @@ export type AudioProps = {
 	fade_in?: Fade,
 	/**  Fade to silence at the end of the clip (WP-2E.01). Absent in older documents: no fade. */
 	fade_out?: Fade,
+	/**
+	 *  Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is
+	 *  time-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch
+	 *  follows the speed) whatever this says. `false` always resamples, like a tape. Absent in
+	 *  documents written before it (the v2 fill-in adds it): `true`.
+	 */
+	preserve_pitch?: boolean,
 } & { [key in string]: unknown };
 
 /**
@@ -1310,7 +1317,10 @@ export type ClipRoll = {
  *  frames); with `keep: "duration"` its length stays and it plays more or less media. On the main
  *  track what follows moves with the clip's end; on a free track the clip keeps its start and
  *  may not grow into the next item (`Invalid` at `/speed`) unless `ripple: true`. `keyframes:
- *  "scale"` stretches keys with the speed (default `"keep"`). Stills and freeze frames are
+ *  "scale"` stretches keys with the speed (default `"keep"`). `preserve_pitch` (default: the
+ *  clip's own setting, on for a new clip) keeps the sound's pitch between 0.25x and 4x by
+ *  time-stretching it; beyond that, or off, the sound is resampled and the pitch follows the
+ *  speed (the result's `audio_resampled` says so). Stills and freeze frames are
  *  `Unsupported`; reading past the media is `Invalid`; `Locked` if a track involved is locked.
  */
 export type ClipSetSpeed = {
@@ -1329,6 +1339,13 @@ export type ClipSetSpeed = {
 	ripple?: boolean | null,
 	/**  `keep` (default): keys stay at their item times; `scale`: they stretch with the speed. */
 	keyframes?: KeyframeTiming | null,
+	/**
+	 *  Keep the sound's pitch at the new speed (`audio.preserve_pitch`; default: leave the
+	 *  clips' own setting, `true` for a new clip). Between 0.25x and 4x the sound is
+	 *  time-stretched; beyond, or with `false`, it is resampled and the pitch follows the speed
+	 *  (`audio_resampled` in the result says which).
+	 */
+	preserve_pitch?: boolean | null,
 };
 
 /**
@@ -8491,6 +8508,14 @@ export type SpeedClip = {
 	speed: Speed,
 	/**  Whether it plays backwards. */
 	reverse: boolean,
+	/**  Whether its sound keeps its pitch at this speed (`audio.preserve_pitch`, WP-2D.02). */
+	preserve_pitch: boolean,
+	/**
+	 *  Whether its sound plays by resampling, so the pitch follows the speed: at a speed other
+	 *  than 1x, when `preserve_pitch` is off or the speed is outside 0.25x to 4x, where the
+	 *  time-stretch is not used.
+	 */
+	audio_resampled: boolean,
 };
 
 /**

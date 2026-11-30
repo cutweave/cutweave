@@ -32,6 +32,8 @@
 //!    `audio.fade_out` (`{"duration": 0, "curve": "linear"}`, no fade).
 //! 8. **Speed** (`add_clip_speed`, WP-2D.01): every clip gets `speed` (`{"num": 1, "den": 1}`),
 //!    `reverse` (`false`) and `freeze` (`null`).
+//! 9. **Pitch preservation** (`add_preserve_pitch`, WP-2D.02): every clip gets
+//!    `audio.preserve_pitch` (`true`).
 //!
 //! Adding a step for another work package: write `fn(&mut Value, &mut Vec<String>) ->
 //! Result<(), MigrationError>`, append it to [`STEPS`], extend `tests/fixtures/v2/` through
@@ -57,6 +59,7 @@ const STEPS: &[Step] = &[
     add_visual_props,
     add_audio_fades,
     add_clip_speed,
+    add_preserve_pitch,
 ];
 
 /// The v1 → v2 migration.
@@ -99,6 +102,7 @@ pub(super) fn fill_in_v2(doc: &mut Value) -> Result<(), MigrationError> {
         add_visual_props,
         add_audio_fades,
         add_clip_speed,
+        add_preserve_pitch,
     ] {
         step(root, &mut notes)?;
     }
@@ -457,6 +461,30 @@ fn add_audio_fades(root: &mut JsonObject, _notes: &mut Vec<String>) -> Result<()
     Ok(())
 }
 
+/// Every clip's `audio.preserve_pitch` (`true`: a clip at another speed keeps its pitch).
+/// Idempotent.
+fn add_preserve_pitch(
+    root: &mut JsonObject,
+    _notes: &mut Vec<String>,
+) -> Result<(), MigrationError> {
+    for (path, seq) in sequences(root)? {
+        for (track_path, track) in tracks(seq, &path)? {
+            for (item_path, item) in items(track, &track_path)? {
+                if let Some(Value::Object(audio)) = item.get_mut("audio") {
+                    audio.entry("preserve_pitch").or_insert(Value::Bool(true));
+                } else if item.contains_key("audio") {
+                    return Err(MigrationError::step(
+                        FROM,
+                        format!("{item_path}/audio"),
+                        "expected an object",
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn add_clip_speed(root: &mut JsonObject, _notes: &mut Vec<String>) -> Result<(), MigrationError> {
     for (path, seq) in sequences(root)? {
         for (track_path, track) in tracks(seq, &path)? {
@@ -499,6 +527,7 @@ mod tests {
         assert_eq!(item["speed"], json!({"num": 1, "den": 1}));
         assert_eq!(item["reverse"], false);
         assert_eq!(item["freeze"], Value::Null);
+        assert_eq!(item["audio"]["preserve_pitch"], true);
         let once = doc.clone();
         fill_in_v2(&mut doc).unwrap();
         assert_eq!(doc, once);

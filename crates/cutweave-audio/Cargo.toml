@@ -45,6 +45,11 @@ rtrb = "=0.4.1"
 # release Spike S2 measured. Its default `fft_resampler` feature provides the synchronous `Fft`
 # resampler used here (realfft/rustfft, MIT OR Apache-2.0).
 rubato = "=5.1.0"
+# Pitch-preserving time-stretch for speed changes (arch §9, WP-2D.02). MIT; a wrapper over
+# Signalsmith Audio's C++ header library, so the build needs a C++ compiler and libclang (the
+# `bindgen` prerequisite the repository already lists in docs/06-dev-process.md). Its `dasp`
+# dependency is MIT OR Apache-2.0.
+signalsmith-stretch = "=0.1.3"
 thiserror.workspace = true
 tracing.workspace = true
 

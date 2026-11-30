@@ -39,6 +39,13 @@ export type AudioProps = {
 	fade_in?: Fade,
 	/**  Fade to silence at the end of the clip (WP-2E.01). Absent in older documents: no fade. */
 	fade_out?: Fade,
+	/**
+	 *  Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is
+	 *  time-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch
+	 *  follows the speed) whatever this says. `false` always resamples, like a tape. Absent in
+	 *  documents written before it (the v2 fill-in adds it): `true`.
+	 */
+	preserve_pitch?: boolean,
 } & { [key in string]: unknown };
 
 /**  What happens when the text does not fit the box. */

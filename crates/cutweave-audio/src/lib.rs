@@ -87,6 +87,7 @@ mod rt;
 #[cfg(feature = "testing")]
 pub mod rt_alloc;
 pub mod source;
+mod stretch;
 mod tone;
 mod voice;
 mod worker;
@@ -113,4 +114,5 @@ pub use output::{
 };
 pub use rt::{Mixer, RenderInfo};
 pub use source::{PcmFormat, PcmSource, SourceFactory, SourceRequest};
+pub use stretch::{StretchNode, preserves_pitch};
 pub use tone::{Tone, ToneFactory, ToneSource, ToneSpec};

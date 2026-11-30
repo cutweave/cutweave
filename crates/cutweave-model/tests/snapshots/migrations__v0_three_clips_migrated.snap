@@ -195,7 +195,8 @@ expression: canonical_json_pretty(&migrated)
                   "duration": 0
                 },
                 "gain": 0.0,
-                "pan": 0.0
+                "pan": 0.0,
+                "preserve_pitch": true
               },
               "custom": {},
               "duration": 1411200000,
@@ -256,7 +257,8 @@ expression: canonical_json_pretty(&migrated)
                   "duration": 0
                 },
                 "gain": 0.0,
-                "pan": 0.0
+                "pan": 0.0,
+                "preserve_pitch": true
               },
               "custom": {},
               "duration": 2116800000,
@@ -332,7 +334,8 @@ expression: canonical_json_pretty(&migrated)
                   "duration": 0
                 },
                 "gain": -6.0,
-                "pan": 0.0
+                "pan": 0.0,
+                "preserve_pitch": true
               },
               "custom": {},
               "duration": 3528000000,

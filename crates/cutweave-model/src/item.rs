@@ -231,7 +231,7 @@ impl Default for VisualProps {
 }
 
 /// Audio properties of an item (arch §4.2 `audio{…}`, v1 subset).
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
 pub struct AudioProps {
     /// Gain in decibels (0.0 = unchanged).
     #[specta(type = Animatable<specta_typescript::Number>)]
@@ -246,10 +246,34 @@ pub struct AudioProps {
     /// Fade to silence at the end of the clip (WP-2E.01). Absent in older documents: no fade.
     #[serde(default)]
     pub fade_out: Fade,
+    /// Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is
+    /// time-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch
+    /// follows the speed) whatever this says. `false` always resamples, like a tape. Absent in
+    /// documents written before it (the v2 fill-in adds it): `true`.
+    #[serde(default = "keep_pitch")]
+    pub preserve_pitch: bool,
     /// Fields unknown to this version.
     #[serde(flatten)]
     #[schemars(skip)]
     pub extra: Extra,
+}
+
+/// The default of [`AudioProps::preserve_pitch`].
+fn keep_pitch() -> bool {
+    true
+}
+
+impl Default for AudioProps {
+    fn default() -> AudioProps {
+        AudioProps {
+            gain: Animatable::default(),
+            pan: Animatable::default(),
+            fade_in: Fade::default(),
+            fade_out: Fade::default(),
+            preserve_pitch: true,
+            extra: Extra::default(),
+        }
+    }
 }
 
 /// The shape of a fade: how the gain goes from 0 to 1 over the fade's duration (a fade out runs

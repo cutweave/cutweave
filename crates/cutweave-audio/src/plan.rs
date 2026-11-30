@@ -43,6 +43,8 @@ pub(crate) struct ClipPlan {
     pub speed: Speed,
     /// Played backwards (WP-2D.01).
     pub reverse: bool,
+    /// Keeps the pitch at another speed (WP-2D.02), where the stretch node can (0.25x to 4x).
+    pub preserve_pitch: bool,
     /// Gain, pan and fades of the whole clip (WP-2E.01), on the output grid.
     pub env: Envelope,
 }
@@ -75,8 +77,8 @@ impl BusPlan {
 /// track the graph does not know plays at its segments' track gain).
 ///
 /// Empty or sub-sample segments are dropped. A speed outside the model's range is rejected.
-/// Speed changes play by resampling (the pitch follows the speed until WP-2D.02) and reversed
-/// clips read their source backwards.
+/// Speed changes keep the pitch (stretch node) between 0.25x and 4x unless the clip opts out, and
+/// otherwise play by resampling; reversed clips read their source backwards.
 pub(crate) fn plan_buses(
     segments: &[AudioSegment],
     rate: SampleRate,
@@ -121,6 +123,7 @@ pub(crate) fn plan_buses(
             src_end,
             speed,
             reverse: seg.reverse,
+            preserve_pitch: seg.preserve_pitch,
             env: Envelope::of_segment(seg, rate)?,
         });
     }
@@ -184,6 +187,7 @@ mod tests {
             fade_out: cutweave_model::Fade::default(),
             track_gain_db: -6.0,
             reverse: false,
+            preserve_pitch: true,
             speed: (1, 1),
             sample_rate: SampleRate::HZ_48_000,
             enclosing: Vec::new(),

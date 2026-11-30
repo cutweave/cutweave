@@ -307,12 +307,14 @@ fn crossings(mix: &[f32]) -> usize {
         .count()
 }
 
-/// WP-2D.01: a clip at 2x plays its source twice as fast (pitch follows until WP-2D.02), at 0.5x
-/// half as fast; the offline mix is deterministic.
+/// WP-2D.01: a clip at 2x plays its source twice as fast, at 0.5x half as fast, and without
+/// `preserve_pitch` (WP-2D.02) the pitch follows the speed; the offline mix is deterministic.
+/// With it the pitch stays (the `stretch` tests measure that).
 #[test]
 fn speed_changes_play_the_source_faster_or_slower() {
     let sources = factory(&[sine(100.0, 0.5, 0.0, RATE, 2)]);
     let mut seg = Seg::new(1, 1, 1, Time::ZERO, secs(1.0)).segment();
+    seg.preserve_pitch = false;
     let normal = crossings(&offline(&sources, &[seg.clone()], Time::ZERO, secs(1.0)));
     seg.speed = (2, 1);
     let fast = offline(&sources, &[seg.clone()], Time::ZERO, secs(1.0));
@@ -321,11 +323,24 @@ fn speed_changes_play_the_source_faster_or_slower() {
         offline(&sources, &[seg.clone()], Time::ZERO, secs(1.0))
     );
     seg.speed = (1, 2);
-    let slow = crossings(&offline(&sources, &[seg], Time::ZERO, secs(1.0)));
+    let slow = crossings(&offline(&sources, &[seg.clone()], Time::ZERO, secs(1.0)));
     let fast = crossings(&fast);
     assert!((199..=201).contains(&normal), "{normal}");
     assert!((396..=404).contains(&fast), "{fast}");
     assert!((98..=102).contains(&slow), "{slow}");
+    // Keeping the pitch (the default): the same 200 crossings a second at either speed, away from
+    // the ends where the stretcher settles.
+    seg.preserve_pitch = true;
+    for speed in [(2, 1), (1, 2)] {
+        seg.speed = speed;
+        let mix = offline(&sources, &[seg.clone()], Time::ZERO, secs(1.0));
+        let middle = &mix[2 * 12_000..2 * 36_000];
+        let kept = crossings(middle);
+        assert!(
+            (98..=102).contains(&kept),
+            "{speed:?}: {kept} in half a second"
+        );
+    }
 }
 
 /// WP-2D.01: a reversed clip plays its source range backwards, sample for sample: output sample
