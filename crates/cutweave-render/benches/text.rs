@@ -20,7 +20,13 @@
 //!
 //! `cargo bench -p cutweave-render --bench text`
 
-#![allow(missing_docs, clippy::unwrap_used, clippy::expect_used)]
+#![allow(
+    missing_docs,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::cast_precision_loss
+)]
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

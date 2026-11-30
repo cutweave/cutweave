@@ -2,7 +2,12 @@
 //! Text items on the way to the compositor (WP-3A.05): evaluation, the render graph and the
 //! items `render.frame` lists. The pixels are `gpu/text_tests.rs`'s. Font:
 //! `cutweave-text/tests/fonts/BebasNeue-Regular.ttf` (OFL-1.1).
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::many_single_char_names,
+    clippy::assert_is_empty
+)]
 
 use std::sync::Arc;
 
