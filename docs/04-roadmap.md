@@ -121,7 +121,7 @@ At about 6 parallel agents, that is roughly 40 weeks of pure execution. Serial d
 - **Clip properties:** transform, crop, opacity, flip, core blend modes (§8), layouts for several clips (side by side, top and bottom, picture in picture, grids), and **keyframes** for all animatable props with easing curves; keyframe lanes in the timeline plus a **bezier graph editor**. Keyframe math is shared with the UI via wasm (§16).
 - **Speed:** constant speed with pitch preservation, reverse, freeze frame.
 - **Audio:**
-  - Fades, keyframed volume, pan, track buses, master limiter, loudness normalization presets.
+  - Fades, keyframed volume, pan, a bus per track and the master bus, master limiter, loudness normalization presets. Sub-mix buses come after 1.0 with audio plugin hosting (product owner, 2026-11-30, issue #308).
   - **Auto-ducking** (sidechain from voice tracks).
   - **Basic voice effects** (offline DSP: pitch, robot, echo, telephone, chipmunk/deep).
   - Voiceover recording, extract audio.
@@ -312,7 +312,7 @@ At about 6 parallel agents, that is roughly 40 weeks of pure execution. Serial d
 
 1. Browser "lite" editor (wasm engine + WebCodecs + mediabunny).
 2. Real-time collaboration (Loro CRDT) and optional self-hostable project sync.
-3. CLAP then VST3 audio plugin hosting.
+3. CLAP then VST3 audio plugin hosting, with sub-mix buses to host them on (moved from Phase 2, product owner, 2026-11-30).
 4. HDR output.
 5. Multicam editing (a "lite" version first: audio-sync plus angle switching).
 6. Face and body effects, beauty retouch and eye contact (face-landmark capability).
