@@ -197,4 +197,11 @@ anyone outside can rely on, and it makes every message improvement a risk.
 - **Editor.** `describeCompoundRefusal(error, t)` reads `error.data.reason` through a map from
   code to `TKey`; the fourteen regular expressions are gone, and the tests send a reworded message
   with a code.
+- **`compound.no_length` is in the list but nothing can emit it today.** Its site (`compound.create`
+  refusing a selection whose span is zero) is attached, but the model rejects a zero-length item
+  ("duration must be positive"), so no reachable document makes the command meet one. It is a
+  defensive guard, not an observable refusal, and has no engine test for that reason. It stays
+  because `reasons.ts` carried a pattern for it before this work, and removing a code from a
+  published closed list is a breaking change while keeping an unreachable one costs a client only a
+  branch it never takes. Do not delete it as dead code.
 - **Not done:** no other family has codes.
