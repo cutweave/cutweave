@@ -2,7 +2,7 @@
 import type { Project } from "@cutweave/protocol";
 import { useMemo } from "react";
 import { useDocStore } from "../state/docStore.ts";
-import { selectMediaUsage } from "./cards.ts";
+import { compoundInfoKey, compoundInfoOfKey, selectMediaUsage } from "./cards.ts";
 
 /**
  * The part of the project the bin shows: its media, folders and collections, as a `Project` that
@@ -16,9 +16,21 @@ export function useBinProject(): Project | null {
   const media = useDocStore((s) => s.project?.media);
   const folders = useDocStore((s) => s.project?.folders);
   const collections = useDocStore((s) => s.project?.collections);
+  // A compound clip's card is named after its sequence and as long as it (WP-2B.05): the one
+  // thing of the sequences the bin needs, as a string that only changes when a name or a length
+  // does, so a drag on the timeline still does not draw the bin again.
+  const compoundKey = useDocStore((s) => compoundInfoKey(s.project));
   return useMemo(
-    () => (present ? ({ media, folders, collections } as unknown as Project) : null),
-    [present, media, folders, collections],
+    () =>
+      present
+        ? ({
+            media,
+            folders,
+            collections,
+            compoundInfo: compoundInfoOfKey(compoundKey),
+          } as unknown as Project)
+        : null,
+    [present, media, folders, collections, compoundKey],
   );
 }
 

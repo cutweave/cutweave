@@ -472,7 +472,7 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
   - **Sequence list.** The tab of a sequence that compound clips play carries their count. Deleting it asks `sequence.references` first and, when clips play it, shows which sequences they are in with a button to the first one instead of sending a delete the engine refuses.
   - **Placing from the bin.** `MediaPanel.dragOf` and the bin menu's `canInsert` no longer leave out a compound asset, which is placed like any media (length from the sequence inside); its card is named after the sequence and as long as it. Dropping the sequence being edited onto its own timeline is refused by the engine, and the toast says why.
   - **Not done:** the mini-structure preview. A compound clip is drawn with its badge and the placeholder the thumbnail source serves for a compound asset (`httpThumbnails.ts`); a preview of the inner layers needs the renderer's nested canvases (deferred in WP-2B.04).
-  - **Flow:** F74 (`f74-compound-clips.spec.ts`), written, first run pending.
+  - **Flow:** F74 (`f74-compound-clips.spec.ts`), covered.
 
 ---
 

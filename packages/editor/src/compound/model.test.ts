@@ -4,7 +4,7 @@
 // way into a sequence is still true.
 import type { Project, SequenceId, Track } from "@cutweave/protocol";
 import { describe, expect, it } from "vitest";
-import { selectMediaCards } from "../media/cards.ts";
+import { compoundInfoKey, compoundInfoOfKey, selectMediaCards } from "../media/cards.ts";
 import { selectTimelineModel } from "../state/selectors.ts";
 import { DEEP, INNER, nested, OUTER, withInnerEnd } from "../testing/compoundFixture.ts";
 import { FLICKS, sampleProject, sec } from "../testing/fixtures.ts";
@@ -30,6 +30,37 @@ describe("which clips play which sequence", () => {
     expect(counts.get(INNER)).toBe(1);
     expect(counts.get(DEEP)).toBe(1);
     expect(counts.has(OUTER)).toBe(false);
+  });
+
+  it("counts a picture and its linked sound as one compound clip", () => {
+    const project = nested();
+    const outer = project.sequences[OUTER];
+    const audio = (outer?.tracks as Record<string, Track> | undefined)?.trk_a;
+    const video = (outer?.tracks as Record<string, Track> | undefined)?.trk_v;
+    if (outer === undefined || audio === undefined || video === undefined)
+      throw new Error("fixture");
+    const clip = (video.items as Record<string, object>).itm_c;
+    const linked = {
+      ...project,
+      sequences: {
+        ...project.sequences,
+        [OUTER]: {
+          ...outer,
+          tracks: {
+            ...outer.tracks,
+            trk_v: {
+              ...video,
+              items: { ...video.items, itm_c: { ...clip, linked_group: "grp_9" } },
+            },
+            trk_a: {
+              ...audio,
+              items: { ...audio.items, itm_ca: { ...clip, id: "itm_ca", linked_group: "grp_9" } },
+            },
+          },
+        },
+      },
+    } as unknown as Project;
+    expect(referenceCounts(linked).get(INNER)).toBe(1);
   });
 
   it("is empty for a project with no compound asset, and for no project", () => {
@@ -194,6 +225,16 @@ describe("the bin's card for a compound clip", () => {
     expect(card).toMatchObject({ kind: "sequence_ref", name: "Name of seq_2", duration: sec(3) });
   });
 
+  it("is named the same in the bin, whose project carries no sequences", () => {
+    const project = nested();
+    const bin = {
+      media: project.media,
+      compoundInfo: compoundInfoOfKey(compoundInfoKey(project)),
+    } as unknown as Project;
+    const card = selectMediaCards(bin).find((c) => c.id === ("med_c" as never));
+    expect(card).toMatchObject({ name: "Name of seq_2", duration: sec(3) });
+  });
+
   it("keeps the same cards while a patch leaves both alone, and follows a rename", () => {
     const project = nested();
     const cards = selectMediaCards(project);
@@ -294,6 +335,20 @@ describe("the timeline's mark follows the length of the sequence inside (issue #
     expect(markOf(withInnerEnd(fitted, 2))).toBe("shorter");
     expect(markOf(withInnerEnd(fitted, 5))).toBe("longer");
     expect(markOf(withInnerEnd(fitted, 3))).toBeUndefined();
+  });
+
+  it("labels the clip with the sequence it plays, and follows a rename", () => {
+    const labelOf = (p: Project) =>
+      selectTimelineModel(p, OUTER)?.items.find((i) => i.id === "itm_c")?.label;
+    const project = nested();
+    expect(labelOf(project)).toBe("Name of seq_2");
+    const inner = project.sequences[INNER];
+    if (inner === undefined) throw new Error("fixture");
+    const renamed = {
+      ...project,
+      sequences: { ...project.sequences, [INNER]: { ...inner, name: "Intro" } },
+    } as Project;
+    expect(labelOf(renamed)).toBe("Intro");
   });
 
   it("is still drawn for a compound clip: the layers badge does not depend on it", () => {

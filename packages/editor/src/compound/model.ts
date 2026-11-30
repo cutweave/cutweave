@@ -38,16 +38,22 @@ function playedBy(project: Project, item: Item): SequenceId | null {
  */
 const playedOnTrack = new WeakMap<
   Track,
-  { readonly media: Project["media"]; readonly plays: readonly SequenceId[] }
+  { readonly media: Project["media"]; readonly plays: readonly Played[] }
 >();
 
-function playsOn(project: Project, track: Track): readonly SequenceId[] {
+/** A compound clip on a track: the sequence it plays and the linked group it is in, if any. */
+interface Played {
+  readonly inner: SequenceId;
+  readonly group: string | null;
+}
+
+function playsOn(project: Project, track: Track): readonly Played[] {
   const known = playedOnTrack.get(track);
   if (known !== undefined && known.media === project.media) return known.plays;
-  const plays: SequenceId[] = [];
+  const plays: Played[] = [];
   for (const item of trackItems(track)) {
     const inner = playedBy(project, item);
-    if (inner !== null) plays.push(inner);
+    if (inner !== null) plays.push({ inner, group: item.linked_group ?? null });
   }
   playedOnTrack.set(track, { media: project.media, plays });
   return plays;
@@ -58,13 +64,22 @@ function hasCompoundAssets(project: Project): boolean {
   return Object.values(project.media).some((a) => a.kind === "sequence_ref");
 }
 
-/** How many compound clips play each sequence; a sequence nothing plays is not listed. */
+/**
+ * How many compound clips play each sequence; a sequence nothing plays is not listed. A picture
+ * and its linked sound, which `compound.create` makes as a pair, are one compound clip to the
+ * person, so a linked group counts once.
+ */
 export function referenceCounts(project: Project | null): ReadonlyMap<SequenceId, number> {
   const counts = new Map<SequenceId, number>();
   if (project === null || !hasCompoundAssets(project)) return counts;
   for (const sequence of Object.values(project.sequences)) {
+    const seen = new Set<string>();
     for (const track of Object.values(sequence.tracks)) {
-      for (const inner of playsOn(project, track)) counts.set(inner, (counts.get(inner) ?? 0) + 1);
+      for (const { inner, group } of playsOn(project, track)) {
+        if (group !== null && seen.has(`${inner}|${group}`)) continue;
+        if (group !== null) seen.add(`${inner}|${group}`);
+        counts.set(inner, (counts.get(inner) ?? 0) + 1);
+      }
     }
   }
   return counts;
@@ -96,7 +111,9 @@ export function playsSequence(
 ): boolean {
   const sequence = project?.sequences[outer];
   if (project === null || sequence === undefined) return false;
-  return Object.values(sequence.tracks).some((track) => playsOn(project, track).includes(inner));
+  return Object.values(sequence.tracks).some((track) =>
+    playsOn(project, track).some((p) => p.inner === inner),
+  );
 }
 
 // ----- the way in -----------------------------------------------------------------------------

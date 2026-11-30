@@ -8,6 +8,7 @@ import { Button, Dialog, Icon, Switch, TextField } from "@cutweave/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { showCompoundClip } from "../compound/actions.ts";
+import { referenceCounts } from "../compound/model.ts";
 import { engineStore } from "../engine/engineStore.ts";
 import type { TKey } from "../i18n/index.ts";
 import { deleteFolder, moveTiles } from "../media/binActions.ts";
@@ -553,6 +554,8 @@ function SequenceInUse({
 }) {
   const { t } = useTranslation();
   const sequences = useDocStore((s) => s.project?.sequences);
+  // A picture and its sound are one compound clip to the person, as on the tab.
+  const count = useDocStore((s) => referenceCounts(s.project).get(sequence as SequenceId));
   const close = () => menuDialogStore.getState().close();
   const nameOf = (id: string) => sequences?.[id as SequenceId]?.name ?? id;
   const where = [...new Set(references.map((r) => nameOf(r.sequence)))].join(", ");
@@ -564,7 +567,7 @@ function SequenceInUse({
         if (!open) close();
       }}
       title={t("compoundClip.inUse.title", { name: nameOf(sequence) })}
-      description={t("compoundClip.inUse.body", { count: references.length })}
+      description={t("compoundClip.inUse.body", { count: count ?? references.length })}
       footer={
         <>
           <Button variant="ghost" size="lg" onClick={close}>
