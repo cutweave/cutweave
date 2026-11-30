@@ -115,6 +115,7 @@ function mirrored(state: ViewStore): Mirrored {
       aspect: state.aspect,
       layouts: state.layouts,
       sequenceTabs: state.sequenceTabs,
+      compoundTrail: state.compoundTrail,
     },
   };
 }
@@ -138,7 +139,8 @@ export function diffView(sent: Mirrored | null, now: Mirrored): ViewPatch | null
     sent.panel.workspaceId !== now.panel.workspaceId ||
     sent.panel.aspect !== now.panel.aspect ||
     sent.panel.layouts !== now.panel.layouts ||
-    sent.panel.sequenceTabs !== now.panel.sequenceTabs
+    sent.panel.sequenceTabs !== now.panel.sequenceTabs ||
+    sent.panel.compoundTrail !== now.panel.compoundTrail
   ) {
     patch.panel_layout = panelLayoutOf(now.panel);
   }
@@ -430,10 +432,12 @@ export class ViewSync {
     if (this.#unsubscribe === null) {
       this.#unsubscribe = this.#store.subscribe((state, previous) => {
         if (this.#adopting) return; // the engine's own state: nothing to send
-        // A mark, and the sequence shown (the engine plays it: WP-2B.03), go at once.
+        // A mark, and the sequence shown (the engine plays it: WP-2B.03), go at once, and so does
+        // the way into it through a compound clip, which changes in the same step.
         if (
           state.sourceMarks !== previous.sourceMarks ||
-          state.activeSequence !== previous.activeSequence
+          state.activeSequence !== previous.activeSequence ||
+          state.compoundTrail !== previous.compoundTrail
         ) {
           this.flush().catch(this.#onError);
           return;

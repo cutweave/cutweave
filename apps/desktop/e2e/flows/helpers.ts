@@ -515,15 +515,30 @@ export async function clipNames(page: Page, trackName: string): Promise<string[]
   return (track?.items ?? []).map((i) => names.get(i.media) ?? i.media);
 }
 
+/** Items in every sequence of the project, from the engine: what the editor's count is of. */
+async function engineItemCount(page: Page): Promise<number> {
+  const info = await editorCall<{ sequences: { id: string }[] }>(page, "project.info");
+  let total = 0;
+  for (const { id } of info.sequences) {
+    const seq = await editorCall<{ tracks: { items: unknown[] }[] }>(page, "timeline.get", {
+      sequence: id,
+      depth: 2,
+    });
+    total += seq.tracks.reduce((n, t) => n + t.items.length, 0);
+  }
+  return total;
+}
+
 /**
  * Waits until the editor's own document has caught up with the engine (the timeline draws from
- * it): the item count the engine reports is what the editor holds.
+ * it): the item count the engine reports is what the editor holds. The editor counts the items
+ * of every sequence, so the engine's side is summed over every sequence too: a project with a
+ * compound clip has an inner sequence whose items the first sequence alone does not hold.
  */
 export async function editorCaughtUp(page: Page): Promise<void> {
   await expect
     .poll(async () => {
-      const seq = await sequence(page).catch(() => null);
-      const engineItems = seq?.tracks.reduce((n, t) => n + t.items.length, 0) ?? -1;
+      const engineItems = await engineItemCount(page).catch(() => -1);
       return (await editorState(page)).items === engineItems;
     })
     .toBe(true);

@@ -4,11 +4,14 @@
 // the playhead and a marker (docs/research/09-context-menus.md §6.4). Every row names a command
 // that exists; a row for a command nobody has registered is left out, so a feature WP only adds
 // its row. Issue #222 added the clip's Color label (`item.set_label_color`) and the marker's
-// Edit… and Convert to chapter (`timeline.update_marker`). Not here yet, for want of a command:
-// Group, Compound clip. Match frame (WP-2A.14) opens the clip
-// under the playhead in the Source view. TODO(WP-2C.05): the keyframe menu.
+// Edit… and Convert to chapter (`timeline.update_marker`). WP-2B.05 added Compound clip, Break
+// apart and Enter compound clip. Not here yet, for want of a command: Group. Match frame
+// (WP-2A.14) opens the clip under the playhead in the Source view. TODO(WP-2C.05): the keyframe
+// menu.
 import type { MarkerId } from "@cutweave/protocol";
 import { formatTimecode } from "@cutweave/timeline";
+import { breakApartReason, compoundClip, fitReason } from "../../compound/model.ts";
+import { BREAK_APART_REASON, FIT_REASON } from "../../compound/reasons.ts";
 import { canSwap, visualClipIds } from "../../layout/actions.ts";
 import { LAYOUT_NAMES } from "../../layout/names.ts";
 import { LAYOUTS } from "../../layout/table.ts";
@@ -76,6 +79,9 @@ const moving = (f: ClipFact): boolean =>
   isMovingPicture(mediaAsset(f.clip.media)?.kind) &&
   (f.clip.freeze ?? null) === null;
 
+/** A clip that plays another sequence (WP-2B.05). */
+const isCompound = (f: ClipFact): boolean => mediaAsset(f.clip.media)?.kind === "sequence_ref";
+
 /** A clip that has sound: on an audio track, or with an audio stream in its media (WP-2E.03). */
 const hasAudio = (f: ClipFact): boolean =>
   f.track.kind === "audio" ||
@@ -97,6 +103,7 @@ export function clipKeys(target: MenuTarget): ContextValues {
     "selection.videoCount": facts.filter((f) => f.track.kind === "video").length,
     "item.movingPicture": facts.length > 0 && facts.every(moving),
     "item.hasAudio": facts.length > 0 && facts.some(hasAudio),
+    "item.compound": facts.length > 0 && facts.every(isCompound),
     "clipboard.hasItems": hasClipboardItems(),
   };
 }
@@ -403,6 +410,73 @@ const labelRows: readonly MenuRow[] = [
   ...LABEL_COLORS.map((color, index) => labelRow(`label-${color}`, color, index + 1)),
 ];
 
+// ----- compound clips (WP-2B.05) -----------------------------------------------------------------
+
+/** Break apart says why it is off: the engine refuses a trimmed, retimed or reversed compound. */
+const breakApartKey = (ctx: MenuContext) => {
+  const id = ctx.ids[0];
+  const why =
+    ctx.ids.length === 1 && id !== undefined
+      ? breakApartReason(docStore.getState().project, id)
+      : null;
+  return why === null ? ("contextMenu.reason.oneClip" as const) : BREAK_APART_REASON[why];
+};
+
+/** Fit to contents says why it is off, like Break apart. */
+const fitKey = (ctx: MenuContext) => {
+  const id = ctx.ids[0];
+  const why =
+    ctx.ids.length === 1 && id !== undefined ? fitReason(docStore.getState().project, id) : null;
+  return why === null ? ("contextMenu.reason.oneClip" as const) : FIT_REASON[why];
+};
+
+const compoundRows: readonly MenuRow[] = [
+  {
+    command: "compound.create",
+    group: "compound",
+    order: 0,
+    when: "!track.locked",
+    reason: LOCKED,
+    args: (ctx) => ({ items: ctx.ids }),
+  },
+  {
+    command: "compound.break_apart",
+    group: "compound",
+    order: 1,
+    visible: "item.compound",
+    enabledIf: (ctx) =>
+      ctx.ids.length === 1 &&
+      ctx.ids[0] !== undefined &&
+      breakApartReason(docStore.getState().project, ctx.ids[0]) === null,
+    reason: breakApartKey,
+    args: (ctx) => ({ item: ctx.ids[0] }),
+  },
+  {
+    command: "compound.fit",
+    group: "compound",
+    order: 3,
+    visible: "item.compound",
+    enabledIf: (ctx) =>
+      ctx.ids.length === 1 &&
+      ctx.ids[0] !== undefined &&
+      fitReason(docStore.getState().project, ctx.ids[0]) === null,
+    reason: fitKey,
+    args: (ctx) => ({ item: ctx.ids[0] }),
+  },
+  {
+    command: "compound.enter",
+    group: "compound",
+    order: 2,
+    visible: "item.compound",
+    enabledIf: (ctx) =>
+      ctx.ids.length === 1 &&
+      ctx.ids[0] !== undefined &&
+      compoundClip(docStore.getState().project, ctx.ids[0]) !== null,
+    reason: "contextMenu.reason.oneClip",
+    args: (ctx) => ({ item: ctx.ids[0] }),
+  },
+];
+
 const clipRows: readonly MenuRow[] = [
   {
     command: "clip.split",
@@ -586,6 +660,7 @@ const clipRows: readonly MenuRow[] = [
   },
   ...speedRows,
   ...audioRows,
+  ...compoundRows,
 ];
 
 function pathOfClip(ctx: MenuContext): string | null {
@@ -618,7 +693,7 @@ const clipName = (target: MenuTarget) =>
 export const TIMELINE_CLIP: MenuSurfaceDef = {
   id: "timeline.clip",
   name: clipName,
-  groups: ["edit", "clipboard", "speed", "link", "layout", "state", "reveal"],
+  groups: ["edit", "clipboard", "speed", "link", "compound", "layout", "state", "reveal"],
   selection: clipSelection,
   keys: clipKeys,
   rows: clipRows,

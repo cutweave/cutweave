@@ -185,6 +185,16 @@
       "unverified": true
     },
     {
+      "command": "compound.create",
+      "keys": ["Alt+G"],
+      "unverified": true
+    },
+    {
+      "command": "compound.break_apart",
+      "keys": ["Alt+Shift+G"],
+      "unverified": true
+    },
+    {
       "command": "timeline.select_all",
       "keys": ["Mod+A"],
       "unverified": true

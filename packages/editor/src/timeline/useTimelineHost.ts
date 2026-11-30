@@ -11,7 +11,10 @@ import {
 import { type DragEvent, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
+import { enterCompound, leaveCompound } from "../compound/actions.ts";
+import { compoundClip } from "../compound/model.ts";
 import { engineStore } from "../engine/engineStore.ts";
+import { runCommandById } from "../keymap/dispatch.ts";
 import { timelineKeyOf } from "../keymap/timeline.ts";
 import { dragStore } from "../media/dragStore.ts";
 import { requestForCanvasEvent } from "../menus/canvas.ts";
@@ -147,6 +150,11 @@ export function useTimelineHost(): TimelineBinding {
         prefs: () => machinePrefs(prefsStore.getState().values),
         linkAv: () => prefsStore.getState().values["editing.link_av"],
         matchFrame: () => void matchFrame(),
+        // A double-click on a compound clip shows what it plays (WP-2B.05); any other clip
+        // is not one, and the call is then nothing.
+        enterCompound: (item) => {
+          if (compoundClip(docStore.getState().project, item) !== null) void enterCompound(item);
+        },
         newTrackHeight: () =>
           newTrackHeight(prefsStore.getState().values["timeline.track_height"], surface.current),
       }),
@@ -386,6 +394,12 @@ export function useTimelineHost(): TimelineBinding {
           e.preventDefault();
           return;
         }
+        // Esc with nothing to cancel leaves an open compound clip (WP-2B.05): a gesture in
+        // progress ends first, as it always did, and the next Esc goes up a level.
+        if (e.key === "Escape" && !host.busy && leaveCompound()) {
+          e.preventDefault();
+          return;
+        }
         // The keys are the keymap's `timeline` context (Settings > Keyboard shortcuts).
         const key = timelineKeyOf(e);
         if (key.kind === "editor") {
@@ -394,6 +408,13 @@ export function useTimelineHost(): TimelineBinding {
             if (ids.length === 0) return;
             e.preventDefault();
             run("duplicate", () => duplicateClips(engineCall, ids));
+            return;
+          }
+          // Compound clip and Break apart are catalog commands: they run the way the palette
+          // runs them, on the selection, and a refusal is a toast saying why.
+          if (key.command === "compound.create" || key.command === "compound.break_apart") {
+            e.preventDefault();
+            runCommandById(key.command);
             return;
           }
           if (host.runHostKey(key.command)) e.preventDefault();

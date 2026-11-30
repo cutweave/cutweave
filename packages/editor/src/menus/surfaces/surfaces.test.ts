@@ -59,6 +59,9 @@ const MED_V = hex("med", 1);
 const MED_A = hex("med", 2);
 const MED_U = hex("med", 3);
 const MED_I = hex("med", 4);
+const MED_S = hex("med", 5);
+const INNER_SEQ = hex("seq", 2);
+const CC = hex("itm", 5);
 
 const clip = (id: string, media: string, start: number, extra: object = {}) => ({
   kind: "clip",
@@ -133,6 +136,40 @@ const project = (): Project =>
     },
     custom: {},
   }) as unknown as Project;
+
+/** The project with a compound clip `CC` on V2 playing a 10 s sequence; `edit` changes the clip. */
+function withCompound(edit: object = {}): Project {
+  const base = project();
+  const outer = base.sequences[SEQ as keyof typeof base.sequences] as unknown as {
+    tracks: Record<string, { items: Record<string, unknown> }>;
+  };
+  const v2 = outer.tracks[V2];
+  if (v2 !== undefined) v2.items[CC] = clip(CC, MED_S, 40, edit);
+  return {
+    ...base,
+    media: {
+      ...base.media,
+      [MED_S]: {
+        id: MED_S,
+        kind: "sequence_ref",
+        sequence: INNER_SEQ,
+        path_abs: null,
+        probe: { streams: [], duration: null, fps: null },
+      },
+    },
+    sequences: {
+      ...base.sequences,
+      [INNER_SEQ]: {
+        id: INNER_SEQ,
+        name: "Compound 1",
+        format: { width: 1920, height: 1080, frame_rate: { num: 30, den: 1 } },
+        track_order: [V1],
+        tracks: { [V1]: track(V1, "video", [clip(hex("itm", 6), MED_V, 0)]) },
+        custom: {},
+      },
+    },
+  } as unknown as Project;
+}
 
 const catalog = JSON.parse(
   readFileSync(join(import.meta.dirname, "../../../../../schema/commands.json"), "utf8"),
@@ -375,6 +412,83 @@ describe("the clip menu", () => {
     const row = menuFor("timeline.clip", { ids: [C1] }).item("Extract audio");
     expect(row.disabled).toBe(true);
     expect(row.disabledReason).toBe("The sound is already on an audio track");
+  });
+
+  it("offers Compound clip on any clip, and Break apart and Enter only on a compound one (WP-2B.05)", async () => {
+    const labels = (ids: string[]) => menuFor("timeline.clip", { ids }).items.map((i) => i.label);
+    expect(labels([C1])).toContain("Compound clip");
+    expect(labels([C1])).not.toContain("Break apart");
+    expect(labels([C1])).not.toContain("Enter compound clip");
+    await menuFor("timeline.clip", { ids: [C1, C2] }).choose("Compound clip");
+    expect(call).toHaveBeenCalledWith("compound.create", { items: [C1, C2] });
+    expect(schemaProblems("compound.create", { items: [C1, C2] })).toEqual([]);
+
+    docStore.setState({ project: withCompound() });
+    expect(labels([CC])).toEqual(expect.arrayContaining(["Break apart", "Enter compound clip"]));
+    await menuFor("timeline.clip", { ids: [CC] }).choose("Break apart");
+    expect(call).toHaveBeenCalledWith("compound.break_apart", { item: CC });
+    expect(schemaProblems("compound.break_apart", { item: CC })).toEqual([]);
+  });
+
+  it("says why a compound clip cannot be broken apart, in words, instead of a dead item (WP-2B.05)", () => {
+    const reasons: [object, string][] = [
+      [
+        { source_in: F },
+        "It is trimmed at the start, so breaking it apart would cut what is inside. Undo the trim, or double-click it to edit inside.",
+      ],
+      [
+        { duration: 5 * F },
+        "It is not as long as the sequence inside it. Stretch it back to full length, or double-click it to edit inside.",
+      ],
+      [
+        { speed: { num: 2, den: 1 } },
+        "Its speed is changed. Set the speed back to normal, or double-click it to edit inside.",
+      ],
+      [
+        { reverse: true },
+        "It plays backwards. Turn Reverse off, or double-click it to edit inside.",
+      ],
+    ];
+    for (const [edit, reason] of reasons) {
+      docStore.setState({ project: withCompound(edit) });
+      const row = menuFor("timeline.clip", { ids: [CC] }).item("Break apart");
+      expect(row.disabled).toBe(true);
+      expect(row.disabledReason).toBe(reason);
+    }
+  });
+
+  it("Fit to contents is offered on a compound clip, and says why when it cannot be done (issue #303)", () => {
+    expect(menuFor("timeline.clip", { ids: [C1] }).items.map((i) => i.label)).not.toContain(
+      "Fit to contents",
+    );
+    // The clip is as long as its sequence: nothing to fit.
+    docStore.setState({ project: withCompound() });
+    const fitted = menuFor("timeline.clip", { ids: [CC] }).item("Fit to contents");
+    expect(fitted.disabled).toBe(true);
+    expect(fitted.disabledReason).toBe("It already plays exactly the sequence inside it.");
+    // Retimed: the sequence's length is not the clip's.
+    docStore.setState({ project: withCompound({ speed: { num: 2, den: 1 } }) });
+    expect(menuFor("timeline.clip", { ids: [CC] }).item("Fit to contents").disabledReason).toBe(
+      "Its speed or a freeze frame changes how long the sequence takes. Set the speed back to normal first.",
+    );
+    // Shorter than its sequence on a free track: it can be fitted.
+    docStore.setState({ project: withCompound({ duration: 5 * F }) });
+    expect(
+      menuFor("timeline.clip", { ids: [CC] }).item("Fit to contents").disabled,
+    ).toBeUndefined();
+  });
+
+  it("Enter compound clip shows the sequence and leaves the way back (WP-2B.05)", async () => {
+    docStore.setState({ project: withCompound() });
+    await menuFor("timeline.clip", { ids: [CC] }).choose("Enter compound clip");
+    expect(viewStore.getState().activeSequence).toBe(INNER_SEQ);
+    expect(viewStore.getState().compoundTrail).toEqual([SEQ]);
+  });
+
+  it("places a compound clip's sequence from the bin like any media (WP-2B.05)", async () => {
+    docStore.setState({ project: withCompound() });
+    const insert = menuFor("bin.card", { ids: [MED_S] }).item(/^Insert at playhead/);
+    expect(insert.disabled).not.toBe(true);
   });
 
   it("reverses and freezes a video clip, and leaves them out for sound and stills (WP-2D.01)", async () => {

@@ -94,6 +94,17 @@ export interface TimelineItem {
   readonly colorLabel?: string;
   /** Linked group (a video and its audio): members follow each other's edits, never snap to each other. */
   readonly linkedGroup?: string;
+  /**
+   * The clip plays another sequence (a compound clip, WP-2B.05): its label band carries a badge
+   * of stacked layers, so it reads as a container before anyone opens it.
+   */
+  readonly compound?: boolean;
+  /**
+   * A compound clip whose sequence ends before the clip does (`shorter`) or after it
+   * (`longer`): the clip keeps the length it was made with. Drawn as a mark of its own beside
+   * the layers badge, so "this is a compound" and "its length differs" read apart.
+   */
+  readonly innerLength?: "shorter" | "longer";
   /** Media bounds for trims. Omitted: only the timeline start and the neighbours bound a trim. */
   readonly source?: SourceRange;
   /** Filmstrip tiles come from `mediaId` through the pluggable loader. */

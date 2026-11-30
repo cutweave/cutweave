@@ -31,7 +31,13 @@
       { "command": "edit.text.select_all" }
     ],
     "timeline": [{ "command": "track.add" }, { "command": "timeline.add_marker" }],
-    "clip": [{ "command": "clip.split" }, { "command": "item.delete" }],
+    "clip": [
+      { "command": "clip.split" },
+      { "command": "item.delete" },
+      { "separator": "clip-compound" },
+      { "command": "compound.create" },
+      { "command": "compound.break_apart" }
+    ],
     "view": [
       { "panels": true },
       { "workspace": "workspace.reset_layout", "label": "workspace.reset" },

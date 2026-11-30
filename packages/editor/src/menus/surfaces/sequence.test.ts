@@ -133,6 +133,7 @@ describe("the sequence tab's menu", () => {
   it("Rename starts the edit in the tab, Settings opens the dialog, Duplicate and Delete send their command", async () => {
     transport
       .handle("sequence.duplicate", () => ({ sequence: "seq_3", name: "Vertical copy" }))
+      .handle("sequence.references", () => ({ references: [], deletable: true }))
       .handle("sequence.delete", () => ({}));
     await choose(menuFor(B).row("Rename"));
     expect(sequenceUiStore.getState().renaming).toBe(B);
@@ -142,6 +143,8 @@ describe("the sequence tab's menu", () => {
     await choose(menuFor(B).row("Delete sequence"));
     expect(sent()).toEqual([
       ["sequence.duplicate", { sequence: B }],
+      // Nothing plays it, so the delete goes ahead (WP-2B.05 asks first).
+      ["sequence.references", { sequence: B }],
       ["sequence.delete", { sequence: B }],
     ]);
   });

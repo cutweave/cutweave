@@ -12,6 +12,7 @@ import type { SequenceId } from "@cutweave/protocol";
 import { IconButton, InlineRename, Menu, type MenuEntry, Tooltip } from "@cutweave/ui";
 import { type DragEvent, type KeyboardEvent, memo, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { countsOfKey, referenceKey } from "../compound/model.ts";
 import { useContextMenu } from "../menus/host.tsx";
 import { useDocStore } from "../state/docStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
@@ -40,9 +41,13 @@ export const SequenceTabs = memo(function SequenceTabs() {
   const active = useDocStore((s) => selectActiveSequenceId(s.project));
   const saved = useViewStore((s) => s.sequenceTabs);
   const renaming = useSequenceUi((s) => s.renaming);
+  // How many compound clips play each sequence (WP-2B.05), as a string so a patch that leaves
+  // the counts alone does not draw the strip again.
+  const refKey = useDocStore((s) => referenceKey(s.project));
   tabStripRenders.count += 1;
 
   const all = useMemo(() => sequencesOfKey(listKey), [listKey]);
+  const refs = useMemo(() => countsOfKey(refKey), [refKey]);
   const tabs = useMemo(() => openTabs(all, saved, active), [all, saved, active]);
   const shut = useMemo(() => closedSequences(all, saved, active), [all, saved, active]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -198,6 +203,18 @@ export const SequenceTabs = memo(function SequenceTabs() {
                   }}
                 >
                   {tab.name}
+                  {(refs.get(tab.id) ?? 0) > 0 ? (
+                    // The sequence plays inside compound clips: how many, so deleting it is no
+                    // surprise. Said in words for a screen reader, which would read a bare "2".
+                    <span
+                      className="cw-seqtabs__refs caption"
+                      role="img"
+                      aria-label={t("compoundClip.usedBy", { count: refs.get(tab.id) ?? 0 })}
+                      title={t("compoundClip.usedBy", { count: refs.get(tab.id) ?? 0 })}
+                    >
+                      {refs.get(tab.id)}
+                    </span>
+                  ) : null}
                 </button>
               )}
               {tabs.length > 1 && renaming !== tab.id ? (

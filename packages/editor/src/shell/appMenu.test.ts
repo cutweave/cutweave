@@ -108,7 +108,13 @@ describe("the application menu (WP-1M.09)", () => {
         "Toggle full screen [F11]",
       ],
       Timeline: ["Add track…", "Add marker [M]"],
-      Clip: ["Split at playhead [S]", "Delete [Delete]"],
+      Clip: [
+        "Split at playhead [S]",
+        "Delete [Delete]",
+        "---",
+        "Compound clip [Alt+G]",
+        "Break apart [Alt+Shift+G]",
+      ],
       Help: ["About Cutweave"],
     });
   });

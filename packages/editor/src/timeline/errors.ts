@@ -2,6 +2,7 @@
 // Engine refusals of timeline edits, said the way the design system asks (design/README.md
 // "Errors": what happened and the next step, no apology). The engine's message is the fallback.
 import { isTransactionLost, type RpcError } from "@cutweave/protocol";
+import { describeCompoundRefusal } from "../compound/reasons.ts";
 import type { TKey } from "../i18n/index.ts";
 import { actorDisplayName } from "../session/historyLabels.ts";
 
@@ -82,7 +83,11 @@ export function describeRefusal(error: RpcError, t: Translate): string {
       return t("timeline.reason.missing");
     case "invalid":
       if (/overlap/i.test(error.message)) return t("timeline.reason.overlap");
-      return t("timeline.reason.other", { message: error.message });
+      // A compound clip: a sequence dropped into itself, a clip that cannot be broken apart.
+      return (
+        describeCompoundRefusal(error.message, t) ??
+        t("timeline.reason.other", { message: error.message })
+      );
     default:
       return t("timeline.reason.other", { message: error.message });
   }

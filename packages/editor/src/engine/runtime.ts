@@ -32,6 +32,7 @@ import {
   supervisedPolicy,
 } from "@cutweave/protocol";
 import type { agentsStore } from "../agents/agentsStore.ts";
+import { bindCompoundTrail } from "../compound/actions.ts";
 import type { binStore } from "../media/binStore.ts";
 import type { mediaStore } from "../media/mediaStore.ts";
 import type { prefsStore } from "../prefs/prefsStore.ts";
@@ -230,6 +231,8 @@ export function startEngineRuntime(
   const offs: (() => void)[] = [];
   // The timeline, the preview and the menus show the sequence the view names (WP-2B.03).
   offs.push(bindShownSequence(stores.view, stores.doc));
+  // A compound clip entered and then undone away: back to the sequence it was entered from.
+  offs.push(bindCompoundTrail(stores.view, stores.doc));
 
   /**
    * After every handshake: the document snapshot first, then the commands still waiting (their

@@ -1102,6 +1102,21 @@ body {
   align-self: center;
   width: var(--layer-width-sm);
 }
+/* How many compound clips play a sequence, after its name on the tab (WP-2B.05). */
+.cw-seqtabs__refs {
+  display: inline-block;
+  margin-inline-start: var(--space-1-5);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text-secondary);
+}
+/* The breadcrumb of an open compound clip, under the tabs and in the same padding. */
+.cw-compound-crumb {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: var(--border-thin) solid var(--border-subtle);
+}
 /* Sequence settings: never taller than 60% of the window. */
 .cw-dialog.cw-sequence-settings {
   max-height: 60vh;
@@ -1210,6 +1225,25 @@ body {
   pointer-events: auto;
 }
 .cw-timeline__in-use-badge:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: var(--border-thick);
+}
+/* The words for a compound clip's length mark (issue #303): a target over the triangle the canvas
+   draws, in the label band under the header strip; the pointer passes through all but the target. */
+.cw-timeline__length {
+  position: absolute;
+  z-index: var(--z-overlay);
+  padding-top: var(--clip-strip);
+  pointer-events: none;
+}
+.cw-timeline__length-mark {
+  display: block;
+  box-sizing: border-box;
+  width: var(--space-2);
+  height: var(--space-4);
+  pointer-events: auto;
+}
+.cw-timeline__length-mark:focus-visible {
   outline: var(--border-thick) solid var(--focus-ring);
   outline-offset: var(--border-thick);
 }

@@ -22,6 +22,7 @@ export function testTheme(): Theme {
     marigoldText: "var(--marigold-text)",
     agent: "var(--agent)",
     agentSubtle: "var(--agent-subtle)",
+    warning: "var(--warning)",
     clip: {
       media: c("var(--clip-media)", "var(--clip-media-body)"),
       audio: c("var(--clip-audio)", "var(--clip-audio-body)"),

@@ -91,6 +91,7 @@ function theme(): Theme {
     marigoldText: "var(--marigold-text)",
     agent: "var(--agent)",
     agentSubtle: "var(--agent-subtle)",
+    warning: "var(--warning)",
     clip: { media: c, audio: c, graphics: c, captions: c, effects: c },
     fontCaption: "var(--font-ui)",
     fontLabel: "var(--font-ui)",

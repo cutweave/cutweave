@@ -3,10 +3,12 @@
 // (WP-2D.01), confirm deleting
 // a track with clips on it, confirm removing a media asset clips use. Each sends exactly one
 // command when the person agrees, through the same call every menu choice uses.
-import type { FolderId, MediaId } from "@cutweave/protocol";
+import type { FolderId, MediaId, SequenceId } from "@cutweave/protocol";
 import { Button, Dialog, Icon, Switch, TextField } from "@cutweave/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { showCompoundClip } from "../compound/actions.ts";
+import { referenceCounts } from "../compound/model.ts";
 import { engineStore } from "../engine/engineStore.ts";
 import type { TKey } from "../i18n/index.ts";
 import { deleteFolder, moveTiles } from "../media/binActions.ts";
@@ -539,6 +541,59 @@ function PasteAttributes({ from, to }: { readonly from: string; readonly to: rea
   );
 }
 
+/**
+ * Deleting a sequence that compound clips play (WP-2B.05): the engine refuses it, so this is not
+ * a question but the reason, with the sequences the clips are in and a way to the first one.
+ */
+function SequenceInUse({
+  sequence,
+  references,
+}: {
+  readonly sequence: string;
+  readonly references: readonly { readonly sequence: string; readonly item: string }[];
+}) {
+  const { t } = useTranslation();
+  const sequences = useDocStore((s) => s.project?.sequences);
+  // A picture and its sound are one compound clip to the person, as on the tab.
+  const count = useDocStore((s) => referenceCounts(s.project).get(sequence as SequenceId));
+  const close = () => menuDialogStore.getState().close();
+  const nameOf = (id: string) => sequences?.[id as SequenceId]?.name ?? id;
+  const where = [...new Set(references.map((r) => nameOf(r.sequence)))].join(", ");
+  const first = references[0];
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+      title={t("compoundClip.inUse.title", { name: nameOf(sequence) })}
+      description={t("compoundClip.inUse.body", { count: count ?? references.length })}
+      footer={
+        <>
+          <Button variant="ghost" size="lg" onClick={close}>
+            {t("compoundClip.inUse.close")}
+          </Button>
+          {first === undefined ? null : (
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => {
+                close();
+                showCompoundClip(first.sequence as SequenceId, first.item);
+              }}
+            >
+              {t("compoundClip.inUse.show")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="body">{t("compoundClip.inUse.where", { where })}</p>
+      <p className="body">{t("compoundClip.inUse.next")}</p>
+    </Dialog>
+  );
+}
+
 /** Mounted once in the shell, next to the menu host. */
 export function MenuDialogs() {
   const dialog = useMenuDialog();
@@ -563,6 +618,14 @@ export function MenuDialogs() {
       return <RemoveMedia key={dialog.id} id={dialog.id} name={dialog.name} uses={dialog.uses} />;
     case "delete-folder":
       return <DeleteFolder key={dialog.folder} folder={dialog.folder} rest={dialog.rest} />;
+    case "sequence-in-use":
+      return (
+        <SequenceInUse
+          key={dialog.sequence}
+          sequence={dialog.sequence}
+          references={dialog.references}
+        />
+      );
     case "move-to":
       return <MoveTo media={dialog.media} folders={dialog.folders} />;
     case "slideshow":

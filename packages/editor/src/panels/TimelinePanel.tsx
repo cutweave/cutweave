@@ -8,6 +8,7 @@ import {
 import { Icon, useOwnerWindow } from "@cutweave/ui";
 import { memo, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { CompoundBreadcrumb } from "../compound/CompoundBreadcrumb.tsx";
 import { useEngineStore } from "../engine/engineStore.ts";
 import { useMediaLoaders } from "../media/mediaWiring.ts";
 import { loadersForWindow } from "../media/timelineLoaders.ts";
@@ -19,6 +20,7 @@ import { selectInOut, selectTimelineModel } from "../state/selectors.ts";
 import { useViewStore, viewStore } from "../state/viewStore.ts";
 import { InUseMarks } from "../timeline/InUseMarks.tsx";
 import { lanesRelaid, lanesShapeOf } from "../timeline/keyframes.ts";
+import { LengthMarks } from "../timeline/LengthMarks.tsx";
 import { timelineDisplay } from "../timeline/prefs.ts";
 import { DropGhost, TrackHeaderControls } from "../timeline/TimelineOverlays.tsx";
 import { TimelineToolbar } from "../timeline/TimelineToolbar.tsx";
@@ -127,6 +129,7 @@ const EngineTimeline = memo(function EngineTimeline({
       <DropGhost host={intents.host} />
       <TrackRenameInput controller={intents.host} />
       <InUseMarks controller={intents.host} />
+      <LengthMarks controller={intents.host} />
     </>
   );
 });
@@ -180,6 +183,8 @@ export function TimelinePanel() {
     >
       {/* One tab per sequence (WP-2B.03); it renders only when the list or the choice changes. */}
       {live ? <SequenceTabs /> : null}
+      {/* "Outer › Compound" while a compound clip is open (WP-2B.05); nothing otherwise. */}
+      {live ? <CompoundBreadcrumb /> : null}
       <TimelineToolbar
         host={intents.host}
         tool={intents.ui.tool}

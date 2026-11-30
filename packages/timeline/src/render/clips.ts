@@ -246,6 +246,36 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
   const pillH = th.space1_5;
   const badgeW = th.space1_5 + pillW;
 
+  // The compound badge (WP-2B.05): two stacked squares, the front one lower left, the way every
+  // "layers" glyph reads. It sits after the linked badge when a clip has both.
+  const layerSide = th.space2;
+  const layerStep = th.space1;
+  const layersW = layerSide + layerStep;
+
+  /** Where the label starts past the badges a clip shows, or `null` when it shows none. */
+  const badgeX = (
+    i: number,
+    x: number,
+    w: number,
+  ): { link: number | null; layers: number | null; length: number | null } => {
+    const item = layout.items[i];
+    const free = x + w - th.space2;
+    let at = Math.max(x, vp.headerWidth) + th.space2;
+    let link: number | null = null;
+    let layers: number | null = null;
+    let length: number | null = null;
+    if (item?.linkedGroup !== undefined && at + badgeW <= free) {
+      link = at;
+      at += badgeW + th.space1;
+    }
+    if (item?.compound === true && at + layersW <= free) {
+      layers = at;
+      at += layersW + th.space1;
+    }
+    if (item?.innerLength !== undefined && at + layerSide <= free) length = at;
+    return { link, layers, length };
+  };
+
   let badges = false;
   ctx.beginPath();
   for (let n = 0; n < bucket.length; n++) {
@@ -254,16 +284,58 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     const x = edgeX(layout, vp, i, k, 0);
     const w = edgeX(layout, vp, i, k, 1) - x;
     if (w < LABEL_MIN_PX) continue;
-    const bx = Math.max(x, vp.headerWidth) + th.space2;
-    if (bx + badgeW > x + w - th.space2) continue;
+    const bx = badgeX(i, x, w).link;
+    if (bx === null) continue;
     ctx.roundRect(bx, midY - pillH / 2, pillW, pillH, pillH / 2);
     ctx.roundRect(bx + th.space1_5, midY - pillH / 2, pillW, pillH, pillH / 2);
     badges = true;
   }
-  if (badges) {
+  let layered = false;
+  const layersTop = midY - layersW / 2;
+  for (let n = 0; n < bucket.length; n++) {
+    const i = bucket.data[n] as number;
+    if (layout.items[i]?.compound !== true) continue;
+    const x = edgeX(layout, vp, i, k, 0);
+    const w = edgeX(layout, vp, i, k, 1) - x;
+    if (w < LABEL_MIN_PX) continue;
+    const bx = badgeX(i, x, w).layers;
+    if (bx === null) continue;
+    ctx.roundRect(bx + layerStep, layersTop, layerSide, layerSide, th.radiusXs);
+    ctx.roundRect(bx, layersTop + layerStep, layerSide, layerSide, th.radiusXs);
+    layered = true;
+  }
+  if (badges || layered) {
     ctx.strokeStyle = th.textSecondary;
     ctx.lineWidth = th.borderThin + th.borderThin / 2;
     ctx.stroke();
+    stats.drawCalls++;
+  }
+
+  // The length mark (issue #303): a warning-coloured triangle after the layers, pointing left when the
+  // sequence inside ends before the clip does and right when it runs on past it. Filled and in
+  // the status colour, where the layers are outlined and grey, so the two never read as one.
+  // Its words are an overlay's tooltip (`editor/src/timeline/LengthMarks.tsx`).
+  let marked = false;
+  ctx.beginPath();
+  for (let n = 0; n < bucket.length; n++) {
+    const i = bucket.data[n] as number;
+    const inner = layout.items[i]?.innerLength;
+    if (inner === undefined) continue;
+    const x = edgeX(layout, vp, i, k, 0);
+    const w = edgeX(layout, vp, i, k, 1) - x;
+    if (w < LABEL_MIN_PX) continue;
+    const bx = badgeX(i, x, w).length;
+    if (bx === null) continue;
+    const [tip, base] = inner === "shorter" ? [bx, bx + layerSide] : [bx + layerSide, bx];
+    ctx.moveTo(tip, midY);
+    ctx.lineTo(base, midY - layerSide / 2);
+    ctx.lineTo(base, midY + layerSide / 2);
+    ctx.closePath();
+    marked = true;
+  }
+  if (marked) {
+    ctx.fillStyle = th.warning;
+    ctx.fill();
     stats.drawCalls++;
   }
 
@@ -278,10 +350,11 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     const x = edgeX(layout, vp, i, k, 0);
     const w = edgeX(layout, vp, i, k, 1) - x;
     if (w < LABEL_MIN_PX) continue;
+    const shown = badgeX(i, x, w);
     let lx = Math.max(x, vp.headerWidth) + th.space2;
-    if (item.linkedGroup !== undefined && lx + badgeW <= x + w - th.space2) {
-      lx += badgeW + th.space1;
-    }
+    if (shown.link !== null) lx += badgeW + th.space1;
+    if (shown.layers !== null) lx += layersW + th.space1;
+    if (shown.length !== null) lx += layerSide + th.space1;
     const avail = x + w - th.space2 - lx;
     if (avail < th.space4) continue;
     const text = s.itemLabels.fit(layout, layout.items.length, i, item.label, avail, s.charCaption);

@@ -47,6 +47,8 @@ const COMMAND_LABELS: Readonly<Record<string, TKey>> = {
   "clip.reset_speed": "history.resetSpeed",
   "clip.freeze_frame": "history.freezeFrame",
   "clip.replace": "history.replaceClip",
+  "compound.create": "history.compoundCreate",
+  "compound.break_apart": "history.compoundBreakApart",
   "audio.extract": "history.extractAudio",
   "audio.normalize": "history.normalizeAudio",
   "item.duplicate": "history.duplicate",

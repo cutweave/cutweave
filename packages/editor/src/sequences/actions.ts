@@ -7,8 +7,10 @@
 // (the last sequence cannot be deleted, a name must not be blank): its message is shown as it is.
 import { RpcError, type SequenceId } from "@cutweave/protocol";
 import type { StoreApi } from "zustand";
+import { describeCompoundRefusal } from "../compound/reasons.ts";
 import { type EngineStoreState, engineStore } from "../engine/engineStore.ts";
 import { i18n } from "../i18n/index.ts";
+import { menuDialogStore } from "../menus/dialogs.ts";
 import { preferences } from "../prefs/prefsStore.ts";
 import { type DocStore, docStore } from "../state/docStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
@@ -57,7 +59,9 @@ const messageOf = (error: unknown): string =>
   error instanceof RpcError ? error.message : String(error);
 
 function fail(deps: SequenceDeps, title: string, error: unknown): void {
-  deps.toasts.getState().push({ tone: "danger", title, message: messageOf(error) });
+  // A compound clip is why a sequence cannot be deleted: say so in words (WP-2B.05).
+  const known = error instanceof RpcError ? describeCompoundRefusal(error.message, deps.t) : null;
+  deps.toasts.getState().push({ tone: "danger", title, message: known ?? messageOf(error) });
 }
 
 const sequences = (deps: SequenceDeps): readonly SequenceTab[] =>
@@ -153,13 +157,26 @@ export async function renameSequence(
   }
 }
 
-/** Deletes `sequence` with its clips (`sequence.delete`): one undo step brings it back. */
+/**
+ * Deletes `sequence` with its clips (`sequence.delete`): one undo step brings it back. A
+ * sequence that compound clips play is not deleted: the engine refuses it, and the person is
+ * told which clips play it before that (`sequence.references`, WP-2B.05), with a way to them.
+ */
 export async function deleteSequence(
   sequence: SequenceId,
   deps: SequenceDeps = sequenceDeps(),
 ): Promise<boolean> {
   const rpc = deps.engine.getState().rpc;
   if (rpc === null) return false;
+  const playing = await rpc.call("sequence.references", { sequence }).catch(() => null);
+  if (playing !== null && playing.references.length > 0) {
+    menuDialogStore.getState().open({
+      kind: "sequence-in-use",
+      sequence,
+      references: playing.references.map((r) => ({ sequence: r.sequence, item: r.item })),
+    });
+    return false;
+  }
   // What shows next is decided before the delete, while the tab still has neighbours.
   const view = deps.view.getState();
   const next = closed(sequences(deps), view.sequenceTabs, shownSequence(deps), sequence);
