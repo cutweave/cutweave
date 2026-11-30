@@ -58,6 +58,15 @@
 //! pan and gain (a keyframed gain is applied by the lane, with control points every 64
 //! samples) and the sequence's [`MasterParams`] (the master gain before the limiter, the
 //! limiter's switch and ceiling), in playback and in every mixdown alike.
+//!
+//! WP-2E.04 adds capture, the other direction:
+//!
+//! * [`AudioInput`] records one take from an input device (cpal again) into a 32-bit float WAV
+//!   whose header is kept up to date while it runs, so a crash leaves a playable file
+//!   ([`input::wav::repair`] finishes it). It starts only when asked, reports its level for the
+//!   meter, and ends the take when the device goes away. [`InputDevice::Null`] and
+//!   [`FakeInput`] record a known signal with no hardware at all: capture rules and the
+//!   testing seam are in [`input`](crate::input).
 
 mod automation;
 mod bus;
@@ -65,6 +74,7 @@ mod clock;
 mod control;
 mod dsp;
 mod error;
+pub mod input;
 mod lane;
 mod limiter;
 mod meter;
@@ -85,7 +95,11 @@ pub use bus::{BusGraph, BusLevel, BusParams, MasterParams};
 pub use clock::{AudioClock, ClockReading, ClockState, ManualClock};
 pub use control::{MIN_PREFETCH_MS, MixerConfig, MixerHandle, MixerStats};
 pub use dsp::{CHANNELS, db_to_gain};
-pub use error::{MixError, OutputError, SourceError};
+pub use error::{InputError, MixError, OutputError, SourceError};
+pub use input::{
+    AudioInput, CHECKPOINT, Capture, FakeInput, INPUT_ENV, InputConfig, InputDevice, InputInfo,
+    InputStats, MAX_RECORD_CHANNELS, Pace, RecordState, Signal, input_devices,
+};
 pub use limiter::{
     DEFAULT_CEILING_DBTP, DEFAULT_LOOKAHEAD_MS, DEFAULT_RELEASE_MS, Limiter, LimiterConfig,
     MAX_CEILING_DBTP, MAX_LOOKAHEAD_MS, MAX_RELEASE_MS, MIN_CEILING_DBTP,

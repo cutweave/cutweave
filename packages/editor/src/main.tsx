@@ -28,6 +28,7 @@ import { EditorShell } from "./shell/EditorShell.tsx";
 import { docStore } from "./state/docStore.ts";
 import { jobStore } from "./state/jobStore.ts";
 import { playbackStore } from "./state/playbackStore.ts";
+import { recordingStore } from "./state/recordingStore.ts";
 import { toastStore } from "./state/toastStore.ts";
 import { viewStore } from "./state/viewStore.ts";
 
@@ -84,6 +85,7 @@ async function boot(): Promise<void> {
       engine: engineStore,
       session: sessionStore,
       agents: agentsStore,
+      recording: recordingStore,
     };
     // A notice names an agent when it connects or disconnects (Settings > Notifications).
     new AgentNotices({

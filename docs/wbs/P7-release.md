@@ -598,6 +598,7 @@ The roadmap defines **eight 1.0 gates** (04-roadmap.md, Phase 7 exit); the gates
 | User guide and "coming from CapCut" guide | 7E.02 |
 | Plugin SDK reference, MCP/agent guide, auto-generated command reference | 7E.03 |
 | Contributor docs and governance doc (maintainers, RFC process) | 7E.04, 7E.05 |
+| Export formats moved from Phase 2: GIF, audio-only, image sequences, single frames (product owner, 2026-11-29) | WP-2G.02b (#194, scope in `P2-core-editor.md` under WP-2G.02) |
 | Third-party notices | 7F.01 |
 | FFmpeg source offer | 7F.02 |
 | Codec patent posture review | 7F.03 |

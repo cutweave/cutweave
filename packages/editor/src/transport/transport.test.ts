@@ -35,17 +35,36 @@ function setup() {
   const errors: unknown[] = [];
   // `playback.return_to_start` as the transport reads it (off, the default).
   const prefs = { returnToStart: false };
+  // Whether a take is running (issue #296): the tests turn it on and off.
+  const take = { recording: false };
+  // The project a view patch is for (ADR-0050); no project is open by default.
+  const open = { project: null as string | null };
   const transport = new TransportController({
     engine,
     playback,
     view,
     doc,
+    project: () => open.project,
     returnToStart: () => prefs.returnToStart,
+    recording: () => take.recording,
     onUnsupported: unsupported,
     onError: (e) => errors.push(e),
   });
   const sent = () => mock.requests.map((r) => [r.method, r.params]);
-  return { mock, engine, playback, view, doc, transport, unsupported, errors, sent, prefs };
+  return {
+    mock,
+    engine,
+    playback,
+    view,
+    doc,
+    transport,
+    unsupported,
+    errors,
+    sent,
+    prefs,
+    take,
+    open,
+  };
 }
 
 describe("nextShuttleRate", () => {
@@ -71,6 +90,33 @@ describe("sequenceEnd", () => {
 });
 
 describe("TransportController", () => {
+  it("sends nothing a take would have refused, and everything again once it stops (#296)", async () => {
+    const s = setup();
+    for (const method of ["view.play", "view.pause", "view.seek", "view.set_rate", "view.step"]) {
+      s.mock.handle(method, () => state({}));
+    }
+    s.take.recording = true;
+    // Each of these is `conflict{reason: "recording"}` at the engine while a take runs, so the
+    // editor does not send it: the controls and their keys are unavailable instead.
+    await s.transport.pause();
+    await s.transport.seek(FLICKS);
+    await s.transport.step(1);
+    await s.transport.shuttle("L");
+    await s.transport.playFromStart();
+    await s.transport.toStart();
+    await s.transport.toEnd();
+    expect(s.sent()).toEqual([]);
+    // Playing is not locked: a take wants the transport running.
+    await s.transport.play();
+    expect(s.sent().map(([method]) => method)).toEqual(["view.play"]);
+
+    // The take stops and the transport answers again.
+    s.take.recording = false;
+    await s.transport.pause();
+    await s.transport.step(1);
+    expect(s.sent().map(([method]) => method)).toEqual(["view.play", "view.pause", "view.step"]);
+  });
+
   it("play, pause and toggle send view.play / view.pause and apply the answer", async () => {
     const s = setup();
     s.mock.handle("view.play", () => state({ state: "playing", playing: true, rate: 1 }));
@@ -220,6 +266,19 @@ describe("TransportController", () => {
     s.transport.toggleMute();
     s.transport.setVolume(0.3);
     expect(s.view.getState().muted).toBe(false);
+  });
+
+  // ADR-0050: the gain is view state like any other, so its patch says which project it is for;
+  // the engine refuses one that arrives after another project has opened.
+  it("the gain patch names the open project", async () => {
+    const s = setup();
+    s.open.project = "/projects/A/A.cutweave";
+    s.transport.setVolume(0.4);
+    await vi.waitFor(() =>
+      expect(s.sent()).toEqual([
+        ["view.set", { patch: { master_gain: 0.4 }, project: "/projects/A/A.cutweave" }],
+      ]),
+    );
   });
 
   it("attach() moves the view's playhead with playback.state", () => {

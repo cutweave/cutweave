@@ -46,7 +46,7 @@ Reserved methods (not registry entries):
 
 | Method | Params | Result |
 |---|---|---|
-| `rpc.hello` | `{client, version}` (`RpcClientHello`) | `{engine_version, schema_hash, rev, committed_rev, actor, project, shm?}` (`RpcServerHello`): compare `schema_hash` with the client's generated `SCHEMA_HASH`; `project` is the engine's project status (path, name, dirty, read-only, a pending `recovery`); `actor` is derived from the credential; `shm` (WP-1I.05) announces the preview ring of a Gui engine as JSON text `{name, epoch: "0x…", layout_version, mapping_size}` (clients also accept the object), absent without a ring |
+| `rpc.hello` | `{client, version}` (`RpcClientHello`) | `{engine_version, schema_hash, rev, committed_rev, actor, project, shm?, degraded?}` (`RpcServerHello`): compare `schema_hash` with the client's generated `SCHEMA_HASH`; `project` is the engine's project status (path, name, dirty, read-only, a pending `recovery`); `actor` is derived from the credential; `shm` (WP-1I.05) announces the preview ring of a Gui engine as JSON text `{name, epoch: "0x…", layout_version, mapping_size}` (clients also accept the object), absent without a ring; `degraded` ([ADR-0051](../adr/0051-ready-before-the-gpu-device.md)) is `[{subsystem, reason}]` for the subsystems running in a reduced way — a GPU that could not be opened above all, since the ready line no longer waits for the device — so a client that connects after a failure learns of it without having been subscribed when `engine.degraded` was sent; absent when nothing is degraded |
 | `rpc.subscribe` | `{events: [name, …]}`: event names or `*` (all) | `{events}`: the subscriptions now held |
 | `rpc.unsubscribe` | `{events?: [name, …]}`; no `events` = all | `{events}` |
 | `project.snapshot` | none | `{rev, committed_rev, project}`: the live document (resync) |
@@ -75,7 +75,9 @@ Deduplication is the document actor's (WP-1B.03). It covers the document command
 ## Ordering and concurrency
 
 - A connection's **mutating calls run one at a time, in the order they were received**, each through the single document actor (so a pipelined drag gesture applies in order).
+- The **transport commands** — the `view.*` family the playback subsystem registers (`view.play`, `view.play_from_start`, `view.pause`, `view.seek`, `view.set_rate`, `view.step`, `view.set_source`, …) — are a family of their own ([ADR-0049](../adr/0049-the-order-of-transport-commands.md)): a connection's are applied **in the order they were received**, so a seek and then a play sent without awaiting either always plays from the sought position. They are not in the document lane, so a transport command is never made to wait for a long edit in flight. The order is per connection only: a transport command of one connection is never ordered against another's, and neither can hold up the other. A seek that touches a cold decoder does hold that connection's next transport command behind it, so a play sent straight after such a seek takes as long as the two together.
 - A **read-only call** (queries, `job.wait`, `job.status`, `edit.history`, `rpc.hello`, `project.snapshot`) waits for the mutating calls received before it on the same connection, then runs concurrently: a long `job.wait` never holds up later edits. Responses can therefore arrive out of request order; match them by `id`.
+- The two orders meet in one place: a **`view.*` call** and a read-only call also wait for the transport commands received before them, because the view state and the transport share the playhead — so a `view.get` sent after a `view.seek` reads where the seek landed. A document edit never waits for a transport command, nor a transport command for an edit.
 - `rpc.subscribe` and `rpc.unsubscribe` take effect before the next message is read.
 - A connection may have 64 requests (or batches) in flight; beyond that the server stops reading the socket until one completes.
 - Different connections run concurrently; their commands interleave on the document actor.
@@ -93,9 +95,10 @@ A failed call answers `{"jsonrpc":"2.0","id":…,"error":{"code":…,"message":�
 | -32603 | `internal` | A bug or panic in the engine | `msg` |
 | -32001 | `not_found` | An ID does not exist | `kind`, `id` |
 | -32002 | `locked` | A locked track or item, or another connection's transaction | `kind`, `id`, `by?`, `tx?` |
-| -32003 | `conflict` | `stale_rev` (with `current_rev`), `request_id_reused`, `history_target_modified`, `item_in_gesture` (with `holder` and `retry_after_ms`; see below) | `reason`, `current_rev?`, `retry_after_ms?`, `holder?`, `detail` |
+| -32003 | `conflict` | `stale_rev` (with `current_rev`), `request_id_reused`, `history_target_modified`, `item_in_gesture` (with `holder` and `retry_after_ms`; see below), `unsaved_changes` (an open or close that would drop unsaved work, ADR-0029), `wrong_project` (a `view.set` for a project that is not open, ADR-0050) | `reason`, `current_rev?`, `retry_after_ms?`, `holder?`, `detail` |
 | -32004 | `forbidden` | The credential lacks the scope (UI-only commands from an agent token) | `scope`, `msg` |
 | -32005 | `unsupported` | A valid request this engine cannot do (a missing subsystem, the engine shutting down) | `msg` |
+| -32006 | `permission_denied` | The operating system refuses a device or folder (the microphone of a voiceover); only the person can allow it | `what`, `msg` |
 
 ### Soft locks: `conflict` / `item_in_gesture`
 

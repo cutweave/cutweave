@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The timeline's toolbar (WP-2A.10): the tools, Split, markers and in/out, the snapping and
-// linked-selection toggles, and zoom. Icons with tooltips that name the action and its key from
+// The timeline's toolbar (WP-2A.10): the tools, Split, markers and in/out, the voiceover
+// recorder (WP-2E.04), the snapping and linked-selection toggles, and zoom. Icons with tooltips that name the action and its key from
 // the live keymap; every button goes through the timeline host, as its key does. Memoized on the
 // few values it shows (issue #241): a drag re-renders the panel around it without redrawing it.
 import type { Tool } from "@cutweave/timeline";
@@ -15,6 +15,7 @@ import { useDocStore } from "../state/docStore.ts";
 import { useViewStore } from "../state/viewStore.ts";
 import type { TimelineHost, TimelineUi } from "./host.ts";
 import type { LanesToggle } from "./keyframes.ts";
+import { RecordButton } from "./RecordButton.tsx";
 
 interface ToolDef {
   readonly tool: Tool;
@@ -156,6 +157,8 @@ export const TimelineToolbar = memo(function TimelineToolbar({
         disabled={off}
         onClick={() => host.markOut()}
       />
+      <ToolbarSeparator />
+      <RecordButton host={host} live={live} />
       <ToolbarSeparator />
       <Button
         icon="magnet"

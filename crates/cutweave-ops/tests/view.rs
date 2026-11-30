@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! WP-1C.04: the `view` namespace through the registry: contract (schema, annotations, flags),
 //! partial-merge and validation semantics, what `on_missing` does with a reference the project
-//! does not have (ADR-0046), tolerant (de)serialization of `ui-state.json`.
+//! does not have (ADR-0046), what a patch for a project that is not open costs (ADR-0050),
+//! tolerant (de)serialization of `ui-state.json`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
-use cutweave_commands::{Access, CmdError, EntryKind, McpExposure, Registry, Scope};
+use cutweave_commands::{
+    Access, CmdError, ConflictReason, EntryKind, McpExposure, Registry, Scope,
+};
 use cutweave_model::{
     Clip, Duration, FrameRate, IdGen, ItemId, MediaAsset, MediaId, MediaKind, ProbeInfo, Project,
     SampleRate, SeededGen, Sequence, SequenceFormat, SequenceId, Time, Track, TrackId, TrackKind,
@@ -615,6 +618,152 @@ fn on_missing_drop_skips_marks_and_keeps_the_sequence_on_show() {
     .unwrap_err();
     assert!(matches!(err, CmdError::NotFound { .. }), "{err:?}");
     assert_eq!(ctx.state().active_sequence, Some(ids.sequence));
+}
+
+// Issue #253 / ADR-0050: a patch names the project it was built for, and one that arrives after
+// another project has opened is refused whole rather than landing on the project now open.
+#[test]
+fn a_patch_for_another_project_changes_nothing_of_the_one_open() {
+    let (doc, ids) = fixture();
+    let registry = registry();
+    let (a, b) = ("/projects/A/A.cutweave", "/projects/B/B.cutweave");
+    // B is open, and has a view of its own that the patch below must not touch.
+    let mut ctx = ViewCtx::new(doc).with_project(Some(b.to_owned()));
+    call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {"playhead": secs(9), "zoom": 32.0}, "project": b}),
+    )
+    .unwrap();
+    let before = ctx.state().clone();
+    let rev = ctx.rev();
+    ctx.take_event();
+
+    // A's last view change, in flight across the open: refused whole, and under either
+    // `on_missing`, because its values are wrong here rather than stale.
+    for on_missing in [json!(null), json!("drop"), json!("refuse")] {
+        let err = call(
+            &registry,
+            &mut ctx,
+            "view.set",
+            json!({
+                "patch": {"playhead": secs(1), "zoom": 250.0, "selection": [item(ids.a)]},
+                "on_missing": on_missing,
+                "project": a,
+            }),
+        )
+        .unwrap_err();
+        match &err {
+            CmdError::Conflict { reason, detail, .. } => {
+                assert_eq!(*reason, ConflictReason::WrongProject, "{err:?}");
+                // The message names both, so a person reading a log can tell what happened.
+                assert!(detail.contains(a) && detail.contains(b), "{detail}");
+            }
+            e => panic!("{e:?}"),
+        }
+        assert_eq!(ctx.state(), &before, "nothing of B's view changed");
+        assert_eq!(ctx.rev(), rev);
+        assert!(ctx.take_event().is_none(), "and nothing was announced");
+    }
+
+    // Naming the project that is open is simply a patch: it applies.
+    let s = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {"playhead": secs(2)}, "project": b}),
+    )
+    .unwrap();
+    assert_eq!(s.playhead, secs(2));
+
+    // The untitled document has no path, so no client can name it; a patch that names any
+    // project is for something else.
+    let mut untitled = ViewCtx::new(fixture().0);
+    assert_eq!(untitled.project(), None);
+    let err = call(
+        &registry,
+        &mut untitled,
+        "view.set",
+        json!({"patch": {"zoom": 64.0}, "project": a}),
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "conflict");
+    assert_eq!(untitled.state(), &UiState::initial());
+}
+
+#[test]
+fn a_patch_that_names_no_project_behaves_exactly_as_before() {
+    let (doc, ids) = fixture();
+    let registry = registry();
+    let patch = json!({"playhead": secs(1), "zoom": 250.0, "selection": [item(ids.a)]});
+    // The same patch, once against a view that knows its project and once against one that does
+    // not: without `project` the engine takes the sender at its word either way.
+    let mut known = ViewCtx::new(doc.clone()).with_project(Some("/projects/A/A.cutweave".into()));
+    let mut unknown = ViewCtx::new(doc);
+    let one = call(&registry, &mut known, "view.set", json!({"patch": patch})).unwrap();
+    let two = call(&registry, &mut unknown, "view.set", json!({"patch": patch})).unwrap();
+    assert_eq!(one, two);
+    assert_eq!(one.playhead, secs(1));
+    assert_eq!(known.rev(), unknown.rev());
+    // Explicit JSON `null` is the same as leaving it out (every other field reads it that way).
+    let three = call(
+        &registry,
+        &mut unknown,
+        "view.set",
+        json!({"patch": {"zoom": 64.0}, "project": null}),
+    )
+    .unwrap();
+    assert_eq!(three.zoom, 64.0);
+}
+
+/// The three ways `view.set` refuses stay three different answers, told apart by the machine
+/// code alone — no client has to read a message (ADR-0050, ADR-0046).
+#[test]
+fn the_three_refusals_are_distinguishable_without_reading_a_message() {
+    let (doc, _) = fixture();
+    let registry = registry();
+    let open = "/projects/A/A.cutweave";
+    let mut ctx = ViewCtx::new(doc).with_project(Some(open.to_owned()));
+    let gone = ItemId::from_u128(0x99);
+
+    // A bad value.
+    let value = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {"zoom": 1e12}, "project": open}),
+    )
+    .unwrap_err();
+    // A reference the project does not have, under `refuse`.
+    let missing = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {"selection": [item(gone)]}, "on_missing": "refuse", "project": open}),
+    )
+    .unwrap_err();
+    // A patch for a project that is not open.
+    let wrong = call(
+        &registry,
+        &mut ctx,
+        "view.set",
+        json!({"patch": {"zoom": 64.0}, "project": "/projects/B/B.cutweave"}),
+    )
+    .unwrap_err();
+
+    assert_eq!(value.code(), "invalid");
+    assert_eq!(missing.code(), "not_found");
+    assert_eq!(wrong.code(), "conflict");
+    // And the conflict says which conflict it is, since `view.set` can meet no other.
+    match wrong {
+        CmdError::Conflict { reason, .. } => assert_eq!(reason, ConflictReason::WrongProject),
+        e => panic!("{e:?}"),
+    }
+    // Only the value error points at a field; the other two are about the whole patch.
+    assert!(matches!(value, CmdError::Invalid { path, .. } if path == "/patch/zoom"));
+    assert!(matches!(missing, CmdError::NotFound { .. }));
+    assert_eq!(ctx.state(), &UiState::initial(), "none of them applied");
 }
 
 fn arb_patch(ids: [ItemId; 2]) -> impl Strategy<Value = ViewPatch> {

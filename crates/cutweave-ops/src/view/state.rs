@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use cutweave_commands::{CmdError, wire};
+use cutweave_commands::{CmdError, ConflictReason, wire};
 use cutweave_model::{EntityKind, ItemId, MediaId, Project, SequenceId, Time, TimeInput, TrackId};
 use serde_json::{Map, Value};
 
@@ -283,13 +283,17 @@ pub struct ViewChanged {
     pub state: UiState,
 }
 
-/// What `view.*` commands run against: the state, the unknown keys of the file, and the
-/// document snapshot selections are validated against.
+/// What `view.*` commands run against: the state, the unknown keys of the file, the document
+/// snapshot selections are validated against, and which project all of it belongs to.
 #[derive(Clone, Debug)]
 pub struct ViewCtx {
     state: UiState,
     extra: Map<String, Value>,
     doc: Project,
+    /// The project this view is of, as the engine names it everywhere else: the `.cutweave`
+    /// document path of `project.status` and `project.opened`. `None` for the untitled document,
+    /// which has no path and which therefore no patch can name (ADR-0050).
+    project: Option<String>,
     rev: u32,
     event_pending: bool,
 }
@@ -358,9 +362,53 @@ impl ViewCtx {
             state: UiState::initial(),
             extra: Map::new(),
             doc,
+            project: None,
             rev: 0,
             event_pending: false,
         }
+    }
+
+    /// Says which project this view is of, so a patch can name it (ADR-0050): the `.cutweave`
+    /// document path, exactly as `project.status` and `project.opened` report it. The untitled
+    /// document is named by `None` and no patch can name it, because no client has a name for
+    /// it to send.
+    #[must_use]
+    pub fn with_project(mut self, project: Option<String>) -> ViewCtx {
+        self.project = project;
+        self
+    }
+
+    /// The project this view is of (`None` for the untitled document).
+    #[must_use]
+    pub fn project(&self) -> Option<&str> {
+        self.project.as_deref()
+    }
+
+    /// Checks the project a `view.set` names against the one that is open (ADR-0050, issue
+    /// #253). A patch is refused whole when it names a project the engine has left: it was
+    /// built from the view of that project, so its playhead, zoom and selection are wrong
+    /// values here rather than stale references, and `on_missing` has nothing to say about
+    /// them. The error is a `Conflict{reason: wrong_project}`, which a client tells apart from
+    /// a value error (`invalid`) and from a reference the project does not have (`not_found`)
+    /// by the code alone.
+    ///
+    /// Only the sender knows what a patch was meant for, so a patch that names nothing is
+    /// taken at its word, as it was before this existed.
+    pub fn check_project(&self, named: Option<&str>) -> Result<(), CmdError> {
+        let Some(named) = named else {
+            return Ok(());
+        };
+        if self.project.as_deref() == Some(named) {
+            return Ok(());
+        }
+        let open = match &self.project {
+            Some(open) => format!("`{open}` is open"),
+            None => "an untitled document is open".to_owned(),
+        };
+        Err(CmdError::conflict(
+            ConflictReason::WrongProject,
+            format!("this patch is for `{named}`, but {open}"),
+        ))
     }
 
     /// Builds the state from the parsed contents of `ui-state.json`, tolerating anything:

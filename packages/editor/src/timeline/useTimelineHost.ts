@@ -26,6 +26,7 @@ import { isHTMLElement } from "../shell/realm.ts";
 import { forEveryWindow, framesOf } from "../shell/windows.ts";
 import { matchFrame } from "../source/actions.ts";
 import { docStore } from "../state/docStore.ts";
+import { recordingStore } from "../state/recordingStore.ts";
 import { selectTimelineModel } from "../state/selectors.ts";
 import { toastStore } from "../state/toastStore.ts";
 import { viewStore } from "../state/viewStore.ts";
@@ -139,6 +140,10 @@ export function useTimelineHost(): TimelineBinding {
         t: (key, vars) => translate.current(key, vars),
         // Ruler scrubbing goes to the engine as latest-wins `view.seek` (WP-1M.04).
         seek: (at) => void transportController().seek(at),
+        // The voiceover recorder (WP-2E.04): its button's state, and the playback a take is
+        // recorded against.
+        recording: recordingStore,
+        play: () => void transportController().play(),
         // A detached Timeline's drags pace on its own window's frames (WP-2H.15).
         frames: framesOf(() => surface.current),
         // Settings > Editing and Settings > Timeline (WP-2A.13).

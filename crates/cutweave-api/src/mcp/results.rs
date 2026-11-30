@@ -363,6 +363,9 @@ pub fn hint(error: &CmdError) -> &'static str {
             ConflictReason::HistoryTargetModified => {
                 "It was changed since; edit.history (cutweave_query) shows who changed what"
             }
+            ConflictReason::Recording => {
+                "A voiceover is being recorded: audio_record_stop first, or let it run"
+            }
             ConflictReason::UnsavedChanges => {
                 "The user has unsaved changes: ask them to save first; pass discard_unsaved: true only if they agree to lose them"
             }
@@ -372,6 +375,9 @@ pub fn hint(error: &CmdError) -> &'static str {
             "Fix the argument at `path`; cutweave_describe_command shows the full schema and docs"
         }
         CmdError::Forbidden { .. } => "Only the user can do this, in the Cutweave app",
+        CmdError::PermissionDenied { .. } => {
+            "Only the user can allow this in their system settings; ask them to, then retry"
+        }
         CmdError::Unsupported { .. } => {
             "Not possible in this version; cutweave_search_commands may find another way"
         }

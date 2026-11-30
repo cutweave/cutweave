@@ -283,34 +283,87 @@ const NO_BACKEND_HERE: &str = if cfg!(target_os = "macos") {
     "metal"
 };
 
-/// WP-1I.05: a `Gui` engine whose GPU cannot start exits 11 with a JSON error line; a headless
-/// engine falls back to the software adapter (or the CPU) and serves.
+/// ADR-0051, the GPU failure path on a broken machine, forced: a machine with no usable GPU at
+/// all. Both modes now serve — the engine reports ready without a device, falls back (the
+/// software adapter, then the CPU reference renderer) and **reports the failure from the running
+/// engine**, as `engine.degraded{subsystem: "gpu"}`, which is in the log the person attaches to
+/// a bug. It no longer exits 11, and it must not hang: closing stdin stops it cleanly.
+///
+/// This is the path that only runs on a broken machine, so nothing else exercises it.
 #[test]
-fn a_gui_engine_without_a_usable_gpu_exits_11_and_a_headless_one_falls_back() {
+fn a_gui_engine_without_a_usable_gpu_serves_and_reports_it_instead_of_exiting_11() {
     let t = TempDir::new("gpu");
     // No usable GPU, decided without a driver (issue #224): with a real backend the adapter
-    // search loads its driver, which on a machine busy with other GPU work (a full test run)
-    // outlasted the Gui engine's 4 s GPU wait, so the engine reported ready and fell back to
-    // software, by design, instead of exiting 11. With no backend the search fails at once.
+    // search loads its driver, which takes seconds on a busy machine. With no backend for this
+    // platform the search fails at once, so the failure is certain and quick.
     let no_gpu = [
         ("CUTWEAVE_GPU", "no-adapter-is-called-this"),
         ("CUTWEAVE_AUDIO", "null"),
         ("WGPU_BACKEND", NO_BACKEND_HERE),
     ];
-    let mut gui = Engine::spawn_with_env(t.path(), &["--port", "0", "--token-stdin"], &no_gpu);
-    gui.handshake(UI);
-    let line = gui.line();
-    // A ready line here would keep the engine running: say so now, not after `wait` gives up.
-    assert_eq!(line["event"], "error", "{line}");
-    assert_eq!(gui.wait().code(), Some(11), "{line}");
-    assert_eq!(line["code"], "gpu_init_failed");
-    assert_eq!(line["exit_code"], 11);
-    assert_eq!(files_under(&t.path().join("run")), Vec::<PathBuf>::new());
+    for (name, args) in [
+        ("gui", vec!["--port", "0", "--token-stdin"]),
+        ("headless", vec!["--headless", "--port", "0"]),
+    ] {
+        let dir = t.path().join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut e = Engine::spawn_with_env(&dir, &args, &no_gpu);
+        if name == "gui" {
+            e.handshake(UI);
+        }
+        let line = e.line();
+        assert_eq!(line["event"], "ready", "{name}: {line}");
+        // The run-file exists, so clients can attach to an engine with no renderer.
+        assert_eq!(files_under(&dir.join("run")).len(), 1, "{name}");
+        let reported = degraded_in_log(&dir.join("logs"), "gpu");
+        assert!(
+            reported.is_some(),
+            "{name}: the engine never reported the GPU failure"
+        );
+        // It says what happened and what it does instead, not just that something failed.
+        let reason = reported.unwrap();
+        assert!(
+            reason.contains("rendering on"),
+            "{name}: the reason does not say what it renders on instead: {reason}"
+        );
+        // Still serving. A `Gui` engine then stops when its stdin closes, as the supervisor
+        // stops it, rather than hanging; a headless one only stops on a signal, so it is still
+        // alive here and `Drop` ends it.
+        if name == "gui" {
+            drop(e.stdin.take());
+            assert_eq!(e.wait().code(), Some(0), "{name}");
+        } else {
+            assert!(e.child.try_wait().unwrap().is_none(), "{name}: it exited");
+        }
+    }
+}
 
-    let mut headless = Engine::spawn_with_env(t.path(), &["--headless", "--port", "0"], &no_gpu);
-    let ready = headless.line();
-    assert_eq!(ready["event"], "ready", "{ready}");
-    drop(headless.stdin.take());
+/// The reason of the first `engine degraded` log entry for `subsystem`, waiting for it to
+/// arrive (the GPU thread reports after the ready line).
+fn degraded_in_log(log_dir: &Path, subsystem: &str) -> Option<String> {
+    let deadline = Instant::now() + WAIT;
+    loop {
+        for file in files_under(log_dir) {
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                continue;
+            };
+            for line in text.lines() {
+                let Ok(entry) = serde_json::from_str::<Value>(line) else {
+                    continue;
+                };
+                if entry["msg"] == "engine degraded"
+                    && entry["fields"]["subsystem"] == subsystem
+                    && let Some(reason) = entry["fields"]["reason"].as_str()
+                {
+                    return Some(reason.to_owned());
+                }
+            }
+        }
+        if Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[test]

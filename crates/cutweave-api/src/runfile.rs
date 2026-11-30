@@ -6,9 +6,10 @@
 //! `0600`; on Windows the DACL is reduced to the current user), removed on exit, and stale
 //! files left by a crashed engine are ignored by [`RunFile::discover`] and reaped at startup.
 //!
-//! Restricting a file on Windows starts `whoami` and `icacls`: seconds on a busy machine
-//! (issue #143). [`RunFile::prepare`] does that ahead of the first write, on a spare thread
-//! while the engine starts, so the write that precedes the ready line only fills the file.
+//! Restricting a file on Windows used to start `whoami` and `icacls`, seconds on a busy machine
+//! (issues #143, #232); it is now one set of Win32 calls in this process. [`RunFile::prepare`]
+//! still makes the folder and the empty file ahead of the first write, on a spare thread while
+//! the engine starts, so the write that precedes the ready line only fills the file.
 
 use std::{
     collections::HashMap,
@@ -218,8 +219,8 @@ impl RunFile {
     }
 
     /// Makes this process's first [`write`](Self::write) into `dir` fast: creates the folder and
-    /// the private, still empty `<pid>.tmp` the write fills (on Windows restricting it runs
-    /// `whoami` and `icacls`). Call it early, on a spare thread: a write that comes while the
+    /// the private, still empty `<pid>.tmp` the write fills (both touch the disk, and on Windows
+    /// the file's DACL is replaced). Call it early, on a spare thread: a write that comes while the
     /// preparation still runs waits for it and uses its file. Failures are left to the write,
     /// which tries again (and reports them).
     pub fn prepare(dir: &Path) {
@@ -450,39 +451,103 @@ fn create_private_file(path: &Path) -> io::Result<fs::File> {
     Ok(file)
 }
 
-/// Replaces the DACL with a single full-control entry for the current user (no inheritance).
-/// Uses `whoami` and `icacls` so no `unsafe` Win32 calls are needed.
+/// Replaces the DACL with a single full-control entry for the current user and protects it, so
+/// nothing is inherited from the folder: the run-file holds a port, a pid and the agent tokens,
+/// and only this user may read or write it.
+///
+/// This is what `icacls /inheritance:r /grant:r *<sid>:F` did until issue #232. It cost a
+/// `whoami` and an `icacls` child process per file, which on a busy machine was most of the
+/// server's share of the time before the engine's ready line, so it is done here instead.
 #[cfg(windows)]
+#[allow(unsafe_code)]
 fn restrict_to_current_user(path: &Path) -> io::Result<()> {
-    // The user's SID does not change while the process runs; a rewrite per focus change should
-    // not start `whoami` every time.
-    static SID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    let sid = if let Some(sid) = SID.get() {
-        sid.clone()
-    } else {
-        let who = std::process::Command::new("whoami")
-            .args(["/user", "/fo", "csv", "/nh"])
-            .output()?;
-        let text = String::from_utf8_lossy(&who.stdout);
-        let sid = text
-            .trim()
-            .rsplit(',')
-            .next()
-            .map(|s| s.trim().trim_matches('"').to_owned())
-            .filter(|s| s.starts_with("S-1-"))
-            .ok_or_else(|| io::Error::other("cannot determine the current user SID"))?;
-        SID.get_or_init(|| sid).clone()
+    use std::os::windows::ffi::OsStrExt;
+
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, ERROR_SUCCESS, GetLastError, HANDLE},
+        Security::{
+            ACCESS_ALLOWED_ACE, ACL, ACL_REVISION, AddAccessAllowedAce,
+            Authorization::{SE_FILE_OBJECT, SetNamedSecurityInfoW},
+            DACL_SECURITY_INFORMATION, GetLengthSid, GetTokenInformation, InitializeAcl,
+            PROTECTED_DACL_SECURITY_INFORMATION, TOKEN_QUERY, TOKEN_USER, TokenUser,
+        },
+        Storage::FileSystem::FILE_ALL_ACCESS,
+        System::Threading::{GetCurrentProcess, OpenProcessToken},
     };
-    let status = std::process::Command::new("icacls")
-        .arg(path)
-        .args(["/inheritance:r", "/grant:r", &format!("*{sid}:F")])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(io::Error::other("icacls failed to restrict the run-file"))
+
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: every buffer the calls below write into is owned here and outlives the block, and
+    // each is aligned for what is read out of it: `user` is a `u64` vector, so the `TOKEN_USER`
+    // Windows writes into it is pointer-aligned, and `entry` is a `u32` vector, so the `ACL` is
+    // DWORD-aligned as the API requires. Both are sized from the length Windows itself asked
+    // for, and the SID that `sid` points at lives inside `user`, so it stays valid for the whole
+    // block, including after the token handle is closed. That handle is the one resource the
+    // block owns: it is closed on the line after its last use, on the success and the failure
+    // path alike, and nothing else here allocates, so no path out of the block leaks (there is
+    // nothing to free: the DACL is copied into the file's security descriptor by
+    // `SetNamedSecurityInfoW`, which allocates nothing for us). Every call's failure is taken
+    // from `GetLastError` (or, for the last one, its own return) and leaves the block at once,
+    // so a half-built ACL is never applied; the caller then removes the file it could not
+    // restrict, which is why a failure here is safe as well as sound.
+    let failed: Option<(&'static str, u32)> = unsafe {
+        'win32: {
+            let mut token: HANDLE = std::ptr::null_mut();
+            if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) == 0 {
+                break 'win32 Some(("OpenProcessToken", GetLastError()));
+            }
+            // The first call only reports the size the user entry needs.
+            let mut needed = 0u32;
+            let _ = GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &raw mut needed);
+            let mut user = vec![0u64; (needed as usize).div_ceil(size_of::<u64>()).max(1)];
+            let read = GetTokenInformation(
+                token,
+                TokenUser,
+                user.as_mut_ptr().cast(),
+                needed,
+                &raw mut needed,
+            );
+            let why = GetLastError();
+            CloseHandle(token);
+            if read == 0 {
+                break 'win32 Some(("GetTokenInformation", why));
+            }
+            let sid = (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+            // Room for the ACL header and one access-allowed entry: the entry's fixed part
+            // already counts a DWORD of its SID, so only the rest of the SID is added.
+            let size = size_of::<ACL>() + size_of::<ACCESS_ALLOWED_ACE>() - size_of::<u32>()
+                + GetLengthSid(sid) as usize;
+            let mut entry = vec![0u32; size.div_ceil(size_of::<u32>())];
+            let acl = entry.as_mut_ptr().cast::<ACL>();
+            #[allow(clippy::cast_possible_truncation)]
+            if InitializeAcl(acl, size as u32, ACL_REVISION) == 0 {
+                break 'win32 Some(("InitializeAcl", GetLastError()));
+            }
+            if AddAccessAllowedAce(acl, ACL_REVISION, FILE_ALL_ACCESS, sid) == 0 {
+                break 'win32 Some(("AddAccessAllowedAce", GetLastError()));
+            }
+            // `PROTECTED_DACL_SECURITY_INFORMATION` is `/inheritance:r`: the folder's entries
+            // are not merged in, so this one entry is the whole DACL.
+            let set = SetNamedSecurityInfoW(
+                wide.as_ptr(),
+                SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                acl,
+                std::ptr::null(),
+            );
+            (set != ERROR_SUCCESS).then_some(("SetNamedSecurityInfoW", set))
+        }
+    };
+    match failed {
+        None => Ok(()),
+        Some((call, code)) => Err(io::Error::other(format!(
+            "{call} failed to restrict the run-file (Windows error {code})"
+        ))),
     }
 }
 
@@ -651,6 +716,127 @@ mod tests {
             assert_eq!(found.len(), 1, "the run-file vanished during a rewrite");
         }
         writer.join().unwrap();
+    }
+
+    /// The security property the run-file depends on, read back from Windows itself: the file's
+    /// DACL is exactly one access-allowed entry, for this user's SID, with full control, and the
+    /// DACL is protected, so the folder's entries (`Administrators` and `SYSTEM` on a default
+    /// profile, among others) are not inherited into it.
+    #[cfg(windows)]
+    #[test]
+    #[allow(unsafe_code)]
+    fn the_run_file_dacl_allows_only_the_current_user() {
+        use windows_sys::Win32::Security::{
+            ACCESS_ALLOWED_ACE, ACL,
+            Authorization::{ConvertSidToStringSidW, GetNamedSecurityInfoW, SE_FILE_OBJECT},
+            DACL_SECURITY_INFORMATION, GetAce, GetSecurityDescriptorControl, PSECURITY_DESCRIPTOR,
+            PSID, SE_DACL_PROTECTED,
+        };
+        use windows_sys::Win32::{
+            Foundation::{ERROR_SUCCESS, LocalFree},
+            Storage::FileSystem::FILE_ALL_ACCESS,
+        };
+
+        /// `ACCESS_ALLOWED_ACE_TYPE`, which windows-sys does not export.
+        const ALLOWED: u8 = 0;
+
+        let dir = tempfile::tempdir().unwrap();
+        let rf = RunFile::write(dir.path(), &sample(std::process::id())).unwrap();
+        let wide: Vec<u16> = {
+            use std::os::windows::ffi::OsStrExt;
+            rf.path()
+                .as_os_str()
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect()
+        };
+        // The SID to expect, from outside this crate's own code: `whoami` reports it as text.
+        let who = std::process::Command::new("whoami")
+            .args(["/user", "/fo", "csv", "/nh"])
+            .output()
+            .unwrap();
+        let expected = String::from_utf8_lossy(&who.stdout)
+            .trim()
+            .rsplit(',')
+            .next()
+            .unwrap()
+            .trim()
+            .trim_matches('"')
+            .to_owned();
+        assert!(expected.starts_with("S-1-"), "whoami reported no SID");
+
+        // SAFETY: `wide` is a NUL-terminated path that outlives the block. The descriptor
+        // `GetNamedSecurityInfoW` allocates is freed with `LocalFree` on every path out, as is
+        // the string `ConvertSidToStringSidW` allocates; `dacl` and the ACE pointer point into
+        // that descriptor and are read only while it is alive, and only after the call reported
+        // success. The ACE is read as an `ACCESS_ALLOWED_ACE` only once its type says it is one.
+        let (count, protected, ace_type, flags, mask, sid) = unsafe {
+            let mut dacl: *mut ACL = std::ptr::null_mut();
+            let mut sd: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+            let got = GetNamedSecurityInfoW(
+                wide.as_ptr(),
+                SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &raw mut dacl,
+                std::ptr::null_mut(),
+                &raw mut sd,
+            );
+            assert_eq!(got, ERROR_SUCCESS, "cannot read the run-file's DACL");
+            assert!(!dacl.is_null(), "the run-file has no DACL");
+            let mut control = 0u16;
+            let mut revision = 0u32;
+            assert_ne!(
+                GetSecurityDescriptorControl(sd, &raw mut control, &raw mut revision),
+                0
+            );
+            let count = (*dacl).AceCount;
+            let mut ace: *mut std::ffi::c_void = std::ptr::null_mut();
+            assert_ne!(GetAce(dacl, 0, &raw mut ace), 0, "the DACL has no entry");
+            let header = (*ace.cast::<ACCESS_ALLOWED_ACE>()).Header;
+            let allowed = header.AceType == ALLOWED;
+            let mask = (*ace.cast::<ACCESS_ALLOWED_ACE>()).Mask;
+            let text = if allowed {
+                let sid: PSID = (&raw const (*ace.cast::<ACCESS_ALLOWED_ACE>()).SidStart)
+                    .cast_mut()
+                    .cast();
+                let mut out = std::ptr::null_mut();
+                assert_ne!(ConvertSidToStringSidW(sid, &raw mut out), 0);
+                let mut len = 0;
+                while *out.add(len) != 0 {
+                    len += 1;
+                }
+                let text = String::from_utf16_lossy(std::slice::from_raw_parts(out, len));
+                LocalFree(out.cast());
+                text
+            } else {
+                String::new()
+            };
+            LocalFree(sd.cast());
+            (
+                count,
+                control & SE_DACL_PROTECTED != 0,
+                header.AceType,
+                header.AceFlags,
+                mask,
+                text,
+            )
+        };
+        rf.remove();
+
+        assert_eq!(count, 1, "the DACL has {count} entries, not one");
+        assert!(
+            protected,
+            "the DACL is not protected, so it inherits entries"
+        );
+        assert_eq!(ace_type, ALLOWED, "the entry is not access-allowed");
+        assert_eq!(
+            flags, 0,
+            "the entry carries flags (it is inherited or inheritable)"
+        );
+        assert_eq!(mask, FILE_ALL_ACCESS, "the entry is not full control");
+        assert_eq!(sid, expected, "the entry is for another principal");
     }
 
     #[test]

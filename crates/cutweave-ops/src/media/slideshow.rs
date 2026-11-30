@@ -345,7 +345,7 @@ fn natural(a: &str, b: &str) -> Ordering {
 
 /// Queues the analysis and the proxy of a registered file, as `media.import` does for each of
 /// its files, and describes it for the result.
-pub(super) fn announce(
+pub(crate) fn announce(
     ctx: &ImportCtx,
     register: MediaRegister,
     registered: MediaRegistered,

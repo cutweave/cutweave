@@ -902,6 +902,88 @@ expression: text
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Lists the microphones and other inputs this computer can record from, with the ids\n`audio.record_start` accepts. Read-only, and it needs no open project. An engine without\naudio answers `unsupported`; a build without a device backend answers an empty list.",
+        "title": "AudioListDevices",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "audio_list_devices",
+      "name": "audio.list_devices",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.list_devices`.",
+        "properties": {
+          "devices": {
+            "description": "The inputs, the system default first when the backend says which.",
+            "items": {
+              "additionalProperties": false,
+              "description": "An input device, as `audio.list_devices` reports it.",
+              "properties": {
+                "channels": {
+                  "description": "Its channel count, if it reports one.",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "default": {
+                  "description": "Whether it is the system default input.",
+                  "type": "boolean"
+                },
+                "id": {
+                  "description": "Backend-specific id (`device` of `audio.record_start` accepts it, as it accepts a part of\nthe name).",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "What to show.",
+                  "type": "string"
+                },
+                "rate": {
+                  "description": "Its rate in Hz, if it reports one (a take is recorded at the device's own rate).",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "default"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "AudioListDevicesOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "List the inputs this computer can record a voiceover from",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
         "readOnlyHint": false
       },
       "input_schema": {
@@ -1254,6 +1336,379 @@ expression: text
       "secret_fields": [],
       "summary": "Set clip or master gain so the loudness meets a LUFS target without passing the true-peak ceiling",
       "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Starts recording a voiceover from an input device. The take is written into the project's\n`generated/recordings/` folder as it is captured and `audio.record_stop` puts it on the\ntimeline; `audio.recording` events carry the input level and the countdown meanwhile.\n\n`device` is an id or a part of a name from `audio.list_devices` (default: the system default\ninput), `at` where the take starts (default: the playhead), `count_in` how long to meter\nbefore writing (default: none; the editor's countdown passes `\"3s\"`), `latency_ms` the round\ntrip to make up for (default: what the devices report) and `mode` what happens to what is\nalready on the range (default: `new_track`, which never cuts anything). Recording does not\nstart playback: `view.play` does, and the timeline is heard while a take runs as it is\nnormally heard.\n\nFails with `conflict` while a take is already running, `permission_denied` when the operating\nsystem refuses the microphone (the person must allow it in the system settings), `invalid`\nwhile the project has never been saved (it has no folder to record into) and `unsupported` on\nan engine without audio. Not undoable and never journaled: a recording is a device action, and\nonly the registration `audio.record_stop` commits is replayed.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Where the take starts: flicks, `\"2.5s\"`, `\"f:60\"` or a timecode (default: the playhead)."
+          },
+          "channels": {
+            "default": null,
+            "description": "Channels to record, 1 or 2 (default: what the device gives, up to stereo).",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "count_in": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$|^f:[0-9]+$|^[0-9]+[:;][0-9]+[:;][0-9]+[:;][0-9]+$",
+                    "type": "string"
+                  }
+                ],
+                "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Meter for this long before writing anything, at most 10 s (default: none)."
+          },
+          "device": {
+            "default": null,
+            "description": "Input device: an id or a part of a name (default: the system default input).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latency_ms": {
+            "default": null,
+            "description": "Extra compensation in ms, `0..=1000`, on top of the clock anchor and what the devices\nreport: a positive value moves the take earlier (default: none). The measured round trip\nof Settings > Audio goes here.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "default": null,
+            "description": "What happens to what is already on the range (default `new_track`).",
+            "enum": [
+              "insert",
+              "overwrite",
+              "new_track",
+              "reject",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "default": null,
+            "description": "The bin name for the take (default: `Voiceover`, with the timecode of `at` when `at` is\ngiven).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sequence": {
+            "default": null,
+            "description": "Sequence; optional when the project has one.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "track": {
+            "default": null,
+            "description": "The audio track to record onto (default: the first unlocked audio track, or a new one).",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "AudioRecordStart",
+        "type": "object"
+      },
+      "journaled": false,
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "audio_record_start",
+      "name": "audio.record_start",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.record_start`.",
+        "properties": {
+          "at": {
+            "description": "Where the take starts on the timeline: where its clip will go.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "channels": {
+            "description": "Channels in the file.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "count_in": {
+            "description": "The count-in being waited out.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "device": {
+            "description": "The device being recorded from.",
+            "type": "string"
+          },
+          "latency": {
+            "description": "What the take will skip for latency if nothing plays during it; with the transport\nrunning the clock anchor measures it instead, and `audio.record_stop` reports what was\nreally skipped.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rate": {
+            "description": "The rate the file is written at (the device's own).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sequence": {
+            "description": "The sequence the take is for.",
+            "pattern": "^seq_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "state": {
+            "description": "Where it stands: `count_in` with a count-in, else `recording`.",
+            "oneOf": [
+              {
+                "const": "count_in",
+                "description": "Counting in: the device is open and metering, and what it captures is skipped at the\nfront of the take.",
+                "type": "string"
+              },
+              {
+                "const": "recording",
+                "description": "Capturing into the file.",
+                "type": "string"
+              },
+              {
+                "const": "interrupted",
+                "description": "The device went away; the file holds what was captured.",
+                "type": "string"
+              },
+              {
+                "const": "stopped",
+                "description": "Nothing is being recorded.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "device",
+          "rate",
+          "channels",
+          "sequence",
+          "at",
+          "count_in",
+          "latency"
+        ],
+        "title": "AudioRecordStartOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Start recording a voiceover from an input device",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Stops the voiceover being recorded, puts the take in the bin and places it on the audio\ntrack `audio.record_start` chose, at the position the take was started for, in one undo\nstep. The count-in and the latency compensation are skipped at the front of the clip, so\nwhat is heard at a position is what happened there. `cancel` throws the take away instead:\nthe file is removed and the document is untouched.\n\nA take that captured nothing is treated as a cancel. When the same audio is already in the\nproject the existing asset is used and the new file is removed. Fails with `conflict` when\nnothing is being recorded.",
+        "properties": {
+          "cancel": {
+            "default": null,
+            "description": "Throw the take away: remove the file and leave the document alone (default `false`).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "title": "AudioRecordStop",
+        "type": "object"
+      },
+      "journaled": false,
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "audio_record_stop",
+      "name": "audio.record_stop",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.record_stop`.",
+        "properties": {
+          "anchored": {
+            "description": "Whether the master clock anchored the take: `true` when the timeline played during it,\nso the clip sits where the sound happened; `false` when it was placed from the count-in\nand the latency the devices report.",
+            "type": "boolean"
+          },
+          "at": {
+            "description": "Where the clip starts.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "created_tracks": {
+            "description": "Tracks the placement created.",
+            "items": {
+              "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+              "pattern": "^trk_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "dropped": {
+            "description": "Frames the writer could not keep up with (0 in a healthy take; anything else is a gap).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "duration": {
+            "description": "How long the take is.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "interrupted": {
+            "description": "Why the take ended early, if it did (the device went away mid-take).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item": {
+            "description": "The clip the take was placed as.",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job_ids": {
+            "description": "Background analysis jobs queued for the new asset (wait with `job.wait`).",
+            "items": {
+              "description": "A job id: `^job_[0-9a-f]{32}$`.",
+              "pattern": "^job_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "media": {
+            "description": "The take's asset; the existing one when the same audio was already in the project.",
+            "pattern": "^med_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name the take was given in the bin; `null` for an asset that was already there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "Absolute path of the WAV the take became; `null` when the same audio was already in the\nproject (its asset and file are used, and the take's file is removed).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded": {
+            "description": "Whether anything was recorded: `false` when the take was cancelled or captured nothing\n(then the file is gone and the document is untouched).",
+            "type": "boolean"
+          },
+          "source_in": {
+            "description": "How much of the take the clip skips: the count-in, and the latency the clock and the\ndevice measured.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "track": {
+            "description": "The track it went on.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "recorded",
+          "created_tracks",
+          "at",
+          "duration",
+          "dropped",
+          "source_in",
+          "anchored",
+          "job_ids"
+        ],
+        "title": "AudioRecordStopOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Stop the voiceover being recorded and place the take on its audio track",
+      "undoable": false,
       "view": false
     },
     {
@@ -50116,7 +50571,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Merges a partial update into the view state: present fields replace the current value,\nabsent ones are kept. Nothing is applied if any field carries an invalid value. Not\nundoable; never changes the document.",
+        "description": "Merges a partial update into the view state: present fields replace the current value,\nabsent ones are kept. Nothing is applied if any field carries an invalid value, or if\n`project` names a project that is not open. Not undoable; never changes the document.",
         "properties": {
           "on_missing": {
             "anyOf": [
@@ -50409,6 +50864,14 @@ expression: text
               }
             },
             "type": "object"
+          },
+          "project": {
+            "default": null,
+            "description": "The project this patch is for, as a `.cutweave` document path (`project.status`'s\n`path`). A patch for a project that is no longer open is refused whole, with\n`conflict` (`reason` `wrong_project`); absent, the patch is applied to whatever is\nopen.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -51200,6 +51663,10 @@ expression: text
     {
       "code": "forbidden",
       "summary": "The caller's credential lacks the scope the command needs"
+    },
+    {
+      "code": "permission_denied",
+      "summary": "The operating system refuses a device or folder; only the person can allow it"
     },
     {
       "code": "unsupported",

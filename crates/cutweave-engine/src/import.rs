@@ -9,7 +9,9 @@
 //!   With folders (WP-2F.09) it submits one `media.register_tree` instead, in the same kind of
 //!   transaction. A slideshow (WP-2F.05d) is its registrations followed by one
 //!   `timeline.insert` per picture, and an imported frame its registration followed by
-//!   `media.rename`, each again in one transaction: one undo step.
+//!   `media.rename`, each again in one transaction: one undo step. A voiceover (WP-2E.04) is
+//!   its registration, its name, the audio track it may need and one `timeline.insert`, in one
+//!   transaction of its own.
 //! - [`BusAnalysisSink`]: forwards `media.indexed` / `media.analysis_failed` from analysis jobs
 //!   and `media.import_progress` from the import itself into the event fan-out.
 //! - [`NoMediaBackend`]: the prober of a core engine without the media subsystem (WP-1I.05):
@@ -17,12 +19,14 @@
 
 use cutweave_commands::{Actor, ActorCtx, CmdError, ConnId, DocHandle, Submit, TxId, TxKind};
 use cutweave_model::Project;
+use cutweave_ops::audio::{RecordSteps, RecordingBatch, RecordingPlaced, place_recording};
 use cutweave_ops::media::{
     AnalysisSink, FrameRegistered, MediaEvent, MediaProbe, MediaRegister, MediaRegisterTree,
-    MediaRegistered, MediaSink, MediaTreeRegistered, ProbeError, Probed, SlideshowBatch,
-    SlideshowPlaced, SlideshowSteps, asset_name, place_slideshow,
+    MediaRegistered, MediaRename, MediaSink, MediaTreeRegistered, ProbeError, Probed,
+    SlideshowBatch, SlideshowPlaced, SlideshowSteps, asset_name, place_slideshow,
 };
 use cutweave_ops::timeline::{TimelineInsert, TimelineInsertOutput};
+use cutweave_ops::track::{TrackAdd, TrackAddOutput};
 
 use crate::events::{EngineEvent, EventBus};
 
@@ -158,6 +162,29 @@ impl SlideshowSteps for OpenTx<'_> {
     }
 }
 
+impl RecordSteps for OpenTx<'_> {
+    fn doc(&self) -> Project {
+        self.sink.handle.snapshot().doc.clone()
+    }
+
+    fn register(&mut self, register: &MediaRegister) -> Result<MediaRegistered, CmdError> {
+        self.run("media.register", register)
+    }
+
+    fn rename(&mut self, rename: &MediaRename) -> Result<(), CmdError> {
+        self.run::<serde_json::Value>("media.rename", rename)
+            .map(drop)
+    }
+
+    fn add_track(&mut self, add: &TrackAdd) -> Result<TrackAddOutput, CmdError> {
+        self.run("track.add", add)
+    }
+
+    fn insert(&mut self, insert: &TimelineInsert) -> Result<TimelineInsertOutput, CmdError> {
+        self.run("timeline.insert", insert)
+    }
+}
+
 impl ImportSink {
     /// Runs `steps` in one batch transaction labelled `label`: committed when they succeed,
     /// cancelled (nothing changes) when they fail.
@@ -191,6 +218,10 @@ impl MediaSink for ImportSink {
 
     fn slideshow(&mut self, batch: SlideshowBatch) -> Result<SlideshowPlaced, CmdError> {
         self.in_tx("Import slideshow", |tx| place_slideshow(tx, &batch))
+    }
+
+    fn recording(&mut self, batch: RecordingBatch) -> Result<RecordingPlaced, CmdError> {
+        self.in_tx("Record voiceover", |tx| place_recording(tx, &batch))
     }
 
     fn register_frame(

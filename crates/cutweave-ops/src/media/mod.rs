@@ -25,7 +25,7 @@ mod extract_audio;
 mod find;
 pub mod folders;
 mod frame;
-mod policy;
+pub(crate) mod policy;
 mod probe;
 pub mod proxy;
 pub mod relink;
@@ -88,6 +88,7 @@ pub use relink::{
     RelinkFiles, RelinkMatch, RelinkSink, Relinked, relocate_batch,
 };
 pub use sequence::{MediaImportSequence, MediaImportSequenceOutput};
+pub(crate) use slideshow::announce;
 pub use slideshow::{
     MediaImportImagesAsSlideshow, MediaSlideshowOutput, SlideshowBatch, SlideshowOrder,
     SlideshowPlaced, SlideshowSteps, place_slideshow,
@@ -100,6 +101,7 @@ pub use tags::{
 pub use tree::{MediaRegisterTree, MediaTreeRegistered, TreeEntry};
 pub use walk::{MAX_IMPORT_FILES, MAX_WALK_DEPTH};
 
+use crate::audio::{Recorder, RecordingBatch, RecordingPlaced};
 use crate::detail::{Detail, present};
 use crate::project::collect::on_import::{
     CopyOutcome, ImportedFile, ProjectFolder, copy_into_project,
@@ -223,7 +225,9 @@ fn by_hash<'a>(doc: &'a Project, hash: &str) -> Option<&'a MediaAsset> {
 }
 
 impl MediaRegister {
-    fn kind(&self) -> Result<MediaKind, CmdError> {
+    /// What the probe says the file is, after the checks a registration must pass (an absolute
+    /// path, a usable content hash, and a stream this editor plays).
+    pub(crate) fn kind(&self) -> Result<MediaKind, CmdError> {
         check_abs_path("/path", &self.path)?;
         check_hash(&self.content_hash)?;
         if let Some(d) = self.probe.duration
@@ -375,6 +379,16 @@ pub trait MediaSink: Send {
         ))
     }
 
+    /// Registers a recorded take and places its clip, atomically (`audio.record_stop`,
+    /// WP-2E.04): run [`place_recording`](crate::audio::place_recording) in one transaction. A
+    /// sink that cannot edit the timeline keeps this default, which refuses.
+    fn recording(&mut self, batch: RecordingBatch) -> Result<RecordingPlaced, CmdError> {
+        let _ = batch;
+        Err(CmdError::internal(
+            "this media sink cannot place a recording on the timeline",
+        ))
+    }
+
     /// Registers the picture of `media.import_frame` and gives it the bin name `name`,
     /// atomically ([`register_frame`]). A sink that cannot rename keeps this default, which
     /// refuses.
@@ -415,6 +429,8 @@ pub struct ImportCtx {
     /// The open project's folder, where `copy_to_project` copies to; `None` for an untitled
     /// document, which has no folder.
     pub project: Option<ProjectFolder>,
+    /// Stops the take of `audio.record_stop` (WP-2E.04); `None`: no audio subsystem.
+    pub recorder: Option<Arc<dyn Recorder>>,
 }
 
 impl ImportCtx {
@@ -433,7 +449,15 @@ impl ImportCtx {
             sounds: None,
             sequence_fps: None,
             project: None,
+            recorder: None,
         }
+    }
+
+    /// The same context, stopping the take of `audio.record_stop` through `recorder`.
+    #[must_use]
+    pub fn with_recorder(mut self, recorder: Option<Arc<dyn Recorder>>) -> ImportCtx {
+        self.recorder = recorder;
+        self
     }
 
     /// The same context, rendering the frames of `media.import_frame` through `frames`.

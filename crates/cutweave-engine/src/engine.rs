@@ -42,7 +42,7 @@ use cutweave_commands::{
 use cutweave_jobs::queue::Attach;
 use cutweave_jobs::{JobKind, JobManager};
 use cutweave_model::{SeededGen, Time};
-use cutweave_ops::audio::{LevelsAnalyzer, LevelsCtx, LoudnessCache, LoudnessCtx};
+use cutweave_ops::audio::{LevelsAnalyzer, LevelsCtx, LoudnessCache, LoudnessCtx, RecordCtx};
 use cutweave_ops::export::ExportCtx;
 use cutweave_ops::export::presets::{PresetCtx, PresetStore};
 use cutweave_ops::media::proxy::ProxyCall;
@@ -84,6 +84,7 @@ use crate::sound_import::EngineSounds;
 use crate::subsystems::{
     CoreOnly, EngineLink, SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost,
 };
+use crate::transport_order::TransportQueues;
 
 /// Mixed into the `--deterministic-ids` seed for job ids: a stream separate from the
 /// document's, so job timing never shifts document ids (WP-1D.07).
@@ -239,6 +240,9 @@ pub(crate) struct Core {
     free_space: crate::export::FreeSpaceProbe,
     /// The run-file, once the server runs (its `shm` follows the preview ring).
     run_file: Mutex<Option<PathBuf>>,
+    /// One queue per connection for the transport commands, so the engine applies a client's
+    /// transport commands in the order that client sent them (ADR-0049).
+    pub(crate) transport: TransportQueues,
 }
 
 fn state_code(s: SessionState) -> u8 {
@@ -358,21 +362,7 @@ impl Core {
         Ok(self.reply(output))
     }
 
-    /// `audio.get_levels` decodes and mixes the range on this (non-async) thread, like
-    /// `job.wait` blocks it; the document of the moment is measured.
-    fn levels(&self, ctx: &ActorCtx, name: &str, params: Value) -> Result<Reply, CmdError> {
-        let mut call = LevelsCtx {
-            snapshot: self.doc()?.snapshot(),
-            analyzer: self.deps.subsystems.export_services().map(|services| {
-                Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
-            }),
-        };
-        let output =
-            self.deps
-                .registry
-                .invoke_engine_json(name, params, &mut call, ctx.access())?;
-        Ok(self.reply(output))
-    }
+    // ----- engine commands ---------------------------------------------------------------------
 
     /// `audio.analyze_loudness` and `audio.normalize` (WP-2E.03): they measure in a job and wait
     /// for it on this (non-async) thread, like `audio.get_levels`; normalize writes its gains in
@@ -403,7 +393,53 @@ impl Core {
         Ok(self.reply(output))
     }
 
-    // ----- engine commands ---------------------------------------------------------------------
+    /// `audio.get_levels` (WP-2E.02) with a per-call [`LevelsCtx`]. It decodes and mixes the
+    /// range on this (non-async) thread, like `job.wait` blocks it; the document of the moment
+    /// is measured.
+    fn levels(&self, ctx: &ActorCtx, name: &str, params: Value) -> Result<Reply, CmdError> {
+        let mut call = LevelsCtx {
+            snapshot: self.doc()?.snapshot(),
+            analyzer: self.deps.subsystems.export_services().map(|services| {
+                Arc::new(EngineLevels::new(services.sources)) as Arc<dyn LevelsAnalyzer>
+            }),
+        };
+        let output =
+            self.deps
+                .registry
+                .invoke_engine_json(name, params, &mut call, ctx.access())?;
+        Ok(self.reply(output))
+    }
+
+    /// `audio.list_devices` and `audio.record_start` (WP-2E.04) with a per-call [`RecordCtx`]:
+    /// they touch the device, not the document, and listing the inputs answers before a project
+    /// is open (the settings page asks then).
+    fn record(&self, ctx: &ActorCtx, name: &str, params: Value) -> Result<Reply, CmdError> {
+        let mut call = RecordCtx {
+            recorder: self.deps.subsystems.recorder(),
+            snapshot: self.doc().ok().map(|handle| handle.snapshot()),
+        };
+        let output =
+            self.deps
+                .registry
+                .invoke_engine_json(name, params, &mut call, ctx.access())?;
+        Ok(self.reply(output))
+    }
+
+    /// Whether `name` is one of the transport commands, the family the engine applies in the
+    /// order each client sent them (ADR-0049). The playback subsystem owns the family, so it
+    /// names its engine-command context ([`Subsystems::transport_context`]) and every command
+    /// registered against that context belongs to it: nothing here has to keep a list of names
+    /// that a new transport command could fall off.
+    pub(crate) fn is_transport(&self, name: &str) -> bool {
+        let Some(family) = self.deps.subsystems.transport_context() else {
+            return false;
+        };
+        self.deps
+            .registry
+            .get(name)
+            .and_then(cutweave_commands::Entry::engine_context)
+            == Some(family)
+    }
 
     /// Runs an engine command whose context is not the doc actor's.
     pub(crate) fn run_engine(
@@ -432,6 +468,9 @@ impl Core {
         }
         if context == TypeId::of::<ExportCtx>() {
             return self.export(ctx, name, params);
+        }
+        if context == TypeId::of::<RecordCtx>() {
+            return self.record(ctx, name, params);
         }
         if context == TypeId::of::<LevelsCtx>() {
             return self.levels(ctx, name, params);
@@ -653,6 +692,7 @@ impl Core {
         let bus = Arc::new(BusAnalysisSink(self.deps.events.clone()));
         let analyzer = Analyzer::new(self.deps.jobs.clone(), stages, bus.clone());
         let mut import = ImportCtx::new(prober, Box::new(sink))
+            .with_recorder(self.deps.subsystems.recorder())
             .with_policy(policy)
             .with_analysis(analyzer)
             .with_events(bus)
@@ -1370,6 +1410,14 @@ impl EngineHandle {
     pub fn media_state(&self) -> Option<MediaState> {
         self.core.deps.subsystems.media_state()
     }
+
+    /// The subsystems running in a reduced way, as `(subsystem, reason)`: what
+    /// `engine.degraded` has reported so far, which `rpc.hello` carries so a client that
+    /// connects after a failure still learns of it (ADR-0051).
+    #[must_use]
+    pub fn degraded(&self) -> Vec<(String, String)> {
+        self.core.deps.subsystems.degraded()
+    }
 }
 
 /// Every command the core engine serves: `cutweave-ops`, the `edit.*` commands and the
@@ -1531,7 +1579,7 @@ impl Engine {
             approved_roots: RwLock::new(config.allowed_roots.clone()),
             start_root: first.project_root().map(Path::to_path_buf),
             connections: Connections::default(),
-            runtime: rt,
+            runtime: rt.clone(),
             state: AtomicU8::new(0),
             next_conn: AtomicU64::new(FIRST_CONN),
             stopping: AtomicBool::new(false),
@@ -1546,6 +1594,7 @@ impl Engine {
                 .clone()
                 .unwrap_or_else(|| Arc::new(crate::export::disk::free_space)),
             run_file: Mutex::new(None),
+            transport: TransportQueues::new(rt),
             deps,
         });
         core.install_first(first);
@@ -1636,9 +1685,9 @@ impl Engine {
         Ok(())
     }
 
-    /// Makes the run-file's private file while the subsystems start (on Windows that runs
-    /// `whoami` and `icacls`, seconds on a busy machine), so the server's start before the ready
-    /// line only fills it (issue #143).
+    /// Makes the run-file's private file while the subsystems start (on Windows that also
+    /// replaces its DACL), so the server's start before the ready line only fills it
+    /// (issues #143, #232).
     fn prepare_run_file(&mut self, config: &EngineConfig) {
         if config.server_port().is_none() {
             return;

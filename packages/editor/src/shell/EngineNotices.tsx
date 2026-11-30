@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import {
   type EngineIndicator,
   type EngineNotice,
+  engineDegraded,
   engineIndicator,
   useEngineStore,
 } from "../engine/engineStore.ts";
@@ -30,6 +31,7 @@ const INDICATOR: Record<EngineIndicator, { tone: StatusTone; label: TKey; icon: 
   none: { tone: "neutral", label: "engine.status.none", icon: "plug" },
   connecting: { tone: "neutral", label: "engine.status.connecting", icon: "loader-circle" },
   ready: { tone: "success", label: "engine.status.ready", icon: "check" },
+  degraded: { tone: "warning", label: "engine.status.degraded", icon: "triangle-alert" },
   reconnecting: { tone: "warning", label: "engine.status.reconnecting", icon: "loader-circle" },
   stopped: { tone: "danger", label: "engine.status.stopped", icon: "circle-alert" },
   mismatch: { tone: "danger", label: "engine.status.mismatch", icon: "unlink" },
@@ -38,14 +40,29 @@ const INDICATOR: Record<EngineIndicator, { tone: StatusTone; label: TKey; icon: 
 /**
  * The engine's state in the title bar (connected, reconnecting, stopped...) as an icon; the
  * words are its tooltip and its text for screen readers.
+ *
+ * A connected engine missing a subsystem (ADR-0051: a GPU that could not be opened, which no
+ * longer stops the engine from starting) reads as a warning here instead of a notice that
+ * interrupts: the person can edit on, and the words say why preview and export are slow for as
+ * long as it lasts, which an interruption they dismissed would not.
  */
 export function EngineStatusChip() {
   const { t } = useTranslation();
-  const { tone, label, icon } = INDICATOR[useEngineStore(engineIndicator)];
+  const indicator = useEngineStore(engineIndicator);
+  const degraded = useEngineStore(engineDegraded);
+  const { tone, label, icon } = INDICATOR[indicator];
+  const words =
+    indicator !== "degraded"
+      ? t(label)
+      : degraded.some((d) => d.subsystem === "gpu")
+        ? t("engine.status.degradedGpu")
+        : t("engine.status.degradedOther", {
+            subsystems: degraded.map((d) => d.subsystem).join(", "),
+          });
   return (
     <ContextSurface surface="chrome.engine" className="cw-context-surface">
       <StatusChip tone={tone} icon={icon} iconOnly className="cw-engine-status">
-        {t(label)}
+        {words}
       </StatusChip>
     </ContextSurface>
   );

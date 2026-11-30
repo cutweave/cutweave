@@ -71,6 +71,10 @@ fn registry() -> Registry {
     r
 }
 
+fn path_text(p: &std::path::Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
 fn run(store: &mut UiStateStore, now: Instant, name: &str, params: Value) -> Value {
     let registry = registry();
     store
@@ -182,6 +186,45 @@ fn stale_selection_ids_are_dropped_on_load() {
     let empty = Project::new("Empty");
     let ui = UiStateStore::open_for(&store, &empty);
     assert_eq!(ui.ctx().state().selection, vec![]);
+}
+
+/// ADR-0050: the view of a project knows which project it is of, and knows it by the same name
+/// the engine gives clients (`project.status`'s `path`), whether the file was there or not. That
+/// is what makes a patch nameable, so a `view.set` for another project can be refused.
+#[test]
+fn the_view_of_a_project_is_named_by_its_document_path() {
+    let tmp = TempDir::new();
+    let folder = tmp.0.join("UiState");
+    let (project, _) = project_with_clip();
+    let store = ProjectStore::create(&folder, &project).unwrap();
+    let document = store.document_path().to_string_lossy().into_owned();
+
+    let mut ui = UiStateStore::open_for(&store, &project);
+    assert_eq!(ui.ctx().project(), Some(document.as_str()));
+    // A patch for another project is refused and changes nothing; one for this project applies.
+    let other = tmp.0.join("Other").join("Other.cutweave");
+    let err = registry()
+        .invoke_engine_json(
+            "view.set",
+            json!({"patch": {"zoom": 11.0}, "project": path_text(&other)}),
+            &mut ui.ctx().clone(),
+            Access::UI,
+        )
+        .unwrap_err();
+    assert_eq!(err.code(), "conflict");
+    assert_eq!(ui.ctx().state().zoom, UiState::initial().zoom);
+    run(
+        &mut ui,
+        Instant::now(),
+        "view.set",
+        json!({"patch": {"zoom": 11.0}, "project": document}),
+    );
+    assert_eq!(ui.ctx().state().zoom, 11.0);
+    ui.close().unwrap();
+
+    // Reopened, with a file to read this time, it is named the same.
+    let ui = UiStateStore::open_for(&store, &project);
+    assert_eq!(ui.ctx().project(), Some(document.as_str()));
 }
 
 #[test]

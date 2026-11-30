@@ -7,7 +7,9 @@
 //! end up in `failed[]`). A [`Subsystems`] implementation adds:
 //!
 //! - commands ([`register`](Subsystems::register)) whose engine-command context it owns and
-//!   runs ([`invoke`](Subsystems::invoke)): `render.frame`, transport;
+//!   runs ([`invoke`](Subsystems::invoke)): `render.frame`, transport. The transport family
+//!   names itself through [`transport_context`](Subsystems::transport_context), which is how
+//!   the engine knows which commands to apply in the order each client sent them (ADR-0049);
 //! - what `export.start` renders, decodes and encodes with
 //!   ([`export_services`](Subsystems::export_services); the core runs the command itself);
 //! - the media prober and the analysis stages `media.import` uses;
@@ -34,6 +36,7 @@ use std::sync::{Arc, Weak};
 
 use cutweave_commands::{ActorCtx, CmdError, ConnId, DocHandle, Registry, RegistryError};
 use cutweave_model::Time;
+use cutweave_ops::audio::Recorder;
 use cutweave_ops::media::{AnalysisStages, MediaProbe, ProxyService};
 use cutweave_ops::view::UiState;
 use cutweave_render::query::SharedBackend;
@@ -118,6 +121,12 @@ pub const SUBSYSTEM_EVENTS: &[(&str, &str)] = &[
 pub struct SubsystemEvents(pub(crate) EventBus);
 
 impl SubsystemEvents {
+    /// The fan-out itself, for a subsystem that publishes a catalogued event of its own (the
+    /// recorder's `audio.recording`) rather than a `(name, payload)` pair.
+    pub(crate) fn bus(&self) -> EventBus {
+        self.0.clone()
+    }
+
     /// Sends `name` with `payload` (a JSON object) to every subscriber.
     pub fn publish(&self, name: &'static str, payload: Value) {
         self.0.publish(EngineEvent::Subsystem { name, payload });
@@ -295,6 +304,13 @@ pub trait Subsystems: Send + Sync {
         None
     }
 
+    /// Subsystems that reported `engine.degraded`, as `(subsystem, reason)`: the state
+    /// `rpc.hello` carries, so a client that connects after a failure still learns of it
+    /// (ADR-0051, issue #232). Empty when nothing is degraded.
+    fn degraded(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
     /// The media caches and decoding policy the cache commands act on (`media.cache_status`
     /// and the UI-only `media.set_cache_config`, `media.clear_cache`,
     /// `media.set_decode_policy`, `media.set_proxy_config`; WP-1D.08, WP-2F.03b); `None`: this
@@ -310,9 +326,25 @@ pub trait Subsystems: Send + Sync {
         None
     }
 
+    /// Records the voiceover of `audio.record_start` / `audio.record_stop` and lists the inputs
+    /// of `audio.list_devices` (WP-2E.04); `None`: this engine has no audio, and all three
+    /// answer `Unsupported`.
+    fn recorder(&self) -> Option<Arc<dyn Recorder>> {
+        None
+    }
+
     /// Runs an engine command whose context this implementation owns; `None` if it does not.
     fn invoke(&self, call: SubsystemCall<'_>) -> Option<Result<Value, CmdError>> {
         let _ = call;
+        None
+    }
+
+    /// The engine-command context of the transport family: the `view.*` commands the playback
+    /// subsystem registers (`view.play`, `view.seek`, `view.step`, …). The engine applies each
+    /// client's commands of that family in the order the client sent them (ADR-0049), and
+    /// confines the ordering to it, so a transport command never waits behind a document edit.
+    /// `None` (the default): this engine has no transport, and nothing is ordered.
+    fn transport_context(&self) -> Option<TypeId> {
         None
     }
 

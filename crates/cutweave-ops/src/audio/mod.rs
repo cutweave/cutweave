@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `audio` namespace (WP-2E.01; arch §9, §5.1): per-clip fades, volume and pan.
+//! The `audio` namespace (WP-2E.01; arch §9, §5.1): per-clip fades, volume and pan, the mix, its
+//! levels and loudness, and recording a voiceover.
 //!
 //! * [`AudioSet`] (`audio.set`, the one core MCP tool of the namespace): a discriminated union
 //!   over `kind: fade | volume | pan`.
@@ -17,6 +18,9 @@
 //!   target under the true-peak ceiling ([`normalize`]).
 //! * [`AudioExtract`] (`audio.extract`, WP-2E.03): the sound of a picture clip as an audio
 //!   clip ([`extract`]).
+//! * [`AudioListDevices`], [`AudioRecordStart`], [`AudioRecordStop`] (WP-2E.04): recording a
+//!   voiceover from an input device onto an audio track, and the `audio.recording` event the
+//!   level meter reads ([`record`]).
 //!
 //! Fades are stored on the clip as durations and curves (`audio.fade_in`, `audio.fade_out`).
 //! They are measured on the clip as placed, so trimming keeps their length. The commands keep
@@ -31,6 +35,7 @@ pub mod levels;
 pub mod loudness;
 pub mod master;
 pub mod normalize;
+pub mod record;
 
 pub use extract::{AudioExtract, AudioExtractOutput, ExtractLink};
 pub use loudness::{
@@ -44,6 +49,13 @@ pub use levels::{
     LevelsRequest, TrackLevels,
 };
 pub use master::{AudioSetMaster, AudioSetMasterOutput, LimiterChange, MasterLimiter, update_mix};
+pub use record::{
+    AudioEvent, AudioInputDevice, AudioListDevices, AudioListDevicesOutput, AudioRecordStart,
+    AudioRecordStartOutput, AudioRecordStop, AudioRecordStopOutput, AudioRecording,
+    DEFAULT_TAKE_NAME, EVENTS, MAX_COUNT_IN_SECS, MAX_LATENCY_MS, RecordCtx, RecordPlacement,
+    RecordRequest, RecordSteps, Recorder, RecordingBatch, RecordingPlaced, RecordingStarted,
+    RecordingState, RecordingStopped, place_recording, recording_name,
+};
 
 use crate::{
     item::{ItemProps, ItemSetProps, ItemSetPropsOutput, KeyedProp},
@@ -68,7 +80,10 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<GetLevels>()?
         .register::<AnalyzeLoudness>()?
         .register::<AudioNormalize>()?
-        .register::<AudioExtract>()?;
+        .register::<AudioExtract>()?
+        .register::<AudioListDevices>()?
+        .register::<AudioRecordStart>()?
+        .register::<AudioRecordStop>()?;
     Ok(())
 }
 

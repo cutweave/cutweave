@@ -35,6 +35,9 @@ pub mod codes {
     pub const FORBIDDEN: i64 = -32_004;
     /// `unsupported`: a valid request this engine cannot do.
     pub const UNSUPPORTED: i64 = -32_005;
+    /// `permission_denied`: the operating system refuses a device or a folder (the microphone of
+    /// a voiceover); only the person can allow it.
+    pub const PERMISSION_DENIED: i64 = -32_006;
 }
 
 /// The JSON-RPC `error.code` for `e`.
@@ -50,6 +53,7 @@ pub fn error_code(e: &CmdError) -> i64 {
         CmdError::Conflict { .. } => codes::CONFLICT,
         CmdError::Invalid { .. } => codes::INVALID_PARAMS,
         CmdError::Forbidden { .. } => codes::FORBIDDEN,
+        CmdError::PermissionDenied { .. } => codes::PERMISSION_DENIED,
         CmdError::Unsupported { .. } => codes::UNSUPPORTED,
         // `Internal`, and any variant a later version adds.
         _ => codes::INTERNAL_ERROR,
