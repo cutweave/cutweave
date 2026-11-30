@@ -1105,7 +1105,7 @@ export async function item(page: Page, id: string) {
       opacity: number;
       transform: { position: { x: number; y: number }; scale: { x: number }; rotation: number };
     };
-    audio: { gain: number; pan: number; fade_in?: { duration: number } };
+    audio: { gain: number; pan: number; fade_in?: { duration: number; curve?: string } };
     /** Where it reads its media, with speed and direction (WP-2D.01). */
     source?: { source_in: number; speed: { num: number; den: number }; reverse: boolean };
   }>(page, "item.get", { item: id });

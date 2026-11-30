@@ -20,6 +20,8 @@ import { type KeyboardEvent, memo, type ReactElement, useEffect, useMemo, useSta
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { tokenPx } from "../dock/theme.ts";
+import { registerContextSurface, type SurfaceQuery } from "../menus/host.tsx";
+import type { FadeData, VolumeData } from "../menus/surfaces/audio.ts";
 import { normalizeLedger, noteFor } from "../mixer/normalizeLedger.ts";
 import { faderPosition, formatDb } from "../mixer/taper.ts";
 import { type DragHandlers, usePointerDrag } from "../mixer/usePointerDrag.ts";
@@ -150,6 +152,27 @@ const FAR = 1_000_000;
 const near = (x: number): number => Math.max(-FAR, Math.min(FAR, x));
 /** A keyboard nudge of the volume, in fader positions (a fiftieth of the line's height). */
 const STEP_FINE = 0.02;
+
+/**
+ * Makes the element a context-menu surface (`menus/surfaces/audio.ts`). A ref callback that gives
+ * its undo back, as React 19 allows, so the element is unregistered when it goes or is replaced.
+ */
+function menuRef(surface: string, ids: string[], data: (query: SurfaceQuery) => unknown) {
+  return (element: Element | null) => {
+    if (element === null) return undefined;
+    return registerContextSurface(
+      element as HTMLElement,
+      (query) => ({ surface, target: { ids, data: data(query) } }),
+      { name: surface },
+    );
+  };
+}
+
+/** The item time under a pointer over the volume line, flicks; null for a key's menu. */
+function timeUnder(query: SurfaceQuery, k: number): number {
+  const svg = (query.source as SVGElement).ownerSVGElement ?? (query.source as SVGElement);
+  return (query.point.x - svg.getBoundingClientRect().left) / (k || 1);
+}
 
 function ClipControls({
   audio,
@@ -313,6 +336,7 @@ function FadeHandle({
     <div
       className="cw-audio__handle cw-audio__fade-handle"
       data-side={side}
+      ref={menuRef("audio.fade", [clip.id], (): FadeData => ({ side }))}
       role="slider"
       tabIndex={0}
       aria-label={label}
@@ -414,6 +438,11 @@ function VolumeLineView({
       <line
         key={i}
         className="cw-audio__hit"
+        ref={menuRef(
+          "audio.volume",
+          [audio.clip.id],
+          (q): VolumeData => ({ t: timeUnder(q, k), key: null }),
+        )}
         x1={near(a.t * k)}
         x2={near(b.t * k)}
         y1={yOf(a.db)}
@@ -526,6 +555,7 @@ function KeyHandle({
   return (
     <div
       className="cw-audio__handle cw-audio__key"
+      ref={menuRef("audio.volume", [audio.clip.id], (): VolumeData => ({ t: null, key: key.t }))}
       role="slider"
       tabIndex={0}
       aria-label={t("audioLine.point", { n: index + 1, count: keys.length, clip: name })}

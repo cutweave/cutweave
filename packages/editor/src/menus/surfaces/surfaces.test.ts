@@ -2092,3 +2092,96 @@ describe("collections (WP-2F.06c)", () => {
     expect(entries.some((e) => e.command === "bin.open_collection")).toBe(false);
   });
 });
+
+describe("the audio menus (WP-2E.05)", () => {
+  const CA = hex("itm", 20);
+  const CLA = hex("itm", 21);
+  const LA = hex("trk", 9);
+
+  /** `A1` holds `CA` (with `audio`); a locked audio track holds `CLA`. */
+  function withSound(audio: object): Project {
+    const base = project();
+    const seq = base.sequences[SEQ as keyof typeof base.sequences] as unknown as {
+      track_order: string[];
+      tracks: Record<string, { items: Record<string, unknown> }>;
+    };
+    const a1 = seq.tracks[A1];
+    if (a1 !== undefined) a1.items[CA] = clip(CA, MED_A, 0, { audio });
+    seq.tracks[LA] = track(LA, "audio", [clip(CLA, MED_A, 0, { audio })], {
+      locked: true,
+    }) as never;
+    seq.track_order.push(LA);
+    return base;
+  }
+
+  const fade = (duration: number, curve = "linear") => ({ duration, curve });
+
+  it("sets the fade's shape for its own end, at the length it has", async () => {
+    docStore.setState({
+      project: withSound({ gain: 0, pan: 0, fade_in: fade(F, "log") }),
+    } as never);
+    const m = menuFor("audio.fade", { ids: [CA], data: { side: "in" } });
+    expect(m.item("Logarithmic").checked).toBe(true);
+    expect(m.item("Linear").checked).toBe(false);
+    await m.choose("S-curve");
+    expect(call).toHaveBeenCalledWith("audio.set_fade", { item: CA, in: F, curve: "s_curve" });
+    expect(schemaProblems("audio.set_fade", { item: CA, in: F, curve: "s_curve" })).toEqual([]);
+  });
+
+  it("removes a fade, and says there is none when there is none or the track is locked", async () => {
+    docStore.setState({
+      project: withSound({ gain: 0, pan: 0, fade_out: fade(F) }),
+    } as never);
+    const m = menuFor("audio.fade", { ids: [CA], data: { side: "out" } });
+    await m.choose("Remove fade");
+    expect(call).toHaveBeenCalledWith("audio.set_fade", { item: CA, out: 0 });
+    const none = menuFor("audio.fade", { ids: [CA], data: { side: "in" } });
+    expect(none.item("Remove fade").disabled).toBeTruthy();
+    const locked = menuFor("audio.fade", { ids: [CLA], data: { side: "out" } });
+    expect(locked.item("Remove fade").disabled).toBeTruthy();
+  });
+
+  it("resets the volume, adds a point where the pointer is and deletes the point it is on", async () => {
+    docStore.setState({ project: withSound({ gain: -6, pan: 0 }) } as never);
+    const line = menuFor("audio.volume", { ids: [CA], data: { t: 2 * F, key: null } });
+    expect(line.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Add point here"]);
+    await line.choose("Reset to 0 dB");
+    expect(call).toHaveBeenCalledWith("audio.set_gain", { item: CA, db: 0 });
+    await line.choose("Add point here");
+    const added = call.mock.calls.find(([name]) => name === "keyframe.set")?.[1] as {
+      prop: string;
+      keys: { t: number; value: number }[];
+    };
+    expect(added.prop).toBe("audio_gain");
+    expect(added.keys[0]).toMatchObject({ t: 2 * F, value: -6 });
+    expect(schemaProblems("keyframe.set", added)).toEqual([]);
+
+    const key = menuFor("audio.volume", { ids: [CA], data: { t: null, key: 2 * F } });
+    expect(key.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Delete point"]);
+    await key.choose("Delete point");
+    expect(call).toHaveBeenCalledWith("keyframe.delete", {
+      item: CA,
+      keys: [{ prop: "audio_gain", t: 2 * F }],
+    });
+  });
+
+  it("leaves a locked track's volume alone, with the reason", () => {
+    docStore.setState({ project: withSound({ gain: -6, pan: 0 }) } as never);
+    const m = menuFor("audio.volume", { ids: [CLA], data: { t: F, key: null } });
+    expect(m.item("Reset to 0 dB").disabled).toBeTruthy();
+    expect(m.item("Add point here").disabled).toBeTruthy();
+  });
+
+  it("gives a track's fader Reset, Mute and Solo, and the master's only Reset", async () => {
+    const m = menuFor("mixer.fader", { ids: [A1], data: { master: false } });
+    expect(m.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Unmute", "Solo"]);
+    await m.choose("Reset to 0 dB");
+    expect(call).toHaveBeenCalledWith("track.set_gain", { track: A1, db: 0 });
+    await m.choose("Solo");
+    expect(call).toHaveBeenCalledWith("track.set", { track: A1, solo: true });
+    const master = menuFor("mixer.fader", { ids: [SEQ], data: { master: true } });
+    expect(master.items.map((i) => i.label)).toEqual(["Reset to 0 dB"]);
+    await master.choose("Reset to 0 dB");
+    expect(call).toHaveBeenCalledWith("audio.set_master", { sequence: SEQ, gain: 0 });
+  });
+});

@@ -88,6 +88,16 @@ describe("the mixer's strips", () => {
     );
   });
 
+  it("makes each fader a context-menu surface", () => {
+    mount();
+    expect(
+      screen.getByRole("slider", { name: "TRK_A level" }).getAttribute("data-context-surface"),
+    ).toBe("mixer.fader");
+    expect(
+      screen.getByRole("slider", { name: "Master level" }).getAttribute("data-context-surface"),
+    ).toBe("mixer.fader");
+  });
+
   it("says so when the sequence has no sound", () => {
     docStore.setState({ status: "empty", rev: 0, committedRev: 0, project: null });
     mount();

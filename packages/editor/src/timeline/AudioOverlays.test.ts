@@ -70,6 +70,16 @@ describe("the controls of a selected audio clip", () => {
     expect(screen.getByRole("slider", { name: "Volume of itm_a" })).toBeTruthy();
   });
 
+  it("makes the handles and the line context-menu surfaces", () => {
+    mount();
+    expect(
+      screen.getByRole("slider", { name: "Fade in of itm_a" }).getAttribute("data-context-surface"),
+    ).toBe("audio.fade");
+    expect(
+      screen.getByRole("slider", { name: "Volume of itm_a" }).getAttribute("data-context-surface"),
+    ).toBe("audio.volume");
+  });
+
   it("shows nothing on a picture clip or when nothing is selected", () => {
     viewStore.setState({ selection: [{ kind: "item", id: "itm_v" }] } as never);
     mount();

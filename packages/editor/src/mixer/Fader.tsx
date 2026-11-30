@@ -5,7 +5,14 @@
 // where the pointer is (the document answers a frame later); the drag itself, one undo step and
 // nothing if it ends where it began, is the caller's (`audioEdits.ts`). Double-click puts it back
 // to its default, and Esc during a drag rolls it back.
-import { type CSSProperties, type KeyboardEvent, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefCallback,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import { usePointerDrag } from "./usePointerDrag.ts";
 
 export interface FaderDrag {
@@ -30,6 +37,8 @@ export interface FaderProps {
   readonly reset: () => void;
   /** One key press, in positions (Shift takes five). */
   readonly keyStep?: number;
+  /** Makes the fader a context-menu surface (`useContextMenu`). */
+  readonly menuRef?: RefCallback<HTMLDivElement>;
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -44,8 +53,16 @@ export function Fader({
   step,
   reset,
   keyStep = 0.01,
+  menuRef,
 }: FaderProps) {
-  const track = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement | null>(null);
+  const both = useCallback(
+    (element: HTMLDivElement | null) => {
+      track.current = element;
+      return menuRef?.(element);
+    },
+    [menuRef],
+  );
   const [dragging, setDragging] = useState<number | null>(null);
   const drag = usePointerDrag();
   const shown = dragging ?? position;
@@ -85,7 +102,7 @@ export function Fader({
     <div
       className="cw-fader"
       data-orientation={orientation}
-      ref={track}
+      ref={both}
       style={style}
       role="slider"
       tabIndex={disabled ? -1 : 0}

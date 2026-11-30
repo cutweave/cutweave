@@ -14,6 +14,8 @@ import type { Sequence, Track, TrackId } from "@cutweave/protocol";
 import type { TFunction } from "i18next";
 import { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useContextMenu } from "../menus/host.tsx";
+import type { FaderData } from "../menus/surfaces/audio.ts";
 import { EmptyState } from "../panels/EmptyState.tsx";
 import { framesOf } from "../shell/windows.ts";
 import { useDocStore } from "../state/docStore.ts";
@@ -185,6 +187,11 @@ function GainFader({ track, at }: { readonly track: Track; readonly at: number |
     input: { track: track.id as TrackId, db: to, ...(at !== null && { at }) },
   });
   const label = t("mixer.history.gain", { track: name });
+  const menuRef = useContextMenu<HTMLDivElement>("mixer.fader", () => ({
+    ids: [track.id],
+    name,
+    data: { master: false } satisfies FaderData,
+  }));
   const run = (to: number, history: string): void =>
     void audioEditor().run(history, name, (rpc, tx) =>
       rpc.call("track.set_gain", send(to).input, { tx }),
@@ -192,6 +199,7 @@ function GainFader({ track, at }: { readonly track: Track; readonly at: number |
   return (
     <Fader
       orientation="vertical"
+      menuRef={menuRef}
       label={t("mixer.level", { track: name })}
       position={faderPosition(db)}
       valueText={t("mixer.db", { db: formatDb(db) })}
@@ -218,6 +226,11 @@ function MasterStrip({ sequence }: { readonly sequence: Sequence }) {
   const db = sequence.mix?.master_gain_db ?? 0;
   const limiterOn = sequence.mix?.limiter?.enabled ?? true;
   const label = t("mixer.history.masterLevel");
+  const menuRef = useContextMenu<HTMLDivElement>("mixer.fader", () => ({
+    ids: [sequence.id],
+    name: t("mixer.master"),
+    data: { master: true } satisfies FaderData,
+  }));
   const send = (to: number) => ({
     name: "audio.set_master" as const,
     input: { sequence: sequence.id, gain: to },
@@ -254,6 +267,7 @@ function MasterStrip({ sequence }: { readonly sequence: Sequence }) {
       <div className="cw-strip__level">
         <Fader
           orientation="vertical"
+          menuRef={menuRef}
           label={t("mixer.masterLevel")}
           position={faderPosition(db)}
           valueText={t("mixer.db", { db: formatDb(db) })}
