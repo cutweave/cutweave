@@ -343,6 +343,10 @@ impl LateSource {
 }
 
 impl FrameSource for LateSource {
+    fn fonts(&self) -> Option<Arc<cutweave_text::fonts::FontDb>> {
+        self.0.lock().unwrap().as_ref()?.fonts()
+    }
+
     fn frame(&self, request: &FrameRequest) -> Result<Arc<VideoFrame>, FrameError> {
         let inner = self.0.lock().unwrap().clone();
         inner

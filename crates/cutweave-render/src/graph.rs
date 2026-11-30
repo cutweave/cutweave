@@ -69,6 +69,7 @@ use crate::geometry::{LayerGeometry, fit_nested, mip_levels_for};
 use crate::hash::{CacheKey, Fnv};
 use crate::scene::{BackgroundNode, BlendMode, Layer, SceneDescription};
 use crate::slate;
+use crate::text::TextPassInput;
 
 /// What a render produces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -218,6 +219,15 @@ pub struct CompositeOp {
     pub full_cover: bool,
 }
 
+/// A text item drawn at the output's resolution (WP-3A.05): the pass writes a premultiplied
+/// linear texture of the canvas size that a `Composite` then places like a compound clip's
+/// canvas, so opacity and blend mode need no special case.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextOp {
+    /// Index into [`RenderGraph::texts`].
+    pub index: usize,
+}
+
 /// One direction of the background's separable Gaussian blur ([`crate::backdrop`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BlurOp {
@@ -245,6 +255,8 @@ pub enum PassOp {
     Composite(CompositeOp),
     /// Blur input 0 along one axis into a texture of the same size.
     Blur(BlurOp),
+    /// Draw a text item (no inputs) into a new transparent texture of the canvas's size.
+    Text(TextOp),
     /// Encode input 0 for readback.
     Output {
         /// Output encoding.
@@ -264,6 +276,7 @@ impl PassOp {
             PassOp::Decode(_) => "decode",
             PassOp::Composite(_) => "composite",
             PassOp::Blur(_) => "blur",
+            PassOp::Text(_) => "text",
             PassOp::Output { .. } => "output",
         }
     }
@@ -386,6 +399,8 @@ pub struct RenderGraph {
     pub output: ResId,
     /// Frames referenced by decode passes.
     pub frames: Vec<Arc<VideoFrame>>,
+    /// Text items referenced by text passes, laid out and styled.
+    pub texts: Vec<Arc<TextPassInput>>,
     /// Layers whose frame was unavailable: skipped, or drawn as the "media offline" slate when
     /// the source said [`FrameError::Offline`].
     pub missing: Vec<(ItemId, FrameError)>,
@@ -417,6 +432,7 @@ impl RenderGraph {
             resources: Vec::new(),
             output: 0,
             frames: Vec::new(),
+            texts: Vec::new(),
             missing: Vec::new(),
             stats: BuildStats::default(),
         }
@@ -653,6 +669,8 @@ enum Content {
     },
     /// A compound clip's inner scene, composited to its own canvas.
     Nested(Box<Nested>),
+    /// A text item, drawn by its own pass (index into [`RenderGraph::texts`]).
+    Text(usize),
 }
 
 /// A planned inner scene: what [`push_canvas`] needs to compile it to a texture.
@@ -739,6 +757,7 @@ pub fn build_into(
     g.resources.clear();
     g.output = 0;
     g.frames.clear();
+    g.texts.clear();
     g.missing.clear();
     g.stats = BuildStats::default();
     scratch.visible.clear();
@@ -891,6 +910,7 @@ fn push_canvas(
             let content = match &mut b.draw.content {
                 Content::Nested(n) => push_nested(g, keys, n, filter)?,
                 Content::Frame { .. } => decode_res[decode_of[visible.len()]],
+                Content::Text(i) => push_text(g, keys, *i, output),
             };
             Some(push_blur(g, keys, b, bg, content, filter)?)
         }
@@ -927,6 +947,7 @@ fn push_canvas(
         let content = match &mut v.content {
             Content::Nested(n) => push_nested(g, keys, n, filter)?,
             Content::Frame { .. } => decode_res[slot],
+            Content::Text(i) => push_text(g, keys, *i, output),
         };
         cur = push_pass(
             g,
@@ -949,6 +970,27 @@ fn push_nested(
     push_canvas(g, keys, &mut n.plan, n.bg, n.size, filter)
 }
 
+/// The pass drawing text `index` into an `output`-sized texture.
+fn push_text(
+    g: &mut RenderGraph,
+    keys: &mut Vec<CacheKey>,
+    index: usize,
+    output: (u32, u32),
+) -> ResId {
+    let size = ResourceDesc {
+        width: output.0,
+        height: output.1,
+        mip_levels: 1,
+    };
+    push_pass(
+        g,
+        keys,
+        PassOp::Text(TextOp { index }),
+        PassInputs::new(),
+        size,
+    )
+}
+
 /// The composite of a visible draw onto an `output`-sized canvas.
 fn composite_of(v: &Visible, output: (u32, u32), filter: Filter) -> CompositeOp {
     CompositeOp {
@@ -960,7 +1002,7 @@ fn composite_of(v: &Visible, output: (u32, u32), filter: Filter) -> CompositeOp 
         // A nested canvas is drawn at the size it is needed at and has no mip chain.
         lod: match v.content {
             Content::Frame { .. } => v.geometry.lod(),
-            Content::Nested(_) => 0.0,
+            Content::Nested(_) | Content::Text(_) => 0.0,
         },
         rect: v.geometry.pixel_rect(output),
         full_cover: v.geometry.covers(output),
@@ -1093,7 +1135,7 @@ fn plan_fill(
             let frame = match drawn.map(|v| &v.content) {
                 Some(Content::Frame { frame, .. }) => Arc::clone(frame),
                 // Not reachable: a compound layer took the branch above.
-                Some(Content::Nested(_)) => return,
+                Some(Content::Nested(_) | Content::Text(_)) => return,
                 None => match source.frame(&blurred.request).and_then(valid) {
                     Ok(f) => f,
                     Err(FrameError::Offline(_)) => slate::frame(),
@@ -1140,7 +1182,11 @@ fn cull(
     // this scene's own part of them is turned around at the end.
     let first_missing = g.missing.len();
     visible.clear();
+    // Texts are drawn right after `below` layers: walking down, the ones above layer `index`
+    // come before it. `next_text` counts those not yet planned.
+    let mut next_text = scene.texts.len();
     for (index, layer) in scene.layers.iter().enumerate().rev() {
+        plan_texts(scene, output, source, g, visible, &mut next_text, index + 1);
         if layer.opacity.is_nan() || layer.opacity <= 0.0 {
             g.stats.layers_culled += 1;
             continue;
@@ -1206,10 +1252,55 @@ fn cull(
             break;
         }
     }
+    if !covered {
+        plan_texts(scene, output, source, g, visible, &mut next_text, 0);
+    }
     visible.reverse();
     g.missing[first_missing..].reverse();
     g.stats.layers_visible += visible.len();
     covered
+}
+
+/// Plans the texts of `scene` that are drawn after `min_below` or more layers and are not
+/// planned yet (top first), as visible draws.
+fn plan_texts(
+    scene: &SceneDescription,
+    output: (u32, u32),
+    source: &dyn FrameSource,
+    g: &mut RenderGraph,
+    visible: &mut Vec<Visible>,
+    next: &mut usize,
+    min_below: usize,
+) {
+    while *next > 0 && scene.texts[*next - 1].below >= min_below {
+        *next -= 1;
+        let layer = &scene.texts[*next];
+        if layer.opacity.is_nan() || layer.opacity <= 0.0 {
+            g.stats.layers_culled += 1;
+            continue;
+        }
+        let Some(fonts) = source.fonts() else {
+            g.missing.push((
+                layer.item,
+                FrameError::Unavailable("no fonts are available to draw text".into()),
+            ));
+            continue;
+        };
+        let Some(input) = crate::text::resolve(layer, (scene.width, scene.height), output, &fonts)
+        else {
+            g.stats.layers_culled += 1;
+            continue;
+        };
+        g.texts.push(Arc::new(input));
+        visible.push(Visible {
+            index: usize::MAX,
+            item: Some(layer.item),
+            opacity: layer.opacity.min(1.0),
+            blend: layer.blend,
+            content: Content::Text(g.texts.len() - 1),
+            geometry: stretch_geometry(output, output),
+        });
+    }
 }
 
 /// Plans a compound clip's inner scene for a sub-canvas of `size` pixels, one level below
@@ -1311,6 +1402,9 @@ fn push_pass(
             for v in c.rect {
                 h.u32(v);
             }
+        }
+        PassOp::Text(t) => {
+            h.u64(g.texts[t.index].hash);
         }
         PassOp::Blur(b) => {
             h.u32(u32::from(b.horizontal))
@@ -1428,6 +1522,7 @@ mod tests {
             background: Color::rgb(10, 20, 30),
             background_node: None,
             layers,
+            texts: Vec::new(),
             audio: Vec::new(),
         }
     }

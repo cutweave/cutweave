@@ -1,0 +1,667 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The text pass on a headless device (WP-3A.05). Font: `cutweave-text/tests/fonts/
+//! BebasNeue-Regular.ttf` (OFL-1.1, committed for WP-3A.02). The device is the one
+//! `CUTWEAVE_GPU` selects, software by default (see `tests.rs`).
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::many_single_char_names,
+    clippy::manual_midpoint,
+    clippy::similar_names,
+    clippy::float_cmp
+)]
+
+use std::sync::Arc;
+
+use cutweave_model::text::{RichText, TextItem, TextStyle, TextStyleRef};
+use cutweave_model::{Color, Duration, ItemId, Time, TrackId};
+use cutweave_text::fonts::{FontDb, FontSource};
+
+use super::tests::{compositor, identity, scene, serial};
+use super::*;
+use crate::frame::{FrameError, FrameSource, VideoFrame};
+use crate::graph::Target;
+use crate::image::Image;
+use crate::scene::{BlendMode, FrameRequest, SceneDescription, TextLayer};
+
+const BEBAS: &[u8] = include_bytes!("../../../cutweave-text/tests/fonts/BebasNeue-Regular.ttf");
+
+/// A frame source with fonts and no pictures.
+struct Fonts(Arc<FontDb>);
+
+impl Fonts {
+    /// The one font set of the tests: the atlas keeps its glyphs only while the same `Arc`
+    /// comes back, as the engine's cached font set does.
+    fn bebas() -> Fonts {
+        static SET: std::sync::OnceLock<Arc<FontDb>> = std::sync::OnceLock::new();
+        Fonts(Arc::clone(SET.get_or_init(|| {
+            let mut db = FontDb::new();
+            db.add_data(BEBAS.to_vec(), FontSource::Bundled).unwrap();
+            Arc::new(db)
+        })))
+    }
+}
+
+impl FrameSource for Fonts {
+    fn frame(&self, _: &FrameRequest) -> Result<Arc<VideoFrame>, FrameError> {
+        Err(FrameError::Unavailable("no pictures".into()))
+    }
+
+    fn fonts(&self) -> Option<Arc<FontDb>> {
+        Some(Arc::clone(&self.0))
+    }
+}
+
+fn style() -> TextStyle {
+    let mut s = TextStyle::default();
+    s.font.family = "Bebas Neue".into();
+    s.font.weight = 400;
+    s.size = 160.0.into();
+    s.shadows.clear();
+    s
+}
+
+fn layer(text: &str, style: TextStyle, n: u128) -> TextLayer {
+    let mut item = TextItem::new(
+        ItemId::from_u128(n),
+        Time::ZERO,
+        Duration::from_secs(5).unwrap(),
+        RichText::plain(text),
+    );
+    item.style = TextStyleRef::Inline {
+        style: Box::new(style),
+    };
+    TextLayer {
+        item: item.id,
+        track: TrackId::from_u128(n),
+        below: 0,
+        content: Arc::new(item),
+        time: Time::ZERO,
+        transform: identity(),
+        opacity: 1.0,
+        blend: BlendMode::Normal,
+    }
+}
+
+fn text_scene(w: u32, h: u32, bg: Color, texts: Vec<TextLayer>) -> SceneDescription {
+    let mut s = scene(w, h, bg, Vec::new());
+    s.texts = texts;
+    s
+}
+
+fn render_text(c: &mut Compositor, s: &SceneDescription, w: u32, h: u32) -> Image {
+    let f = c
+        .render(s, &Fonts::bebas(), Target::rgba8(w, h))
+        .expect("render");
+    f.into_image().expect("CPU target")
+}
+
+/// Writes `image` as a PNG into `CUTWEAVE_TEXT_DUMP` when it is set (for looking at).
+fn dump(name: &str, image: &Image) {
+    if let Ok(dir) = std::env::var("CUTWEAVE_TEXT_DUMP") {
+        let mut png = Vec::new();
+        crate::encode::encode_png(image, &mut png).unwrap();
+        std::fs::write(std::path::Path::new(&dir).join(format!("{name}.png")), png).unwrap();
+    }
+}
+
+#[test]
+fn a_title_is_drawn() {
+    let _g = serial();
+    let Some(mut c) = compositor() else { return };
+    let black = Color::rgb(0, 0, 0);
+    let s = text_scene(1280, 720, black, vec![layer("Ag@%", style(), 1)]);
+    let img = render_text(&mut c, &s, 1280, 720);
+    dump("smoke", &img);
+    let lit = img
+        .data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[0] > 128 && p[1] > 128 && p[2] > 128)
+        .count();
+    assert!(lit > 5_000, "only {lit} white pixels");
+}
+
+// ----- golden frames: style combinations, preview == export, determinism ----------------------
+
+use cutweave_model::Vec2;
+use cutweave_model::text::{
+    Background, BackgroundMode, Fill, Glow, GradientStop, Run, RunStyle, Shadow, Stroke,
+    StrokeJoin, StrokeOrder,
+};
+
+use crate::golden::{GoldenStore, Verdict, update_requested};
+
+const GW: u32 = 640;
+const GH: u32 = 360;
+const SLATE: Color = Color {
+    r: 22,
+    g: 26,
+    b: 36,
+    a: 255,
+};
+
+fn stroke(width: f64, join: StrokeJoin, color: Color, order: StrokeOrder) -> Stroke {
+    Stroke {
+        width,
+        join,
+        color,
+        order,
+    }
+}
+
+fn shadow(x: f64, y: f64, blur: f64, color: Color) -> Shadow {
+    Shadow {
+        offset: Vec2::new(x, y),
+        blur,
+        color,
+    }
+}
+
+fn stops(list: &[(f64, Color)]) -> Vec<GradientStop> {
+    list.iter()
+        .map(|&(at, color)| GradientStop { at, color })
+        .collect()
+}
+
+fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
+    Color { r, g, b, a }
+}
+
+/// Fifteen style combinations, each one title on `SLATE`. Sizes are reference pixels (a
+/// 1080-line canvas), so 240 is an 80 px title on the 360-line golden canvas.
+fn combos() -> Vec<(&'static str, Vec<TextLayer>)> {
+    let white = Color::rgb(255, 255, 255);
+    let red = Color::rgb(230, 40, 60);
+    let gold = Color::rgb(255, 196, 0);
+    let blue = Color::rgb(40, 120, 255);
+    let ink = Color::rgb(10, 10, 20);
+    let one = |name, text: &str, f: &dyn Fn(&mut TextStyle)| {
+        let mut s = style();
+        s.size = 240.0.into();
+        f(&mut s);
+        (name, vec![layer(text, s, 1)])
+    };
+    let mut out = vec![
+        one("text_fill", "Title", &|_| {}),
+        one("text_outline_miter", "Title", &|s| {
+            s.strokes = vec![stroke(14.0, StrokeJoin::Miter, red, StrokeOrder::Behind)];
+        }),
+        one("text_outline_round", "Title", &|s| {
+            s.strokes = vec![stroke(14.0, StrokeJoin::Round, red, StrokeOrder::Behind)];
+        }),
+        one("text_outline_bevel", "Title", &|s| {
+            s.strokes = vec![stroke(14.0, StrokeJoin::Bevel, red, StrokeOrder::Behind)];
+        }),
+        one("text_outline_two_strokes", "Title", &|s| {
+            s.strokes = vec![
+                stroke(22.0, StrokeJoin::Round, ink, StrokeOrder::Behind),
+                stroke(10.0, StrokeJoin::Miter, gold, StrokeOrder::Behind),
+            ];
+        }),
+        one("text_outline_over", "Title", &|s| {
+            s.fill = Fill::solid(gold);
+            s.strokes = vec![stroke(10.0, StrokeJoin::Round, ink, StrokeOrder::Over)];
+        }),
+        one("text_shadow_soft", "Title", &|s| {
+            s.shadows = vec![shadow(0.0, 10.0, 16.0, rgba(0, 0, 0, 200))];
+        }),
+        one("text_shadow_hard", "Title", &|s| {
+            s.shadows = vec![shadow(14.0, 14.0, 0.0, red), shadow(7.0, 7.0, 0.0, blue)];
+        }),
+        one("text_glow", "Title", &|s| {
+            s.fill = Fill::solid(Color::rgb(220, 250, 255));
+            s.glow = Some(Glow {
+                radius: 30.0,
+                color: Color::rgb(0, 200, 255),
+                intensity: 1.4,
+            });
+        }),
+        one("text_outline_shadow_glow", "Title", &|s| {
+            s.strokes = vec![stroke(10.0, StrokeJoin::Round, blue, StrokeOrder::Behind)];
+            s.shadows = vec![shadow(10.0, 12.0, 14.0, rgba(0, 0, 0, 220))];
+            s.glow = Some(Glow {
+                radius: 26.0,
+                color: Color::rgb(255, 120, 0),
+                intensity: 1.0,
+            });
+        }),
+        one("text_gradient_linear", "Title", &|s| {
+            s.fill = Fill::Linear {
+                angle: 90.0,
+                stops: stops(&[(0.0, gold), (0.5, red), (1.0, blue)]),
+            };
+        }),
+        one("text_gradient_radial", "Title", &|s| {
+            s.fill = Fill::Radial {
+                center: Vec2::new(0.5, 0.5),
+                radius: 0.6,
+                stops: stops(&[(0.0, white), (1.0, blue)]),
+            };
+        }),
+        one("text_box_block", "Title", &|s| {
+            s.background = Some(Background {
+                color: rgba(200, 30, 60, 230),
+                padding: 36.0,
+                radius: 28.0,
+                mode: BackgroundMode::Block,
+            });
+        }),
+        one("text_box_pill_two_lines", "Big title\nsecond", &|s| {
+            s.size = 170.0.into();
+            s.background = Some(Background {
+                color: rgba(250, 250, 250, 235),
+                padding: 24.0,
+                radius: 90.0,
+                mode: BackgroundMode::PerLine,
+            });
+            s.fill = Fill::solid(ink);
+        }),
+    ];
+    // Placement: rotated, scaled and half transparent.
+    let mut moving = style();
+    moving.size = 240.0.into();
+    moving.strokes = vec![stroke(10.0, StrokeJoin::Round, red, StrokeOrder::Behind)];
+    let mut moved = layer("Title", moving, 1);
+    moved.transform.rotation_deg = -12.0;
+    moved.transform.scale = Vec2::new(0.8, 0.8);
+    moved.transform.position = Vec2::new(0.1, -0.05);
+    moved.opacity = 0.6;
+    out.push(("text_transform_opacity", vec![moved]));
+    // A per-run colour.
+    let mut run_style = style();
+    run_style.size = 240.0.into();
+    let mut run = layer("x", run_style, 1);
+    let mut item = (*run.content).clone();
+    item.content = RichText {
+        runs: vec![
+            Run::plain("Ti"),
+            Run {
+                text: "tle".into(),
+                style: Some(RunStyle {
+                    fill: Some(Fill::solid(gold)),
+                    ..RunStyle::default()
+                }),
+            },
+        ],
+    };
+    run.content = Arc::new(item);
+    out.push(("text_run_colour", vec![run]));
+    out
+}
+
+fn compositor_in(mode: cutweave_text::msdf::Mode) -> Option<Compositor> {
+    let choice = AdapterChoice::from_env_or(AdapterChoice::Software);
+    let options = CompositorOptions {
+        text_mode: mode,
+        ..CompositorOptions::default()
+    };
+    GpuContext::new(&choice)
+        .and_then(|ctx| Compositor::new(ctx, options))
+        .ok()
+}
+
+#[test]
+fn style_combinations_match_goldens_and_preview_equals_export() {
+    let _g = serial();
+    let Some(mut export) = compositor() else {
+        return;
+    };
+    let Some(mut preview) = compositor_in(cutweave_text::msdf::Mode::Preview) else {
+        return;
+    };
+    let store = GoldenStore::workspace();
+    let update = update_requested();
+    let key = export.context().info().key.clone();
+    let cases = combos();
+    assert!(cases.len() >= 12, "{} combinations", cases.len());
+    let mut failures = Vec::new();
+    for (name, texts) in cases {
+        let s = text_scene(GW, GH, SLATE, texts);
+        let img = render_text(&mut export, &s, GW, GH);
+        dump(name, &img);
+        // Determinism: a second render, on a warm atlas, is bit-identical.
+        if render_text(&mut export, &s, GW, GH) != img {
+            failures.push(format!("{name}: not deterministic"));
+        }
+        // Preview == export: once the preview's atlas has every glyph (it generates them in the
+        // background and draws nothing for a glyph that is not there yet) its frame is
+        // bit-identical to the export's, which waited for them.
+        let mut shown = render_text(&mut preview, &s, GW, GH);
+        for _ in 0..400 {
+            if preview.text_atlas_stats().is_some_and(|s| s.pending == 0) {
+                shown = render_text(&mut preview, &s, GW, GH);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            shown = render_text(&mut preview, &s, GW, GH);
+        }
+        if shown != img {
+            let (n, max) = img
+                .data
+                .iter()
+                .zip(&shown.data)
+                .fold((0usize, 0u8), |(n, m), (a, b)| {
+                    (n + usize::from(a != b), m.max(a.abs_diff(*b)))
+                });
+            failures.push(format!(
+                "{name}: preview differs from export in {n} bytes, by {max} at most; atlas {:?}",
+                preview.text_atlas_stats()
+            ));
+        }
+        let lit = img
+            .data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[..3] != [SLATE.r, SLATE.g, SLATE.b])
+            .count();
+        if lit < 2_000 {
+            failures.push(format!(
+                "{name}: only {lit} pixels differ from the background"
+            ));
+        }
+        let r = store
+            .check(&key, super::tests::FALLBACK_SET, name, &img, update)
+            .expect("golden I/O");
+        eprintln!("{key} {r}");
+        match r.verdict {
+            Verdict::BitIdentical | Verdict::WithinTolerance | Verdict::Updated => {}
+            Verdict::Unavailable | Verdict::Missing
+                if std::env::var("CI").is_err() && !super::tests::required() => {}
+            _ => failures.push(format!("{key} {r}")),
+        }
+    }
+    assert!(failures.is_empty(), "failures:\n{}", failures.join("\n"));
+}
+
+// ----- 4K crispness: the pass against an exact vector render ----------------------------------
+//
+// The harness is `cutweave-text/tests/msdf.rs`'s (an exact-area vector renderer and an SSIM),
+// copied here because a test crate cannot import another's test module; only the drawing under
+// test changed: the atlas drawn with the shader's arithmetic on the CPU is replaced by this
+// pass's output on the device.
+
+use cutweave_text::msdf::{Outline, Segment, V};
+
+/// Exact-area coverage accumulation (the signed-area method of font-rs and stb_truetype v2).
+struct Acc {
+    w: usize,
+    h: usize,
+    a: Vec<f32>,
+}
+
+impl Acc {
+    fn new(w: usize, h: usize) -> Acc {
+        Acc {
+            w: w + 2,
+            h,
+            a: vec![0.0; (w + 2) * h + 4],
+        }
+    }
+
+    #[allow(clippy::float_cmp)]
+    fn line(&mut self, p0: (f32, f32), p1: (f32, f32)) {
+        if p0.1 == p1.1 {
+            return;
+        }
+        let (dir, p0, p1) = if p0.1 < p1.1 {
+            (1.0, p0, p1)
+        } else {
+            (-1.0, p1, p0)
+        };
+        let dxdy = (p1.0 - p0.0) / (p1.1 - p0.1);
+        let mut x = p0.0;
+        let y0 = p0.1.max(0.0) as usize;
+        if p0.1 < 0.0 {
+            x -= p0.1 * dxdy;
+        }
+        for y in y0..self.h.min(p1.1.ceil() as usize) {
+            let ls = y * self.w;
+            let dy = ((y + 1) as f32).min(p1.1) - (y as f32).max(p0.1);
+            let xn = x + dxdy * dy;
+            let d = dy * dir;
+            let (x0, x1) = if x < xn { (x, xn) } else { (xn, x) };
+            let x0f = x0.floor();
+            let x0i = x0f as i32;
+            let x1c = x1.ceil();
+            let x1i = x1c as i32;
+            if x1i <= x0i + 1 {
+                let xmf = 0.5 * (x + xn) - x0f;
+                self.a[ls + x0i as usize] += d - d * xmf;
+                self.a[ls + x0i as usize + 1] += d * xmf;
+            } else {
+                let s = 1.0 / (x1 - x0);
+                let x0fr = x0 - x0f;
+                let a0 = 0.5 * s * (1.0 - x0fr) * (1.0 - x0fr);
+                let x1fr = x1 - x1c + 1.0;
+                let am = 0.5 * s * x1fr * x1fr;
+                self.a[ls + x0i as usize] += d * a0;
+                if x1i == x0i + 2 {
+                    self.a[ls + x0i as usize + 1] += d * (1.0 - a0 - am);
+                } else {
+                    let a1 = s * (1.5 - x0fr);
+                    self.a[ls + x0i as usize + 1] += d * (a1 - a0);
+                    for xi in x0i + 2..x1i - 1 {
+                        self.a[ls + xi as usize] += d * s;
+                    }
+                    let a2 = a1 + (x1i - x0i - 3) as f32 * s;
+                    self.a[ls + (x1i - 1) as usize] += d * (1.0 - a2 - am);
+                }
+                self.a[ls + x1i as usize] += d * am;
+            }
+            x = xn;
+        }
+    }
+
+    fn finish(self, w: usize) -> Vec<f32> {
+        let mut out = vec![0.0; w * self.h];
+        let mut acc = 0.0f32;
+        for y in 0..self.h {
+            for x in 0..self.w {
+                acc += self.a[y * self.w + x];
+                if x < w {
+                    out[y * w + x] = acc.abs().min(1.0);
+                }
+            }
+        }
+        out
+    }
+}
+
+/// A grayscale region of a larger canvas.
+struct Gray {
+    w: usize,
+    h: usize,
+    px: Vec<f32>,
+}
+
+fn flatten(seg: &Segment, out: &mut Vec<V>) {
+    match *seg {
+        Segment::Line(_, b) => out.push(b),
+        Segment::Quad(..) | Segment::Cubic(..) => {
+            for i in 1..=48 {
+                out.push(seg.point(f64::from(i) / 48.0));
+            }
+        }
+    }
+}
+
+/// The text as a vector render: every glyph's outline, flattened and filled exactly. `glyphs`
+/// are `(glyph id, pen x in em)` on one baseline `base_y`, `size` pixels per em.
+fn vector_reference(
+    face: &ttf_parser::Face,
+    glyphs: &[(u16, f64)],
+    size: f64,
+    base_y: f64,
+    region: (i32, i32, usize, usize),
+) -> Gray {
+    let (rx, ry, w, h) = region;
+    let mut acc = Acc::new(w, h);
+    for &(g, pen) in glyphs {
+        let Some(o) = Outline::from_face(face, g) else {
+            continue;
+        };
+        for c in &o.contours {
+            let mut pts = vec![c.edges[0].seg.point(0.0)];
+            for e in &c.edges {
+                flatten(&e.seg, &mut pts);
+            }
+            let map = |p: V| {
+                (
+                    ((pen + p.x) * size - f64::from(rx)) as f32,
+                    (base_y - p.y * size - f64::from(ry)) as f32,
+                )
+            };
+            for pair in pts.windows(2) {
+                acc.line(map(pair[0]), map(pair[1]));
+            }
+            acc.line(map(*pts.last().unwrap()), map(pts[0]));
+        }
+    }
+    Gray {
+        w,
+        h,
+        px: acc.finish(w),
+    }
+}
+
+/// Mean SSIM (Gaussian 11x11, sigma 1.5, L = 1, K = 0.01 and 0.03, valid region only).
+fn ssim(a: &Gray, b: &Gray) -> f64 {
+    assert_eq!((a.w, a.h), (b.w, b.h));
+    let (w, h) = (a.w, a.h);
+    let k: Vec<f64> = {
+        let raw: Vec<f64> = (-5..=5)
+            .map(|i| (-f64::from(i * i) / (2.0 * 1.5 * 1.5)).exp())
+            .collect();
+        let s: f64 = raw.iter().sum();
+        raw.iter().map(|v| v / s).collect()
+    };
+    let blur = |src: &dyn Fn(usize) -> f64| -> Vec<f64> {
+        let (ow, oh) = (w - 10, h - 10);
+        let mut tmp = vec![0.0; ow * h];
+        for y in 0..h {
+            for x in 0..ow {
+                tmp[y * ow + x] = (0..11).map(|i| k[i] * src(y * w + x + i)).sum();
+            }
+        }
+        let mut out = vec![0.0; ow * oh];
+        for y in 0..oh {
+            for x in 0..ow {
+                out[y * ow + x] = (0..11).map(|i| k[i] * tmp[(y + i) * ow + x]).sum();
+            }
+        }
+        out
+    };
+    let ma = blur(&|i| f64::from(a.px[i]));
+    let mb = blur(&|i| f64::from(b.px[i]));
+    let aa = blur(&|i| f64::from(a.px[i]) * f64::from(a.px[i]));
+    let bb = blur(&|i| f64::from(b.px[i]) * f64::from(b.px[i]));
+    let ab = blur(&|i| f64::from(a.px[i]) * f64::from(b.px[i]));
+    let (c1, c2) = (0.01f64 * 0.01, 0.03f64 * 0.03);
+    let mut sum = 0.0;
+    for i in 0..ma.len() {
+        let (va, vb, cov) = (
+            aa[i] - ma[i] * ma[i],
+            bb[i] - mb[i] * mb[i],
+            ab[i] - ma[i] * mb[i],
+        );
+        sum += ((2.0 * ma[i] * mb[i] + c1) * (2.0 * cov + c2))
+            / ((ma[i] * ma[i] + mb[i] * mb[i] + c1) * (va + vb + c2));
+    }
+    sum / ma.len() as f64
+}
+
+/// The sRGB transfer function (linear to encoded).
+fn encode_srgb(v: f32) -> f32 {
+    if v <= 0.003_130_8 {
+        12.92 * v
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+/// White "Ag@%" at 3840 x 2160, 216 px (a 108 reference pixel title on a 4K canvas), drawn by the
+/// pass, against the vector render, over the text's box plus 32 px. The picture is compared as
+/// stored (sRGB encoded, the harder case: the dark end of an edge weighs more) and as light.
+#[test]
+fn ag_at_percent_at_4k_matches_the_vector_reference() {
+    let _g = serial();
+    let Some(mut c) = compositor() else { return };
+    let (w, h) = (3840u32, 2160u32);
+    let mut s = style();
+    s.size = 108.0.into();
+    let l = layer("Ag@%", s, 1);
+    let fonts = Fonts::bebas();
+    let scene = text_scene(w, h, Color::rgb(0, 0, 0), vec![l.clone()]);
+    let started = std::time::Instant::now();
+    let img = render_text(&mut c, &scene, w, h);
+    println!(
+        "4K frame with the title, cold: {:.0} ms",
+        started.elapsed().as_secs_f64() * 1e3
+    );
+    dump("ag_4k", &img);
+
+    // The same layout the pass drew.
+    let input = crate::text::resolve(&l, (w, h), (w, h), &fonts.0).expect("a layout");
+    let [a, _, _, d, tx, ty] = input.matrix.map(f64::from);
+    let size = f64::from(input.glyphs[0].size) * a;
+    let base_y = d * f64::from(input.glyphs[0].origin[1]) + ty;
+    let glyphs: Vec<(u16, f64)> = input
+        .glyphs
+        .iter()
+        .map(|g| (g.key.glyph, (a * f64::from(g.origin[0]) + tx) / size))
+        .collect();
+    let left = a * f64::from(input.glyphs[0].origin[0]) + tx;
+    let right = glyphs.last().map_or(left, |g| g.1 * size) + size;
+    let region = (
+        (left - 32.0) as i32,
+        (base_y - size - 32.0) as i32,
+        (right - left + 64.0) as usize,
+        (size * 1.4 + 64.0) as usize,
+    );
+    let face = ttf_parser::Face::parse(BEBAS, 0).unwrap();
+    let reference = vector_reference(&face, &glyphs, size, base_y, region);
+    let (rx, ry, rw, rh) = region;
+    let mut stored = Vec::with_capacity(rw * rh);
+    let mut light = Vec::with_capacity(rw * rh);
+    for y in 0..rh {
+        for x in 0..rw {
+            let o = ((ry as usize + y) * w as usize + rx as usize + x) * 4;
+            let v = f32::from(img.data[o]) / 255.0;
+            stored.push(v);
+            light.push(crate::color::to_linear(f64::from(v), crate::color::Transfer::Srgb) as f32);
+        }
+    }
+    let encoded_ref = Gray {
+        w: rw,
+        h: rh,
+        px: reference.px.iter().map(|&v| encode_srgb(v)).collect(),
+    };
+    let encoded = ssim(
+        &encoded_ref,
+        &Gray {
+            w: rw,
+            h: rh,
+            px: stored,
+        },
+    );
+    let linear = ssim(
+        &reference,
+        &Gray {
+            w: rw,
+            h: rh,
+            px: light,
+        },
+    );
+    println!(
+        "SSIM(Ag@%, 4K, 216 px) pass vs vector: {encoded:.5} as stored (sRGB), {linear:.5} as light"
+    );
+    assert!(encoded >= 0.99, "SSIM {encoded} (sRGB)");
+    assert!(linear >= 0.99, "SSIM {linear} (linear)");
+}

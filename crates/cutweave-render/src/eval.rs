@@ -46,15 +46,18 @@
 //! [`evaluate`]'s result and no heap allocation (the model's persistent trees allocate cursor
 //! stacks when walked once a track outgrows one node).
 
+use std::sync::Arc;
+
 use cutweave_model::{
     Animatable, BackgroundFill, BackgroundFit, BlurSource, Clip, Color, Duration, FrameRate, Item,
     MAX_COMPOUND_DEPTH, MAX_COMPOUND_SCENES, MediaAsset, MediaKind, Project, PropId, Sequence,
-    SequenceId, SourceMap, StreamKind, Time, Track, TrackId, TrackKind, Vec2, VisualProps,
+    SequenceId, SourceMap, StreamKind, TextItem, Time, Track, TrackId, TrackKind, Vec2,
+    VisualProps,
 };
 
 use crate::scene::{
     AudioActivation, AudioSegment, BackgroundNode, Crop, Enclosing, Flip, FrameRequest, Layer,
-    LayerTransform, SceneDescription,
+    LayerTransform, SceneDescription, TextLayer,
 };
 
 /// Why a sequence could not be evaluated.
@@ -86,6 +89,7 @@ fn empty_scene(seq: SequenceId, sequence: &Sequence, t: Time) -> SceneDescriptio
         background: format.background,
         background_node: None,
         layers: Vec::new(),
+        texts: Vec::new(),
         audio: Vec::new(),
     }
 }
@@ -125,7 +129,19 @@ fn evaluate_at_depth(
         .rev()
         .filter_map(|id| sequence.tracks.get(id))
     {
-        if track.kind != TrackKind::Video || track.hidden {
+        if track.hidden {
+            continue;
+        }
+        if track.kind == TrackKind::Text {
+            if let Some(Item::Text(text)) = track.items.at(t)
+                && let Some(layer) =
+                    text_layer_at(&Arc::new(text.clone()), track.id, scene.layers.len(), t)
+            {
+                scene.texts.push(layer);
+            }
+            continue;
+        }
+        if track.kind != TrackKind::Video {
             continue;
         }
         if let Some(Item::Clip(clip)) = track.items.at(t)
@@ -258,12 +274,16 @@ struct Entry {
     clip: Option<(Clip, Option<MediaAsset>)>,
     /// The inner sequence indexed, when the clip is a compound one that may still nest.
     inner: Option<Box<TimelineIndex>>,
+    /// The item, when it is a text item (shared with the layers drawn from it).
+    text: Option<Arc<TextItem>>,
 }
 
 /// A track's items in `(start, id)` order, with what evaluation reads of them.
 #[derive(Clone, Debug)]
 struct IndexedTrack {
     id: TrackId,
+    /// A text track: its items draw titles, not pictures.
+    text: bool,
     gain: Animatable<f64>,
     entries: Vec<Entry>,
 }
@@ -278,6 +298,10 @@ impl IndexedTrack {
                 end: i128::from(item.start().flicks()) + i128::from(item.duration().flicks()),
                 clip: match item {
                     Item::Clip(clip) => Some((clip.clone(), media_of(project, clip).cloned())),
+                    _ => None,
+                },
+                text: match item {
+                    Item::Text(text) => Some(Arc::new(text.clone())),
                     _ => None,
                 },
                 // A compound clip's inner sequence is indexed once, with the item, so that
@@ -297,6 +321,7 @@ impl IndexedTrack {
             .collect();
         IndexedTrack {
             id: track.id,
+            text: track.kind == TrackKind::Text,
             gain: track.gain.clone(),
             entries,
         }
@@ -321,7 +346,7 @@ pub struct TimelineIndex {
     frame_rate: FrameRate,
     background: Color,
     fill: Option<Fill>,
-    /// Visible video tracks, bottom first.
+    /// Visible video and text tracks, bottom first.
     video: Vec<IndexedTrack>,
     /// Audible audio tracks (mute and solo applied), top first.
     audio: Vec<IndexedTrack>,
@@ -352,7 +377,9 @@ impl TimelineIndex {
             .iter()
             .rev()
             .filter_map(|id| sequence.tracks.get(id))
-            .filter(|track| track.kind == TrackKind::Video && !track.hidden)
+            .filter(|track| {
+                matches!(track.kind, TrackKind::Video | TrackKind::Text) && !track.hidden
+            })
             .map(|track| IndexedTrack::new(project, track, depth, budget))
             .collect();
         let solo = any_solo(sequence);
@@ -391,6 +418,7 @@ impl TimelineIndex {
             background: self.background,
             background_node: None,
             layers: Vec::new(),
+            texts: Vec::new(),
             audio: Vec::new(),
         };
         self.evaluate_into(t, &mut scene);
@@ -417,8 +445,18 @@ impl TimelineIndex {
         scene.frame_rate = self.frame_rate;
         scene.background = self.background;
         scene.layers.clear();
+        scene.texts.clear();
         scene.audio.clear();
         for track in &self.video {
+            if track.text {
+                if let Some(entry) = track.at(t)
+                    && let Some(text) = &entry.text
+                    && let Some(layer) = text_layer_at(text, track.id, scene.layers.len(), t)
+                {
+                    scene.texts.push(layer);
+                }
+                continue;
+            }
             if let Some(entry) = track.at(t)
                 && let Some((clip, media)) = &entry.clip
                 && let Some(mut layer) = layer_at(media.as_ref(), track.id, clip, t)
@@ -819,6 +857,28 @@ fn nest_scene(
 ///
 /// A compound clip comes back without its inner scene: the caller fills it ([`nest_scene`]) or
 /// drops the layer, because the inner sequence is what gives it a size.
+/// The text layer of `text` at sequence time `t`, drawn after `below` layers; `None` when the
+/// item is disabled or `t` is outside it.
+fn text_layer_at(text: &Arc<TextItem>, track: TrackId, below: usize, t: Time) -> Option<TextLayer> {
+    let start = i128::from(text.start.flicks());
+    let now = i128::from(t.flicks());
+    if !text.enabled || now < start || now >= start + i128::from(text.duration.flicks()) {
+        return None;
+    }
+    let rel = Time::from_flicks(i64::try_from(now - start).ok()?).ok()?;
+    let (transform, opacity, _, _) = visual_at(&text.visual, rel);
+    Some(TextLayer {
+        item: text.id,
+        track,
+        below,
+        content: Arc::clone(text),
+        time: rel,
+        transform,
+        opacity,
+        blend: text.visual.blend_mode.into(),
+    })
+}
+
 fn layer_at(media: Option<&MediaAsset>, track: TrackId, clip: &Clip, t: Time) -> Option<Layer> {
     let media = media?;
     let still = match media.kind {

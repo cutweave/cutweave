@@ -256,6 +256,8 @@ pub struct DecoderFrameSource {
     /// Media whose file was not there when the export first asked for it: offline for the
     /// whole export (one picture per clip, whatever happens on the disk meanwhile).
     offline: Mutex<HashSet<MediaId>>,
+    /// The fonts titles are drawn with, fixed for the whole export.
+    fonts: Arc<cutweave_text::fonts::FontDb>,
 }
 
 impl std::fmt::Debug for DecoderFrameSource {
@@ -308,6 +310,7 @@ impl DecoderFrameSource {
             assets: assets(doc),
             streams: Mutex::new(HashMap::new()),
             offline: Mutex::new(HashSet::new()),
+            fonts: crate::doc_fonts::DocFonts::default().get(doc),
         }
     }
 
@@ -377,6 +380,10 @@ impl DecoderFrameSource {
 }
 
 impl FrameSource for DecoderFrameSource {
+    fn fonts(&self) -> Option<Arc<cutweave_text::fonts::FontDb>> {
+        Some(Arc::clone(&self.fonts))
+    }
+
     fn frame(&self, request: &FrameRequest) -> Result<Arc<VideoFrame>, FrameError> {
         let asset = self.assets.get(&request.media).ok_or_else(|| {
             FrameError::Unavailable(format!("media {} has no file", request.media))

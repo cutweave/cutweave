@@ -17,7 +17,7 @@ use cutweave_model::{ItemId, MediaId, Time, TrackId};
 
 use crate::geometry::LayerGeometry;
 use crate::graph::{PassOp, RenderGraph};
-use crate::scene::SceneDescription;
+use crate::scene::{Layer, SceneDescription, TextLayer};
 
 /// A rectangle in image pixels: `x, y` of the top-left corner, then the size.
 #[wire]
@@ -65,9 +65,10 @@ pub struct VisibleItem {
     pub item: ItemId,
     /// Its track.
     pub track: TrackId,
-    /// The media it shows.
-    pub media: MediaId,
-    /// Position in the media of the frame shown (flicks).
+    /// The media it shows; none for a text item (WP-3A.05).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<MediaId>,
+    /// Position in the media of the frame shown (flicks); for a text item, the time inside it.
     pub source_time: Time,
     /// Bounding box of its visible picture on the image (image pixels, clipped).
     pub rect: PixelRect,
@@ -101,6 +102,72 @@ pub struct HiddenItem {
     pub reason: HiddenReason,
 }
 
+/// A layer or a text of a scene, in drawing order.
+enum Drawn<'a> {
+    Layer(&'a Layer),
+    Text(&'a TextLayer),
+}
+
+/// Lists a text item as visible (its text box on the image) or hidden.
+#[allow(clippy::many_single_char_names, reason = "the matrix is a b c d")]
+fn text_item(
+    scene: &SceneDescription,
+    graph: &RenderGraph,
+    text: &TextLayer,
+    output: (u32, u32),
+    visible: &mut Vec<VisibleItem>,
+    hidden: &mut Vec<HiddenItem>,
+) {
+    let composite = graph
+        .passes
+        .iter()
+        .find(|p| matches!(&p.op, PassOp::Composite(c) if c.item == Some(text.item)));
+    let input = composite.and_then(|p| {
+        let res = *p.inputs.get(1)?;
+        graph.passes.iter().find_map(|q| match &q.op {
+            PassOp::Text(t) if q.output == res => graph.texts.get(t.index),
+            _ => None,
+        })
+    });
+    if let (Some(p), Some(input)) = (composite, input) {
+        let PassOp::Composite(c) = &p.op else { return };
+        let [x, y, w, h] = input.text_box.map(f64::from);
+        let [a, b, cc, d, tx, ty] = input.matrix.map(f64::from);
+        let corners = [(x, y), (x + w, y), (x, y + h), (x + w, y + h)]
+            .map(|(px, py)| (a * px + cc * py + tx, b * px + d * py + ty));
+        let min = |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::INFINITY, f64::min);
+        let max =
+            |f: fn(&(f64, f64)) -> f64| corners.iter().map(f).fold(f64::NEG_INFINITY, f64::max);
+        visible.push(VisibleItem {
+            item: text.item,
+            track: text.track,
+            media: None,
+            source_time: text.time,
+            rect: PixelRect::enclosing(
+                [min(|c| c.0), min(|c| c.1), max(|c| c.0), max(|c| c.1)],
+                output,
+            ),
+            opacity: c.opacity,
+        });
+        return;
+    }
+    let reason = if graph.missing.iter().any(|(item, _)| *item == text.item) {
+        HiddenReason::Unavailable
+    } else if text.opacity.is_nan() || text.opacity <= 0.0 {
+        HiddenReason::Transparent
+    } else if graph.stats.layers_occluded > 0 {
+        HiddenReason::Occluded
+    } else {
+        HiddenReason::Offscreen
+    };
+    let _ = scene;
+    hidden.push(HiddenItem {
+        item: text.item,
+        track: text.track,
+        reason,
+    });
+}
+
 /// The items of `scene` as drawn by `graph` (compiled from `scene`): visible ones top first,
 /// then hidden ones top first.
 #[must_use]
@@ -111,7 +178,24 @@ pub fn frame_items(
     let output = graph.target.size();
     let mut visible = Vec::new();
     let mut hidden = Vec::new();
-    for layer in scene.layers.iter().rev() {
+    // Drawing order, bottom first: layer `i` at `2i + 1`, a text drawn after `below` layers at
+    // `2 * below` (the sort is stable, so texts of one place keep their order).
+    let mut order: Vec<(usize, Drawn<'_>)> = scene
+        .layers
+        .iter()
+        .enumerate()
+        .map(|(i, l)| (2 * i + 1, Drawn::Layer(l)))
+        .chain(scene.texts.iter().map(|t| (2 * t.below, Drawn::Text(t))))
+        .collect();
+    order.sort_by_key(|(key, _)| *key);
+    for (_, drawn) in order.into_iter().rev() {
+        let layer = match drawn {
+            Drawn::Layer(layer) => layer,
+            Drawn::Text(text) => {
+                text_item(scene, graph, text, output, &mut visible, &mut hidden);
+                continue;
+            }
+        };
         let composite = graph.passes.iter().find_map(|p| match &p.op {
             PassOp::Composite(c) if c.item == Some(layer.item) => Some(c),
             _ => None,
@@ -120,7 +204,7 @@ pub fn frame_items(
             visible.push(VisibleItem {
                 item: layer.item,
                 track: layer.track,
-                media: layer.request.media,
+                media: Some(layer.request.media),
                 source_time: layer.request.source_time,
                 rect: PixelRect::enclosing(c.geometry.bounds, output),
                 opacity: c.opacity,
@@ -216,6 +300,7 @@ mod tests {
             background: Color::BLACK,
             background_node: None,
             layers,
+            texts: Vec::new(),
             audio: Vec::new(),
         }
     }
@@ -276,7 +361,7 @@ mod tests {
             }
         );
         assert_eq!(visible[0].source_time, Time::from_flicks(7).unwrap());
-        assert_eq!(visible[0].media, MediaId::from_u128(10));
+        assert_eq!(visible[0].media, Some(MediaId::from_u128(10)));
     }
 
     #[test]

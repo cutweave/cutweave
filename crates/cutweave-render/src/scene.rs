@@ -52,8 +52,41 @@ pub struct SceneDescription {
     /// bottom-most video track comes first; the sequence's `track_order` (top to bottom) is
     /// walked in reverse.
     pub layers: Vec<Layer>,
+    /// Text items showing at `time` (WP-3A.05), each placed in the compositing order by
+    /// [`TextLayer::below`]. Empty for a timeline without titles.
+    pub texts: Vec<TextLayer>,
     /// Audio clips sounding at `time`, in track order (top to bottom).
     pub audio: Vec<AudioActivation>,
+}
+
+/// A text item showing at one time (WP-3A.05): the item as stored, the time inside it and the
+/// animated placement, but **not yet laid out**. Laying the words out needs the fonts, which a
+/// [`FrameSource`](crate::FrameSource) provides when the render graph is built
+/// ([`crate::text::resolve`]), so evaluation stays a pure function of the document.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TextLayer {
+    /// The text item.
+    pub item: ItemId,
+    /// The text track holding it.
+    pub track: TrackId,
+    /// How many of [`SceneDescription::layers`] are drawn before (below) this text: it is
+    /// composited right after `layers[..below]`, and over every layer from `below` on's
+    /// *lower* neighbours, so tracks keep their stacking order across clips and titles.
+    /// Texts with the same value keep their order here (bottom first).
+    pub below: usize,
+    /// The item, shared with the document (it is not copied per frame).
+    #[serde(skip)]
+    pub content: std::sync::Arc<cutweave_model::TextItem>,
+    /// The time inside the item (flicks since its start): what animated style properties are
+    /// evaluated at.
+    pub time: Time,
+    /// Placement on the canvas, evaluated at `time`. `scale` multiplies the text as a whole
+    /// (the box is not re-laid out).
+    pub transform: LayerTransform,
+    /// Opacity in `0.0..=1.0`, evaluated at `time`.
+    pub opacity: f64,
+    /// How the text combines with what is below.
+    pub blend: BlendMode,
 }
 
 /// The background fill of a scene (the rules are in [`crate::backdrop`]).

@@ -50,6 +50,8 @@ cutweave-jobs = { path = "../cutweave-jobs" }
 cutweave-media = { path = "../cutweave-media" }
 cutweave-model = { path = "../cutweave-model" }
 cutweave-ops = { path = "../cutweave-ops" }
+# Titles are drawn with the catalog's fonts plus the project's (WP-3A.05).
+cutweave-text = { path = "../cutweave-text" }
 # The export pipeline renders through the same evaluation, render graph and `FrameBackend` as
 # `render.frame` (WP-1E.03). `gpu`: the engine owns the device (WP-1I.05), so the full engine
 # builds the wgpu compositor for preview, `render.frame` and export.

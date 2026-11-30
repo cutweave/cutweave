@@ -1021,6 +1021,7 @@ dependencies = [
  "cutweave-playback",
  "cutweave-plugins",
  "cutweave-render",
+ "cutweave-text",
  "libc",
  "png",
  "proptest",
@@ -1154,6 +1155,7 @@ dependencies = [
  "criterion",
  "cutweave-commands",
  "cutweave-model",
+ "cutweave-text",
  "insta",
  "png",
  "proptest",
@@ -1161,6 +1163,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+ "ttf-parser",
  "wgpu",
  "zune-jpeg",
 ]

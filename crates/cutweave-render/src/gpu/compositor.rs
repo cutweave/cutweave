@@ -67,6 +67,9 @@ use crate::image::Image;
 use crate::quality::Quality;
 use crate::scene::{BlendMode, SceneDescription};
 
+#[path = "text.rs"]
+mod text;
+
 const COMMON_WGSL: &str = include_str!("shaders/common.wgsl");
 const DECODE_WGSL: &str = include_str!("shaders/decode.wgsl");
 const MIP_WGSL: &str = include_str!("shaders/mip.wgsl");
@@ -100,6 +103,15 @@ pub struct CompositorOptions {
     /// Staging buffers for asynchronous readback ([`Compositor::submit`]): at most this many
     /// frames in flight.
     pub readback_slots: usize,
+    /// How the glyph atlas treats a glyph that is not generated yet (WP-3A.05). `Export` (the
+    /// default) waits for it, so a frame never lacks a glyph: what agent frames, stills and
+    /// exports use. `Preview` never waits (the glyph appears a frame or two later), for realtime
+    /// playback.
+    pub text_mode: cutweave_text::msdf::Mode,
+    /// Time each text pass on the GPU with timestamp queries
+    /// ([`Compositor::last_text_gpu_ns`]); off by default, and ignored on a device without
+    /// the feature.
+    pub text_timing: bool,
 }
 
 impl Default for CompositorOptions {
@@ -109,6 +121,8 @@ impl Default for CompositorOptions {
             cache_budget_bytes: 256 << 20,
             watchdog_threshold: Duration::from_millis(500),
             readback_slots: 3,
+            text_mode: cutweave_text::msdf::Mode::Export,
+            text_timing: false,
         }
     }
 }
@@ -208,6 +222,8 @@ struct Pipelines {
     /// Bicubic sampling and the other blend modes, which read a backdrop copy
     /// (`composite_ext.wgsl`).
     composite_ext: RenderPipe,
+    /// The text pass (`text.wgsl`).
+    text: text::TextPipes,
 }
 
 #[derive(Clone, Copy)]
@@ -333,6 +349,7 @@ fn create_pipelines(device: &wgpu::Device) -> Result<Pipelines, GpuError> {
         &[(1, TexF), (2, TexF)],
         None,
     );
+    let text = text::create_pipes(device);
     if let Some(e) = block_on(scope.pop()) {
         return Err(GpuError::Validation(format!("pipeline creation: {e}")));
     }
@@ -343,6 +360,7 @@ fn create_pipelines(device: &wgpu::Device) -> Result<Pipelines, GpuError> {
         blur,
         composite,
         composite_ext,
+        text,
     })
 }
 
@@ -570,10 +588,17 @@ struct DeviceState {
     backdrops: Vec<(TexKey, wgpu::Texture)>,
     binds: BindCache,
     frame_no: u64,
+    /// The glyph atlas and its texture (WP-3A.05).
+    text: text::TextState,
 }
 
 impl DeviceState {
-    fn new(ctx: &GpuContext, readback_slots: usize) -> Result<DeviceState, GpuError> {
+    fn new(
+        ctx: &GpuContext,
+        readback_slots: usize,
+        text_mode: cutweave_text::msdf::Mode,
+        text_timing: bool,
+    ) -> Result<DeviceState, GpuError> {
         let pipes = create_pipelines(ctx.device())?;
         let dummy_plane = ctx.device().create_texture(&wgpu::TextureDescriptor {
             label: Some("unused plane"),
@@ -612,6 +637,7 @@ impl DeviceState {
             backdrops: Vec::new(),
             binds: BindCache::default(),
             frame_no: 0,
+            text: text::TextState::new(ctx, text_mode, text_timing),
         })
     }
 
@@ -925,7 +951,12 @@ impl std::fmt::Debug for Compositor {
 impl Compositor {
     /// A compositor on `ctx`: builds the pipelines (once per device) and starts the watchdog.
     pub fn new(ctx: GpuContext, options: CompositorOptions) -> Result<Compositor, GpuError> {
-        let dev = DeviceState::new(&ctx, options.readback_slots)?;
+        let dev = DeviceState::new(
+            &ctx,
+            options.readback_slots,
+            options.text_mode,
+            options.text_timing,
+        )?;
         let watchdog = Watchdog::spawn(options.watchdog_threshold, ctx.info().key.clone());
         Ok(Compositor {
             ctx,
@@ -977,7 +1008,12 @@ impl Compositor {
             tracing::warn!(frames = lost, "asynchronous readbacks lost with the device");
         }
         let ctx = self.ctx.recreate()?;
-        self.dev = DeviceState::new(&ctx, self.options.readback_slots)?;
+        self.dev = DeviceState::new(
+            &ctx,
+            self.options.readback_slots,
+            self.options.text_mode,
+            self.options.text_timing,
+        )?;
         self.ctx = ctx;
         Ok(())
     }
@@ -1282,6 +1318,7 @@ impl Compositor {
                     self.run_background(f, pass.output, *color, (r.width, r.height));
                 }
                 PassOp::Blur(b) => self.run_blur(f, graph, pass, b, pos)?,
+                PassOp::Text(t) => self.run_text(f, graph, pass, t, pos)?,
                 PassOp::Composite(_) => {
                     // A run of composites chained on one canvas shares a render pass.
                     while end + 1 < order.len() {

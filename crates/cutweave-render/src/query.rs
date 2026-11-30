@@ -712,7 +712,7 @@ fn sheet_times(
 /// media's name in the bin, else the media's file name).
 fn sheet_item(doc: &Project, seq: &Sequence, visible: &VisibleItem) -> SheetItem {
     let media_name = || {
-        let media = doc.media.get(&visible.media)?;
+        let media = doc.media.get(&visible.media?)?;
         media.name.clone().or_else(|| {
             let path = media.path_abs.as_deref()?;
             let file = path.rsplit(['/', '\\']).next()?;
@@ -722,8 +722,11 @@ fn sheet_item(doc: &Project, seq: &Sequence, visible: &VisibleItem) -> SheetItem
     let name = seq
         .track(&visible.track)
         .and_then(|track| track.items.get(&visible.item))
-        .and_then(|item| item.as_clip())
-        .and_then(|clip| clip.name.clone())
+        .and_then(|item| {
+            item.as_clip()
+                .and_then(|clip| clip.name.clone())
+                .or_else(|| item.as_text().and_then(|text| text.name.clone()))
+        })
         .or_else(media_name);
     SheetItem {
         item: visible.item,

@@ -265,6 +265,14 @@ pub enum FrameError {
 pub trait FrameSource {
     /// The frame for `request` (its media, stream and source time).
     fn frame(&self, request: &FrameRequest) -> Result<Arc<VideoFrame>, FrameError>;
+
+    /// The fonts text items are laid out and drawn with (WP-3A.05): the catalog's plus the
+    /// project's. The same `Arc` must come back for as long as the font set is the same: the
+    /// glyph atlas forgets everything when it changes. `None` (the default): this source has no
+    /// fonts, and titles are listed as unavailable instead of drawn.
+    fn fonts(&self) -> Option<Arc<cutweave_text::fonts::FontDb>> {
+        None
+    }
 }
 
 #[cfg(test)]

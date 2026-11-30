@@ -35,6 +35,7 @@ pub mod config;
 pub mod determinism;
 pub mod dev_media;
 pub mod dispatch;
+pub mod doc_fonts;
 mod engine;
 pub mod events;
 pub mod export;

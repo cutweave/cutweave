@@ -679,6 +679,7 @@ mod tests {
             background: Color::BLACK,
             background_node: None,
             layers,
+            texts: Vec::new(),
             audio: Vec::new(),
         }
     }

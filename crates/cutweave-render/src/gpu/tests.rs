@@ -129,6 +129,7 @@ pub(super) fn scene(w: u32, h: u32, background: Color, layers: Vec<Layer>) -> Sc
         background,
         background_node: None,
         layers,
+        texts: Vec::new(),
         audio: Vec::new(),
     }
 }

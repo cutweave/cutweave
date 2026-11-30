@@ -51,6 +51,7 @@ pub mod testcard;
 mod testkit;
 #[cfg(test)]
 mod tests;
+pub mod text;
 pub mod wave;
 
 #[cfg(all(
@@ -75,5 +76,5 @@ pub use quality::{AutoQuality, AutoQualityConfig, Ladder, PlaybackMode, Quality,
 pub use query::register;
 pub use scene::{
     AudioActivation, AudioSegment, BackgroundNode, BlendMode, Crop, EffectRef, Enclosing, Flip,
-    FrameRequest, Layer, LayerTransform, SceneDescription,
+    FrameRequest, Layer, LayerTransform, SceneDescription, TextLayer,
 };

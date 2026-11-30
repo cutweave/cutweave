@@ -165,7 +165,7 @@ fn metadata_matches_evaluate_at_every_time() {
         assert!(out.items_hidden.is_empty());
         for (v, layer) in out.items_visible.iter().zip(scene.layers.iter().rev()) {
             assert_eq!(v.track, layer.track);
-            assert_eq!(v.media, layer.request.media);
+            assert_eq!(v.media, Some(layer.request.media));
             assert_eq!(v.source_time, layer.request.source_time);
             assert!((v.opacity - layer.opacity).abs() < 1e-12);
         }

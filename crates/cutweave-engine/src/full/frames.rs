@@ -177,6 +177,8 @@ pub struct MediaFrames {
     targets: Mutex<HashMap<MediaId, PixelFormat>>,
     /// Decides which file a reader opens: the preview may get a proxy (WP-2F.01, WP-2F.02).
     resolver: Resolver,
+    /// The fonts titles are drawn with (WP-3A.05).
+    fonts: crate::doc_fonts::DocFonts,
 }
 
 /// The engine's [`MediaResolver`]: over the proxies of the cache.
@@ -241,6 +243,7 @@ impl MediaFrames {
             damaged: Mutex::new(HashSet::new()),
             targets: Mutex::new(HashMap::new()),
             resolver: MediaResolver::new(None),
+            fonts: crate::doc_fonts::DocFonts::default(),
         }
     }
 
@@ -537,6 +540,10 @@ fn convert(
 }
 
 impl FrameSource for MediaFrames {
+    fn fonts(&self) -> Option<Arc<cutweave_text::fonts::FontDb>> {
+        self.doc.snapshot().map(|s| self.fonts.get(&s.doc))
+    }
+
     fn frame(&self, request: &FrameRequest) -> Result<Arc<VideoFrame>, FrameError> {
         let backend = self.backend.as_ref().ok_or_else(no_backend)?;
         let file = self
@@ -1006,6 +1013,10 @@ impl PreviewRequest<'_> {
 }
 
 impl FrameSource for PreviewRequest<'_> {
+    fn fonts(&self) -> Option<Arc<cutweave_text::fonts::FontDb>> {
+        Some(self.frames.frames.fonts.get(&self.doc.doc))
+    }
+
     fn frame(&self, request: &FrameRequest) -> Result<Arc<VideoFrame>, FrameError> {
         // Proxy jobs yield while pictures are being served (playback, scrub, Source view).
         if let Some(proxies) = self.frames.frames.resolver.proxies() {

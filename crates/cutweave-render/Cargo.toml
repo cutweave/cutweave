@@ -14,7 +14,7 @@ default = ["gpu"]
 # optional dependencies below do not exist and the crate is the pure core (evaluation, colour and
 # geometry math, render graph, CPU reference, metrics, encoders, queries), as
 # `cargo xtask check-wasm` requires.
-gpu = ["dep:wgpu", "dep:tracing"]
+gpu = ["dep:wgpu", "dep:tracing", "cutweave-text/system"]
 # The golden-frame harness (`golden` module: PNG references stored per adapter class), for the
 # crate's own tests and for the WP-1O.01 `cutweave render` golden runner.
 golden = ["gpu"]
@@ -23,6 +23,9 @@ golden = ["gpu"]
 # `render.frame` / `render.contact_sheet` are registry queries (WP-1F.03, arch §5.1, §14).
 cutweave-commands = { path = "../cutweave-commands" }
 cutweave-model = { path = "../cutweave-model" }
+# Text items: layout (fonts, shaping) and the MSDF glyph atlas the text pass draws from (WP-3A.05).
+# Wasm-clean; the generation threads come with `gpu`.
+cutweave-text = { path = "../cutweave-text" }
 # PNG output of agent frames and golden references (pure Rust, wasm32-clean).
 png = "0.18.1"
 serde.workspace = true
@@ -50,6 +53,9 @@ criterion.workspace = true
 insta.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
+# Glyph outlines for the vector reference of the text pass's 4K crispness test (the version
+# cutweave-text pins; MIT OR Apache-2.0).
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "variable-fonts"] }
 # Decodes the in-crate JPEG encoder's output in tests (MIT OR Apache-2.0 OR Zlib; pinned).
 zune-jpeg = "=0.5.15"
 

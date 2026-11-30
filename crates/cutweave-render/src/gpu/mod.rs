@@ -39,6 +39,8 @@ mod query_tests;
 mod readback;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_tests;
 mod watchdog;
 
 use std::future::Future;
@@ -346,7 +348,9 @@ impl GpuContext {
         let request = |limits: wgpu::Limits| {
             block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("cutweave-compositor"),
-                required_features: wgpu::Features::empty(),
+                // Timestamp queries time a pass on the GPU (`CompositorOptions::text_timing`);
+                // nothing needs them to render.
+                required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
                 required_limits: wgpu::Limits {
                     max_storage_buffer_binding_size: base.max_storage_buffer_binding_size,
                     max_buffer_size: base.max_buffer_size,
@@ -393,6 +397,14 @@ impl GpuContext {
     /// Creates a device on the adapter `CUTWEAVE_GPU` selects (default: auto).
     pub fn from_env() -> Result<GpuContext, GpuError> {
         GpuContext::new(&AdapterChoice::from_env())
+    }
+
+    /// Whether the device can timestamp GPU passes.
+    #[must_use]
+    pub fn supports_timestamps(&self) -> bool {
+        self.device
+            .features()
+            .contains(wgpu::Features::TIMESTAMP_QUERY)
     }
 
     /// The adapter.

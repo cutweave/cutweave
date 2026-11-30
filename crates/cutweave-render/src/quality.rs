@@ -622,6 +622,7 @@ mod tests {
             background: cutweave_model::Color::BLACK,
             background_node: None,
             layers: vec![layer.clone(), layer],
+            texts: Vec::new(),
             audio: Vec::new(),
         };
         q.quality().apply(&mut scene);
