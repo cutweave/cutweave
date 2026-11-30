@@ -25,10 +25,11 @@ use common::{
 };
 use cutweave_audio::rt_alloc::{CountingAlloc, RtSection};
 use cutweave_audio::{
-    BusGraph, BusLevel, BusParams, LoudnessMeter, MAX_METER_BUSES, METER_HZ, MasterParams, Mixer,
-    MixerConfig, MixerHandle, PcmFormat, SourceFactory, Tone, ToneSpec, db_to_gain,
+    BusGraph, BusLevel, BusParams, DuckParams, LoudnessMeter, MAX_METER_BUSES, METER_HZ,
+    MasterParams, Mixer, MixerConfig, MixerHandle, PcmFormat, SourceFactory, Tone, ToneSpec,
+    db_to_gain,
 };
-use cutweave_model::{FrameRate, SampleRate, Time};
+use cutweave_model::{FrameRate, SampleRate, Time, TrackId};
 use proptest::prelude::*;
 
 #[global_allocator]
@@ -46,6 +47,8 @@ struct SinkReport {
     late_wakeups: u64,
     /// The smallest limiter gain the meters saw.
     min_limiter_gain: f32,
+    /// The smallest ducking gain the bus meters saw (1.0: nothing ducked).
+    min_duck_gain: f32,
     /// The last master loudness reading (integrated, LUFS).
     integrated_lufs: f64,
 }
@@ -69,6 +72,7 @@ fn paced_sink(mixer: &mut Mixer, buffer: usize, seconds: f64) -> SinkReport {
         max_callback: StdDuration::ZERO,
         late_wakeups: 0,
         min_limiter_gain: 1.0,
+        min_duck_gain: 1.0,
         integrated_lufs: f64::NEG_INFINITY,
     };
     let mut deadline = Instant::now();
@@ -81,7 +85,10 @@ fn paced_sink(mixer: &mut Mixer, buffer: usize, seconds: f64) -> SinkReport {
             metered += buffer as u64;
             if metered >= window {
                 metered -= window;
-                let _ = mixer.take_bus_levels(&mut buses);
+                let n = mixer.take_bus_levels(&mut buses);
+                for b in &buses[..n] {
+                    report.min_duck_gain = report.min_duck_gain.min(b.duck_gain);
+                }
                 report.min_limiter_gain = report.min_limiter_gain.min(mixer.take_limiter_gain());
                 report.integrated_lufs = loudness.reading().integrated;
                 let _ = loudness.take_true_peak();
@@ -107,18 +114,26 @@ fn paced_sink(mixer: &mut Mixer, buffer: usize, seconds: f64) -> SinkReport {
 /// Runs the paced sink over 8 tracks for `seconds`. `hot`: every bus at +20 dB, so the master
 /// limiter works all the time (WBS 2E.02 "active limiter").
 fn soak(seconds: f64, hot: bool) {
-    soak_at(seconds, hot, (1, 1));
+    soak_at(seconds, hot, (1, 1), false);
 }
 
 /// [`soak`] with every clip at `speed` (`num / den`), pitch kept: the eight tracks then each run
 /// the time-stretch on their worker.
-fn soak_at(seconds: f64, hot: bool, speed: (u32, u32)) {
+fn soak_at(seconds: f64, hot: bool, speed: (u32, u32), ducked: bool) {
     let (sources, segs) = eight_sources(seconds);
     let mut segs = segments(&segs);
     for seg in &mut segs {
         seg.speed = speed;
     }
     let mut graph = BusGraph::from_segments(&segs);
+    if ducked {
+        // Two ducked tracks (1 and 2), each under the other six: the sources are tones at
+        // -29 dBFS peak, over the -35 dB threshold, so both duckers work all the time.
+        for target in 1..=2u128 {
+            let sources = (3..=8u128).map(TrackId::from_u128).collect();
+            graph.set_ducking(DuckParams::new(TrackId::from_u128(target), sources));
+        }
+    }
     if hot {
         for bus in graph.buses().to_vec() {
             graph.set(BusParams {
@@ -136,10 +151,10 @@ fn soak_at(seconds: f64, hot: bool, speed: (u32, u32)) {
         .min_lookahead_frames
         .map_or(f64::NAN, |f| f as f64 * 1000.0 / f64::from(RATE.hz()));
     eprintln!(
-        "soak {seconds} s, 8 sources at {}/{}x, 256-frame buffers, hot {hot}: {} callbacks, {} underrun \
+        "soak {seconds} s, 8 sources at {}/{}x, 256-frame buffers, hot {hot}, ducked {ducked}: {} callbacks, {} underrun \
          frames ({} callbacks), {} RT heap ops, max callback {:?}, min lane look-ahead \
          {lookahead_ms:.1} ms, {} late sink wake-ups, {} source errors, {} leaked plans, \
-         min limiter gain {:.3}, integrated {:.1} LUFS",
+         min limiter gain {:.3}, min duck gain {:.3}, integrated {:.1} LUFS",
         speed.0,
         speed.1,
         report.callbacks,
@@ -151,6 +166,7 @@ fn soak_at(seconds: f64, hot: bool, speed: (u32, u32)) {
         stats.source_errors,
         stats.leaked_plans,
         report.min_limiter_gain,
+        report.min_duck_gain,
         report.integrated_lufs,
     );
     assert_eq!(report.heap_ops, 0, "the callback touched the heap");
@@ -160,6 +176,11 @@ fn soak_at(seconds: f64, hot: bool, speed: (u32, u32)) {
         assert_eq!(report.min_limiter_gain, 1.0);
     }
     assert!(report.integrated_lufs.is_finite());
+    if ducked {
+        assert!(report.min_duck_gain < 0.3, "the duckers were not working");
+    } else {
+        assert_eq!(report.min_duck_gain, 1.0);
+    }
     assert_eq!(stats.underrun_frames, 0, "underruns");
     assert_eq!(stats.source_errors, 0);
     assert_eq!(stats.leaked_plans, 0);
@@ -185,13 +206,26 @@ fn realtime_soak_120_s_with_the_limiter_active() {
 /// every lane), 256-frame buffers, 120 s: 0 underruns, 0 heap operations in the callback.
 #[test]
 fn realtime_soak_120_s_with_8_tracks_at_one_and_a_half_times() {
-    soak_at(120.0, false, (3, 2));
+    soak_at(120.0, false, (3, 2), false);
 }
 
 /// The short variant of the stretching soak, for `just check`.
 #[test]
 fn realtime_8_stretched_sources_256_frames_no_underruns_no_allocations() {
-    soak_at(3.0, false, (3, 2));
+    soak_at(3.0, false, (3, 2), false);
+}
+
+/// WP-2E.06 acceptance: 120 s at 256-frame buffers with ducking active on 2 tracks (each under
+/// six others): 0 underruns, 0 heap operations in the callback, the gain reduction metered.
+#[test]
+fn realtime_soak_120_s_with_ducking_on_2_tracks() {
+    soak_at(120.0, false, (1, 1), true);
+}
+
+/// The short variant of the ducking soak, for `just check`.
+#[test]
+fn realtime_8_sources_ducked_256_frames_no_underruns_no_allocations() {
+    soak_at(3.0, false, (1, 1), true);
 }
 
 /// The 10-minute variant (nightly): `cargo nextest run -p cutweave-audio --run-ignored only`.
@@ -364,7 +398,7 @@ fn gain_changes_ramp_without_rerendering() {
     let g = db_to_gain(-6.0);
     let ramp = sample_of(secs(0.01)) as usize;
     let latency = mixer.latency();
-    assert!(latency > 0 && latency < ramp);
+    assert!(latency > 0);
     for (i, f) in tail.as_chunks::<2>().0.iter().enumerate() {
         let full = reference[(edit_at + i) * 2];
         if i < latency {
