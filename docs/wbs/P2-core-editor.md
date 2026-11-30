@@ -1854,7 +1854,7 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
     - The "through `cutweave_execute`" variant leaves the task's core tools out of the list the runner shows the model; the server is not changed.
     - The gate replays ten sessions written by hand, one per task, covering every variant and both client modes.
     - Measured besides the list above: tokens of the tool definitions (sent, and in the model's context). Tokens of tool results and definitions are estimates, bytes / 4.
-    - **Open:** the first acceptance criterion. No full run has been made (it needs a key and costs a few dollars), so no report is committed under `docs/reference/agent-eval/` yet and the three questions have no numbers. The command line path is the `cli-skill` variant, named but not built (WP-2I.10).
+    - **First run (2026-11-28, #247):** 57 sessions on claude-sonnet-5-5; the report and its findings are under `docs/reference/agent-eval/`. The command line path is the `cli-skill` variant (WP-2I.10).
 - **Interfaces:** none in the product.
 - **Acceptance criteria:**
   - One full run on the standard and the described list, with the report committed under `docs/reference/agent-eval/`.
