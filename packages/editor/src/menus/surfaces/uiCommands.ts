@@ -186,6 +186,27 @@ export const UI_COMMANDS: readonly UiCommand[] = [
     label: "workspace.resetAll",
     run: () => void runWorkspaceCommand("workspace.reset_all"),
   },
+  // Named custom workspaces (WP-2H.01b). The palette lists them with the workspace commands
+  // (one rename and one delete per workspace), so they are hidden here.
+  {
+    id: "workspace.save_layout_as",
+    label: "workspace.saveAs",
+    hidden: true,
+    run: () => void runWorkspaceCommand("workspace.save_layout_as"),
+  },
+  {
+    id: "workspace.rename_workspace",
+    label: "workspace.rename",
+    hidden: true,
+    run: () => void runWorkspaceCommand("workspace.rename_workspace"),
+  },
+  {
+    id: "workspace.delete_workspace",
+    label: "workspace.delete",
+    danger: true,
+    hidden: true,
+    run: () => void runWorkspaceCommand("workspace.delete_workspace"),
+  },
 
   // ---- the host: the clipboard and the file manager -----------------------------------------
   {

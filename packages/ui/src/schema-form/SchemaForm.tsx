@@ -553,6 +553,8 @@ const FieldView = memo(function FieldView({
           onToggle={keyframe?.onToggle ?? (() => {})}
           onPrev={keyframe?.onPrev}
           onNext={keyframe?.onNext}
+          prevLabel={strings.prevKeyframe}
+          nextLabel={strings.nextKeyframe}
           disabled={keyframe === undefined || keyframe.disabled === true || disabled}
         />
       ) : null}

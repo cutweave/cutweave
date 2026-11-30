@@ -192,12 +192,50 @@ export interface NativeMenu {
 /** Every registry command a menu lists: main's allowlist of what the native menu may send. */
 ";
 
+/// The text of one layout line of the native menu `menu`, and the registry command it lists (if
+/// any); `None` for a line the native bar has no use for. A line naming a command that the menu
+/// does not declare is left out; a missing label in `en.json` is an error.
+fn native_line(
+    line: &Value,
+    menu: &str,
+    declared: &[(&'static str, (String, String))],
+    registry_names: &BTreeSet<&str>,
+    strings: &Value,
+) -> Result<Option<(String, Option<&'static str>)>, String> {
+    if let Some(sep) = line["separator"].as_str() {
+        return Ok(Some((format!("separator: {}", quote(sep)), None)));
+    }
+    // The one workspace command the native bar lists (WP-2H.01b): a Mac user looks for
+    // Save layout as... in View. Main gives it its text and sends the id.
+    if line["workspace"].as_str() == Some("workspace.save_layout_as") {
+        return Ok(Some((
+            format!("app: {}", quote("workspace.save_layout_as")),
+            None,
+        )));
+    }
+    let Some(cmd) = line["command"].as_str() else {
+        return Ok(None);
+    };
+    if let Some((name, (declared_menu, key))) = declared.iter().find(|(n, _)| *n == cmd) {
+        if declared_menu != menu {
+            return Ok(None);
+        }
+        let label = menu_string(strings, key)?;
+        let text = format!("command: {}, label: {}", quote(name), quote(&label));
+        return Ok(Some((text, Some(name))));
+    }
+    if registry_names.contains(cmd) {
+        return Ok(None);
+    }
+    Ok(Some((format!("app: {}", quote(cmd)), None)))
+}
+
 /// `apps/desktop/src/shared/generated/menu.ts`: the structure of the application menus for the
 /// macOS menu bar (WP-2H.04b). Main cannot read the editor's command catalog, so it gets the same
 /// facts as TypeScript: for each menu, its lines in the layout's order, a command line for each
 /// registry command that declares `menu`, and the editor's own commands by id (Quit, Select all)
 /// for main to give a role to. Lines the native bar has no use for (Open recent, Panels, the
-/// workspace commands) are left out. A menu item whose text is missing from `en.json` fails the
+/// other workspace commands) are left out. A menu item whose text is missing from `en.json` fails the
 /// run rather than shipping blank.
 fn native_menus(registry: &Registry) -> Result<String, String> {
     let layout: Value =
@@ -243,23 +281,13 @@ fn native_menus(registry: &Registry) -> Result<String, String> {
         };
         for line in &lines {
             let dev = line["dev"].as_bool() == Some(true);
-            if let Some(sep) = line["separator"].as_str() {
-                push(&mut rows, format!("separator: {}", quote(sep)), dev);
-            } else if let Some(cmd) = line["command"].as_str() {
-                if let Some((name, (menu, key))) = declared.iter().find(|(n, _)| *n == cmd) {
-                    if menu == id {
-                        commands.insert(name);
-                        listed.insert(name);
-                        let label = menu_string(&strings, key)?;
-                        push(
-                            &mut rows,
-                            format!("command: {}, label: {}", quote(name), quote(&label)),
-                            dev,
-                        );
-                    }
-                } else if !registry_names.contains(cmd) {
-                    push(&mut rows, format!("app: {}", quote(cmd)), dev);
+            if let Some((text, used)) = native_line(line, id, &declared, &registry_names, &strings)?
+            {
+                if let Some(name) = used {
+                    commands.insert(name);
+                    listed.insert(name);
                 }
+                push(&mut rows, text, dev);
             }
         }
         // A command that declares this menu and has no layout line goes last, as in the editor.

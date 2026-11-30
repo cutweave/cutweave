@@ -10,6 +10,7 @@ import { exportController } from "../../export/useExport.ts";
 import { i18n } from "../../i18n/index.ts";
 import { sessionStore } from "../../session/sessionStore.ts";
 import { toastStore } from "../../state/toastStore.ts";
+import { isBuiltinWorkspace, viewStore } from "../../state/viewStore.ts";
 import type { MenuContext, MenuSurfaceDef } from "../types.ts";
 
 export const CHROME_SAVE: MenuSurfaceDef = {
@@ -56,6 +57,9 @@ export const CHROME_EXPORT: MenuSurfaceDef = {
   ],
 };
 
+/** The workspace showing is one the person saved, so it can be renamed or deleted. */
+const onCustomWorkspace = (): boolean => !isBuiltinWorkspace(viewStore.getState().workspaceId);
+
 export const CHROME_WORKSPACE: MenuSurfaceDef = {
   id: "chrome.workspace",
   name: () => ({ key: "contextMenu.name.workspace" }),
@@ -69,6 +73,22 @@ export const CHROME_WORKSPACE: MenuSurfaceDef = {
       label: { key: "contextMenu.item.resetThisWorkspace" },
     },
     { command: "workspace.reset_all", group: "layout", order: 1 },
+    // The person's own workspaces (WP-2H.01b): saved from here, renamed and deleted here.
+    { command: "workspace.save_layout_as", group: "layout", order: 2 },
+    {
+      command: "workspace.rename_workspace",
+      group: "layout",
+      order: 3,
+      enabledIf: onCustomWorkspace,
+      reason: "contextMenu.reason.builtinWorkspace",
+    },
+    {
+      command: "workspace.delete_workspace",
+      group: "layout",
+      order: 4,
+      enabledIf: onCustomWorkspace,
+      reason: "contextMenu.reason.builtinWorkspace",
+    },
   ],
 };
 

@@ -93,6 +93,18 @@ describe("applicationMenuTemplate (WP-1M.09)", () => {
     );
   });
 
+  it("lists View > Save Layout As… and sends it to the editor (WP-2H.01b; not run on macOS)", () => {
+    const send = vi.fn<(c: MenuCommand) => void>();
+    const template = applicationMenuTemplate({ ...deps("darwin"), send });
+    const view = template?.find((m) => m.label === "&View")
+      ?.submenu as MenuItemConstructorOptions[];
+    expect(view.map((i) => i.label).filter(Boolean)[0]).toBe("Save Layout As…");
+    view[0]?.click?.({} as never, undefined, {} as never);
+    expect(send).toHaveBeenCalledWith("workspace.save_layout_as");
+    // And it is on the list of commands the renderer accepts from the menu.
+    expect(MENU_COMMANDS).toContain("workspace.save_layout_as");
+  });
+
   it("sends Select all to the editor instead of highlighting the page's text (issue #270)", () => {
     const send = vi.fn<(c: MenuCommand) => void>();
     const items = flatten(applicationMenuTemplate({ ...deps("darwin"), send }) ?? []);

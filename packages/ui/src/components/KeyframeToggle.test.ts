@@ -76,4 +76,19 @@ describe("KeyframeGroup", () => {
       false,
     );
   });
+
+  it("names the step buttons from prevLabel and nextLabel", () => {
+    render(
+      h(KeyframeGroup, {
+        state: "off",
+        onPrev: () => {},
+        onNext: () => {},
+        onToggle: () => {},
+        prevLabel: "Vorheriges Keyframe",
+        nextLabel: "Nächstes Keyframe",
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Vorheriges Keyframe" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Nächstes Keyframe" })).toBeTruthy();
+  });
 });

@@ -936,9 +936,7 @@ function PresetForm({
             <DialogNote>
               {regions.length === 0
                 ? t("export.range.makesNone")
-                : regions.length === 1
-                  ? t("export.range.makesOne")
-                  : t("export.range.makesMany", { count: String(regions.length) })}
+                : t("export.range.makes", { count: regions.length })}
             </DialogNote>
           </>
         ) : null}

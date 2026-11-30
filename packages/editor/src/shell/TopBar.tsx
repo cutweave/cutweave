@@ -21,20 +21,22 @@ import { projectFileName, useSessionStore } from "../session/sessionStore.ts";
 import { useSessionUiStore } from "../session/sessionUiStore.ts";
 import { projectController } from "../session/useProject.ts";
 import {
+  BUILTIN_WORKSPACES,
+  type BuiltinWorkspaceId,
+  isBuiltinWorkspace,
   useViewStore,
   viewStore,
   WORKSPACE_DEFS,
-  WORKSPACES,
-  type WorkspaceId,
 } from "../state/viewStore.ts";
 import { translator } from "../timeline/errors.ts";
 import { runWorkspaceCommand } from "../workspace/commands.ts";
 import { AppMenuBar } from "./AppMenuBar.tsx";
 import { EngineStatusChip } from "./EngineNotices.tsx";
 import { SaveStatusChip } from "./SaveStatus.tsx";
+import { WorkspaceMenu } from "./WorkspaceMenu.tsx";
 
 /** The workspace switcher shows icons (every pixel of the title bar counts); names are tooltips. */
-const WORKSPACE_ICONS: Record<WorkspaceId, IconName> = {
+const WORKSPACE_ICONS: Record<BuiltinWorkspaceId, IconName> = {
   "short-form": "smartphone",
   "long-form": "monitor",
 };
@@ -130,17 +132,18 @@ export function TopBar() {
         surface="chrome.workspace"
         className="cw-topbar__group cw-topbar__group--center"
       >
-        <SegmentedControl<WorkspaceId>
+        <SegmentedControl<BuiltinWorkspaceId>
           aria-label={t("topbar.workspaceLabel")}
-          value={workspaceId}
+          value={isBuiltinWorkspace(workspaceId) ? workspaceId : null}
           onChange={(id) => viewStore.getState().switchWorkspace(id)}
           iconOnly
-          options={WORKSPACES.map((id) => ({
+          options={BUILTIN_WORKSPACES.map((id) => ({
             value: id,
             label: t(WORKSPACE_DEFS[id].labelKey),
             icon: WORKSPACE_ICONS[id],
           }))}
         />
+        <WorkspaceMenu />
         <Tooltip label={t("workspace.reset")}>
           <IconButton
             icon="refresh-cw"

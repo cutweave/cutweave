@@ -50,11 +50,17 @@ export const KeyframeToggle = forwardRef<HTMLButtonElement, KeyframeToggleProps>
   },
 );
 
+const DEFAULT_PREV_KEYFRAME = "Previous keyframe (Alt+Left)";
+const DEFAULT_NEXT_KEYFRAME = "Next keyframe (Alt+Right)";
+
 export interface KeyframeGroupProps extends KeyframeToggleProps {
   onPrev?: (() => void) | undefined;
   onNext?: (() => void) | undefined;
   prevDisabled?: boolean | undefined;
   nextDisabled?: boolean | undefined;
+  /** Accessible names of the two step buttons; English when left out (the app passes its own). */
+  prevLabel?: string | undefined;
+  nextLabel?: string | undefined;
 }
 
 /** Previous / toggle / next keyframe controls for an animated property. */
@@ -63,6 +69,8 @@ export function KeyframeGroup({
   onNext,
   prevDisabled,
   nextDisabled,
+  prevLabel = DEFAULT_PREV_KEYFRAME,
+  nextLabel = DEFAULT_NEXT_KEYFRAME,
   ...toggle
 }: KeyframeGroupProps) {
   const name = toggle.property ? ` for ${toggle.property}` : "";
@@ -73,7 +81,7 @@ export function KeyframeGroup({
         <IconButton
           size="sm"
           icon="chevron-left"
-          label="Previous keyframe (Alt+Left)"
+          label={prevLabel}
           onClick={onPrev}
           disabled={prevDisabled || toggle.disabled}
         />
@@ -83,7 +91,7 @@ export function KeyframeGroup({
         <IconButton
           size="sm"
           icon="chevron-right"
-          label="Next keyframe (Alt+Right)"
+          label={nextLabel}
           onClick={onNext}
           disabled={nextDisabled || toggle.disabled}
         />

@@ -229,6 +229,8 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
     if js:
         steps += [
             ("pnpm lint", "TS/JS sources or config changed"),
+            ("pnpm lint:i18n", "TS/JS sources or config changed"),
+            ("pnpm i18n:extract --check", "TS/JS sources or config changed"),
             ("pnpm format:check", "TS/JS sources or config changed"),
             ("pnpm typecheck", "TS/JS sources or config changed"),
         ]

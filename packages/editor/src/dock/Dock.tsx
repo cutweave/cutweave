@@ -15,7 +15,7 @@ import { ContextSurface, registerContextSurface } from "../menus/host.tsx";
 import { EmptyState } from "../panels/EmptyState.tsx";
 import { desktopFromWindow } from "../session/desktop.ts";
 import { isKeptOnTop, setKeptOnTop } from "../shell/windows.ts";
-import { useViewStore, viewStore } from "../state/viewStore.ts";
+import { layoutToShow, useViewStore, viewStore } from "../state/viewStore.ts";
 import "../workspace/builtinPanels.ts";
 import { runWorkspaceCommand } from "../workspace/commands.ts";
 import { attachDock, loadWorkspace, saveLayoutNow } from "../workspace/dockHost.ts";
@@ -219,7 +219,7 @@ export function Dock() {
       cancelSave();
     }
     activeWorkspace.current = workspaceId;
-    loadWorkspace(api, workspaceId, viewStore.getState().layouts[workspaceId]);
+    loadWorkspace(api, workspaceId, layoutToShow(viewStore.getState(), workspaceId));
   }, [api, workspaceId, revision, cancelSave]);
 
   return (

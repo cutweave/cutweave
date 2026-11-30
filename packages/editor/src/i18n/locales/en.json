@@ -4,6 +4,16 @@
     "windowTitle": "Cutweave editor",
     "notifications": "Notifications"
   },
+  "ui": {
+    "dismiss": "Dismiss",
+    "job": {
+      "queued": "Queued",
+      "done": "Done",
+      "retry": "Retry",
+      "retryNamed": "Retry {name}",
+      "cancelNamed": "Cancel {name}"
+    }
+  },
   "topbar": {
     "toolbarLabel": "Project actions",
     "saveAs": "Save as…",
@@ -12,8 +22,8 @@
     "export": "Export",
     "undo": "Undo",
     "redo": "Redo",
-    "undoAction": "Undo {{label}}",
-    "redoAction": "Redo {{label}}",
+    "undoAction": "Undo {label}",
+    "redoAction": "Redo {label}",
     "workspaceLabel": "Workspace"
   },
   "menu": {
@@ -52,7 +62,7 @@
     "toggleFullScreen": "Toggle full screen",
     "reload": "Reload",
     "toggleDevTools": "Toggle developer tools",
-    "about": "About {{name}}",
+    "about": "About {name}",
     "panels": "Panels",
     "newSequence": "New sequence",
     "sequenceSettings": "Sequence settings…",
@@ -74,10 +84,10 @@
     "clearSearch": "Clear search",
     "pagesLabel": "Settings pages",
     "resultsLabel": "Search results",
-    "resultsFor": "Results for “{{query}}”",
-    "noMatch": "No settings match “{{query}}”",
+    "resultsFor": "Results for “{query}”",
+    "noMatch": "No settings match “{query}”",
     "resetPage": "Reset page",
-    "resetRow": "Reset {{name}}",
+    "resetRow": "Reset {name}",
     "needsEngine": "Needs the engine",
     "appliesOnRestart": "Applies at the next start",
     "done": "Done",
@@ -111,9 +121,9 @@
       "newer": "That file is from a newer Cutweave and was not used.",
       "recentCleared": "Recent projects cleared.",
       "resetAll": "All settings are back to their defaults.",
-      "exported": "Settings exported to {{path}}.",
-      "imported": "Settings imported: {{count}}.",
-      "skipped": "Skipped: {{list}}."
+      "exported": "Settings exported to {path}.",
+      "imported": "Settings imported: {count}.",
+      "skipped": "Skipped: {list}."
     },
     "rows": {
       "startup": {
@@ -160,7 +170,7 @@
         "keywords": "confirm, prompts, warnings, remembered, reset",
         "button": "Reset choices",
         "none": "None stored",
-        "stored": "{{count}} stored"
+        "stored": "{count} stored"
       },
       "theme": {
         "label": "Theme",
@@ -223,11 +233,11 @@
       },
       "exportFileName": {
         "label": "File name",
-        "description": "How exported files are named. {project}, {sequence}, {date} and {preset} are filled in; the extension follows the preset.",
+        "description": "How exported files are named. '{project}', '{sequence}', '{date}' and '{preset}' are filled in; the extension follows the preset.",
         "keywords": "export, file name, filename, pattern, template, tokens, date, project, sequence",
         "project": "My project",
         "sequence": "Main",
-        "example": "Makes {{name}}",
+        "example": "Makes {name}",
         "invalid": "A file name cannot hold \\ / : * ? \" < > |"
       },
       "exportQuality": {
@@ -523,14 +533,14 @@
         "description": "Agents may import media from, open projects in and save into these folders. The open project's folder is always allowed.",
         "keywords": "agent, MCP, folder, allow, access, path, import, permission, allow-root",
         "add": "Add folder…",
-        "remove": "Remove {{name}}",
+        "remove": "Remove {name}",
         "empty": "No folders yet: agents can use the open project's folder only.",
-        "project": "{{path}} (the open project, always allowed)",
-        "added": "Agents can use {{folder}} now.",
-        "exists": "{{folder}} is already in the list.",
+        "project": "{path} (the open project, always allowed)",
+        "added": "Agents can use {folder} now.",
+        "exists": "{folder} is already in the list.",
         "full": "The list is full. Remove a folder first.",
         "invalid": "That folder cannot be used: it does not exist any more.",
-        "removed": "Agents can no longer use {{folder}}."
+        "removed": "Agents can no longer use {folder}."
       },
       "clientProfile": {
         "label": "Tools in copied setups",
@@ -560,9 +570,9 @@
           "stdio": "Any MCP client: start this command as a stdio server."
         },
         "clientLabel": "Client",
-        "setupLabel": "Setup for {{client}}",
+        "setupLabel": "Setup for {client}",
         "copy": "Copy",
-        "copied": "Copied the {{client}} setup.",
+        "copied": "Copied the {client} setup.",
         "copyFailed": "The setup could not be copied.",
         "none": "No setup to copy: this build has no cutweave command-line tool."
       },
@@ -572,8 +582,8 @@
         "keywords": "agent, MCP, connected, who, sessions, last command, activity",
         "none": "No agent is connected.",
         "listLabel": "Connected agents",
-        "since": "Connected at {{time}}",
-        "last": "Last: {{command}} at {{time}}",
+        "since": "Connected at {time}",
+        "last": "Last: {command} at {time}",
         "lastNone": "No command yet"
       },
       "imageSequenceFps": {
@@ -619,14 +629,14 @@
     "cache": {
       "reading": "Reading…",
       "empty": "Empty",
-      "inUse": "{{used}} in use",
+      "inUse": "{used} in use",
       "thumbnails": "Thumbnails and filmstrips",
       "waveforms": "Waveforms",
-      "limitOf": "Limit for {{name}}",
+      "limitOf": "Limit for {name}",
       "clearThumbnails": "Clear thumbnails",
       "clearWaveforms": "Clear waveforms",
-      "cleared": "{{name}} cleared.",
-      "clearFailed": "Could not clear {{name}}.",
+      "cleared": "{name} cleared.",
+      "clearFailed": "Could not clear {name}.",
       "clearedAll": "All caches cleared.",
       "clearAllFailed": "Could not clear all caches.",
       "proxies": "Proxies",
@@ -636,17 +646,17 @@
       "reading": "Reading…",
       "noGpu": "None: the processor draws the preview and exports, slowly",
       "gpuStarting": "Starting up — the processor draws until it is ready",
-      "softwareGpu": "{{name}} (software rendering)",
+      "softwareGpu": "{name} (software rendering)",
       "noneFound": "None found"
     },
-    "resultCount": "{{count}} found"
+    "resultCount": "{count} found"
   },
   "shortcuts": {
     "note": "Every shortcut in Cutweave. Pick a preset, then record your own keys: only your changes are stored, so a preset updated later still reaches you.",
     "filter": "Find a shortcut",
     "clearFilter": "Clear filter",
-    "noMatch": "No shortcut matches “{{query}}”",
-    "keysLabel": "{{name}}: {{keys}}",
+    "noMatch": "No shortcut matches “{query}”",
+    "keysLabel": "{name}: {keys}",
     "or": "or",
     "groups": {
       "menu": "Menu bar",
@@ -862,32 +872,32 @@
     },
     "notices": {
       "reset": "All shortcuts are back to the Cutweave preset.",
-      "exported": "Shortcuts exported to {{path}}.",
+      "exported": "Shortcuts exported to {path}.",
       "imported": "Shortcuts imported."
     },
     "cell": {
       "none": "No shortcut",
       "add": "Add shortcut",
-      "addLabel": "Add a shortcut for {{name}}",
+      "addLabel": "Add a shortcut for {name}",
       "recording": "Press the keys…",
-      "remove": "Remove {{keys}} from {{name}}",
+      "remove": "Remove {keys} from {name}",
       "removeTip": "Remove shortcut",
-      "reset": "Reset {{name}} to the preset",
+      "reset": "Reset {name} to the preset",
       "resetTip": "Reset to preset",
       "unverified": "Unverified",
       "fixed": "Fixed",
-      "conflict": "{{keys}} already runs {{name}}. Reassign it here?",
+      "conflict": "{keys} already runs {name}. Reassign it here?",
       "conflictTitle": "Shortcut already in use",
       "reassign": "Reassign",
       "cancel": "Cancel",
-      "refused": "{{keys}} cannot be used. {{reason}}",
-      "assigned": "{{keys}} now runs {{name}}.",
+      "refused": "{keys} cannot be used. {reason}",
+      "assigned": "{keys} now runs {name}.",
       "command": "Command",
       "commandHelp": "Runs from the command palette too."
     }
   },
   "about": {
-    "title": "About {{name}}",
+    "title": "About {name}",
     "tagline": "An open-source video editor for creators and the AI agents that work with them.",
     "version": "Version",
     "electron": "Electron",
@@ -902,6 +912,34 @@
     "long-form": "Long-form",
     "reset": "Reset layout",
     "resetAll": "Reset all workspaces",
+    "saveAs": "Save layout as…",
+    "rename": "Rename workspace…",
+    "delete": "Delete workspace…",
+    "menu": {
+      "label": "Workspaces",
+      "yours": "Your workspaces",
+      "renameNamed": "Rename “{name}”…",
+      "deleteNamed": "Delete “{name}”…"
+    },
+    "dialog": {
+      "saveTitle": "Save layout as…",
+      "saveBody": "Keeps the panels as they are now as a workspace you can switch to. It is kept on this computer, and in each project that uses it.",
+      "nameLabel": "Workspace name",
+      "namePlaceholder": "Colour and audio",
+      "save": "Save",
+      "cancel": "Cancel",
+      "renameTitle": "Rename workspace",
+      "renameConfirm": "Rename",
+      "deleteTitle": "Delete “{name}”?",
+      "deleteBody": "The workspace and its layout are removed. A project that was showing it opens in Long-form. Your clips are not touched.",
+      "deleteConfirm": "Delete",
+      "problem": {
+        "empty": "Give the workspace a name.",
+        "taken": "A workspace with this name already exists. Choose another.",
+        "limit": "You can keep up to {count} workspaces. Delete one first.",
+        "noDock": "The panels are not ready yet. Try again in a moment."
+      }
+    },
     "recovered": {
       "title": "Layout reset",
       "body": "The saved panel layout could not be restored, so the default layout is showing."
@@ -915,9 +953,11 @@
       "openPanel": "Open panel",
       "closePanel": "Close panel",
       "togglePanel": "Show or hide a panel",
-      "togglePanelNamed": "Show or hide the {{name}} panel",
+      "togglePanelNamed": "Show or hide the {name} panel",
       "reopenPanels": "Reopen panels",
-      "switch": "Switch workspace"
+      "switch": "Switch workspace",
+      "renameNamed": "Rename workspace “{name}”…",
+      "deleteNamed": "Delete workspace “{name}”…"
     }
   },
   "dock": {
@@ -927,14 +967,14 @@
       "reopen": "Reopen panels"
     },
     "panelCrashed": {
-      "title": "{{name}} stopped working",
+      "title": "{name} stopped working",
       "body": "The rest of the editor is fine. Reload the panel to try again.",
       "reload": "Reload panel"
     }
   },
   "windows": {
-    "popoutTitle": "{{panels}} — {{name}} — Cutweave",
-    "popoutTitleNoProject": "{{panels}} — Cutweave",
+    "popoutTitle": "{panels} — {name} — Cutweave",
+    "popoutTitleNoProject": "{panels} — Cutweave",
     "keepOnTop": "Keep on top",
     "popoutFailed": {
       "title": "The panel could not open in a new window",
@@ -954,7 +994,7 @@
     "history": "History",
     "exports": "Exports",
     "close": "Close panel",
-    "closeNamed": "Close {{name}} panel",
+    "closeNamed": "Close {name} panel",
     "graph": "Graph editor",
     "mixer": "Mixer"
   },
@@ -1028,13 +1068,13 @@
       "imageSequence": "Image sequence"
     },
     "card": {
-      "fps": "{{fps}} fps",
-      "play": "Play {{name}}",
-      "pause": "Pause {{name}}",
+      "fps": "{fps} fps",
+      "play": "Play {name}",
+      "pause": "Pause {name}",
       "used": "Used",
       "usedTipOne": "On a timeline: 1 clip uses it",
-      "usedTipMany": "On a timeline: {{count}} clips use it",
-      "markedRange": "Marked {{in}} to {{out}}"
+      "usedTipMany": "On a timeline: {count} clips use it",
+      "markedRange": "Marked {in} to {out}"
     },
     "layout": {
       "label": "Media layout",
@@ -1045,13 +1085,13 @@
       "label": "Search media",
       "clear": "Clear search"
     },
-    "count": "{{shown}} of {{total}}",
+    "count": "{shown} of {total}",
     "filters": {
       "button": "Filters",
-      "buttonActive": "Filters, {{count}} active",
+      "buttonActive": "Filters, {count} active",
       "menuLabel": "Filter media",
       "chipsLabel": "Active filters",
-      "removeChip": "Remove filter {{filter}}",
+      "removeChip": "Remove filter {filter}",
       "clearAll": "Clear all",
       "kindHeading": "Kind",
       "durationHeading": "Length",
@@ -1067,10 +1107,10 @@
       "problems": "Only media with problems",
       "tagsHeading": "Tags",
       "noTags": "No tags in this project",
-      "tagChip": "Tag: {{tag}}",
+      "tagChip": "Tag: {tag}",
       "ratingHeading": "Rating",
       "ratingAny": "Any rating",
-      "ratingFrom": "{{count}} stars or more",
+      "ratingFrom": "{count} stars or more",
       "ratingFromOne": "1 star or more",
       "ratingFive": "5 stars"
     },
@@ -1087,7 +1127,7 @@
       "kindAsc": "Kind"
     },
     "noMatch": {
-      "titleText": "No media matches \"{{text}}\"",
+      "titleText": "No media matches \"{text}\"",
       "titleFilters": "No media matches these filters",
       "body": "Check the spelling, or loosen the filters.",
       "clearSearch": "Clear search",
@@ -1099,7 +1139,7 @@
       "broken": "Unreadable",
       "offline": "Offline",
       "changed": "Changed",
-      "incomplete": "{{count}} pictures missing"
+      "incomplete": "{count} pictures missing"
     },
     "drop": {
       "title": "Drop to import",
@@ -1107,27 +1147,22 @@
     },
     "import": {
       "desktopOnly": "Importing files needs the Cutweave desktop app.",
-      "workingOne": "Importing 1 file",
-      "workingMany": "Importing {{count}} files",
-      "progress": "Importing, {{done}} of {{total}} files",
-      "fileOne": "1 file",
-      "fileMany": "{{count}} files",
-      "folderOne": "1 folder",
-      "folderMany": "{{count}} folders",
-      "summaryInto": "Imported {{files}} into {{folders}}",
-      "summaryFlat": "Imported {{files}}",
-      "summarySkipped": "; skipped {{what}}",
-      "skippedUnsupported": "{{count}} unsupported",
-      "skippedUnreadable": "{{count}} unreadable",
-      "skippedTooDeep": "{{count}} nested too deep",
+      "working": "Importing {count, plural, one {# file} other {# files}}",
+      "progress": "Importing, {done} of {total} files",
+      "file": "{count, plural, one {# file} other {# files}}",
+      "folder": "{count, plural, one {# folder} other {# folders}}",
+      "summaryInto": "Imported {files} into {folders}",
+      "summaryFlat": "Imported {files}",
+      "summarySkipped": "; skipped {what}",
+      "skippedUnsupported": "{count} unsupported",
+      "skippedUnreadable": "{count} unreadable",
+      "skippedTooDeep": "{count} nested too deep",
       "nothingTitle": "Nothing to import",
-      "nothingBody": "Skipped {{what}}.",
+      "nothingBody": "Skipped {what}.",
       "doneTitle": "Import finished",
-      "addedOne": "1 file added.",
-      "addedMany": "{{count}} files added.",
-      "duplicateOne": "1 was already in the project.",
-      "duplicateMany": "{{count}} were already in the project.",
-      "failedTitle": "{{name}} not imported",
+      "added": "{count, plural, one {# file} other {# files}} added.",
+      "duplicate": "{count, plural, one {# was} other {# were}} already in the project.",
+      "failedTitle": "{name} not imported",
       "callFailed": "Import failed",
       "reason": {
         "unsupported": "This file has no video or audio Cutweave can play. Try another file.",
@@ -1139,22 +1174,20 @@
     },
     "remove": {
       "button": "Remove from project",
-      "failedTitle": "{{name}} not removed",
-      "confirmTitle": "Remove {{name}}?",
-      "confirmBody": "{{count}} clips on the timeline use it.",
+      "failedTitle": "{name} not removed",
+      "confirmTitle": "Remove {name}?",
+      "confirmBody": "{count} clips on the timeline use it.",
       "confirmNote": "The engine only removes media that no clip uses. If it refuses, delete those clips first. The file on disk is never touched.",
       "cancel": "Cancel",
       "confirm": "Remove",
-      "keptMany": "{{count}} media not removed"
+      "keptMany": "{count} media not removed"
     },
     "folder": {
       "topLevel": "Media",
       "navLabel": "Media folders",
       "nameLabel": "Folder name",
       "mediaNameLabel": "Media name",
-      "countEmpty": "Empty",
-      "countOne": "1 item",
-      "countMany": "{{count}} items",
+      "count": "{count, plural, =0 {Empty} one {# item} other {# items}}",
       "kind": "Folder",
       "newButton": "New folder",
       "deleteButton": "Delete folder",
@@ -1164,47 +1197,46 @@
       "emptyTitle": "This folder is empty",
       "emptyBody": "Drag media here, or import into it.",
       "createFailed": "Folder not created",
-      "renameFailed": "{{name}} not renamed",
+      "renameFailed": "{name} not renamed",
       "moveFailed": "Not moved",
-      "deleteFailed": "{{name}} not deleted",
-      "renamedOne": "Moved. 1 folder was renamed because its name was taken.",
-      "renamedMany": "Moved. {{count}} folders were renamed because their names were taken.",
+      "deleteFailed": "{name} not deleted",
+      "renamed": "Moved. {count, plural, one {# folder was} other {# folders were}} renamed because {count, plural, one {its name was} other {their names were}} taken.",
       "cancel": "Cancel",
       "moveTitle": "Move to",
       "moveHint": "Choose the folder to move the selection into.",
       "moveListLabel": "Folders",
       "moveConfirm": "Move",
-      "deleteTitleMediaOne": "Delete “{{name}}” and its 1 media?",
-      "deleteTitleMediaMany": "Delete “{{name}}” and its {{count}} media?",
-      "deleteTitleFoldersOne": "Delete “{{name}}” and its 1 folder?",
-      "deleteTitleFoldersMany": "Delete “{{name}}” and its {{count}} folders?",
+      "deleteTitleMediaOne": "Delete “{name}” and its 1 media?",
+      "deleteTitleMediaMany": "Delete “{name}” and its {count} media?",
+      "deleteTitleFoldersOne": "Delete “{name}” and its 1 folder?",
+      "deleteTitleFoldersMany": "Delete “{name}” and its {count} folders?",
       "deleteAlsoFoldersOne": "It also holds 1 folder.",
-      "deleteAlsoFoldersMany": "It also holds {{count}} folders.",
-      "deleteUsedOne": "1 is used on the timeline and will move to “{{parent}}”.",
-      "deleteUsedMany": "{{count}} are used on the timeline and will move to “{{parent}}”.",
+      "deleteAlsoFoldersMany": "It also holds {count} folders.",
+      "deleteUsedOne": "1 is used on the timeline and will move to “{parent}”.",
+      "deleteUsedMany": "{count} are used on the timeline and will move to “{parent}”.",
       "deleteNote": "Keep media lifts everything into the parent folder. Files on disk are never touched, and Undo brings it all back.",
       "deleteAll": "Delete folder and media",
       "deleteKeep": "Keep media"
     },
     "sequence": {
       "offerTitle": "Import as an image sequence?",
-      "offerBody": "You chose {{count}} numbered pictures, {{first}} to {{last}}.",
+      "offerBody": "You chose {count} numbered pictures, {first} to {last}.",
       "offerNote": "As an image sequence, the numbered pictures in that folder become one item that plays like video. The files stay where they are.",
       "asSequence": "Import as image sequence",
       "asSeparate": "Import as separate pictures",
       "cancel": "Cancel",
       "working": "Importing an image sequence",
       "doneTitle": "Image sequence imported",
-      "doneBody": "{{count}} pictures at {{fps}} fps.",
+      "doneBody": "{count} pictures at {fps} fps.",
       "duplicate": "This sequence was in the project already.",
       "gapsTitle": "Some pictures are missing",
       "gapsOne": "1 number in the run has no file. It shows the picture before it.",
-      "gapsMany": "{{count}} numbers in the run have no file. Each shows the picture before it.",
+      "gapsMany": "{count} numbers in the run have no file. Each shows the picture before it.",
       "failedTitle": "The image sequence was not imported"
     },
     "proxy": {
       "ready": "Proxy",
-      "generating": "Proxy {{percent}}%",
+      "generating": "Proxy {percent}%",
       "queued": "Proxy queued",
       "evicted": "Proxy removed",
       "incomplete": "Proxy incomplete",
@@ -1218,14 +1250,14 @@
         "generating": "Cutweave is making a smaller copy for smooth scrubbing. You can keep editing.",
         "queued": "A proxy will be made when the jobs before it finish.",
         "failed": "The proxy could not be made. Right-click and choose Regenerate proxies to try again.",
-        "failedBecause": "The proxy could not be made: {{message}}. Right-click and choose Regenerate proxies to try again.",
+        "failedBecause": "The proxy could not be made: {message}. Right-click and choose Regenerate proxies to try again.",
         "evicted": "The proxy was removed from the cache, so the preview uses the original file. Right-click and choose Regenerate proxies to make it again.",
         "incomplete": "Making the proxy was stopped before the end. Regenerate proxies continues from where it stopped."
       }
     },
     "slideshow": {
       "title": "Import as slideshow",
-      "body": "{{count}} pictures go onto the timeline one after the other. Undo removes them in one step.",
+      "body": "{count} pictures go onto the timeline one after the other. Undo removes them in one step.",
       "seconds": "Seconds per picture",
       "order": "Order",
       "orderGiven": "As selected",
@@ -1237,24 +1269,24 @@
       "failed": "The slideshow was not imported",
       "notPicture": "This file is not a still picture, so it was left out of the slideshow.",
       "doneTitle": "Slideshow imported",
-      "doneBody": "{{count}} pictures are on the timeline."
+      "doneBody": "{count} pictures are on the timeline."
     },
     "frame": {
       "doneTitle": "Frame added to the media bin",
-      "doneBody": "{{name}} is in the media bin.",
+      "doneBody": "{name} is in the media bin.",
       "duplicateTitle": "This frame is already in the media bin",
-      "duplicateBody": "{{name}} shows the same picture.",
+      "duplicateBody": "{name} shows the same picture.",
       "failed": "The frame was not added"
     },
     "tags": {
       "label": "Tags",
       "field": "Add tag",
       "suggestions": "Suggested tags",
-      "remove": "Remove tag {{tag}}",
-      "addToAll": "Add {{tag}} to all {{count}}",
-      "someOf": "{{count}} of {{total}}",
-      "titleOne": "Tags of {{name}}",
-      "titleMany": "Tags of {{count}} items",
+      "remove": "Remove tag {tag}",
+      "addToAll": "Add {tag} to all {count}",
+      "someOf": "{count} of {total}",
+      "titleOne": "Tags of {name}",
+      "titleMany": "Tags of {count} items",
       "bodyMany": "A dashed tag is on only some of them. Every tag you add or remove is one step to undo.",
       "bodyOne": "Every tag you add or remove is one step to undo.",
       "done": "Done",
@@ -1263,24 +1295,23 @@
       "tooMany": "An item holds 64 tags at most.",
       "addFailed": "Could not add the tag",
       "removeFailed": "Could not remove the tag",
-      "onCard": "Tags: {{tags}}",
-      "more": "+{{count}}"
+      "onCard": "Tags: {tags}",
+      "more": "+{count}"
     },
     "rating": {
       "label": "Rating",
-      "starOne": "1 star",
-      "starMany": "{{count}} stars",
+      "star": "{count, plural, one {# star} other {# stars}}",
       "failed": "Could not set the rating",
-      "onCard": "Rated {{count}} of 5",
-      "titleOne": "Rating of {{name}}",
-      "titleMany": "Rating of {{count}} items",
+      "onCard": "Rated {count} of 5",
+      "titleOne": "Rating of {name}",
+      "titleMany": "Rating of {count} items",
       "body": "Click a star to rate. Click the current star again to clear the rating.",
       "mixed": "The selected items have different ratings."
     },
     "note": {
       "label": "Note",
       "placeholder": "Add a note",
-      "count": "{{count}} of 2,000",
+      "count": "{count} of 2,000",
       "tooLong": "A note holds 2,000 characters at most.",
       "failed": "Could not save the note"
     },
@@ -1298,22 +1329,22 @@
       "nameLabel": "Collection name",
       "kindManual": "collection",
       "kindSmart": "smart collection",
-      "rowLabelEmpty": "{{name}}, {{kind}}, empty",
-      "rowLabelOne": "{{name}}, {{kind}}, 1 item",
-      "rowLabelMany": "{{name}}, {{kind}}, {{count}} items",
+      "rowLabelEmpty": "{name}, {kind}, empty",
+      "rowLabelOne": "{name}, {kind}, 1 item",
+      "rowLabelMany": "{name}, {kind}, {count} items",
       "none": "No collections yet. Save a search as a smart collection, or add clips to a new one.",
-      "named": "{{name}}",
+      "named": "{name}",
       "createFailed": "Could not create the collection",
-      "renameFailed": "Could not rename {{name}}",
-      "deleteFailed": "Could not delete {{name}}",
+      "renameFailed": "Could not rename {name}",
+      "deleteFailed": "Could not delete {name}",
       "addFailed": "Could not add to the collection",
       "removeFailed": "Could not remove from the collection",
       "updateFailed": "Could not update the collection",
-      "addedNone": "Already in {{name}}",
-      "addedOne": "Added 1 item to {{name}}",
-      "addedMany": "Added {{count}} items to {{name}}",
-      "updated": "Updated {{name}} from the current filters",
-      "saved": "Saved {{name}}. It is in the sidebar of the media bin.",
+      "addedNone": "Already in {name}",
+      "addedOne": "Added 1 item to {name}",
+      "addedMany": "Added {count} items to {name}",
+      "updated": "Updated {name} from the current filters",
+      "saved": "Saved {name}. It is in the sidebar of the media bin.",
       "reasonInCollection": "Open All media or a folder first",
       "reasonNoFilter": "Search or set a filter first",
       "reasonAlreadyIn": "Already in this collection",
@@ -1325,7 +1356,7 @@
       "newTitle": "New collection",
       "newBody": "A collection is a list of clips from any folder. Each clip stays in its folder.",
       "newBodyOne": "The selected item goes into it and stays in its folder.",
-      "newBodyMany": "The {{count}} selected items go into it and stay in their folders.",
+      "newBodyMany": "The {count} selected items go into it and stay in their folders.",
       "smartTitle": "Save as smart collection",
       "smartBody": "It lists what matches the current search and filters, and stays up to date.",
       "create": "Create",
@@ -1335,15 +1366,15 @@
       "tooLong": "Use 255 characters or fewer.",
       "control": "A name is one line, without tabs.",
       "addTitleOne": "Add 1 item to a collection",
-      "addTitleMany": "Add {{count}} items to a collection",
+      "addTitleMany": "Add {count} items to a collection",
       "addBody": "The items stay in their folders.",
       "addListLabel": "Collections",
       "addConfirm": "Add",
       "addNew": "New collection…",
       "addNone": "There is no collection yet.",
-      "deleteTitle": "Delete the collection {{name}}?",
+      "deleteTitle": "Delete the collection {name}?",
       "deleteBodyOne": "It lists 1 item.",
-      "deleteBodyMany": "It lists {{count}} items.",
+      "deleteBodyMany": "It lists {count} items.",
       "deleteNote": "The media stay in the project and in their folders. Undo brings the collection back.",
       "deleteConfirm": "Delete collection"
     }
@@ -1362,8 +1393,8 @@
     "safeAreas": "Safe areas",
     "overlay": {
       "failed": "Picture not changed",
-      "handles": "Handles for {{name}}",
-      "handlesMany": "Handles for {{count}} clips",
+      "handles": "Handles for {name}",
+      "handlesMany": "Handles for {count} clips",
       "boxHint": "Drag to move. Arrow keys nudge by 1 pixel, 10 with Shift.",
       "crop": "Crop with the handles",
       "guides": "Guides",
@@ -1372,13 +1403,13 @@
       "cross": "Center cross",
       "grid": "Grid",
       "gridOff": "No grid",
-      "gridN": "{{n}} by {{n}}",
+      "gridN": "{n} by {n}",
       "aspect": "Aspect frame",
       "aspectOff": "No frame",
       "platform": "Safe zone for",
       "platformNone": "Generic only",
       "pixelRatio": "Zoom and pixel ratio",
-      "pixelReadout": "Zoom {{zoom}} % ({{ratio}} sequence px per screen px)",
+      "pixelReadout": "Zoom {zoom} % ({ratio} sequence px per screen px)",
       "history": {
         "move": "Move clip in the picture",
         "scale": "Scale clip",
@@ -1394,7 +1425,7 @@
       "timecode": "Source time",
       "back": "Back to timeline",
       "insert": "Insert at the playhead",
-      "frameLabel": "Source: {{name}}. Press Enter to insert it at the timeline's playhead, Esc to go back.",
+      "frameLabel": "Source: {name}. Press Enter to insert it at the timeline's playhead, Esc to go back.",
       "stills": "Still frames of the source",
       "overwrite": "Overwrite at the playhead",
       "markIn": "Set in point",
@@ -1403,8 +1434,8 @@
       "dragVideo": "Drag to the timeline: picture only",
       "dragAudio": "Drag to the timeline: sound only",
       "scrub": "Source position",
-      "scrubValue": "{{time}}, in {{in}}, out {{out}}",
-      "marksValue": "In {{in}} · Out {{out}} · {{length}}",
+      "scrubValue": "{time}, in {in}, out {out}",
+      "marksValue": "In {in} · Out {out} · {length}",
       "nothingToPlace": "The in and out points leave nothing to place. Clear them or set them again.",
       "shortenedTitle": "Placed a shorter clip",
       "shortened": "The clip ends where its media ends."
@@ -1436,8 +1467,8 @@
     "pause": "Pause",
     "unmute": "Unmute",
     "volume": "Volume",
-    "volumeValue": "{{value}} %",
-    "qualityValue": "Preview quality: {{quality}}",
+    "volumeValue": "{value} %",
+    "qualityValue": "Preview quality: {quality}",
     "quality": {
       "auto": "Auto",
       "full": "Full",
@@ -1448,7 +1479,7 @@
     "more": "More controls",
     "moreMenu": "More transport controls",
     "qualityPlaying": "Quality while playing",
-    "sourceValue": "Preview source: {{source}}",
+    "sourceValue": "Preview source: {source}",
     "sourceHint": "What the frame in the preview was decoded from. Exports always use the original files.",
     "source": {
       "proxy": "Proxy",
@@ -1466,7 +1497,7 @@
     "clip": "Clip",
     "timing": "Timing",
     "mixed": "Mixed",
-    "multiple": "{{count}} clips selected. Mixed values stay as they are until you change them.",
+    "multiple": "{count} clips selected. Mixed values stay as they are until you change them.",
     "multipleTime": "Select one clip to change its start or duration.",
     "fields": {
       "name": "Name",
@@ -1477,17 +1508,17 @@
       "name": "Rename clip",
       "start": "Move clip",
       "duration": "Trim clip",
-      "change": "Change {{name}}",
-      "reset": "Reset {{name}}",
-      "addKey": "Add keyframe for {{name}}",
-      "removeKey": "Remove keyframe for {{name}}",
-      "track": "Change track {{name}}",
-      "fade": "Change {{name}}",
+      "change": "Change {name}",
+      "reset": "Reset {name}",
+      "addKey": "Add keyframe for {name}",
+      "removeKey": "Remove keyframe for {name}",
+      "track": "Change track {name}",
+      "fade": "Change {name}",
       "speed": "Change speed",
       "reverse": "Reverse clip",
       "resetSpeed": "Reset speed",
       "freeze": "Freeze frame",
-      "sequence": "Change sequence {{name}}"
+      "sequence": "Change sequence {name}"
     },
     "time": {
       "invalid": "Not a time. Try 00:00:02:00, 2.5s or f:60.",
@@ -1511,13 +1542,13 @@
       "frameRate": "Frame rate",
       "video": "Video",
       "audioStream": "Audio",
-      "audioValue": "{{rate}} Hz, {{channels}} ch",
+      "audioValue": "{rate} Hz, {channels} ch",
       "path": "File",
       "preview": {
-        "picture": "Preview of {{name}}",
+        "picture": "Preview of {name}",
         "scrub": "Scrub position",
-        "play": "Play {{name}}",
-        "pause": "Pause {{name}}"
+        "play": "Play {name}",
+        "pause": "Pause {name}"
       },
       "placeholder": "Placeholder data. The FFmpeg backend is not installed, so this probe is made up.",
       "organize": "Rating, tags and note"
@@ -1623,7 +1654,7 @@
       "blur": "Blur",
       "dim": "Dim",
       "reframe": "Reframe clips",
-      "rateValue": "{{fps}} fps",
+      "rateValue": "{fps} fps",
       "widthName": "width",
       "heightName": "height",
       "frameRateName": "frame rate",
@@ -1666,7 +1697,7 @@
     "projectSettings": "Project settings…"
   },
   "history": {
-    "stepBy": "{{step}} ({{who}})",
+    "stepBy": "{step} ({who})",
     "actorSystem": "Cutweave",
     "setProps": "Edit properties",
     "resetProps": "Reset properties",
@@ -1750,19 +1781,19 @@
       "here": "Current state",
       "emptyTitle": "No changes yet",
       "emptyBody": "What you and agents change shows up here, and you can go back to any step.",
-      "rowLabel": "{{step}}, {{who}}, {{when}}",
-      "rowUndone": "{{step}}, {{who}}, {{when}}, undone",
+      "rowLabel": "{step}, {who}, {when}",
+      "rowUndone": "{step}, {who}, {when}, undone",
       "ago": {
         "now": "just now",
-        "minute": "{{count}} min ago",
-        "hour": "{{count}} hr ago",
-        "day": "{{count}} d ago"
+        "minute": "{count} min ago",
+        "hour": "{count} hr ago",
+        "day": "{count} d ago"
       },
       "stoppedTitle": "Stopped part way",
       "dismiss": "Dismiss"
     },
     "menu": {
-      "rowName": "Actions for {{name}}",
+      "rowName": "Actions for {name}",
       "goTo": "Go to this step",
       "copyLabel": "Copy label",
       "open": "Open History…"
@@ -1792,8 +1823,8 @@
   },
   "projectUi": {
     "untitled": "Untitled project",
-    "windowTitle": "{{name}} — Cutweave",
-    "windowTitleDirty": "• {{name}} — Cutweave",
+    "windowTitle": "{name} — Cutweave",
+    "windowTitleDirty": "• {name} — Cutweave",
     "readOnlyTitle": "Read-only project",
     "readOnlyBody": "This project was saved by a newer version of Cutweave, so editing is off. Use Save as to keep an editable copy.",
     "new": {
@@ -1804,7 +1835,7 @@
       "location": "Location",
       "locationNone": "No folder chosen",
       "choose": "Choose folder…",
-      "hint": "Cutweave creates a folder named {{name}} there and saves the project in it.",
+      "hint": "Cutweave creates a folder named {name} there and saves the project in it.",
       "create": "Create project",
       "save": "Save project",
       "cancel": "Cancel",
@@ -1816,7 +1847,7 @@
       }
     },
     "unsaved": {
-      "title": "Save changes to {{name}}?",
+      "title": "Save changes to {name}?",
       "body": "You have unsaved changes. If you discard them, they stay in the recovery journal and can be offered the next time you open this project.",
       "save": "Save",
       "discard": "Discard changes",
@@ -1824,10 +1855,10 @@
     },
     "recovery": {
       "title": "Restore unsaved changes?",
-      "body": "Cutweave closed before {{name}} was saved. {{count}} edits from {{time}} can be restored.",
-      "bodyOne": "Cutweave closed before {{name}} was saved. 1 edit from {{time}} can be restored.",
+      "body": "Cutweave closed before {name} was saved. {count} edits from {time} can be restored.",
+      "bodyOne": "Cutweave closed before {name} was saved. 1 edit from {time} can be restored.",
       "damaged": "The journal ends with a damaged entry. Everything before it can be restored.",
-      "restoreCount": "Restore unsaved changes ({{count}} edits, last at {{time}})",
+      "restoreCount": "Restore unsaved changes ({count} edits, last at {time})",
       "discard": "Discard",
       "note": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder."
     },
@@ -1841,41 +1872,41 @@
       "redo": "Nothing was redone"
     },
     "historyConflict": {
-      "undo": "{{step}} could not be undone because later edits changed the same clips or media. Undo those first.",
-      "redo": "{{step}} could not be redone because the timeline has changed since it was undone."
+      "undo": "{step} could not be undone because later edits changed the same clips or media. Undo those first.",
+      "redo": "{step} could not be redone because the timeline has changed since it was undone."
     },
     "reason": {
       "locked": "It is open in another Cutweave window. Close it there, then try again.",
       "missing": "Cutweave could not find that project. Choose the project folder or its .cutweave file.",
       "exists": "That folder already holds a project. Choose another name or location.",
       "readOnly": "This project is read-only. Use Save as to keep an editable copy.",
-      "other": "The engine said: {{message}}"
+      "other": "The engine said: {message}"
     },
     "recovered": {
       "title": "Changes restored",
-      "body": "{{count}} unsaved edits are back. They are not saved to the project file yet."
+      "body": "{count} unsaved edits are back. They are not saved to the project file yet."
     },
     "migratedTitle": "Project updated",
-    "migrated": "{{name}} was converted from format {{from}}. Saving writes the new format.",
+    "migrated": "{name} was converted from format {from}. Saving writes the new format.",
     "autosaveFailedTitle": "Autosave failed",
-    "autosaveFailed": "{{message}} Save the project yourself, or free up disk space.",
+    "autosaveFailed": "{message} Save the project yourself, or free up disk space.",
     "opening": {
-      "title": "Opening {{name}}…",
+      "title": "Opening {name}…",
       "body": "Editing resumes when the project is open.",
-      "byAgent": "{{agent}} is opening this project."
+      "byAgent": "{agent} is opening this project."
     },
     "agentOpen": {
       "openedTitle": "Project opened by an agent",
-      "opened": "{{agent}} opened {{name}}.",
-      "refused": "{{agent}} tried to open {{name}}, but {{current}} has unsaved changes. Save them, then ask the agent again.",
-      "failed": "{{agent}} could not open {{name}}. The engine said: {{message}}"
+      "opened": "{agent} opened {name}.",
+      "refused": "{agent} tried to open {name}, but {current} has unsaved changes. Save them, then ask the agent again.",
+      "failed": "{agent} could not open {name}. The engine said: {message}"
     }
   },
   "relink": {
     "title": {
       "none": "All media found",
       "one": "1 media file is missing",
-      "many": "{{count}} media files are missing"
+      "many": "{count} media files are missing"
     },
     "hint": "The files were moved, renamed or are on a drive that is not connected. Choose the folder they are in now: Cutweave recognizes them by content, even when they were renamed.",
     "allFound": "Every file is where the project expects it. Undo puts the old locations back.",
@@ -1884,11 +1915,11 @@
     "searching": "Searching…",
     "later": "Not now",
     "done": "Done",
-    "locateFile": "Choose the file for {{name}}",
+    "locateFile": "Choose the file for {name}",
     "result": {
       "none": "None of the missing files are in that folder.",
       "one": "Found 1 file.",
-      "many": "Found {{count}} files.",
+      "many": "Found {count} files.",
       "truncated": "The folder holds more files than one search reads. Search its subfolders one at a time."
     },
     "failed": {
@@ -1906,24 +1937,24 @@
     "trimUnused": "Only media used on a timeline",
     "needFolder": "Choose a location and a folder name.",
     "estimating": "Checking the files…",
-    "estimate": "{{count}} media files, {{size}}.",
-    "estimateOne": "1 media file, {{size}}.",
-    "free": "{{free}} free on that drive.",
-    "noSpace": "Not enough space: the media take {{size}} and that drive has {{free}} free. Choose another location.",
-    "missingOne": "The file of {{name}} is missing. Relink it first.",
-    "missingMany": "{{count}} media files are missing. Relink them first.",
+    "estimate": "{count} media files, {size}.",
+    "estimateOne": "1 media file, {size}.",
+    "free": "{free} free on that drive.",
+    "noSpace": "Not enough space: the media take {size} and that drive has {free} free. Choose another location.",
+    "missingOne": "The file of {name} is missing. Relink it first.",
+    "missingMany": "{count} media files are missing. Relink them first.",
     "cancel": "Cancel",
     "start": "Collect",
     "runningTitle": "Collecting files",
     "doneTitle": "Files collected",
-    "doneBody": "The copy is in {{path}}.",
+    "doneBody": "The copy is in {path}.",
     "cancelledBody": "Stopped. The files copied so far are kept: Continue picks up where it stopped.",
     "hide": "Hide",
     "close": "Close",
     "continue": "Continue",
     "reveal": "Show the folder",
     "jobLabel": "Collect progress",
-    "jobName": "Collecting {{name}}"
+    "jobName": "Collecting {name}"
   },
   "archive": {
     "title": "Archive project",
@@ -1937,15 +1968,15 @@
     "start": "Archive",
     "runningTitle": "Archiving the project",
     "doneTitle": "Project archived",
-    "doneBodyFolder": "The archive is the folder {{path}}. Every file was checked against the list in archive.json.",
-    "doneBodyZip": "The archive is the file {{path}}. Every file in it was checked against the list in archive.json.",
+    "doneBodyFolder": "The archive is the folder {path}. Every file was checked against the list in archive.json.",
+    "doneBodyZip": "The archive is the file {path}. Every file in it was checked against the list in archive.json.",
     "cancelledBodyFolder": "Stopped. The files copied so far are kept: Continue picks up where it stopped.",
     "cancelledBodyZip": "Stopped. No zip file was made.",
     "again": "Start again",
     "revealFolder": "Show the folder",
     "revealFile": "Show the file",
     "jobLabel": "Archive progress",
-    "jobName": "Archiving {{name}}"
+    "jobName": "Archiving {name}"
   },
   "projectSettings": {
     "title": "Project settings",
@@ -1953,9 +1984,9 @@
     "formLabel": "Project settings",
     "close": "Close",
     "useAsDefaults": "Use as defaults for new projects",
-    "defaultsSaved": "New projects now start at {{format}}, with a still image duration of {{seconds}} s and proxies set to {{proxies}}.",
-    "defaultsSavedWithoutFormat": "New projects now start with a still image duration of {{seconds}} s and proxies set to {{proxies}}.",
-    "formatValue": "{{width}} × {{height}} at {{fps}} fps",
+    "defaultsSaved": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "defaultsSavedWithoutFormat": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "formatValue": "{width} × {height} at {fps} fps",
     "defaultsFailed": "The defaults could not be saved.",
     "refused": "The change was not made.",
     "noProject": "Open or create a project to change its settings.",
@@ -1972,7 +2003,7 @@
     "options": {
       "rec709": "Rec. 709"
     },
-    "hz": "{{rate}} Hz",
+    "hz": "{rate} Hz",
     "seconds": "s"
   },
   "timeline": {
@@ -1984,8 +2015,8 @@
     "zoomOut": "Zoom out",
     "zoomIn": "Zoom in",
     "lanesLabel": "Tracks",
-    "trackVideo": "Video {{n}}",
-    "trackAudio": "Audio {{n}}",
+    "trackVideo": "Video {n}",
+    "trackAudio": "Audio {n}",
     "emptyTitle": "Your timeline is empty",
     "emptyBody": "Drag a clip from Media onto a track to start cutting.",
     "canvasLabel": "Timeline",
@@ -2035,19 +2066,19 @@
     },
     "rename": {
       "label": "Track name",
-      "empty": "A track needs a name. It stays {{name}}."
+      "empty": "A track needs a name. It stays {name}."
     },
-    "inUse": "In use by {{who}}",
+    "inUse": "In use by {who}",
     "reason": {
       "overlap": "It would overlap another clip on that track. Drop it on a free spot.",
       "locked": "The track is locked. Unlock it to edit its clips.",
-      "inGesture": "Someone else is editing this clip right now. Try again in a moment. ({{code}})",
-      "inUseBy": "In use by {{who}}. Try again when they finish. ({{code}})",
+      "inGesture": "Someone else is editing this clip right now. Try again in a moment. ({code})",
+      "inUseBy": "In use by {who}. Try again when they finish. ({code})",
       "changed": "The project changed while you were editing. Try again.",
       "missing": "The clip no longer exists.",
       "interrupted": "The edit was interrupted and undone. Try again.",
       "restarted": "The engine restarted, so the edit was undone. Try again.",
-      "other": "The engine refused the edit: {{message}}"
+      "other": "The engine refused the edit: {message}"
     },
     "roll": "Roll",
     "slip": "Slip",
@@ -2068,7 +2099,7 @@
       "addTrack": "Add track",
       "addVideo": "Video track",
       "addAudio": "Audio track",
-      "toggle": "{{action}} track {{name}}"
+      "toggle": "{action} track {name}"
     },
     "drop": {
       "insert": "Insert",
@@ -2090,16 +2121,15 @@
       "ready": "Engine connected",
       "degraded": "Engine running with less",
       "degradedGpu": "No graphics card: preview and export render on the processor, slowly",
-      "degradedOther": "Engine running without {{subsystems}}",
+      "degradedOther": "Engine running without {subsystems}",
       "reconnecting": "Reconnecting",
       "stopped": "Engine stopped",
       "mismatch": "Engine mismatch"
     },
     "restarted": {
       "recoveredTitle": "Engine restarted — recovered",
-      "appliedOne": "1 unsaved change restored from {{project}}.",
-      "appliedMany": "{{count}} unsaved changes restored from {{project}}.",
-      "nothingToRestore": "{{project}} is as you left it.",
+      "applied": "{count, plural, one {# unsaved change} other {# unsaved changes}} restored from {project}.",
+      "nothingToRestore": "{project} is as you left it.",
       "damaged": "The journal ended with a damaged entry; everything before it is back.",
       "untitledTitle": "Engine restarted",
       "untitled": "Changes to the untitled project were not kept. Save it to a project folder so a restart can restore them."
@@ -2108,7 +2138,7 @@
       "failedTitle": "The engine stopped",
       "failedBody": "Editing is paused. Choose Restart in the engine dialog to continue, or quit Cutweave. Changes to a saved project are kept in its journal.",
       "mismatchTitle": "This editor does not match the engine",
-      "mismatchBody": "Editing is off so nothing changes by mistake. Install matching versions of Cutweave and its engine. Engine {{version}}."
+      "mismatchBody": "Editing is off so nothing changes by mistake. Install matching versions of Cutweave and its engine. Engine {version}."
     }
   },
   "export": {
@@ -2120,30 +2150,30 @@
     "choose": "Choose…",
     "preset": "Preset",
     "presets": {
-      "match": "For this {{ratio}} sequence",
+      "match": "For this {ratio} sequence",
       "general": "General",
       "user": "Your presets",
-      "unavailable": "{{name}} (not in this build)"
+      "unavailable": "{name} (not in this build)"
     },
     "summary": {
       "label": "What the file will be",
-      "size": "{{width}} × {{height}}",
-      "fps": "{{fps}} fps",
-      "length": "Length {{length}}",
-      "about": "about {{size}}",
-      "upTo": "up to about {{size}}",
+      "size": "{width} × {height}",
+      "fps": "{fps} fps",
+      "length": "Length {length}",
+      "about": "about {size}",
+      "upTo": "up to about {size}",
       "noEstimate": "size depends on the picture"
     },
     "warnings": {
       "label": "Platform notes",
-      "aspect": "Fits with bars: {{preset}} is {{presetRatio}} and this sequence is {{seqRatio}}. The file keeps the sequence's shape at {{width}} × {{height}}, so players show it with bars.",
-      "duration": "{{platform}} takes videos up to {{limit}}; this export is {{length}}. You can still export it.",
-      "size": "The file would be about {{size}}; {{platform}} takes files up to {{limit}}.",
-      "fps": "{{platform}} takes at most {{max}} fps, so the file uses {{fps}} fps.",
+      "aspect": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
+      "duration": "{platform} takes videos up to {limit}; this export is {length}. You can still export it.",
+      "size": "The file would be about {size}; {platform} takes files up to {limit}.",
+      "fps": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
       "software": "An advanced setting needs the software encoder, so this export does not use the hardware one.",
       "transparent": "The sequence's background is transparent, but this format has no alpha channel, so the background will be black in the file. To keep it transparent, export ProRes 4444 with the pixel format yuva444p10le (a preset of your own)."
     },
-    "files": "{{count}} files",
+    "files": "{count} files",
     "range": {
       "label": "Export",
       "sequence": "Whole sequence",
@@ -2156,10 +2186,9 @@
       "duration": "Marker's length",
       "toNext": "To the next marker",
       "makesNone": "No marker makes a file this way.",
-      "makesOne": "Makes 1 file.",
-      "makesMany": "Makes {{count}} files, one per marker.",
-      "template": "Each file's name fills in {seq}, {marker_label} and {n}.",
-      "folder": "A folder: the files are named {seq}_{marker_label}_{n}.",
+      "makes": "{count, plural, one {Makes # file.} other {Makes # files, one per marker.}}",
+      "template": "Each file's name fills in '{seq}', '{marker_label}' and '{n}'.",
+      "folder": "A folder: the files are named '{seq}_{marker_label}_{n}'.",
       "noInOut": "To export in to out, set in and out points on the timeline first.",
       "noMarkers": "To export by markers, add markers first."
     },
@@ -2172,7 +2201,7 @@
     "medium": "Medium",
     "high": "High",
     "bitrate": "Bitrate",
-    "bitrateValue": "{{mbps}} Mb/s, set by the preset",
+    "bitrateValue": "{mbps} Mb/s, set by the preset",
     "advanced": "Advanced",
     "options": {
       "title": "Encoder settings",
@@ -2215,7 +2244,7 @@
     },
     "hardware": "Use hardware encoder",
     "hardwareChecking": "Checking this computer's encoders…",
-    "hardwareFound": "Found {{names}}. Faster than software.",
+    "hardwareFound": "Found {names}. Faster than software.",
     "hardwareNone": "No hardware encoder found. The export uses software.",
     "hardwareAuto": "Uses a hardware encoder when this computer has one.",
     "hardwareOff": "Software only: slower, works on any computer.",
@@ -2226,47 +2255,47 @@
     "errors": {
       "path": "Choose where to save the file.",
       "pathFull": "Type the full path of the file, or use Choose…",
-      "pathExtension": "The file name must end in {{ext}}.",
+      "pathExtension": "The file name must end in {ext}.",
       "width": "Width must be an even number from 16 to 8192.",
       "height": "Height must be an even number from 16 to 8192.",
       "fps": "Frame rate must be above 0 and at most 240.",
       "range": "Type a start and an end inside the sequence, the end after the start.",
       "noRegions": "No marker makes a file this way. Choose the other kind of marker range.",
       "empty": "There is nothing to export in this range.",
-      "unsupported": "This build cannot export this preset yet: {{reason}}",
-      "refused": "{{message}}",
+      "unsupported": "This build cannot export this preset yet: {reason}",
+      "refused": "{message}",
       "presets": "The engine did not list its presets. Close this and try again.",
       "engine": "The engine is not available.",
-      "start": "The export did not start: {{message}}"
+      "start": "The export did not start: {message}"
     },
     "exists": {
       "label": "If the file exists",
       "ask": "Ask first",
       "rename": "Keep both (add a number)",
       "overwrite": "Replace it",
-      "title": "Replace {{name}}?",
+      "title": "Replace {name}?",
       "body": "A file with that name is already there. Replacing it cannot be undone.",
       "back": "Back",
       "replace": "Replace"
     },
     "offline": {
-      "one": "{{name}} is missing. Its clips would show a \"Media offline\" card in the video and stay silent.",
-      "many": "{{count}} media files are missing. Their clips would show a \"Media offline\" card in the video and stay silent.",
+      "one": "{name} is missing. Its clips would show a \"Media offline\" card in the video and stay silent.",
+      "many": "{count} media files are missing. Their clips would show a \"Media offline\" card in the video and stay silent.",
       "anyway": "Export anyway"
     },
     "queued": {
       "title": "Added to the export queue",
-      "message": "{{name}} exports when its turn comes.",
-      "sized": "{{name}} exports when its turn comes (about {{size}}).",
+      "message": "{name} exports when its turn comes.",
+      "sized": "{name} exports when its turn comes (about {size}).",
       "show": "Show queue"
     },
     "progress": {
-      "title": "Exporting {{name}}",
+      "title": "Exporting {name}",
       "label": "Export progress",
       "starting": "Starting…",
-      "fps": "{{fps}} fps",
-      "eta": "about {{eta}} left",
-      "estimate": "The file will be about {{size}}.",
+      "fps": "{fps} fps",
+      "eta": "about {eta} left",
+      "estimate": "The file will be about {size}.",
       "hint": "You can hide this and keep editing. The export continues.",
       "hide": "Hide",
       "cancel": "Cancel export",
@@ -2274,12 +2303,12 @@
       "restarted": "The hardware encoder failed, so the export started again in software."
     },
     "chip": {
-      "label": "Exporting {{percent}}%",
-      "tooltip": "Exporting {{name}}: {{percent}}%. Click for details."
+      "label": "Exporting {percent}%",
+      "tooltip": "Exporting {name}: {percent}%. Click for details."
     },
     "done": {
       "title": "Export complete",
-      "files": "{{count}} files, the first {{name}}",
+      "files": "{count} files, the first {name}",
       "reveal": "Reveal in folder"
     },
     "failed": {
@@ -2299,36 +2328,36 @@
       "name": "Preset name",
       "save": "Save preset",
       "cancel": "Don’t save the preset",
-      "replaces": "This replaces your preset “{{name}}”.",
-      "from": "From {{preset}}",
+      "replaces": "This replaces your preset “{name}”.",
+      "from": "From {preset}",
       "saved": "Preset saved",
-      "savedMessage": "{{name}} is under Your presets.",
+      "savedMessage": "{name} is under Your presets.",
       "empty": "Type a name for the preset.",
       "long": "A preset name has at most 80 characters.",
-      "refused": "The preset was not saved: {{message}}"
+      "refused": "The preset was not saved: {message}"
     },
     "deletePreset": {
       "label": "Delete this preset",
-      "deleted": "Deleted your preset “{{name}}”.",
+      "deleted": "Deleted your preset “{name}”.",
       "undo": "Undo"
     },
     "notify": {
-      "failed": "{{name}}: {{message}}"
+      "failed": "{name}: {message}"
     }
   },
   "exportQueue": {
     "list": "Exports",
-    "count": "{{count}} waiting",
-    "pausedCount": "Paused, {{count}} waiting",
+    "count": "{count} waiting",
+    "pausedCount": "Paused, {count} waiting",
     "pause": "Pause the queue",
     "resume": "Resume the queue",
     "clearFinished": "Remove finished exports from the list",
     "unavailable": "The engine did not list the export queue.",
     "emptyTitle": "No exports yet",
     "emptyBody": "Exports you start or add to the queue show here, with their progress.",
-    "row": "{{name}}, {{state}}",
-    "progress": "Progress of {{name}}",
-    "error": "Failed: {{message}}",
+    "row": "{name}, {state}",
+    "progress": "Progress of {name}",
+    "error": "Failed: {message}",
     "failed": "The export queue did not change",
     "moveUp": "Move up",
     "moveDown": "Move down",
@@ -2344,7 +2373,7 @@
       "cancelled": "Cancelled"
     },
     "menu": {
-      "name": "Export actions for {{name}}",
+      "name": "Export actions for {name}",
       "copyError": "Copy error",
       "notRunning": "This export is not waiting or running",
       "notFailed": "Only a failed or cancelled export can run again",
@@ -2358,10 +2387,10 @@
   },
   "agentUi": {
     "connectedTitle": "Agent connected",
-    "connected": "{{name}} is connected to this window and can edit the project.",
+    "connected": "{name} is connected to this window and can edit the project.",
     "disconnectedTitle": "Agent disconnected",
-    "disconnected": "{{name}} is no longer connected.",
-    "named": "{{kind}} ({{actor}})",
+    "disconnected": "{name} is no longer connected.",
+    "named": "{kind} ({actor})",
     "names": {
       "mcp": "MCP client",
       "cli": "Command line"
@@ -2374,11 +2403,11 @@
     "results": "Commands",
     "recent": "Recent",
     "all": "All commands",
-    "count": "Matches: {{count}}",
-    "empty": "Nothing matches \"{{query}}\". Try fewer or different words.",
-    "more": "{{count}} more not shown. Keep typing to narrow the list.",
-    "switchTo": "Switch to {{name}}",
-    "settingsPage": "Settings: {{page}}",
+    "count": "Matches: {count}",
+    "empty": "Nothing matches \"{query}\". Try fewer or different words.",
+    "more": "{count} more not shown. Keep typing to narrow the list.",
+    "switchTo": "Switch to {name}",
+    "settingsPage": "Settings: {page}",
     "needTimeline": "Open the Timeline panel first, then split at the playhead.",
     "chip": {
       "panel": "Panel",
@@ -2389,7 +2418,7 @@
       "openSettings": "Open settings"
     },
     "menu": {
-      "name": "Actions for {{name}}",
+      "name": "Actions for {name}",
       "run": "Run",
       "copyId": "Copy command id",
       "assignShortcut": "Assign shortcut…"
@@ -2412,7 +2441,7 @@
     "devName": "Developer actions",
     "field": {
       "name": "Text actions",
-      "nameFor": "Text actions for {{name}}",
+      "nameFor": "Text actions for {name}",
       "undo": "Undo",
       "cut": "Cut",
       "copy": "Copy",
@@ -2455,6 +2484,7 @@
       "noKeyframeHere": "No keyframe at the playhead",
       "keyframeHere": "A keyframe is already here",
       "cannotSave": "The project cannot be saved now",
+      "builtinWorkspace": "Short-form and Long-form stay as they are. Save a layout of your own first.",
       "nothingToExport": "Nothing to export",
       "noExportRunning": "No export is running",
       "nothingToUndo": "Nothing to undo",
@@ -2490,9 +2520,9 @@
       "audioNormalize": "Normalize audio",
       "clipReplace": "Replace clip",
       "itemDuplicate": "Duplicate",
-      "itemDuplicateMany": "Duplicate {{count}} clips",
+      "itemDuplicateMany": "Duplicate {count} clips",
       "itemDelete": "Delete clip",
-      "itemDeleteMany": "Delete {{count}} clips",
+      "itemDeleteMany": "Delete {count} clips",
       "itemSetProps": "Change clip",
       "itemResetProps": "Reset properties",
       "audioSetFade": "Change fade",
@@ -2521,7 +2551,7 @@
       "mediaAddToCollection": "Add to collection…",
       "mediaRemoveFromCollection": "Remove from collection",
       "timelineRippleDelete": "Ripple delete",
-      "timelineRippleDeleteMany": "Ripple delete {{count}} clips",
+      "timelineRippleDeleteMany": "Ripple delete {count} clips",
       "timelineAddMarker": "Add marker",
       "timelineRemoveMarker": "Delete marker",
       "timelineSetInOut": "Set in and out",
@@ -2540,45 +2570,45 @@
       "compoundBreakApart": "Break apart"
     },
     "name": {
-      "dockTab": "Panel actions for {{name}}",
+      "dockTab": "Panel actions for {name}",
       "dockEmpty": "Dock actions",
-      "binCard": "Media actions for {{name}}",
-      "binCards": "Media actions for {{count}} items",
+      "binCard": "Media actions for {name}",
+      "binCards": "Media actions for {count} items",
       "binBackground": "Media bin actions",
-      "binFolder": "Folder actions for {{name}}",
-      "binFolders": "Folder actions for {{count}} folders",
-      "binChip": "Filter actions for {{name}}",
+      "binFolder": "Folder actions for {name}",
+      "binFolders": "Folder actions for {count} folders",
+      "binChip": "Filter actions for {name}",
       "previewCanvas": "Preview actions",
-      "previewItem": "Picture actions for {{name}}",
+      "previewItem": "Picture actions for {name}",
       "sourceView": "Source view actions",
       "transportTime": "Timecode actions",
       "transportVolume": "Volume actions",
       "transportQuality": "Preview quality",
-      "clip": "Clip actions for {{name}}",
-      "edge": "Edge actions for {{name}}",
-      "clips": "Clip actions for {{count}} clips",
+      "clip": "Clip actions for {name}",
+      "edge": "Edge actions for {name}",
+      "clips": "Clip actions for {count} clips",
       "lane": "Timeline actions",
-      "track": "Track actions for {{name}}",
+      "track": "Track actions for {name}",
       "ruler": "Ruler actions",
       "playhead": "Playhead actions",
-      "section": "Section actions for {{name}}",
-      "property": "Property actions for {{name}}",
+      "section": "Section actions for {name}",
+      "property": "Property actions for {name}",
       "mediaPath": "File actions",
       "mediaPicture": "Picture actions",
-      "setting": "Setting actions for {{name}}",
+      "setting": "Setting actions for {name}",
       "save": "Save actions",
       "export": "Export actions",
       "workspace": "Workspace actions",
       "history": "Undo and redo actions",
       "toast": "Notice actions",
       "engine": "Engine actions",
-      "binCollection": "Collection actions for {{name}}",
-      "marker": "Marker actions for {{name}}",
+      "binCollection": "Collection actions for {name}",
+      "marker": "Marker actions for {name}",
       "keyframe": "Keyframe actions",
       "audioFade": "Fade actions",
       "audioVolume": "Volume actions",
-      "mixerFader": "Level actions for {{name}}",
-      "sequenceTab": "Sequence actions for {{name}}"
+      "mixerFader": "Level actions for {name}",
+      "sequenceTab": "Sequence actions for {name}"
     },
     "item": {
       "cut": "Cut",
@@ -2629,8 +2659,8 @@
       "moveToFolder": "Move to…",
       "openFolder": "Open",
       "deleteFolder": "Delete folder…",
-      "deleteFolders": "Delete {{count}} folders…",
-      "removeMany": "Remove {{count}} from project",
+      "deleteFolders": "Delete {count} folders…",
+      "removeMany": "Remove {count} from project",
       "playInSource": "Play in Source view",
       "appendToTimeline": "Append to timeline",
       "sortBy": "Sort by",
@@ -2720,7 +2750,7 @@
       "moveTrackUp": "Move up",
       "moveTrackDown": "Move down",
       "goToMarkerMenu": "Go to marker",
-      "markerAt": "{{name}} at {{time}}",
+      "markerAt": "{name} at {time}",
       "editMarker": "Edit…",
       "convertToChapter": "Convert to chapter",
       "convertToMarker": "Convert to marker",
@@ -2745,7 +2775,7 @@
       "easingEdit": "Easing…",
       "copyKeyframe": "Copy",
       "deleteKeyframe": "Delete keyframe",
-      "deleteKeyframes": "Delete {{count}} keyframes",
+      "deleteKeyframes": "Delete {count} keyframes",
       "goToKeyframe": "Go to keyframe"
     },
     "dialog": {
@@ -2757,8 +2787,8 @@
       "customSpeedBody": "From 0.1x to 100x: 1.5, 1/3 or 50%.",
       "speed": "Speed",
       "setSpeed": "Set speed",
-      "deleteTrackTitle": "Delete track {{name}}?",
-      "deleteTrackBody": "Clips on this track: {{count}}.",
+      "deleteTrackTitle": "Delete track {name}?",
+      "deleteTrackBody": "Clips on this track: {count}.",
       "deleteTrackNote": "They are deleted with it. Undo brings them back.",
       "deleteTrack": "Delete track",
       "pasteAttributesTitle": "Paste attributes",
@@ -2783,7 +2813,7 @@
         "compositing": "Opacity and blend mode",
         "audio": "Volume, pan and fades"
       },
-      "insertDurationTitle": "Duration of {{name}}",
+      "insertDurationTitle": "Duration of {name}",
       "insertDurationBody": "How long this picture is the next time you put it on the timeline.",
       "insertDurationSeconds": "Seconds",
       "insertDurationSet": "Set duration",
@@ -2796,7 +2826,7 @@
       "markerLength": "Length in seconds",
       "save": "Save",
       "keyframeCurveTitle": "Easing",
-      "keyframeCurveBody": "How {{property}} moves from this keyframe to the next.",
+      "keyframeCurveBody": "How {property} moves from this keyframe to the next.",
       "keyframeCurveLast": "This is the last keyframe: the easing applies once another keyframe follows it.",
       "keyframeCurveGone": "This keyframe no longer exists.",
       "done": "Done"
@@ -2892,7 +2922,7 @@
       "value": "Value",
       "handleStart": "Start handle",
       "handleEnd": "End handle",
-      "handleAt": "time {{time}}, value {{value}}",
+      "handleAt": "time {time}, value {value}",
       "stiffness": "Stiffness",
       "damping": "Damping",
       "mass": "Mass",
@@ -2903,7 +2933,7 @@
     "breadcrumb": "Compound clip path",
     "enter": "Enter compound clip",
     "exit": "Leave compound clip",
-    "usedBy": "Compound clips using it: {{count}}",
+    "usedBy": "Compound clips using it: {count}",
     "failed": {
       "create": "Compound clip not created",
       "breakApart": "Clip not broken apart",
@@ -2921,7 +2951,7 @@
       "frozen": "It is a freeze frame. Double-click it to edit inside instead.",
       "locked": "Its track is locked. Unlock the track, then try again.",
       "cycle": "A sequence cannot play itself, not even through another compound clip. Pick a different sequence.",
-      "tooDeep": "Compound clips can be nested {{limit}} deep at most. Break one apart first.",
+      "tooDeep": "Compound clips can be nested {limit} deep at most. Break one apart first.",
       "tooWide": "That would draw too many nested sequences in one frame. Break a compound clip apart, or combine fewer clips at once.",
       "gap": "Another clip sits between the clips you picked. Select it too, or move it out of the way.",
       "noLength": "The clips you picked have no length to combine. Pick clips that fill some time.",
@@ -2931,9 +2961,9 @@
       "inUse": "A compound clip still plays this sequence, or it is in the media bin as one. Remove those first, then delete the sequence."
     },
     "inUse": {
-      "title": "{{name}} is in use",
-      "body": "Compound clips that play it: {{count}}. A sequence in use cannot be deleted.",
-      "where": "In {{where}}.",
+      "title": "{name} is in use",
+      "body": "Compound clips that play it: {count}. A sequence in use cannot be deleted.",
+      "where": "In {where}.",
       "next": "Break those clips apart or delete them, then delete the sequence.",
       "show": "Show the first clip",
       "close": "Close"
@@ -2953,10 +2983,10 @@
   },
   "sequences": {
     "tabsLabel": "Sequences",
-    "newName": "Sequence {{n}}",
+    "newName": "Sequence {n}",
     "new": "New sequence",
     "newWithSize": "New sequence with a size",
-    "presetSize": "{{ratio}} ({{width}} × {{height}})",
+    "presetSize": "{ratio} ({width} × {height})",
     "addMenu": "Add or open a sequence",
     "reopen": "Closed sequences",
     "rename": "Rename",
@@ -2986,7 +3016,7 @@
     },
     "settingsDialog": {
       "title": "Sequence settings",
-      "hint": "{{name}}: its size, frame rate and background. Each change is one undo step.",
+      "hint": "{name}: its size, frame rate and background. Each change is one undo step.",
       "formLabel": "Sequence settings",
       "done": "Done",
       "noImages": "To use a picture as the background, import it into the media bin first."
@@ -3000,19 +3030,19 @@
     },
     "master": "Master",
     "masterLevel": "Master level",
-    "level": "{{track}} level",
-    "pan": "{{track}} pan",
+    "level": "{track} level",
+    "pan": "{track} pan",
     "panCentre": "Centre",
-    "panLeft": "{{n}} L",
-    "panRight": "{{n}} R",
-    "db": "{{db}} dB",
-    "mute": "Mute {{track}}",
-    "solo": "Solo {{track}}",
+    "panLeft": "{n} L",
+    "panRight": "{n} R",
+    "db": "{db} dB",
+    "mute": "Mute {track}",
+    "solo": "Solo {track}",
     "muteShort": "M",
     "soloShort": "S",
     "limiter": "Limiter",
     "limiterLabel": "Master limiter",
-    "meter": "{{name}} meter",
+    "meter": "{name} meter",
     "clip": "Clip",
     "reduction": "Limiter reduction (dB)",
     "lufs": {
@@ -3039,9 +3069,9 @@
       "reductionLabel": "{{track}} ducking now"
     },
     "history": {
-      "gain": "Change {{track}} level",
-      "pan": "Change {{track}} pan",
-      "resetLevel": "Reset {{track}} level",
+      "gain": "Change {track} level",
+      "pan": "Change {track} pan",
+      "resetLevel": "Reset {track} level",
       "masterLevel": "Change master level",
       "resetMaster": "Reset master level",
       "mute": "Mute track",
@@ -3061,12 +3091,12 @@
     }
   },
   "audioLine": {
-    "volume": "Volume of {{clip}}",
-    "point": "Volume point {{n}} of {{count}}, {{clip}}",
-    "db": "{{db}} dB",
-    "fadeIn": "Fade in of {{clip}}",
-    "fadeOut": "Fade out of {{clip}}",
-    "fadeLength": "{{seconds}} s",
+    "volume": "Volume of {clip}",
+    "point": "Volume point {n} of {count}, {clip}",
+    "db": "{db} dB",
+    "fadeIn": "Fade in of {clip}",
+    "fadeOut": "Fade out of {clip}",
+    "fadeLength": "{seconds} s",
     "normalized": "Normalized",
     "sessionOnly": "Shows what was normalized in this editing session. It is not saved with the project, so it is gone after a restart. The clip keeps its gain.",
     "limited": "Limited",
@@ -3109,8 +3139,8 @@
     },
     "curves": {
       "label": "Curves",
-      "show": "Show {{name}}",
-      "hide": "Hide {{name}}"
+      "show": "Show {name}",
+      "hide": "Hide {name}"
     },
     "history": {
       "handle": "Adjust curve handle",
@@ -3125,8 +3155,8 @@
     },
     "announce": {
       "none": "No keyframes selected",
-      "several": "{{count}} keyframes selected",
-      "one": "{{name}}, keyframe {{index}} of {{count}}, time {{time}}, value {{value}}"
+      "several": "{count} keyframes selected",
+      "one": "{name}, keyframe {index} of {count}, time {time}, value {value}"
     }
   }
 }

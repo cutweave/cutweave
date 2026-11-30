@@ -17,6 +17,8 @@ crashed a Windows laptop (2026-11-25). Usage:
   when the holder exits or dies; `<lock>.holder` names the holder for anyone waiting.
 
 * On Windows the command's temp dir is `<checkout>/.tmp` (see `scripts/repo_temp.py`).
+* Before the run, the checkout's stale build files are deleted, at most once an hour (see
+  `scripts/prune_target.py`; `CUTWEAVE_KEEP_BUILD=1` turns it off).
 
 The lock file is `$CUTWEAVE_GPU_LOCK_FILE` if set, else `<system temp dir>/cutweave-gate.lock`.
 """
@@ -31,10 +33,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from prune_target import RunMarker
+from prune_target import prune as prune_target
 from repo_temp import use_repo_temp
 
 LOCK =os.environ.get("CUTWEAVE_GPU_LOCK_FILE") or os.path.join(tempfile.gettempdir(), "cutweave-gate.lock")
 INFO = LOCK + ".holder"
+PRUNED_ENV = "CUTWEAVE_BUILD_PRUNED"
 # On Windows a bare `bash` can resolve to WSL's System32\bash.exe: use Git Bash.
 GIT_BASH = r"C:\Program Files\Git\bin\bash.exe"
 
@@ -44,6 +49,17 @@ def say(text: str) -> None:
         print(text, flush=True)
     except Exception:  # noqa: BLE001 - a status line must never end the wait
         pass
+
+
+def prune_build_files(checkout: Path) -> None:
+    """Deletes this checkout's stale build files before the run (scripts/prune_target.py)."""
+    try:
+        r = prune_target(checkout)
+    except Exception as e:  # noqa: BLE001 - cleanup must never stop a gate
+        say(f"[prune-target] skipped: {e}")
+        return
+    if not r.skipped and r.freed:
+        say(f"[prune-target] freed {r.freed / 1e9:.1f} GB of stale build files")
 
 
 def run(args: list[str], env: dict[str, str]) -> int:
@@ -102,7 +118,13 @@ def main() -> int:
             args = [found, *args[1:]]
     joined = " ".join(args)
     # LOCK was resolved from the system temp dir above; only what we start moves to `.tmp`.
-    use_repo_temp(Path(__file__).resolve().parent.parent)
+    checkout = Path(__file__).resolve().parent.parent
+    use_repo_temp(checkout)
+    if os.environ.get("CUTWEAVE_GPU_LOCK_HELD") != "1" and os.environ.get(PRUNED_ENV) != "1":
+        prune_build_files(checkout)
+        os.environ[PRUNED_ENV] = "1"  # once per run: not again from a step inside it
+    # Marks this run live in its checkout until it exits, so no prune touches its build files.
+    _marker = RunMarker(checkout)  # noqa: F841 - held for the process lifetime
     env = {**os.environ, "CUTWEAVE_GPU_LOCK_FILE": LOCK}
 
     if os.environ.get("CUTWEAVE_GPU_LOCK_HELD") == "1":  # already inside a locked run
