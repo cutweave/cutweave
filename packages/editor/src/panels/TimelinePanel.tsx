@@ -20,6 +20,7 @@ import { selectInOut, selectTimelineModel } from "../state/selectors.ts";
 import { useViewStore, viewStore } from "../state/viewStore.ts";
 import { InUseMarks } from "../timeline/InUseMarks.tsx";
 import { lanesRelaid, lanesShapeOf } from "../timeline/keyframes.ts";
+import { LengthMarks } from "../timeline/LengthMarks.tsx";
 import { timelineDisplay } from "../timeline/prefs.ts";
 import { DropGhost, TrackHeaderControls } from "../timeline/TimelineOverlays.tsx";
 import { TimelineToolbar } from "../timeline/TimelineToolbar.tsx";
@@ -128,6 +129,7 @@ const EngineTimeline = memo(function EngineTimeline({
       <DropGhost host={intents.host} />
       <TrackRenameInput controller={intents.host} />
       <InUseMarks controller={intents.host} />
+      <LengthMarks controller={intents.host} />
     </>
   );
 });

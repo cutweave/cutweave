@@ -27,6 +27,8 @@ export interface Theme {
   readonly marigoldText: string;
   readonly agent: string;
   readonly agentSubtle: string;
+  /** A status that needs a look (design/README.md rule 2: marigold is where you are). */
+  readonly warning: string;
   readonly clip: Readonly<Record<ItemKind, ClipColors>>;
   /** Canvas `font` shorthands built from the `caption`, `label` and `numeric` type styles. */
   readonly fontCaption: string;
@@ -112,6 +114,7 @@ export function readTheme(root: HTMLElement = document.documentElement): Theme {
     marigoldText: v("--marigold-text"),
     agent: v("--agent"),
     agentSubtle: v("--agent-subtle"),
+    warning: v("--warning"),
     clip: Object.fromEntries(KINDS.map((k) => [k, clip(k)])) as Record<ItemKind, ClipColors>,
     fontCaption: caption.font,
     fontLabel: label.font,

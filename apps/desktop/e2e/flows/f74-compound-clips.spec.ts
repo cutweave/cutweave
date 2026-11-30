@@ -106,7 +106,8 @@ const reasonOf = (row: Locator): Promise<string | null> =>
 /** Right-clicks a clip of the shown sequence and returns its open menu. */
 async function clipMenu(page: Page, id: string, itemId: string): Promise<Locator> {
   const box = clipBox(await geometryOf(page, id), itemId);
-  await page.mouse.click(box.x + 40, box.y, { button: "right" });
+  // Clear of the length mark's target, which takes the pointer where it is drawn.
+  await page.mouse.click(box.x + 120, box.y, { button: "right" });
   const menu = page.getByRole("menu", { name: /^Clip actions/ });
   await expect(menu).toBeVisible();
   return menu;
@@ -229,6 +230,14 @@ test.describe("F74 compound clips", () => {
       //     and makes the clip as long as the sequence; afterwards it is off ("already plays
       //     exactly"), and Break apart is on. Ctrl+Z puts the length back and the mark returns.
       await snapshot(page, info, "the length mark: the sequence ends before the clip");
+      // The mark has its words: a named target over it, shown as a tooltip on hover.
+      const word = page.getByRole("img", { name: /^The contents are shorter than the clip/ });
+      // One on the picture's compound clip and one on its sound's.
+      await expect(word).toHaveCount(2);
+      await word.first().hover();
+      await expect(page.getByRole("tooltip")).toContainText("Fit to contents");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
       const insideLength = async () =>
         (await tracksOf(page, inner.id)).reduce(
           (end, t) => Math.max(end, ...t.items.map((i) => i.start + i.duration)),
@@ -241,6 +250,7 @@ test.describe("F74 compound clips", () => {
         .toBeCloseTo((await insideLength()) / FLICKS, 3);
       await expect(undoButton(page)).toHaveAccessibleName(/^Undo Trim clip/);
       await snapshot(page, info, "fitted: no length mark");
+      await expect(word).toHaveCount(0);
       menu = await clipMenu(page, outer.id, compound.id);
       await expect(menu.getByRole("menuitem", { name: "Fit to contents" })).toBeDisabled();
       expect(await reasonOf(menu.getByRole("menuitem", { name: "Fit to contents" }))).toBe(

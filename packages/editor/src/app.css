@@ -1206,6 +1206,25 @@ body {
   outline: var(--border-thick) solid var(--focus-ring);
   outline-offset: var(--border-thick);
 }
+/* The words for a compound clip's length mark (issue #303): a target over the triangle the canvas
+   draws, in the label band under the header strip; the pointer passes through all but the target. */
+.cw-timeline__length {
+  position: absolute;
+  z-index: var(--z-overlay);
+  padding-top: var(--clip-strip);
+  pointer-events: none;
+}
+.cw-timeline__length-mark {
+  display: block;
+  box-sizing: border-box;
+  width: var(--space-2);
+  height: var(--space-4);
+  pointer-events: auto;
+}
+.cw-timeline__length-mark:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: var(--border-thick);
+}
 /* WP-2A.10: the header toggles laid over the ones the canvas draws (same place, same size), so
    they are buttons with tooltips and reach the keyboard. The column is clipped under the ruler. */
 .cw-timeline__headers {

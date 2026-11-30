@@ -2918,6 +2918,10 @@
       "retimed": "Its speed or a freeze frame changes how long the sequence takes. Set the speed back to normal first.",
       "neighbour": "The clip after it is in the way. Move that clip first, or shorten this one by hand.",
       "ripple": "This track closes gaps, so fitting would move the clips after it. Trim this one by hand if you want that."
+    },
+    "length": {
+      "shorter": "The contents are shorter than the clip. Fit to contents to match them.",
+      "longer": "The contents run past the clip's end. Fit to contents to show all of them."
     }
   },
   "sequences": {

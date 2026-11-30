@@ -311,9 +311,10 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     stats.drawCalls++;
   }
 
-  // The length mark (issue #303): a marigold triangle after the layers, pointing left when the
+  // The length mark (issue #303): a warning-coloured triangle after the layers, pointing left when the
   // sequence inside ends before the clip does and right when it runs on past it. Filled and in
-  // the accent, where the layers are outlined and grey, so the two never read as one.
+  // the status colour, where the layers are outlined and grey, so the two never read as one.
+  // Its words are an overlay's tooltip (`editor/src/timeline/LengthMarks.tsx`).
   let marked = false;
   ctx.beginPath();
   for (let n = 0; n < bucket.length; n++) {
@@ -333,7 +334,7 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     marked = true;
   }
   if (marked) {
-    ctx.fillStyle = th.marigold;
+    ctx.fillStyle = th.warning;
     ctx.fill();
     stats.drawCalls++;
   }

@@ -241,7 +241,7 @@ describe("clips and tracks", () => {
       s.draw();
       return {
         triangles: s.rec.named("closePath").length,
-        marigold: s.rec.named("fill").some((c) => c.fillStyle === "var(--marigold)"),
+        warned: s.rec.named("fill").some((c) => c.fillStyle === "var(--warning)"),
         layers: s.rec.named("roundRect").length,
         x: s.rec.named("fillText").find((c) => c.args[0] === "clip a")?.args[1] as number,
       };
@@ -251,9 +251,9 @@ describe("clips and tracks", () => {
     const longer = draws({ compound: true, innerLength: "longer" });
     // A compound alone has the layers and no mark; a length mark is one more filled shape in the
     // accent, the layers stay as they were, and the label makes room for it.
-    expect(plain.marigold).toBe(false);
+    expect(plain.warned).toBe(false);
     for (const marked of [shorter, longer]) {
-      expect(marked.marigold).toBe(true);
+      expect(marked.warned).toBe(true);
       expect(marked.triangles).toBe(plain.triangles + 1);
       expect(marked.layers).toBe(plain.layers);
       expect(marked.x - plain.x).toBe(th.space2 + th.space1);
