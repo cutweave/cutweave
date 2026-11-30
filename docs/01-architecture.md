@@ -1072,6 +1072,8 @@ MyVideo/                    ← project folder (user-chosen location)
 | 048 | Text shaping and line breaking use swash, unicode-bidi and icu_segmenter directly; cosmic-text is not linked (it can only set the weight axis, cannot load fonts held as files, and has no dictionary line breaking) | **Accepted** (product owner, 2026-11-29) |
 | 049 | The engine applies each client's transport commands in the order that client sent them, per client and only for the transport family (§9, §14) | **Accepted** (product owner, 2026-11-29) |
 | 050 | A view patch names the project it is for: an optional `project` on `view.set`, refused when that project is not open, so the editor can send a view change at once (§5.1, §14) | **Accepted** (product owner, 2026-11-29) |
+| 051 | The engine reports ready before the GPU device is open and opens it in the background; a GPU that cannot open is reported from a running engine instead of failing the launch (§14) | **Accepted** (product owner, 2026-11-29) |
+| 052 | An `Invalid` error carries an optional reason code from a small closed list per family, on the wire as `"<family>.<code>"`, so clients stop matching English prose; the compound family comes first (§5.1, §14) | **Accepted** (product owner, 2026-11-30) |
 
 ## 24. Open questions (tracked; none block Phase 0)
 
