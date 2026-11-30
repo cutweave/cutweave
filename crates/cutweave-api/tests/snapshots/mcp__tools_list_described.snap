@@ -286,6 +286,13 @@ expression: catalog.tools_json()
             ],
             "description": "`keep` (default): keys stay at their item times; `scale`: they stretch with the speed."
           },
+          "preserve_pitch": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Keep the sound's pitch at the new speed (`audio.preserve_pitch`; default: leave the\nclips' own setting, `true` for a new clip). Between 0.25x and 4x the sound is\ntime-stretched; beyond, or with `false`, it is resampled and the pitch follows the speed\n(`audio_resampled` in the result says which)."
+          },
           "expected_rev": {
             "type": "integer",
             "minimum": 0,

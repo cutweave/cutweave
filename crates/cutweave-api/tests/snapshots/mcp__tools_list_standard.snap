@@ -223,6 +223,12 @@ expression: catalog.tools_json()
               "scale",
               null
             ]
+          },
+          "preserve_pitch": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
