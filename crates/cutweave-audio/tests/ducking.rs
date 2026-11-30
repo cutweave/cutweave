@@ -563,10 +563,10 @@ fn the_clock_tells_the_truth_while_ducking_is_switched_on() {
                 clicks_seen += 1;
                 // The glide is over once the delay has reached its 960 frames: 30720 frames after
                 // the switch at buffer 50, plus the ramp and the lanes' hand-off.
-                if !(52..=50 + 130).contains(&round) {
-                    steady = steady.max(off.abs());
-                } else {
+                if (52..=50 + 130).contains(&round) {
                     gliding = gliding.max(off.abs());
+                } else {
+                    steady = steady.max(off.abs());
                 }
             }
         }
