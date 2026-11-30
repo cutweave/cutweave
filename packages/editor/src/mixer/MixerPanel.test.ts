@@ -210,6 +210,22 @@ describe("what the meters cost", () => {
   });
 });
 
+describe("the master's limiter readout", () => {
+  // `playback.meters` sends the depth of the limiter's reduction as a positive number of dB (the
+  // engine's `gr_db`); the readout shows the gain change. It once only showed negative values,
+  // so a limiter that was working read 0.0.
+  it("shows the limiter reduction the engine reports, as a gain change", async () => {
+    mount();
+    const row = (): HTMLElement | null =>
+      screen.getByText("Limiter reduction (dB)").parentElement?.querySelector("[data-cell]") ??
+      null;
+    act(() => meterBus.publish({ ...frame(-3), master: { ...frame(-3).master, gr_db: 3.2 } }));
+    await waitFor(() => expect(row()?.textContent).toBe("-3.2"));
+    act(() => meterBus.publish(frame(-3)));
+    await waitFor(() => expect(row()?.textContent).toBe("0.0"));
+  });
+});
+
 describe("ducking (WP-2E.06)", () => {
   const ducked = (enabled = true): Project => {
     const project = structuredClone(sampleProject()) as unknown as {

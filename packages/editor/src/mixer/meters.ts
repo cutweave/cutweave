@@ -17,7 +17,7 @@ export interface MasterMeter {
   readonly lufsMomentary: number | null;
   readonly lufsShortTerm: number | null;
   readonly lufsIntegrated: number | null;
-  /** The limiter's deepest gain reduction in dB (0: none). */
+  /** The limiter's deepest gain reduction in dB, as the engine sends it: positive (0: none). */
   readonly reduction: number;
 }
 

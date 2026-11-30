@@ -318,7 +318,9 @@ function MasterReadout() {
       set("momentary", formatLufs(m.lufsMomentary));
       set("shortTerm", formatLufs(m.lufsShortTerm));
       set("integrated", formatLufs(m.lufsIntegrated));
-      set("reduction", m.reduction < 0 ? m.reduction.toFixed(1) : "0.0");
+      // The engine sends the depth of the reduction as a positive number; the readout shows the
+      // gain change, negative.
+      set("reduction", m.reduction > 0 ? (-m.reduction).toFixed(1) : "0.0");
     };
     const onFrame = (): void => {
       if (handle === null) handle = frames.request(write);
