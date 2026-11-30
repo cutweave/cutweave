@@ -327,6 +327,11 @@ fn commands(cmd: &CommandsCmd) -> Result<Out, Failure> {
     let registry = registry()?;
     let mut entries: Vec<_> = registry.list().map(|e| &e.meta).collect();
     entries.sort_by_key(|m| m.name);
+    if let Some(filter) = cmd.filter.as_deref().map(str::to_lowercase) {
+        entries.retain(|m| {
+            m.name.to_lowercase().contains(&filter) || m.summary.to_lowercase().contains(&filter)
+        });
+    }
     if cmd.json {
         let list: Vec<Value> = entries
             .iter()

@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "task": "add-markers",
+  "variant": "cli-skill",
+  "client": "upfront",
+  "model": "none (written by hand)",
+  "endpoint": "cli",
+  "tools": {
+    "count": 1,
+    "sent_bytes": 499,
+    "upfront_bytes": 499,
+    "loaded_bytes": 0
+  },
+  "system_bytes": 5675,
+  "turns": [
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave query project.info"
+          },
+          "is_error": false,
+          "result_bytes": 1109
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave exec '{\"cmd\":\"timeline.add_marker\",\"args\":{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"t\":\"12s\",\"label\":\"Review\"}}'"
+          },
+          "is_error": false,
+          "result_bytes": 152
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave exec '{\"cmd\":\"timeline.add_marker\",\"args\":{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"t\":\"210s\",\"label\":\"Outro\"}}'"
+          },
+          "is_error": false,
+          "result_bytes": 154
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": []
+    }
+  ],
+  "ended": "end_turn"
+}

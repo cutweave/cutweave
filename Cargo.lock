@@ -890,6 +890,7 @@ dependencies = [
  "criterion",
  "cutweave-api",
  "cutweave-audio",
+ "cutweave-cli",
  "cutweave-commands",
  "cutweave-engine",
  "cutweave-media",

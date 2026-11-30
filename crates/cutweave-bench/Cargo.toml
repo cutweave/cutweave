@@ -29,6 +29,9 @@ ffmpeg = ["cutweave-engine/ffmpeg"]
 
 [dependencies]
 cutweave-api = { path = "../cutweave-api" }
+# `cutweave-bench cli`: the command-line surface of the agent evaluation (WP-2I.10) runs the real
+# `cutweave` code, so the evaluation needs no second binary built beside it. A workspace edge only.
+cutweave-cli = { path = "../cutweave-cli" }
 cutweave-commands = { path = "../cutweave-commands" }
 cutweave-engine = { path = "../cutweave-engine" }
 cutweave-model = { path = "../cutweave-model" }
