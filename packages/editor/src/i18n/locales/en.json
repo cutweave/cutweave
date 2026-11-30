@@ -3068,6 +3068,7 @@
     "fadeOut": "Fade out of {{clip}}",
     "fadeLength": "{{seconds}} s",
     "normalized": "Normalized",
+    "sessionOnly": "Shows what was normalized in this editing session. It is not saved with the project, so it is gone after a restart. The clip keeps its gain.",
     "limited": "Limited",
     "history": {
       "volume": "Change volume",

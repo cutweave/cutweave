@@ -12,12 +12,12 @@ sources, threshold_db, reduction_db, attack_ms, release_ms, hold_ms, lookahead_m
 default), `audio.get_duck_curve{track, from, to}`. All are catalog tools. Event: `playback.meters`
 `buses[].gr_db` (positive dB of reduction, 0: none).
 
-## Deviation from the WBS entry
+## No `audio.set` variant (decided)
 
-The entry asks for an `audio.set` (`audio_set`, core) variant `ducking`. It is not built:
+The plan once listed an `audio.set` (`audio_set`, core) variant `ducking`. It is not built, by decision (issue #312), and the WBS row is corrected:
 `audio.set` is addressed to clips (`item`/`items`) and ducking belongs to a track, so a variant
 would need a second addressing mode in a core tool and spend core MCP budget. `track.set_role` and
-`audio.set_ducking` (both catalog) cover the same surface. The WBS entry needs correcting.
+`audio.set_ducking` (both catalog) cover the same surface.
 
 ## What it does, in numbers (defaults)
 
