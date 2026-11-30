@@ -163,8 +163,16 @@ pub(crate) fn open(choice: &AdapterChoice) -> Result<Opened, String> {
     let device = began.elapsed();
     let frame =
         Compositor::new(ctx.clone(), CompositorOptions::default()).map_err(|e| e.to_string())?;
-    let preview =
-        Compositor::new(ctx.clone(), CompositorOptions::default()).map_err(|e| e.to_string())?;
+    // Playback never waits for a glyph the atlas has not generated yet (it draws a frame or two
+    // later); `render.frame` and exports, above, wait for every glyph.
+    let preview = Compositor::new(
+        ctx.clone(),
+        CompositorOptions {
+            text_mode: cutweave_text::msdf::Mode::Preview,
+            ..CompositorOptions::default()
+        },
+    )
+    .map_err(|e| e.to_string())?;
     tracing::info!(
         adapter = %ctx.info().key,
         device_ms = crate::startup::ms(device),

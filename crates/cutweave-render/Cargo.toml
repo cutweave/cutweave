@@ -65,5 +65,11 @@ name = "composite"
 harness = false
 required-features = ["gpu"]
 
+# GPU time of the text pass: a 1080p title and 1,000 animated glyphs (WP-3A.05).
+[[bench]]
+name = "text"
+harness = false
+required-features = ["gpu"]
+
 [lints]
 workspace = true

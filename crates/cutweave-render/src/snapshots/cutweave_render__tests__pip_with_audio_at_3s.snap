@@ -112,6 +112,7 @@ expression: f.at(sec(3))
       "effects": []
     }
   ],
+  "texts": [],
   "audio": [
     {
       "item": "itm_00000000000000000000000000000066",

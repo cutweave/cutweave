@@ -665,3 +665,56 @@ fn ag_at_percent_at_4k_matches_the_vector_reference() {
     assert!(encoded >= 0.99, "SSIM {encoded} (sRGB)");
     assert!(linear >= 0.99, "SSIM {linear} (linear)");
 }
+
+#[test]
+fn a_cold_compositor_and_a_warm_one_draw_the_same_pixels() {
+    let _g = serial();
+    // One device at a time (several software devices at once crash the process, see tests.rs):
+    // the first compositor is dropped before the second one is made.
+    let cases = combos();
+    let pick = |name: &str| {
+        cases
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, t)| t.clone())
+            .unwrap()
+    };
+    let scenes: Vec<SceneDescription> = ["text_outline_shadow_glow", "text_box_pill_two_lines"]
+        .iter()
+        .map(|n| text_scene(GW, GH, SLATE, pick(n)))
+        .collect();
+    let first: Vec<Image> = {
+        let Some(mut c) = compositor() else { return };
+        scenes
+            .iter()
+            .map(|s| render_text(&mut c, s, GW, GH))
+            .collect()
+    };
+    let Some(mut c) = compositor() else { return };
+    // Cold, in the opposite order (so the atlas packs the glyphs in a different order).
+    for (s, want) in scenes.iter().zip(&first).rev() {
+        let got = render_text(&mut c, s, GW, GH);
+        let (n, max) = got
+            .data
+            .iter()
+            .zip(&want.data)
+            .fold((0usize, 0u8), |(n, m), (a, b)| {
+                (n + usize::from(a != b), m.max(a.abs_diff(*b)))
+            });
+        assert!(n == 0, "a new device differs in {n} bytes by {max} at most");
+    }
+    // And after the atlas has grown and been used by other text.
+    let other = text_scene(
+        GW,
+        GH,
+        SLATE,
+        vec![layer("The quick brown fox", style(), 1)],
+    );
+    let _ = render_text(&mut c, &other, GW, GH);
+    for (s, want) in scenes.iter().zip(&first) {
+        assert!(
+            render_text(&mut c, s, GW, GH) == *want,
+            "a warm atlas differs"
+        );
+    }
+}

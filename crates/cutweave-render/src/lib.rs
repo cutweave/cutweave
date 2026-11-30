@@ -52,6 +52,8 @@ mod testkit;
 #[cfg(test)]
 mod tests;
 pub mod text;
+#[cfg(test)]
+mod text_tests;
 pub mod wave;
 
 #[cfg(all(

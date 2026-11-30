@@ -69,7 +69,7 @@ pub(super) fn create_pipes(device: &wgpu::Device) -> TextPipes {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: NonZeroU64::new(64),
+                    min_binding_size: NonZeroU64::new(80),
                 },
                 count: None,
             },
@@ -87,16 +87,10 @@ pub(super) fn create_pipes(device: &wgpu::Device) -> TextPipes {
                 binding: 2,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
                     view_dimension: wgpu::TextureViewDimension::D2Array,
                     multisampled: false,
                 },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
         ],
@@ -166,7 +160,6 @@ struct AtlasTexture {
 
 /// Everything the text pass keeps on the device.
 pub(super) struct TextState {
-    sampler: wgpu::Sampler,
     mode: Mode,
     atlas: Option<Atlas>,
     fonts: Option<Arc<FontDb>>,
@@ -215,16 +208,6 @@ impl TextState {
         });
         TextState {
             timing,
-            sampler: device.create_sampler(&wgpu::SamplerDescriptor {
-                label: Some("glyph atlas"),
-                address_mode_u: wgpu::AddressMode::ClampToEdge,
-                address_mode_v: wgpu::AddressMode::ClampToEdge,
-                address_mode_w: wgpu::AddressMode::ClampToEdge,
-                mag_filter: wgpu::FilterMode::Linear,
-                min_filter: wgpu::FilterMode::Linear,
-                mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-                ..wgpu::SamplerDescriptor::default()
-            }),
             mode,
             atlas: None,
             fonts: None,
@@ -278,6 +261,8 @@ struct LayerBlock {
     color: [f32; 4],
     p: [f32; 4],
     shift: [f32; 2],
+    /// How far the layer draws from a glyph's edge, in local pixels.
+    reach: f32,
     grad: [f32; 4],
     at: [f32; MAX_STOPS],
     stop_colors: [[f32; 4]; MAX_STOPS],
@@ -293,6 +278,7 @@ impl LayerBlock {
             color,
             p: [0.0; 4],
             shift: [0.0; 2],
+            reach: 0.0,
             grad: [0.0; 4],
             at: [0.0; MAX_STOPS],
             stop_colors: [[0.0; 4]; MAX_STOPS],
@@ -306,7 +292,7 @@ impl LayerBlock {
         }
         put(out, &self.color);
         put(out, &self.p);
-        put(out, &[self.shift[0], self.shift[1], 0.0, 0.0]);
+        put(out, &[self.shift[0], self.shift[1], self.reach, 0.0]);
         put(out, &self.grad);
         put(out, &self.at);
         for c in &self.stop_colors {
@@ -340,6 +326,7 @@ fn layers(input: &TextPassInput, glyphs: u32, boxes: u32) -> Vec<LayerDraw> {
         let mut l = LayerBlock::new(2, s.color);
         l.p[1] = s.blur;
         l.shift = s.offset;
+        l.reach = s.blur;
         out.push(LayerDraw {
             block: l,
             boxes: false,
@@ -350,6 +337,7 @@ fn layers(input: &TextPassInput, glyphs: u32, boxes: u32) -> Vec<LayerDraw> {
         let mut l = LayerBlock::new(3, glow.color);
         l.p[1] = glow.radius;
         l.p[2] = glow.intensity;
+        l.reach = glow.radius;
         out.push(LayerDraw {
             block: l,
             boxes: false,
@@ -365,6 +353,7 @@ fn layers(input: &TextPassInput, glyphs: u32, boxes: u32) -> Vec<LayerDraw> {
         };
         l.p[0] = s.width;
         l.p[3] = f32::from(u8::from(s.over));
+        l.reach = if s.over { s.width * 0.5 } else { s.width };
         LayerDraw {
             block: l,
             boxes: false,
@@ -548,6 +537,10 @@ impl Compositor {
         let (w, h) = (size.width as f32, size.height as f32);
         put(&mut uniforms, &[w, h, 1.0 / w, 1.0 / h]);
         put(&mut uniforms, &input.text_box);
+        // The cell's margin around an outline: half the range, rounded up, plus a texel (the
+        // atlas's `CellGeometry`), in em.
+        let pad = (ATLAS_PARAMS.range_px.div_ceil(2) + 1) as f32 / ATLAS_PARAMS.em_px as f32;
+        put(&mut uniforms, &[pad, 0.0, 0.0, 0.0]);
         uniforms.resize(GLOBALS_BYTES as usize, 0);
         for l in &draws {
             l.block.write(&mut uniforms);
@@ -610,7 +603,7 @@ impl Compositor {
                         resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                             buffer: &bufs.uniforms,
                             offset: 0,
-                            size: NonZeroU64::new(64),
+                            size: NonZeroU64::new(80),
                         }),
                     },
                     wgpu::BindGroupEntry {
@@ -624,10 +617,6 @@ impl Compositor {
                     wgpu::BindGroupEntry {
                         binding: 2,
                         resource: wgpu::BindingResource::TextureView(atlas_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::Sampler(&text.sampler),
                     },
                 ],
             })

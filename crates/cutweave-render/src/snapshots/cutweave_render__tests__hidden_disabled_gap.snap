@@ -14,6 +14,7 @@ expression: "[f.at(sec(1)), f.at(t(5 * S / 2)), f.at(sec(4))]"
     },
     "background": "#0a141e",
     "layers": [],
+    "texts": [],
     "audio": []
   },
   {
@@ -27,6 +28,7 @@ expression: "[f.at(sec(1)), f.at(t(5 * S / 2)), f.at(sec(4))]"
     },
     "background": "#0a141e",
     "layers": [],
+    "texts": [],
     "audio": []
   },
   {
@@ -90,6 +92,7 @@ expression: "[f.at(sec(1)), f.at(t(5 * S / 2)), f.at(sec(4))]"
         "effects": []
       }
     ],
+    "texts": [],
     "audio": []
   }
 ]

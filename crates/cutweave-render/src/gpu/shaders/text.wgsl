@@ -11,13 +11,14 @@ struct Globals {
     m1: vec4<f32>,   // tx, ty, k (output px per local px), unit (range_px / em_px)
     size: vec4<f32>, // output width, height, 1 / width, 1 / height
     tbox: vec4<f32>, // text box x, y, w, h (local px)
+    pad: vec4<f32>,  // x: the cell's margin around the outline, in em
 };
 
 struct Layer {
     head: vec4<u32>,  // kind, join, gradient kind, stop count
     color: vec4<f32>, // premultiplied linear
     p: vec4<f32>,     // width, blur or radius, intensity, over (1) or behind (0)
-    shift: vec4<f32>, // x, y (local px)
+    shift: vec4<f32>, // x, y (local px); z: how far the layer reaches from the edge (local px)
     grad: vec4<f32>,  // linear: dir.xy; radial: centre.xy, radius
     at: array<vec4<f32>, 4>,
     stops: array<vec4<f32>, 16>, // sRGB-encoded straight RGBA
@@ -26,11 +27,10 @@ struct Layer {
 @group(0) @binding(0) var<uniform> G: Globals;
 @group(0) @binding(1) var<uniform> L: Layer;
 @group(0) @binding(2) var atlas: texture_2d_array<f32>;
-@group(0) @binding(3) var samp: sampler;
 
 struct Out {
     @builtin(position) pos: vec4<f32>,
-    @location(0) uv: vec2<f32>,
+    @location(0) frac: vec2<f32>, // position in the glyph's cell, 0 to 1
     @location(1) local: vec2<f32>,
     @location(2) @interpolate(flat) urect: vec4<f32>,
     // page, screen px per atlas range, screen px per local px, opacity
@@ -72,7 +72,17 @@ fn vs_glyph(
     let x1 = origin.x + plane.z * size;
     let yt = origin.y - plane.w * size;
     let yb = origin.y - plane.y * size;
-    let p = vec2<f32>(mix(x0, x1, c.x), mix(yt, yb, c.y));
+    let k = G.m1.z * sqrt(abs(an.z * an.w));
+    // The cell has a margin of `pad` em around the outline, for effects. A layer that reaches
+    // less far than that (a plain fill reaches nothing) draws a smaller quad, so it does not
+    // shade the margin: the field there is empty.
+    let cw = x1 - x0;
+    let ch = yb - yt;
+    let need = L.shift.z + 2.0 / max(k, 0.0001);
+    let inset = clamp(G.pad.x * size - need, 0.0, 0.5 * min(cw, ch) - 0.25);
+    let fx = (inset + c.x * (cw - 2.0 * inset)) / max(cw, 0.0001);
+    let fy = (inset + c.y * (ch - 2.0 * inset)) / max(ch, 0.0001);
+    let p = vec2<f32>(x0 + fx * cw, yt + fy * ch);
     let anchor = origin + vec2<f32>(a.w * 0.5, -size * 0.3333333);
     var q = p - anchor;
     q.x = q.x + rt.y * (size * 0.3333333 - q.y);
@@ -83,10 +93,9 @@ fn vs_glyph(
     let local = anchor + q + an.xy + L.shift.xy;
     var o: Out;
     o.pos = to_ndc(local);
-    o.uv = vec2<f32>(mix(uvr.x, uvr.z, c.x), mix(uvr.y, uvr.w, c.y));
+    o.frac = vec2<f32>(fx, fy);
     o.local = local;
     o.urect = uvr;
-    let k = G.m1.z * sqrt(abs(an.z * an.w));
     o.misc = vec4<f32>(rt.w, G.m1.w * size * k, k, rt.z);
     o.tint = col;
     o.has_tint = fl.x;
@@ -97,15 +106,25 @@ fn median3(r: f32, g: f32, b: f32) -> f32 {
     return max(min(r, g), min(max(r, g), b));
 }
 
-// The atlas texel at `uv`, or "far outside" (0) beyond the glyph's cell: the neighbouring
-// cells hold other glyphs.
-fn field(uv: vec2<f32>, urect: vec4<f32>, page: i32) -> vec4<f32> {
-    if (uv.x < urect.x || uv.y < urect.y || uv.x > urect.z || uv.y > urect.w) {
-        return vec4<f32>(0.0);
-    }
-    let ts = 1.0 / vec2<f32>(textureDimensions(atlas).xy);
-    let c = clamp(uv, urect.xy + 0.5 * ts, urect.zw - 0.5 * ts);
-    return textureSampleLevel(atlas, samp, c, page, 0.0);
+// The field at `frac` (0 to 1 across the glyph's cell): a bilinear blend of the four nearest
+// texels, clamped to the cell. Done by hand, from the texel position *inside the cell* and an
+// integer cell origin, so the result does not depend on where the atlas packed the glyph: the
+// same glyph gives the same bits whatever was generated before it (a hardware sampler's
+// weights follow the atlas position, and differ in the last bit).
+fn field(frac: vec2<f32>, urect: vec4<f32>, page: i32) -> vec4<f32> {
+    let ts = vec2<f32>(textureDimensions(atlas).xy);
+    let origin = vec2<i32>(round(urect.xy * ts));
+    let cell = vec2<i32>(round((urect.zw - urect.xy) * ts));
+    let p = frac * vec2<f32>(cell) - vec2<f32>(0.5);
+    let i0 = floor(p);
+    let f = p - i0;
+    let lo = vec2<i32>(i0);
+    let last = cell - vec2<i32>(1);
+    let a = textureLoad(atlas, origin + clamp(lo, vec2<i32>(0), last), page, 0);
+    let b = textureLoad(atlas, origin + clamp(lo + vec2<i32>(1, 0), vec2<i32>(0), last), page, 0);
+    let c = textureLoad(atlas, origin + clamp(lo + vec2<i32>(0, 1), vec2<i32>(0), last), page, 0);
+    let d = textureLoad(atlas, origin + clamp(lo + vec2<i32>(1, 1), vec2<i32>(0), last), page, 0);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
@@ -153,7 +172,7 @@ fn fill_color(local: vec2<f32>) -> vec4<f32> {
 
 @fragment
 fn fs_glyph(in: Out) -> @location(0) vec4<f32> {
-    let f = field(in.uv, in.urect, i32(in.misc.x + 0.5));
+    let f = field(in.frac, in.urect, i32(in.misc.x + 0.5));
     let pxr = in.misc.y; // screen px per atlas range
     let ks = in.misc.z;  // screen px per local px
     let opacity = in.misc.w;
@@ -205,6 +224,9 @@ fn fs_glyph(in: Out) -> @location(0) vec4<f32> {
             let g = 1.0 - clamp(e / r, 0.0, 1.0);
             cov = clamp(L.p.z * g * g, 0.0, 1.0);
         }
+    }
+    if (cov <= 0.0) {
+        discard;
     }
     return color * (cov * opacity);
 }
