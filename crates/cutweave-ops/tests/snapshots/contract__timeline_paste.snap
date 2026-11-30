@@ -869,6 +869,148 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                                 "description": "Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is\ntime-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch\nfollows the speed) whatever this says. `false` always resamples, like a tape. Absent in\ndocuments written before it (the v2 fill-in adds it): `true`.",
                                 "type": "boolean",
                                 "default": true
+                              },
+                              "voice_effect": {
+                                "description": "A voice effect on the clip's sound (WP-2E.07): the source range is rendered through it\nonce, by a job, into a cached file the mixer plays in place of the original. `None` (and\nabsent in documents written before it, which are not rewritten to carry it) is no effect.",
+                                "anyOf": [
+                                  {
+                                    "description": "A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,\nmilliseconds, decibels, fractions); the audio crate turns them into whole numbers in finer\nunits when it renders, so two settings that round to the same sound share a cached file.",
+                                    "oneOf": [
+                                      {
+                                        "description": "Shifts the pitch by `semitones` (-12 to 12) and keeps the duration.",
+                                        "type": "object",
+                                        "properties": {
+                                          "effect": {
+                                            "type": "string",
+                                            "const": "pitch"
+                                          },
+                                          "semitones": {
+                                            "description": "The shift in semitones.",
+                                            "type": "number",
+                                            "format": "double"
+                                          },
+                                          "preserve_formants": {
+                                            "description": "Keeps the voice's character (its formants) where it was; works best from about\n200 Hz up, and only partly for a deep voice.",
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": [
+                                          "effect",
+                                          "semitones",
+                                          "preserve_formants"
+                                        ]
+                                      },
+                                      {
+                                        "description": "Seven semitones up, formants moving with the pitch.",
+                                        "type": "object",
+                                        "properties": {
+                                          "effect": {
+                                            "type": "string",
+                                            "const": "chipmunk"
+                                          }
+                                        },
+                                        "required": [
+                                          "effect"
+                                        ]
+                                      },
+                                      {
+                                        "description": "Six semitones down, formants moving with the pitch.",
+                                        "type": "object",
+                                        "properties": {
+                                          "effect": {
+                                            "type": "string",
+                                            "const": "deep"
+                                          }
+                                        },
+                                        "required": [
+                                          "effect"
+                                        ]
+                                      },
+                                      {
+                                        "description": "Ring modulation and a short comb.",
+                                        "type": "object",
+                                        "properties": {
+                                          "effect": {
+                                            "type": "string",
+                                            "const": "robot"
+                                          },
+                                          "carrier_hz": {
+                                            "description": "The modulator in hertz, 50 to 150.",
+                                            "type": "number",
+                                            "format": "double"
+                                          },
+                                          "intensity": {
+                                            "description": "How much of the effect, 0 to 1.",
+                                            "type": "number",
+                                            "format": "double"
+                                          }
+                                        },
+                                        "required": [
+                                          "effect",
+                                          "carrier_hz",
+                                          "intensity"
+                                        ]
+                                      },
+                                      {
+                                        "description": "Repeats that fade away.",
+                                        "type": "object",
+                                        "properties": {
+                                          "effect": {
+                                            "type": "string",
+                                            "const": "echo"
+                                          },
+                                          "delay_ms": {
+                                            "description": "The time between repeats in milliseconds, 50 to 1000.",
+                                            "type": "integer",
+                                            "format": "uint32",
+                                            "minimum": 0
+                                          },
+                                          "feedback": {
+                                            "description": "How much of each repeat feeds the next, 0 to 0.95.",
+                                            "type": "number",
+                                            "format": "double"
+                                          },
+                                          "mix": {
+                                            "description": "The level of the repeats against the voice, 0 to 1.",
+                                            "type": "number",
+                                            "format": "double"
+                                          }
+                                        },
+                                        "required": [
+                                          "effect",
+                                          "delay_ms",
+                                          "feedback",
+                                          "mix"
+                                        ]
+                                      },
+                                      {
+                                        "description": "A narrow band, 300 to 3400 Hz, with a mild distortion.",
+                                        "type": "object",
+                                        "properties": {
+                                          "effect": {
+                                            "type": "string",
+                                            "const": "telephone"
+                                          },
+                                          "noise_db": {
+                                            "description": "Line noise at this level in dBFS, -60 to -20; absent for none.",
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ],
+                                            "format": "double",
+                                            "default": null
+                                          }
+                                        },
+                                        "required": [
+                                          "effect"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -8541,6 +8683,148 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                               "description": "Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is\ntime-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch\nfollows the speed) whatever this says. `false` always resamples, like a tape. Absent in\ndocuments written before it (the v2 fill-in adds it): `true`.",
                               "type": "boolean",
                               "default": true
+                            },
+                            "voice_effect": {
+                              "description": "A voice effect on the clip's sound (WP-2E.07): the source range is rendered through it\nonce, by a job, into a cached file the mixer plays in place of the original. `None` (and\nabsent in documents written before it, which are not rewritten to carry it) is no effect.",
+                              "anyOf": [
+                                {
+                                  "description": "A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,\nmilliseconds, decibels, fractions); the audio crate turns them into whole numbers in finer\nunits when it renders, so two settings that round to the same sound share a cached file.",
+                                  "oneOf": [
+                                    {
+                                      "description": "Shifts the pitch by `semitones` (-12 to 12) and keeps the duration.",
+                                      "type": "object",
+                                      "properties": {
+                                        "effect": {
+                                          "type": "string",
+                                          "const": "pitch"
+                                        },
+                                        "semitones": {
+                                          "description": "The shift in semitones.",
+                                          "type": "number",
+                                          "format": "double"
+                                        },
+                                        "preserve_formants": {
+                                          "description": "Keeps the voice's character (its formants) where it was; works best from about\n200 Hz up, and only partly for a deep voice.",
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "effect",
+                                        "semitones",
+                                        "preserve_formants"
+                                      ]
+                                    },
+                                    {
+                                      "description": "Seven semitones up, formants moving with the pitch.",
+                                      "type": "object",
+                                      "properties": {
+                                        "effect": {
+                                          "type": "string",
+                                          "const": "chipmunk"
+                                        }
+                                      },
+                                      "required": [
+                                        "effect"
+                                      ]
+                                    },
+                                    {
+                                      "description": "Six semitones down, formants moving with the pitch.",
+                                      "type": "object",
+                                      "properties": {
+                                        "effect": {
+                                          "type": "string",
+                                          "const": "deep"
+                                        }
+                                      },
+                                      "required": [
+                                        "effect"
+                                      ]
+                                    },
+                                    {
+                                      "description": "Ring modulation and a short comb.",
+                                      "type": "object",
+                                      "properties": {
+                                        "effect": {
+                                          "type": "string",
+                                          "const": "robot"
+                                        },
+                                        "carrier_hz": {
+                                          "description": "The modulator in hertz, 50 to 150.",
+                                          "type": "number",
+                                          "format": "double"
+                                        },
+                                        "intensity": {
+                                          "description": "How much of the effect, 0 to 1.",
+                                          "type": "number",
+                                          "format": "double"
+                                        }
+                                      },
+                                      "required": [
+                                        "effect",
+                                        "carrier_hz",
+                                        "intensity"
+                                      ]
+                                    },
+                                    {
+                                      "description": "Repeats that fade away.",
+                                      "type": "object",
+                                      "properties": {
+                                        "effect": {
+                                          "type": "string",
+                                          "const": "echo"
+                                        },
+                                        "delay_ms": {
+                                          "description": "The time between repeats in milliseconds, 50 to 1000.",
+                                          "type": "integer",
+                                          "format": "uint32",
+                                          "minimum": 0
+                                        },
+                                        "feedback": {
+                                          "description": "How much of each repeat feeds the next, 0 to 0.95.",
+                                          "type": "number",
+                                          "format": "double"
+                                        },
+                                        "mix": {
+                                          "description": "The level of the repeats against the voice, 0 to 1.",
+                                          "type": "number",
+                                          "format": "double"
+                                        }
+                                      },
+                                      "required": [
+                                        "effect",
+                                        "delay_ms",
+                                        "feedback",
+                                        "mix"
+                                      ]
+                                    },
+                                    {
+                                      "description": "A narrow band, 300 to 3400 Hz, with a mild distortion.",
+                                      "type": "object",
+                                      "properties": {
+                                        "effect": {
+                                          "type": "string",
+                                          "const": "telephone"
+                                        },
+                                        "noise_db": {
+                                          "description": "Line noise at this level in dBFS, -60 to -20; absent for none.",
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ],
+                                          "format": "double",
+                                          "default": null
+                                        }
+                                      },
+                                      "required": [
+                                        "effect"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [

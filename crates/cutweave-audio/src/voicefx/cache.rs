@@ -34,26 +34,29 @@ static WRITES: AtomicU64 = AtomicU64::new(0);
 pub struct VoiceFxKey {
     /// The content hash of the media file (its identity, not its path).
     pub media_hash: String,
-    /// The first source frame of the clip's range, at the media's rate.
-    pub start_frame: u64,
-    /// The end of the range (exclusive).
-    pub end_frame: u64,
-    /// The sample rate the effect ran at.
-    pub rate: u32,
+    /// The audio stream of the container (`None`: the first).
+    pub stream: Option<u32>,
+    /// The start of the source range, in flicks of media time.
+    pub start: i64,
+    /// The end of the range (exclusive), in flicks.
+    pub end: i64,
     /// The effect and its parameters.
     pub effect: VoiceFx,
 }
 
 impl VoiceFxKey {
-    /// The key as text: equal for equal keys, different for any difference.
+    /// The key as text: equal for equal keys, different for any difference. The range is in
+    /// flicks, so the key needs no sample rate: the render runs at the media's own rate, which
+    /// the media hash already fixes.
     #[must_use]
     pub fn text(&self) -> String {
         format!(
-            "voicefx-1|{}|{}..{}|{}|{}",
+            "voicefx-1|{}|{}|{}..{}|{}",
             self.media_hash,
-            self.start_frame,
-            self.end_frame,
-            self.rate,
+            self.stream
+                .map_or_else(|| "first".to_owned(), |s| s.to_string()),
+            self.start,
+            self.end,
             self.effect.key()
         )
     }
@@ -111,7 +114,7 @@ impl VoiceFxCache {
     }
 
     /// The WAV of `key`: the cached one, or else the effect rendered over `input()` (the clip's
-    /// source range, decoded to interleaved stereo at `key.rate`; only called on a miss) and
+    /// source range, decoded to interleaved stereo at `rate` Hz; only called on a miss) and
     /// written. Returns the file and whether it was a hit.
     ///
     /// # Errors
@@ -119,12 +122,13 @@ impl VoiceFxCache {
     pub fn get_or_render(
         &self,
         key: &VoiceFxKey,
+        rate: u32,
         input: impl FnOnce() -> Vec<f32>,
     ) -> io::Result<(PathBuf, Served)> {
         if let Some(wav) = self.lookup(key) {
             return Ok((wav, Served::Hit));
         }
-        let samples = render(key.effect, key.rate, &input());
+        let samples = render(key.effect, rate, &input());
         let text = key.text();
         let (wav, key_file) = self.paths(&text);
         std::fs::create_dir_all(&self.dir)?;
@@ -138,7 +142,7 @@ impl VoiceFxCache {
         };
         let (wav_tmp, key_tmp) = (tmp("wav"), tmp("key"));
         let written = (|| {
-            let mut writer = WavWriter::create(&wav_tmp, key.rate, 2)?;
+            let mut writer = WavWriter::create(&wav_tmp, rate, 2)?;
             writer.write(&samples)?;
             writer.finish()?;
             std::fs::write(&key_tmp, &text)?;

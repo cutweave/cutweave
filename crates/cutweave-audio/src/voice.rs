@@ -21,7 +21,7 @@ use crate::dsp::{CHANNELS, downmix_into};
 use crate::error::SourceError;
 use crate::plan::{ClipPlan, source_time_at};
 use crate::reverse::Reversed;
-use crate::source::{PcmSource, SourceFactory, SourceRequest};
+use crate::source::{ClipEffect, PcmSource, SourceFactory, SourceRequest};
 use crate::stretch::{StretchNode, preserves_pitch};
 
 /// Source frames read (and resampled) per step.
@@ -134,6 +134,10 @@ impl ClipVoice {
             stream: clip.stream,
             start,
             end,
+            effect: clip.effect.map(|fx| ClipEffect {
+                item: clip.item,
+                fx,
+            }),
         })?;
         if clip.reverse {
             source = Box::new(Reversed::new(source));
@@ -271,6 +275,7 @@ mod tests {
             speed: cutweave_model::Speed::ONE,
             reverse: false,
             preserve_pitch: true,
+            effect: None,
             env: Envelope::flat(1.0, start, end - start),
         }
     }

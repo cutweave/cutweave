@@ -980,6 +980,7 @@ fn segment_in(
         reverse: clip.reverse,
         speed: speed_of(clip),
         preserve_pitch: clip.audio.preserve_pitch,
+        voice_effect: clip.audio.voice_effect.clone(),
         sample_rate: sequence.format.sample_rate,
         enclosing: Vec::new(),
     })

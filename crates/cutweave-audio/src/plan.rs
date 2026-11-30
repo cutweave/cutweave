@@ -45,6 +45,8 @@ pub(crate) struct ClipPlan {
     pub reverse: bool,
     /// Keeps the pitch at another speed (WP-2D.02), where the stretch node can (0.25x to 4x).
     pub preserve_pitch: bool,
+    /// The voice effect the clip's source is rendered through (WP-2E.07).
+    pub effect: Option<crate::voicefx::VoiceFx>,
     /// Gain, pan and fades of the whole clip (WP-2E.01), on the output grid.
     pub env: Envelope,
 }
@@ -124,6 +126,11 @@ pub(crate) fn plan_buses(
             speed,
             reverse: seg.reverse,
             preserve_pitch: seg.preserve_pitch,
+            effect: seg
+                .voice_effect
+                .as_ref()
+                .map(crate::voicefx::VoiceFx::from_model)
+                .filter(|fx| *fx != crate::voicefx::VoiceFx::None),
             env: Envelope::of_segment(seg, rate)?,
         });
     }
@@ -188,6 +195,7 @@ mod tests {
             track_gain_db: -6.0,
             reverse: false,
             preserve_pitch: true,
+            voice_effect: None,
             speed: (1, 1),
             sample_rate: SampleRate::HZ_48_000,
             enclosing: Vec::new(),

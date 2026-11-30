@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (196 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (198 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -12,6 +12,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | audio | `audio.extract` | Put the sound of a picture clip on an audio track as its own clip | command, undoable | catalog |
 | audio | `audio.get_levels` | Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range | engine, read-only, idempotent | catalog |
 | audio | `audio.list_devices` | List the inputs this computer can record a voiceover from | engine, read-only, idempotent | catalog |
+| audio | `audio.list_voice_effects` | List the voice effects and their parameters (ranges, defaults, inspector hints) | query | catalog |
 | audio | `audio.normalize` | Set clip or master gain so the loudness meets a LUFS target without passing the true-peak ceiling | engine, undoable, idempotent | catalog |
 | audio | `audio.record_start` | Start recording a voiceover from an input device | engine | catalog |
 | audio | `audio.record_stop` | Stop the voiceover being recorded and place the take on its audio track | engine | catalog |
@@ -20,6 +21,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | audio | `audio.set_gain` | Give a clip one flat gain in dB, removing its volume keys | command, undoable, idempotent | catalog |
 | audio | `audio.set_master` | Set a sequence's master gain and limiter (saved and exported) | command, undoable, idempotent | catalog |
 | audio | `audio.set_pan` | Set a clip's stereo pan (-1 left, 1 right; keyed at the playhead when animated) | command, undoable, idempotent | catalog |
+| audio | `audio.set_voice_effect` | Set a clip's voice effect (pitch, chipmunk, deep, robot, echo, telephone) or remove it | command, undoable, idempotent | catalog |
 | audio | `audio.set_volume` | Set a clip's volume in dB (keyed at the playhead when animated) | command, undoable, idempotent | catalog |
 | audio | `audio.waveform` | Draw the sound of a media file, a clip or a mix as a waveform image, with levels and silences | engine, read-only, idempotent | catalog |
 | clip | `clip.freeze_frame` | Freeze a clip's frame at a time: split there and insert a still of it (3 s by default) | command, undoable | catalog |

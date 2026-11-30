@@ -620,7 +620,8 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "audio.analyze_loudness" => (1, audio_analyze_loudness(p)),
         "audio.normalize" => (1, audio_normalize(p)),
         "audio.extract" => (edits.div_ceil(3), audio_extract(p)),
-        "audio.list_devices" => (1, Just(json!({})).boxed()),
+        "audio.set_voice_effect" => (1, audio_set_voice_effect(p)),
+        "audio.list_devices" | "audio.list_voice_effects" => (1, Just(json!({})).boxed()),
         "audio.record_start" => (1, audio_record_start(p)),
         "audio.record_stop" => (1, audio_record_stop()),
         "audio.waveform" => (1, audio_waveform(p)),
@@ -4623,6 +4624,48 @@ fn audio_set_gain(p: &Pools) -> BoxedStrategy<Value> {
         .prop_map(|(item, db)| json!({"item": item, "db": db}))
         .boxed();
     mix(valid, unknown_item("db"))
+}
+
+fn audio_set_voice_effect(p: &Pools) -> BoxedStrategy<Value> {
+    let effect = prop_oneof![
+        (-12.0..=12.0_f64, any::<bool>()).prop_map(|(semitones, keep)| {
+            json!({"effect": "pitch", "params": {"semitones": semitones, "preserve_formants": keep}})
+        }),
+        Just(json!({"effect": "chipmunk"})),
+        Just(json!({"effect": "deep"})),
+        (50.0..=150.0_f64, 0.0..=1.0_f64).prop_map(|(hz, i)| {
+            json!({"effect": "robot", "params": {"carrier_hz": hz, "intensity": i}})
+        }),
+        (50..=1000u32, 0.0..=0.95_f64, 0.0..=1.0_f64).prop_map(|(d, f, m)| {
+            json!({"effect": "echo", "params": {"delay_ms": d, "feedback": f, "mix": m}})
+        }),
+        option::of(-60.0..=-20.0_f64).prop_map(|db| match db {
+            Some(db) => json!({"effect": "telephone", "params": {"noise_db": db}}),
+            None => json!({"effect": "telephone"}),
+        }),
+        Just(json!({"effect": "none"})),
+    ];
+    let valid = (one_of(p.item_ids()), effect)
+        .prop_map(|(item, mut change)| {
+            change["item"] = item;
+            change
+        })
+        .boxed();
+    // Out of range, and a parameter the effect does not take.
+    let invalid = (
+        one_of(p.item_ids()),
+        prop_oneof![
+            Just(json!({"effect": "pitch", "params": {"semitones": 40}})),
+            Just(json!({"effect": "deep", "params": {"semitones": 1}})),
+            Just(json!({"effect": "echo", "params": {"delay_ms": 5}})),
+        ],
+    )
+        .prop_map(|(item, mut change)| {
+            change["item"] = item;
+            change
+        })
+        .boxed();
+    mix(valid, invalid)
 }
 
 fn audio_set_master(p: &Pools) -> BoxedStrategy<Value> {

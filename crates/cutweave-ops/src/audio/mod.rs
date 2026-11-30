@@ -18,6 +18,9 @@
 //!   target under the true-peak ceiling ([`normalize`]).
 //! * [`AudioExtract`] (`audio.extract`, WP-2E.03): the sound of a picture clip as an audio
 //!   clip ([`extract`]).
+//! * [`AudioSetVoiceEffect`] (`audio.set_voice_effect`) and [`AudioListVoiceEffects`]
+//!   (`audio.list_voice_effects`, WP-2E.07): a clip's voice effect, rendered offline and played
+//!   from the cache ([`voicefx`]).
 //! * [`AudioListDevices`], [`AudioRecordStart`], [`AudioRecordStop`] (WP-2E.04): recording a
 //!   voiceover from an input device onto an audio track, and the `audio.recording` event the
 //!   level meter reads ([`record`]).
@@ -36,6 +39,7 @@ pub mod loudness;
 pub mod master;
 pub mod normalize;
 pub mod record;
+pub mod voicefx;
 
 pub use extract::{AudioExtract, AudioExtractOutput, ExtractLink};
 pub use loudness::{
@@ -55,6 +59,10 @@ pub use record::{
     DEFAULT_TAKE_NAME, EVENTS, MAX_COUNT_IN_SECS, MAX_LATENCY_MS, RecordCtx, RecordPlacement,
     RecordRequest, RecordSteps, Recorder, RecordingBatch, RecordingPlaced, RecordingStarted,
     RecordingState, RecordingStopped, place_recording, recording_name,
+};
+pub use voicefx::{
+    AudioListVoiceEffects, AudioSetVoiceEffect, AudioSetVoiceEffectOutput, ListVoiceEffectsOutput,
+    VoiceEffectInfo, VoiceEffectName, VoiceEffectParams, VoiceParamInfo, VoiceParamUi,
 };
 
 use crate::{
@@ -83,7 +91,9 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<AudioExtract>()?
         .register::<AudioListDevices>()?
         .register::<AudioRecordStart>()?
-        .register::<AudioRecordStop>()?;
+        .register::<AudioRecordStop>()?
+        .register::<AudioSetVoiceEffect>()?
+        .register::<AudioListVoiceEffects>()?;
     Ok(())
 }
 

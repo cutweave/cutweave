@@ -143,6 +143,7 @@ impl Seg {
             reverse: self.reverse,
             speed: self.speed,
             preserve_pitch: self.preserve_pitch,
+            voice_effect: None,
             sample_rate: RATE,
             enclosing: Vec::new(),
         }

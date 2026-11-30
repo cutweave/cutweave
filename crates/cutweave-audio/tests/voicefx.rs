@@ -22,7 +22,12 @@ use std::f64::consts::TAU;
 use std::time::Instant;
 
 use common::{fft, fundamental_hz, left, rms};
-use cutweave_audio::voicefx::{Served, VoiceFx, VoiceFxCache, VoiceFxKey, render};
+use cutweave_audio::SourceFactory;
+use cutweave_audio::voicefx::{
+    Miss, Pending, Served, VoiceFx, VoiceFxCache, VoiceFxKey, VoiceFxSources, render, render_range,
+};
+use cutweave_model::{Time, VoiceEffect};
+use std::sync::{Arc, Mutex};
 
 const RATE: u32 = 48_000;
 
@@ -537,12 +542,12 @@ fn read_wav(path: &std::path::Path) -> Vec<f32> {
         .collect()
 }
 
-fn key(media: &str, start: u64, fx: VoiceFx) -> VoiceFxKey {
+fn key(media: &str, start: i64, fx: VoiceFx) -> VoiceFxKey {
     VoiceFxKey {
         media_hash: media.to_owned(),
-        start_frame: start,
-        end_frame: start + 5 * u64::from(RATE),
-        rate: RATE,
+        stream: None,
+        start,
+        end: start + 5 * 705_600_000,
         effect: fx,
     }
 }
@@ -561,14 +566,16 @@ fn the_cache_serves_a_repeat_and_renews_only_the_clip_that_changed() {
         key("media-b", 0, VoiceFx::Deep),
     );
 
-    let (wav_a, first) = cache.get_or_render(&a, || input.clone()).unwrap();
-    let (wav_b, _) = cache.get_or_render(&b, || input.clone()).unwrap();
+    let (wav_a, first) = cache.get_or_render(&a, RATE, || input.clone()).unwrap();
+    let (wav_b, _) = cache.get_or_render(&b, RATE, || input.clone()).unwrap();
     assert_eq!(first, Served::Rendered);
     assert_ne!(wav_a, wav_b);
 
     let started = Instant::now();
     let (again, served) = cache
-        .get_or_render(&a, || panic!("a hit must not decode the source again"))
+        .get_or_render(&a, RATE, || {
+            panic!("a hit must not decode the source again")
+        })
         .unwrap();
     let took = started.elapsed();
     eprintln!("cache hit in {took:?}");
@@ -590,18 +597,18 @@ fn the_cache_serves_a_repeat_and_renews_only_the_clip_that_changed() {
     // Clip A gets other parameters: a new file. Clip B's is still there, as it was.
     let a2 = key("media-a", 0, pitch(400, true));
     assert!(cache.lookup(&a2).is_none());
-    let (wav_a2, served) = cache.get_or_render(&a2, || input.clone()).unwrap();
+    let (wav_a2, served) = cache.get_or_render(&a2, RATE, || input.clone()).unwrap();
     assert_eq!(served, Served::Rendered);
     assert_ne!(wav_a2, wav_a);
     assert_eq!(cache.lookup(&b).as_deref(), Some(wav_b.as_path()));
-    // So is every other thing that makes a different render: another range, another media, the
-    // rate, and the effect's tail.
+    // So is every other thing that makes a different render: another range, another media and
+    // another audio stream.
     let longer = |fx| key("media-a", 0, fx);
     for other in [
         key("media-a", 1, pitch(300, true)),
         key("media-c", 0, pitch(300, true)),
         VoiceFxKey {
-            rate: 44_100,
+            stream: Some(1),
             ..a.clone()
         },
         longer(pitch(300, false)),
@@ -618,7 +625,7 @@ fn a_damaged_or_foreign_entry_is_a_miss() {
     let cache = VoiceFxCache::new(&scratch.0);
     let k = key("media-a", 0, VoiceFx::Chipmunk);
     let input = sine(300.0, 0.3, RATE as usize);
-    cache.get_or_render(&k, || input.clone()).unwrap();
+    cache.get_or_render(&k, RATE, || input.clone()).unwrap();
     let key_file = std::fs::read_dir(&scratch.0)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -627,7 +634,84 @@ fn a_damaged_or_foreign_entry_is_a_miss() {
     std::fs::write(&key_file, "something else").unwrap();
     assert!(cache.lookup(&k).is_none());
     // And it renders again, over the damage.
-    let (_, served) = cache.get_or_render(&k, || input.clone()).unwrap();
+    let (_, served) = cache.get_or_render(&k, RATE, || input.clone()).unwrap();
     assert_eq!(served, Served::Rendered);
     assert!(cache.lookup(&k).is_some());
+}
+
+// ----- playing the render --------------------------------------------------------------------
+
+/// The one-second clip of a 440 Hz tone with an octave-up effect, as the mixer's input.
+fn octave_up_clip() -> (Arc<dyn SourceFactory>, Vec<cutweave_render::AudioSegment>) {
+    let inner = common::factory(&[common::sine(440.0, 0.5, 0.0, common::RATE, 2)]);
+    let mut segs = common::segments(&[common::Seg::new(1, 1, 1, Time::ZERO, common::secs(1.0))]);
+    segs[0].voice_effect = Some(VoiceEffect::Pitch {
+        semitones: 12.0,
+        preserve_formants: false,
+    });
+    (inner, segs)
+}
+
+fn mix(sources: &Arc<dyn SourceFactory>, segs: &[cutweave_render::AudioSegment]) -> Vec<f32> {
+    common::offline(sources, segs, Time::ZERO, common::secs(1.0))
+}
+
+/// While the render is missing the clip plays the original and reports what it waits for; once
+/// the job has rendered it, the same clip plays the effect. Export, which renders on a miss
+/// itself, plays the very same samples as that playback (the null test is exact).
+#[test]
+fn a_clip_plays_the_original_until_its_render_exists_and_then_the_render() {
+    let scratch = Scratch::new("play");
+    let (inner, segs) = octave_up_clip();
+    let waiting: Arc<Mutex<Vec<Pending>>> = Arc::default();
+    let sink = Arc::clone(&waiting);
+    let playback: Arc<dyn SourceFactory> = Arc::new(VoiceFxSources::new(
+        Arc::clone(&inner),
+        VoiceFxCache::new(scratch.0.join("preview")),
+        |_| Some("tone".to_owned()),
+        Miss::Original,
+        move |p| sink.lock().unwrap().push(p),
+    ));
+
+    let before = mix(&playback, &segs);
+    let hz = |m: &[f32]| fundamental_hz(&middle(m, 0.2, 0.9), f64::from(RATE));
+    assert!(
+        (hz(&before) - 440.0).abs() < 2.0,
+        "the original plays: {} Hz",
+        hz(&before)
+    );
+    let pending = waiting
+        .lock()
+        .unwrap()
+        .first()
+        .cloned()
+        .expect("the clip reports its render");
+    assert_eq!(pending.item, cutweave_model::ItemId::from_u128(1));
+
+    // The job.
+    let cache = VoiceFxCache::new(scratch.0.join("preview"));
+    render_range(&*inner, &cache, &pending).unwrap();
+    let after = mix(&playback, &segs);
+    eprintln!(
+        "clip with an octave-up effect: {:.2} Hz before, {:.2} Hz after",
+        hz(&before),
+        hz(&after)
+    );
+    assert!((hz(&after) - 880.0).abs() <= 4.0);
+    assert_eq!(after.len(), before.len());
+
+    let export: Arc<dyn SourceFactory> = Arc::new(VoiceFxSources::new(
+        inner,
+        VoiceFxCache::new(scratch.0.join("export")),
+        |_| Some("tone".to_owned()),
+        Miss::Render,
+        |_| panic!("an export renders, it does not wait"),
+    ));
+    let exported = mix(&export, &segs);
+    let worst = after
+        .iter()
+        .zip(&exported)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max);
+    assert_eq!(worst, 0.0, "preview and export differ by {worst}");
 }

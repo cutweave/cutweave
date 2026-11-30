@@ -46,6 +46,12 @@ export type AudioProps = {
 	 *  documents written before it (the v2 fill-in adds it): `true`.
 	 */
 	preserve_pitch?: boolean,
+	/**
+	 *  A voice effect on the clip's sound (WP-2E.07): the source range is rendered through it
+	 *  once, by a job, into a cached file the mixer plays in place of the original. `None` (and
+	 *  absent in documents written before it, which are not rewritten to carry it) is no effect.
+	 */
+	voice_effect?: VoiceEffect | null,
 } & { [key in string]: unknown };
 
 /**  What happens when the text does not fit the box. */
@@ -1637,3 +1643,41 @@ export type VisualProps = {
 	/**  How the item combines with what is below. */
 	blend_mode: BlendMode,
 } & { [key in string]: unknown };
+
+/**
+ *  A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,
+ *  milliseconds, decibels, fractions); the audio crate turns them into whole numbers in finer
+ *  units when it renders, so two settings that round to the same sound share a cached file.
+ */
+export type VoiceEffect = 
+/**  Shifts the pitch by `semitones` (-12 to 12) and keeps the duration. */
+{ effect: "pitch"; 
+/**  The shift in semitones. */
+semitones: number; 
+/**
+ *  Keeps the voice's character (its formants) where it was; works best from about
+ *  200 Hz up, and only partly for a deep voice.
+ */
+preserve_formants: boolean } | 
+/**  Seven semitones up, formants moving with the pitch. */
+{ effect: "chipmunk" } | 
+/**  Six semitones down, formants moving with the pitch. */
+{ effect: "deep" } | 
+/**  Ring modulation and a short comb. */
+{ effect: "robot"; 
+/**  The modulator in hertz, 50 to 150. */
+carrier_hz: number; 
+/**  How much of the effect, 0 to 1. */
+intensity: number } | 
+/**  Repeats that fade away. */
+{ effect: "echo"; 
+/**  The time between repeats in milliseconds, 50 to 1000. */
+delay_ms: number; 
+/**  How much of each repeat feeds the next, 0 to 0.95. */
+feedback: number; 
+/**  The level of the repeats against the voice, 0 to 1. */
+mix: number } | 
+/**  A narrow band, 300 to 3400 Hz, with a mild distortion. */
+{ effect: "telephone"; 
+/**  Line noise at this level in dBFS, -60 to -20; absent for none. */
+noise_db?: number | null };

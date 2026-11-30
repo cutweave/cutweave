@@ -28,6 +28,7 @@ import { type DragHandlers, usePointerDrag } from "../mixer/usePointerDrag.ts";
 import { useDocStore } from "../state/docStore.ts";
 import { selectActiveSequenceId } from "../state/selectors.ts";
 import { useViewStore } from "../state/viewStore.ts";
+import { voiceEffectStore } from "../state/voiceEffectStore.ts";
 import { audioEditor } from "./audioEdits.ts";
 import {
   addedKey,
@@ -88,16 +89,20 @@ export const AudioOverlays = memo(function AudioOverlays({
 }) {
   const selected = useViewStore((s) => selectedKey(s.selection));
   const notes = useStore(normalizeLedger, (s) => s.notes);
+  const preparing = useStore(voiceEffectStore, (s) => s.pending);
   const project = useDocStore((s) => s.project);
   const ids = useMemo(() => new Set(selected.split(",")), [selected]);
   // With nothing selected and nothing normalized there is nothing to lay out, and a drag of a
   // clip changes the document every frame: do not walk its items for that.
   const clips = useMemo(
     () =>
-      selected === "" && notes.size === 0
+      selected === "" && notes.size === 0 && preparing.size === 0
         ? []
-        : audioClipsOf(project, (c) => ids.has(c.id) || noteFor(notes, c) !== null),
-    [project, ids, notes, selected],
+        : audioClipsOf(
+            project,
+            (c) => ids.has(c.id) || noteFor(notes, c) !== null || preparing.has(c.id),
+          ),
+    [project, ids, notes, selected, preparing],
   );
   if (clips.length === 0) return null;
   return <Overlays controller={controller} clips={clips} ids={ids} />;
@@ -122,6 +127,7 @@ function Overlays({
   const sig = clips.map((c) => c.clip.id).join();
   useEffect(() => again((n) => n + 1), [sig]);
   const notes = useStore(normalizeLedger, (s) => s.notes);
+  const preparing = useStore(voiceEffectStore, (s) => s.pending);
   const out: ReactElement[] = [];
   for (const audio of clips) {
     const rect = controller.itemRect(audio.clip.id);
@@ -133,6 +139,7 @@ function Overlays({
         rect={rect}
         selected={ids.has(audio.clip.id)}
         note={noteFor(notes, audio.clip)}
+        preparing={preparing.has(audio.clip.id)}
       />,
     );
   }
@@ -179,11 +186,14 @@ function ClipControls({
   rect,
   selected,
   note,
+  preparing,
 }: {
   readonly audio: AudioClip;
   readonly rect: Box;
   readonly selected: boolean;
   readonly note: ReturnType<typeof noteFor>;
+  /** Its voice effect is being made: the original plays until it is (WP-2E.07). */
+  readonly preparing: boolean;
 }) {
   const { t } = useTranslation();
   const { clip, frame } = audio;
@@ -224,7 +234,12 @@ function ClipControls({
           ))}
         </>
       ) : null}
-      {note !== null && wide ? (
+      {preparing && wide ? (
+        <span className="cw-audio__badge cw-audio__badge--preparing">
+          <StatusChip tone="neutral">{t("audioLine.preparingEffect")}</StatusChip>
+        </span>
+      ) : null}
+      {note !== null && wide && !preparing ? (
         <span className="cw-audio__badge">
           <StatusChip tone={note.limited ? "warning" : "neutral"}>
             {t(note.limited ? "audioLine.limited" : "audioLine.normalized")}

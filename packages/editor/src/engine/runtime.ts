@@ -47,6 +47,7 @@ import type { recordingStore } from "../state/recordingStore.ts";
 import { bindShownSequence } from "../state/shownSequence.ts";
 import type { viewStore } from "../state/viewStore.ts";
 import { ViewSync, type ViewSyncOptions } from "../state/viewSync.ts";
+import type { voiceEffectStore } from "../state/voiceEffectStore.ts";
 import type { EngineBlock, engineStore, SupervisorStatus } from "./engineStore.ts";
 
 /**
@@ -88,6 +89,8 @@ export interface RuntimeStores {
   readonly agents?: typeof agentsStore;
   /** The voiceover being recorded (`audio.recording`, WP-2E.04); optional for tests. */
   readonly recording?: typeof recordingStore;
+  /** The clips whose voice effect is being prepared (`audio.voice_effects`, WP-2E.07). */
+  readonly voiceEffects?: typeof voiceEffectStore;
 }
 
 export interface EngineRuntime {
@@ -425,6 +428,10 @@ export function startEngineRuntime(
         // The mixer's meters (WP-2E.05): a bus of their own, not a store the timeline reads.
         connectMeters(rpc, stores.playback),
         rpc.on("audio.recording", (e) => stores.recording?.getState().apply(e)),
+        rpc.onUntyped("audio.voice_effects", (payload) =>
+          stores.voiceEffects?.getState().apply(payload),
+        ),
+        rpc.on("project.closed", () => stores.voiceEffects?.getState().clear()),
         // A take belongs to the engine that is recording it: another project, or another
         // engine, has none.
         rpc.on("project.closed", () => stores.recording?.getState().clear()),

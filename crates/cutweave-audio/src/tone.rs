@@ -306,6 +306,7 @@ mod tests {
             stream: None,
             start: cutweave_model::Time::ZERO,
             end: cutweave_model::Time::ZERO,
+            effect: None,
         };
         assert!(factory.open(&request(media)).is_ok());
         assert_eq!(

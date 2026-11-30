@@ -17,18 +17,20 @@
 //! ([`PlaybackMeters`]): per track bus peak and RMS, and the master's peak, RMS, true peak, LUFS
 //! (momentary, short-term, integrated since the last seek) and limiter gain reduction.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration as StdDuration;
 
+use cutweave_audio::voicefx::{Miss, VoiceFxCache, VoiceFxSources};
 use cutweave_audio::{
     AudioClock, AudioOutput, BusGraph, BusLevel, ManualClock, MeterFrame, Mixer, MixerConfig,
     MixerHandle, OutputConfig, PcmSource, SourceError, SourceFactory, SourceRequest,
 };
 use cutweave_commands::DocHandle;
 use cutweave_media::MediaBackend;
-use cutweave_model::{Project, SampleRate, SequenceId, Time, TrackId};
+use cutweave_model::{MediaId, Project, SampleRate, SequenceId, Time, TrackId};
 use cutweave_playback::transport::{AudioControl, PlaybackTarget, VirtualClock};
 use cutweave_render::{AudioSegment, EvalError};
 use serde::Serialize;
@@ -207,16 +209,41 @@ pub enum AudioMode {
 /// The mixer's clip sources: the current document's media, decoded with the media backend.
 /// Re-pointed at every document change ([`set_doc`](Self::set_doc)); opened by the mixer's
 /// worker threads, never the real-time thread.
+///
+/// With [`enable_voicefx`](Self::enable_voicefx) it also plays the clips that have a voice effect
+/// from their cached renders (WP-2E.07): a clip whose render is not there yet plays the original.
 pub(crate) struct LivePcm {
     backend: Option<Arc<dyn MediaBackend>>,
-    inner: RwLock<Option<Arc<DecoderPcmFactory>>>,
+    decoding: Arc<Decoding>,
+    /// The content hash of every media of the document, which keys the renders.
+    hashes: Arc<RwLock<HashMap<MediaId, String>>>,
+    voicefx: RwLock<Option<Arc<VoiceFxSources>>>,
+}
+
+/// The decoder factory of the current document.
+#[derive(Default)]
+pub(crate) struct Decoding(RwLock<Option<Arc<DecoderPcmFactory>>>);
+
+impl SourceFactory for Decoding {
+    fn open(&self, request: &SourceRequest) -> Result<Box<dyn PcmSource>, SourceError> {
+        let inner = self
+            .0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        inner
+            .ok_or(SourceError::UnknownMedia(request.media))?
+            .open(request)
+    }
 }
 
 impl LivePcm {
     pub(crate) fn new(backend: Option<Arc<dyn MediaBackend>>) -> LivePcm {
         LivePcm {
             backend,
-            inner: RwLock::new(None),
+            decoding: Arc::default(),
+            hashes: Arc::default(),
+            voicefx: RwLock::new(None),
         }
     }
 
@@ -228,7 +255,52 @@ impl LivePcm {
             }
             _ => None,
         };
-        *self.inner.write().unwrap_or_else(PoisonError::into_inner) = next;
+        *self
+            .decoding
+            .0
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = next;
+        *self.hashes.write().unwrap_or_else(PoisonError::into_inner) =
+            doc.map_or_else(HashMap::new, |d| {
+                d.media
+                    .values()
+                    .filter_map(|a| Some((a.id, a.content_hash.clone()?)))
+                    .collect()
+            });
+    }
+
+    /// Plays voice effects from the renders in `cache` from now on.
+    pub(crate) fn enable_voicefx(&self, cache: VoiceFxCache) {
+        let hashes = Arc::clone(&self.hashes);
+        let sources = VoiceFxSources::new(
+            Arc::clone(&self.decoding) as Arc<dyn SourceFactory>,
+            cache,
+            move |media| {
+                hashes
+                    .read()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .get(&media)
+                    .cloned()
+            },
+            Miss::Original,
+            // The document watcher queues the renders when the document changes; a clip that
+            // opens on the original meanwhile needs nothing more.
+            |_| {},
+        );
+        *self.voicefx.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(sources));
+    }
+
+    /// The effect-playing sources, once enabled.
+    pub(crate) fn voicefx(&self) -> Option<Arc<VoiceFxSources>> {
+        self.voicefx
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The plain decoders, with no effect applied (a render's job reads the original here).
+    pub(crate) fn decoding(&self) -> Arc<Decoding> {
+        Arc::clone(&self.decoding)
     }
 }
 
@@ -242,14 +314,10 @@ impl std::fmt::Debug for LivePcm {
 
 impl SourceFactory for LivePcm {
     fn open(&self, request: &SourceRequest) -> Result<Box<dyn PcmSource>, SourceError> {
-        let inner = self
-            .inner
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        inner
-            .ok_or(SourceError::UnknownMedia(request.media))?
-            .open(request)
+        match self.voicefx() {
+            Some(fx) => fx.open(request),
+            None => self.decoding.open(request),
+        }
     }
 }
 
@@ -336,6 +404,28 @@ impl AudioFeed {
     pub(crate) fn document(&self, doc: &Project) {
         let target = self.target.lock().unwrap_or_else(PoisonError::into_inner);
         self.feed(doc, *target);
+    }
+
+    /// The clips of the sound being played that go through a voice effect, as the sources the
+    /// mixer will open for them (WP-2E.07).
+    pub(crate) fn effect_requests(&self, doc: &Project) -> Vec<SourceRequest> {
+        let target = self.target();
+        match segments_of(doc, target, self.shown.get()) {
+            Ok((segments, _)) => {
+                let Some(rate) = segments.first().map(|s| s.sample_rate) else {
+                    return Vec::new();
+                };
+                cutweave_audio::voicefx::effect_requests(&segments, rate)
+            }
+            Err(_) => Vec::new(),
+        }
+    }
+
+    /// Reopens the mixer's sources: a voice-effect render landed in the cache.
+    pub(crate) fn refresh(&self) {
+        if let Some(mixer) = &self.mixer {
+            mixer.refresh_sources();
+        }
     }
 
     fn feed(&self, doc: &Project, target: PlaybackTarget) {

@@ -625,6 +625,23 @@ impl MixerHandle {
         Ok(())
     }
 
+    /// Reopens every clip's source from the playhead on: the next plan differs from the one
+    /// before in nothing but what the sources now give, which `set_mix` alone would not deliver.
+    /// An engine calls it when a voice-effect render has landed in the cache, so the clips that
+    /// played the original switch to the render (a short gap at the switch, once).
+    pub fn refresh_sources(&self) {
+        let mut c = self.control();
+        let desired = std::mem::take(&mut c.desired);
+        let master = c.master;
+        // First nothing, then the same again: the lanes are dropped and rebuilt on the current
+        // sources. Both plans are queued in order; the real-time thread hands each over at its
+        // edit sample.
+        c.set_desired(Vec::new(), master);
+        c.flush();
+        c.set_desired(desired, master);
+        c.flush();
+    }
+
     /// Replaces only the bus settings (gain, pan, mute, solo, the master) of the current
     /// segments: ramps in at the next callback, no lane is re-rendered (unless a track's
     /// keyframed gain changed: it is the lane's content).

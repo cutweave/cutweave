@@ -3043,6 +3043,7 @@
     "fadeLength": "{{seconds}} s",
     "normalized": "Normalized",
     "limited": "Limited",
+    "preparingEffect": "Preparing voice effect",
     "history": {
       "volume": "Change volume",
       "addPoint": "Add volume point",

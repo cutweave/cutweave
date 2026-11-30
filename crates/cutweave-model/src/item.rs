@@ -252,10 +252,63 @@ pub struct AudioProps {
     /// documents written before it (the v2 fill-in adds it): `true`.
     #[serde(default = "keep_pitch")]
     pub preserve_pitch: bool,
+    /// A voice effect on the clip's sound (WP-2E.07): the source range is rendered through it
+    /// once, by a job, into a cached file the mixer plays in place of the original. `None` (and
+    /// absent in documents written before it, which are not rewritten to carry it) is no effect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_effect: Option<VoiceEffect>,
     /// Fields unknown to this version.
     #[serde(flatten)]
     #[schemars(skip)]
     pub extra: Extra,
+}
+
+/// A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,
+/// milliseconds, decibels, fractions); the audio crate turns them into whole numbers in finer
+/// units when it renders, so two settings that round to the same sound share a cached file.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
+#[serde(tag = "effect", rename_all = "snake_case")]
+pub enum VoiceEffect {
+    /// Shifts the pitch by `semitones` (-12 to 12) and keeps the duration.
+    Pitch {
+        /// The shift in semitones.
+        #[specta(type = specta_typescript::Number)]
+        semitones: f64,
+        /// Keeps the voice's character (its formants) where it was; works best from about
+        /// 200 Hz up, and only partly for a deep voice.
+        preserve_formants: bool,
+    },
+    /// Seven semitones up, formants moving with the pitch.
+    Chipmunk,
+    /// Six semitones down, formants moving with the pitch.
+    Deep,
+    /// Ring modulation and a short comb.
+    Robot {
+        /// The modulator in hertz, 50 to 150.
+        #[specta(type = specta_typescript::Number)]
+        carrier_hz: f64,
+        /// How much of the effect, 0 to 1.
+        #[specta(type = specta_typescript::Number)]
+        intensity: f64,
+    },
+    /// Repeats that fade away.
+    Echo {
+        /// The time between repeats in milliseconds, 50 to 1000.
+        delay_ms: u32,
+        /// How much of each repeat feeds the next, 0 to 0.95.
+        #[specta(type = specta_typescript::Number)]
+        feedback: f64,
+        /// The level of the repeats against the voice, 0 to 1.
+        #[specta(type = specta_typescript::Number)]
+        mix: f64,
+    },
+    /// A narrow band, 300 to 3400 Hz, with a mild distortion.
+    Telephone {
+        /// Line noise at this level in dBFS, -60 to -20; absent for none.
+        #[serde(default)]
+        #[specta(type = Option<specta_typescript::Number>)]
+        noise_db: Option<f64>,
+    },
 }
 
 /// The default of [`AudioProps::preserve_pitch`].
@@ -271,6 +324,7 @@ impl Default for AudioProps {
             fade_in: Fade::default(),
             fade_out: Fade::default(),
             preserve_pitch: true,
+            voice_effect: None,
             extra: Extra::default(),
         }
     }

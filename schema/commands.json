@@ -2989,6 +2989,336 @@
       },
       "input_schema": {
         "additionalProperties": false,
+        "description": "Sets a clip's voice effect: `{item, effect: \"pitch\", params: {semitones: 5}}`, `{item,\neffect: \"echo\", params: {delay_ms: 250, feedback: 0.5, mix: 0.4}}` or `{item, effect:\n\"none\"}`. Effects: `pitch` (±12 semitones, `preserve_formants`), `chipmunk` (+7 st), `deep`\n(−6 st), `robot` (`carrier_hz` 50–150, `intensity`), `echo` (`delay_ms` 50–1000, `feedback`,\n`mix`), `telephone` (a 300–3400 Hz band, optional `noise_db`). The same setting for the whole\nclip, no keyframes. The effect is rendered once, offline, over the clip's source range: while\nthat is pending the original plays and the clip says it is being prepared; export plays the\nsame render as the preview. `audio.list_voice_effects` lists the parameters. `Locked` if the\ntrack is locked.",
+        "properties": {
+          "effect": {
+            "description": "The effect.",
+            "oneOf": [
+              {
+                "const": "none",
+                "description": "Remove the effect.",
+                "type": "string"
+              },
+              {
+                "const": "pitch",
+                "description": "Shift the pitch by up to 12 semitones either way, keeping the duration.",
+                "type": "string"
+              },
+              {
+                "const": "chipmunk",
+                "description": "Seven semitones up: a small, fast voice.",
+                "type": "string"
+              },
+              {
+                "const": "deep",
+                "description": "Six semitones down: a large, slow voice.",
+                "type": "string"
+              },
+              {
+                "const": "robot",
+                "description": "Ring modulation and a short comb: a metallic voice.",
+                "type": "string"
+              },
+              {
+                "const": "echo",
+                "description": "Repeats that fade away.",
+                "type": "string"
+              },
+              {
+                "const": "telephone",
+                "description": "A narrow band with a little distortion: a voice on the line.",
+                "type": "string"
+              }
+            ]
+          },
+          "item": {
+            "default": null,
+            "description": "The item (or `items`).",
+            "pattern": "^itm_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "default": null,
+            "description": "Items to give the same effect.",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "params": {
+            "additionalProperties": false,
+            "default": null,
+            "description": "Its parameters; absent ones take their defaults.",
+            "properties": {
+              "carrier_hz": {
+                "description": "`robot`: the modulator in Hz, `50..=150` (default 100).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "delay_ms": {
+                "description": "`echo`: the time between repeats in ms, `50..=1000` (default 300).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "feedback": {
+                "description": "`echo`: how much of each repeat feeds the next, `0..=0.95` (default 0.4).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "intensity": {
+                "description": "`robot`: how much of the effect, `0..=1` (default 1).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "mix": {
+                "description": "`echo`: the level of the repeats against the voice, `0..=1` (default 0.5).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "noise_db": {
+                "description": "`telephone`: line noise in dBFS, `-60..=-20` (default none).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "preserve_formants": {
+                "description": "`pitch`: keep the voice's character where it was (default true). Works best from a\nfundamental of about 200 Hz and up, and only partly for a deep voice.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "semitones": {
+                "description": "`pitch`: the shift in semitones, `-12..=12` (required).",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "effect"
+        ],
+        "title": "AudioSetVoiceEffect",
+        "type": "object"
+      },
+      "kind": "command",
+      "mcp": "catalog",
+      "mcp_tool": "audio_set_voice_effect",
+      "name": "audio.set_voice_effect",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `audio.set_voice_effect`.",
+        "properties": {
+          "changed": {
+            "description": "The clips whose effect changed (empty when they already had it).",
+            "items": {
+              "description": "A Item id: `^itm_[0-9a-f]{32}$`.",
+              "pattern": "^itm_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "effect": {
+            "anyOf": [
+              {
+                "description": "A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,\nmilliseconds, decibels, fractions); the audio crate turns them into whole numbers in finer\nunits when it renders, so two settings that round to the same sound share a cached file.",
+                "oneOf": [
+                  {
+                    "description": "Shifts the pitch by `semitones` (-12 to 12) and keeps the duration.",
+                    "properties": {
+                      "effect": {
+                        "const": "pitch",
+                        "type": "string"
+                      },
+                      "preserve_formants": {
+                        "description": "Keeps the voice's character (its formants) where it was; works best from about\n200 Hz up, and only partly for a deep voice.",
+                        "type": "boolean"
+                      },
+                      "semitones": {
+                        "description": "The shift in semitones.",
+                        "format": "double",
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "effect",
+                      "semitones",
+                      "preserve_formants"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "Seven semitones up, formants moving with the pitch.",
+                    "properties": {
+                      "effect": {
+                        "const": "chipmunk",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "effect"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "Six semitones down, formants moving with the pitch.",
+                    "properties": {
+                      "effect": {
+                        "const": "deep",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "effect"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "Ring modulation and a short comb.",
+                    "properties": {
+                      "carrier_hz": {
+                        "description": "The modulator in hertz, 50 to 150.",
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "effect": {
+                        "const": "robot",
+                        "type": "string"
+                      },
+                      "intensity": {
+                        "description": "How much of the effect, 0 to 1.",
+                        "format": "double",
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "effect",
+                      "carrier_hz",
+                      "intensity"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "Repeats that fade away.",
+                    "properties": {
+                      "delay_ms": {
+                        "description": "The time between repeats in milliseconds, 50 to 1000.",
+                        "format": "uint32",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "effect": {
+                        "const": "echo",
+                        "type": "string"
+                      },
+                      "feedback": {
+                        "description": "How much of each repeat feeds the next, 0 to 0.95.",
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "mix": {
+                        "description": "The level of the repeats against the voice, 0 to 1.",
+                        "format": "double",
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "effect",
+                      "delay_ms",
+                      "feedback",
+                      "mix"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "description": "A narrow band, 300 to 3400 Hz, with a mild distortion.",
+                    "properties": {
+                      "effect": {
+                        "const": "telephone",
+                        "type": "string"
+                      },
+                      "noise_db": {
+                        "default": null,
+                        "description": "Line noise at this level in dBFS, -60 to -20; absent for none.",
+                        "format": "double",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "effect",
+                      "noise_db"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The effect now on the clips; null for none."
+          }
+        },
+        "required": [
+          "changed",
+          "effect"
+        ],
+        "title": "AudioSetVoiceEffectOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Set a clip's voice effect (pitch, chipmunk, deep, robot, echo, telephone) or remove it",
+      "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
         "description": "Clip volume (`audio.set` with `kind: volume`; a wrapper over `item.set_props`).",
         "properties": {
           "at": {
@@ -41042,6 +41372,148 @@
                                   "default": true,
                                   "description": "Keeps the pitch when the clip plays at another speed (WP-2D.02): the audio is\ntime-stretched between 0.25x and 4x, and outside that range it is resampled (the pitch\nfollows the speed) whatever this says. `false` always resamples, like a tape. Absent in\ndocuments written before it (the v2 fill-in adds it): `true`.",
                                   "type": "boolean"
+                                },
+                                "voice_effect": {
+                                  "anyOf": [
+                                    {
+                                      "description": "A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,\nmilliseconds, decibels, fractions); the audio crate turns them into whole numbers in finer\nunits when it renders, so two settings that round to the same sound share a cached file.",
+                                      "oneOf": [
+                                        {
+                                          "description": "Shifts the pitch by `semitones` (-12 to 12) and keeps the duration.",
+                                          "properties": {
+                                            "effect": {
+                                              "const": "pitch",
+                                              "type": "string"
+                                            },
+                                            "preserve_formants": {
+                                              "description": "Keeps the voice's character (its formants) where it was; works best from about\n200 Hz up, and only partly for a deep voice.",
+                                              "type": "boolean"
+                                            },
+                                            "semitones": {
+                                              "description": "The shift in semitones.",
+                                              "format": "double",
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "effect",
+                                            "semitones",
+                                            "preserve_formants"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "description": "Seven semitones up, formants moving with the pitch.",
+                                          "properties": {
+                                            "effect": {
+                                              "const": "chipmunk",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "effect"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "description": "Six semitones down, formants moving with the pitch.",
+                                          "properties": {
+                                            "effect": {
+                                              "const": "deep",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "effect"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "description": "Ring modulation and a short comb.",
+                                          "properties": {
+                                            "carrier_hz": {
+                                              "description": "The modulator in hertz, 50 to 150.",
+                                              "format": "double",
+                                              "type": "number"
+                                            },
+                                            "effect": {
+                                              "const": "robot",
+                                              "type": "string"
+                                            },
+                                            "intensity": {
+                                              "description": "How much of the effect, 0 to 1.",
+                                              "format": "double",
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "effect",
+                                            "carrier_hz",
+                                            "intensity"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "description": "Repeats that fade away.",
+                                          "properties": {
+                                            "delay_ms": {
+                                              "description": "The time between repeats in milliseconds, 50 to 1000.",
+                                              "format": "uint32",
+                                              "minimum": 0,
+                                              "type": "integer"
+                                            },
+                                            "effect": {
+                                              "const": "echo",
+                                              "type": "string"
+                                            },
+                                            "feedback": {
+                                              "description": "How much of each repeat feeds the next, 0 to 0.95.",
+                                              "format": "double",
+                                              "type": "number"
+                                            },
+                                            "mix": {
+                                              "description": "The level of the repeats against the voice, 0 to 1.",
+                                              "format": "double",
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "effect",
+                                            "delay_ms",
+                                            "feedback",
+                                            "mix"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "description": "A narrow band, 300 to 3400 Hz, with a mild distortion.",
+                                          "properties": {
+                                            "effect": {
+                                              "const": "telephone",
+                                              "type": "string"
+                                            },
+                                            "noise_db": {
+                                              "default": null,
+                                              "description": "Line noise at this level in dBFS, -60 to -20; absent for none.",
+                                              "format": "double",
+                                              "type": [
+                                                "number",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "effect"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "A voice effect on the clip's sound (WP-2E.07): the source range is rendered through it\nonce, by a job, into a cached file the mixer plays in place of the original. `None` (and\nabsent in documents written before it, which are not rewritten to carry it) is no effect."
                                 }
                               },
                               "required": [

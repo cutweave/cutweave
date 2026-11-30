@@ -150,6 +150,7 @@ mod tests {
             speed: cutweave_model::Speed::ONE,
             reverse: false,
             preserve_pitch: true,
+            effect: None,
             env: Envelope::flat(gain, start, end - start),
         }
     }

@@ -35,10 +35,19 @@ pub(super) fn apply(input: &[f32], rate: u32, cents: i32, keep_formants: bool) -
     if keep_formants {
         // A formant factor of 1 with pitch compensation holds the spectral envelope where it
         // was while the harmonics move: the voice rises or falls without growing or shrinking.
-        // The library estimates the envelope by smoothing across the harmonics, so it follows a
-        // voice well when the harmonics are far enough apart to see it (a fundamental of about
-        // 200 Hz and up) and only partly for a deep male voice (see `tests/voicefx.rs`). The
-        // crate's `set_formant_base` is not used: it calls the formant-shift setter instead.
+        // The library finds the envelope by smoothing across the harmonics, so it follows a
+        // voice whose harmonics are far enough apart to see it (a fundamental from about
+        // 200 Hz up) and only partly a deep one: on a synthetic vowel with its formant at
+        // 1200 Hz shifted up seven semitones, the envelope centre ends at 1245 Hz with the
+        // option (1201 Hz before) and 1798 Hz without at 200 Hz, but 1653 Hz against 1798 Hz at
+        // 110 Hz (`tests/voicefx.rs` holds the 200 Hz case; the lower figures were measured the same
+        // way by hand and are in the WBS "as built" note).
+        //
+        // Do not "improve" this with the crate's `Stretch::signalsmith_stretch_set_formant_base`:
+        // its wrapper (`wrapper.cpp`, `signalsmith_stretch_set_formant_base`) calls
+        // `setFormantSemitones(frequency)` instead of `setFormantBase`, so passing a pitch of
+        // 150 sets a formant shift of 150 semitones, and the render had no spectral peaks left to
+        // measure (seen with signalsmith-stretch 0.1.3; an upstream bug, to go with #309).
         stretch.set_formant_factor(1.0, true);
     }
     let lead = stretch.input_latency();

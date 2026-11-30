@@ -32,10 +32,12 @@ mod echo;
 mod filter;
 mod pitch;
 mod robot;
+mod source;
 mod telephone;
 
 pub use cache::{Served, VoiceFxCache, VoiceFxKey};
 pub use echo::MAX_TAIL_SECS;
+pub use source::{Miss, Pending, VoiceFxSources, effect_requests, render_range};
 pub use telephone::{HIGH_HZ as TELEPHONE_HIGH_HZ, LOW_HZ as TELEPHONE_LOW_HZ};
 
 use std::fmt::Write as _;
@@ -124,7 +126,70 @@ fn check(ok: bool, what: &'static str, range: &'static str) -> Result<(), VoiceF
     }
 }
 
+/// `value` scaled by `scale`, rounded, and held in `lo..=hi` (NaN is `lo`'s neighbour at zero).
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn scaled(value: f64, scale: f64, lo: i64, hi: i64) -> i64 {
+    if value.is_nan() {
+        return 0i64.clamp(lo, hi);
+    }
+    ((value * scale).round().clamp(lo as f64, hi as f64)) as i64
+}
+
 impl VoiceFx {
+    /// The effect of a document's [`VoiceEffect`]: the person's units turned into the whole
+    /// numbers the render and its cache key use, held inside their ranges (a document written by
+    /// hand or by another version may hold values the commands would have refused). The echo's
+    /// tail is not a document setting yet, so it is off.
+    #[must_use]
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    pub fn from_model(effect: &cutweave_model::VoiceEffect) -> VoiceFx {
+        use cutweave_model::VoiceEffect as M;
+        match *effect {
+            M::Pitch {
+                semitones,
+                preserve_formants,
+            } => VoiceFx::Pitch {
+                cents: scaled(
+                    semitones,
+                    100.0,
+                    -i64::from(MAX_PITCH_CENTS),
+                    i64::from(MAX_PITCH_CENTS),
+                ) as i32,
+                keep_formants: preserve_formants,
+            },
+            M::Chipmunk => VoiceFx::Chipmunk,
+            M::Deep => VoiceFx::Deep,
+            M::Robot {
+                carrier_hz,
+                intensity,
+            } => VoiceFx::Robot {
+                carrier_tenths_hz: scaled(
+                    carrier_hz,
+                    10.0,
+                    i64::from(MIN_ROBOT_TENTHS_HZ),
+                    i64::from(MAX_ROBOT_TENTHS_HZ),
+                ) as u16,
+                intensity_permille: scaled(intensity, 1000.0, 0, 1000) as u16,
+            },
+            M::Echo {
+                delay_ms,
+                feedback,
+                mix,
+            } => VoiceFx::Echo {
+                delay_ms: delay_ms.clamp(u32::from(MIN_ECHO_MS), u32::from(MAX_ECHO_MS)) as u16,
+                feedback_permille: scaled(feedback, 1000.0, 0, i64::from(MAX_FEEDBACK_PERMILLE))
+                    as u16,
+                mix_permille: scaled(mix, 1000.0, 0, 1000) as u16,
+                tail: false,
+            },
+            M::Telephone { noise_db } => VoiceFx::Telephone {
+                noise_db: noise_db.map(|db| {
+                    scaled(db, 1.0, i64::from(MIN_NOISE_DB), i64::from(MAX_NOISE_DB)) as i8
+                }),
+            },
+        }
+    }
+
     /// The effect's name in commands, jobs and cache keys.
     #[must_use]
     pub const fn id(&self) -> &'static str {
