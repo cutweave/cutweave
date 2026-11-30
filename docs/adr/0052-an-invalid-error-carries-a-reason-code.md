@@ -168,6 +168,16 @@ anyone outside can rely on, and it makes every message improvement a risk.
   `reason` and `limit` are absent on the wire when `None`, so every call site without a code
   keeps its wire form (pinned by a test). `CmdError::invalid(..).with_reason(..).with_limit(..)`
   is how a site gets a code; `under()` and the media sinks that rewrite a path keep both.
+- **`#[non_exhaustive]` is a deliberate deviation from the Decision's wording.** Decision 2 says Rust
+  "keeps the list closed and exhaustively matchable". Both `InvalidReason` and `CompoundReason`
+  are `#[non_exhaustive]`, so a crate other than `cutweave-commands` cannot match them
+  exhaustively and needs a wildcard arm. That trades exhaustive matching for additive evolution,
+  which the ADR also requires ("adding one means a client may meet a code it does not know"; a new
+  code or family must not break a client). The two lines pull against each other, and this build
+  chose the second. The exhaustiveness line is narrower than it sounds: it holds inside the
+  defining crate (`name()`, `family()` and `code()` are exhaustive matches, so a new code cannot be
+  left without a wire name), and the closed list is closed on the wire (one `<family>.<code>`
+  string per code, a schema enum), not for a downstream Rust `match`.
 - **Open question: (a), shaped as one number.** The two codes that name a number name the same
   kind of number, a ceiling (`MAX_COMPOUND_DEPTH`, `MAX_COMPOUND_SCENES`), and the editor uses
   only that. So the field is `limit: Option<u32>`, on `Invalid` beside `reason`, set for

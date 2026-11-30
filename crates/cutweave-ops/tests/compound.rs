@@ -316,6 +316,97 @@ fn break_apart_names_a_clip_that_starts_part_way_in() {
     );
 }
 
+/// A compound clip with `change` applied to it behind the commands' back, so that break apart
+/// meets exactly one thing it refuses (the commands that make a clip retimed also change its
+/// length, which breaks apart names first).
+fn broken_apart_after(change: impl FnOnce(&mut cutweave_model::Clip)) -> Result<Value, CmdError> {
+    let (mut h, p) = H::project();
+    let (_, items) = two_clips(&mut h, &p);
+    let created = h.ok("compound.create", json!({"items": items}));
+    let clip = items_of(&created, "clips")[0];
+    let track = common::track_of(&h, clip);
+    let mut doc = h.doc();
+    doc.sequences
+        .get_mut(&p.sequence)
+        .unwrap()
+        .track_mut(&track)
+        .unwrap()
+        .items
+        .update(&clip, |item| change(item.as_clip_mut().unwrap()))
+        .unwrap();
+    h.replace_doc(doc);
+    h.run("compound.break_apart", json!({"item": clip}))
+}
+
+#[test]
+fn break_apart_names_a_retimed_reversed_or_frozen_clip() {
+    assert_reason(
+        broken_apart_after(|c| c.speed = cutweave_model::Speed::new(2, 1).unwrap()),
+        "compound.speed",
+        None,
+    );
+    assert_reason(
+        broken_apart_after(|c| c.reverse = true),
+        "compound.reversed",
+        None,
+    );
+    assert_reason(
+        broken_apart_after(|c| {
+            c.freeze = Some(cutweave_model::Freeze {
+                at_source: Time::ZERO,
+            });
+        }),
+        "compound.frozen",
+        None,
+    );
+}
+
+#[test]
+fn break_apart_names_a_sequence_with_no_track_to_go_back_to() {
+    let (mut h, p) = H::project();
+    let (_, items) = two_clips(&mut h, &p);
+    let created = h.ok("compound.create", json!({"items": items}));
+    let clip = items_of(&created, "clips")[0];
+    // The picture clip's linked partner is on the audio track; with no video track left in the
+    // outer sequence the inner video has nowhere to go.
+    let partner = h
+        .doc()
+        .sequences
+        .get(&p.sequence)
+        .unwrap()
+        .tracks
+        .values()
+        .flat_map(|t| t.items.iter().filter_map(Item::as_clip))
+        .find(|c| c.id != clip && h.doc().compound_target(c.media).is_some())
+        .map(|c| c.id)
+        .expect("the linked sound clip");
+    let video_track = common::track_of(&h, clip);
+    h.ok("track.remove", json!({"track": video_track}));
+    assert_reason(
+        h.run("compound.break_apart", json!({"item": partner})),
+        "compound.no_room",
+        None,
+    );
+}
+
+#[test]
+fn create_names_a_selection_no_track_can_hold() {
+    // Items that cannot be packed: a title sits on a text track.
+    let (mut h, _) = H::project();
+    let title = h.ok("text.add", json!({"text": "Hello"}));
+    assert_reason(
+        h.run(
+            "compound.create",
+            json!({"items": [common::item_id(&title["item"])]}),
+        ),
+        "compound.no_track",
+        None,
+    );
+    // `compound.no_length` has no test: it guards a selection whose span is zero, and the
+    // model refuses a document with a zero-length item ("duration must be positive"), so no
+    // reachable document can make the command meet one.
+}
+
 #[test]
 fn break_apart_refuses_an_ordinary_clip() {
     let (mut h, p) = H::project();
