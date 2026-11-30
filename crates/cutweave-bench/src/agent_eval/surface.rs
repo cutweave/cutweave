@@ -2,14 +2,16 @@
 //! What the model works with: a list of tools and a way to call one ([`ToolSurface`]), and
 //! the engine a session runs against ([`EvalEngine`]).
 //!
-//! The one surface today is [`McpSurface`]: an MCP session on a headless engine, on `/mcp`
-//! or `/mcp/described`. WP-2I.10 adds the command line with a skill as a second
-//! implementation of [`ToolSurface`] (a shell tool and the skill's text as instructions);
-//! the runner, the checkers and the measures do not change for it.
+//! Two surfaces: [`McpSurface`], an MCP session on a headless engine on `/mcp` or
+//! `/mcp/described`, and [`CliSurface`] (WP-2I.10), the command line with a skill: one `bash`
+//! tool that runs the real `cutweave` command against the same engine, and the skill's text
+//! as the instructions. The runner, the checkers and the measures are the same for both.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rmcp::model::CallToolRequestParams;
 use rmcp::service::RunningService;
@@ -19,6 +21,7 @@ use rmcp::{RoleClient, ServiceError, ServiceExt as _};
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
+use super::shell::split_words;
 use crate::BenchError;
 use crate::fixture::{Fixture, FixtureSpec, generate};
 use crate::harness::{ChildEngine, ChildSpec};
@@ -227,6 +230,237 @@ impl Drop for McpSurface {
                 tokio::time::timeout(Duration::from_secs(5), service.cancel()).await
             });
         }
+    }
+}
+
+/// The skill of the command-line path (`agent-kit/skills/cutweave-cli/SKILL.md`), whole.
+pub const SKILL: &str = include_str!("../../../../agent-kit/skills/cutweave-cli/SKILL.md");
+
+/// The name of the one tool of the command-line surface.
+pub const SHELL_TOOL: &str = "bash";
+
+/// How long one `cutweave` call may take.
+const COMMAND_WAIT: Duration = Duration::from_secs(60);
+
+/// The skill without its front matter: what an agent has in context once the skill is
+/// loaded, and what the command-line surface tells the model.
+#[must_use]
+pub fn skill_body() -> &'static str {
+    let text = SKILL.trim_start_matches('\u{feff}');
+    text.strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---\n"))
+        .map_or(text, |(_, body)| body.trim_start_matches('\n'))
+}
+
+/// The subcommands the shell runs: the ones that talk to the running engine or read the
+/// catalog. `engine`, `mcp`, `render` and `worker` would start processes of their own.
+const ALLOWED: [&str; 5] = ["exec", "query", "describe", "commands", "engines"];
+/// The options that make `cutweave` start an engine of its own instead of attaching to the
+/// one the task runs on.
+const SPAWNING: [&str; 8] = [
+    "--headless",
+    "--project",
+    "--pid",
+    "--run-file",
+    "--allow-root",
+    "--cache-dir",
+    "--deterministic-ids",
+    "--dev-stub-media",
+];
+
+fn drain(mut pipe: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = pipe.read_to_end(&mut bytes);
+        String::from_utf8_lossy(&bytes).into_owned()
+    })
+}
+
+/// The command line with a skill: a `bash` tool that runs `cutweave` on the engine of the
+/// session. It is the real command (`cutweave-bench cli` runs the `cutweave` binary's own
+/// code), attached to the engine through its run-file, as an agent on a user's machine would
+/// use it. No other program runs, and nothing is parsed that a plain `cutweave` call has no
+/// use for ([`split_words`]).
+pub struct CliSurface {
+    exe: PathBuf,
+    run_dir: PathBuf,
+    cwd: PathBuf,
+    tools: Vec<ToolDef>,
+    instructions: String,
+}
+
+impl CliSurface {
+    /// A shell for `engine`; `exe` is the `cutweave-bench` executable.
+    #[must_use]
+    pub fn new(exe: &Path, engine: &EvalEngine) -> CliSurface {
+        let tool = ToolDef {
+            name: SHELL_TOOL.to_owned(),
+            description: "Runs one shell command line and returns its output (standard output, \
+                then standard error) and, when it failed, the exit code. The Cutweave command \
+                line `cutweave` is installed and the project is open in a running engine; it \
+                is the only program. Put JSON in single quotes. Pipes, redirects, variables, \
+                globs and `&&` are not supported."
+                .to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {"command": {"type": "string", "description": "The command line."}},
+                "required": ["command"],
+            }),
+            always_load: true,
+        };
+        CliSurface {
+            exe: exe.to_path_buf(),
+            run_dir: engine.engine.run_dir.clone(),
+            cwd: engine.imports.clone(),
+            tools: vec![tool],
+            instructions: skill_body().to_owned(),
+        }
+    }
+
+    /// The words of a call with the run-file folder after the subcommand, when the subcommand
+    /// attaches to an engine and the model named no folder of its own.
+    fn arguments(&self, words: &[String]) -> Vec<String> {
+        let mut args: Vec<String> = words[1..].to_vec();
+        let attaches = args
+            .first()
+            .is_some_and(|sub| matches!(sub.as_str(), "exec" | "query" | "engines"));
+        if attaches
+            && !args
+                .iter()
+                .any(|a| a == "--run-dir" || a.starts_with("--run-dir="))
+        {
+            args.insert(1, "--run-dir".to_owned());
+            args.insert(2, self.run_dir.display().to_string());
+        }
+        args
+    }
+
+    fn run(&self, words: &[String]) -> Result<Outcome, BenchError> {
+        let mut child = Command::new(&self.exe)
+            .arg("cli")
+            .args(self.arguments(words))
+            .current_dir(&self.cwd)
+            // The model's tool never gets the key the runner uses.
+            .env_remove(super::anthropic::KEY_ENV)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| BenchError::io("start", &self.exe, e))?;
+        let out = child.stdout.take().map(drain);
+        let err = child.stderr.take().map(drain);
+        let deadline = Instant::now() + COMMAND_WAIT;
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Some(status),
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(15));
+                }
+                Ok(None) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
+                }
+                Err(e) => return Err(other("wait for cutweave", e)),
+            }
+        };
+        let text_of = |reader: Option<std::thread::JoinHandle<String>>| {
+            reader.and_then(|r| r.join().ok()).unwrap_or_default()
+        };
+        let (out, err) = (text_of(out), text_of(err));
+        let Some(status) = status else {
+            return Ok(Outcome::refused(
+                "timeout",
+                format!("{out}{err}\n[killed after {} s]", COMMAND_WAIT.as_secs()),
+            ));
+        };
+        let code = status.code().unwrap_or(-1);
+        let mut text = format!("{out}{err}");
+        if code == 0 {
+            return Ok(Outcome {
+                text,
+                is_error: false,
+                error_code: None,
+            });
+        }
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        let _ = write!(text, "[exit code {code}]");
+        // The engine's own error is one JSON object on standard error.
+        let engine_code = serde_json::from_str::<Value>(err.trim())
+            .ok()
+            .and_then(|e| e["code"].as_str().map(str::to_owned));
+        Ok(Outcome {
+            text,
+            is_error: true,
+            error_code: Some(engine_code.unwrap_or_else(|| format!("exit_{code}"))),
+        })
+    }
+}
+
+impl ToolSurface for CliSurface {
+    fn tools(&self) -> &[ToolDef] {
+        &self.tools
+    }
+
+    fn instructions(&self) -> &str {
+        &self.instructions
+    }
+
+    fn call(&mut self, name: &str, input: &Value) -> Result<Outcome, BenchError> {
+        if name != SHELL_TOOL {
+            return Ok(Outcome::refused(
+                "unknown_tool",
+                format!("Error: unknown tool `{name}`"),
+            ));
+        }
+        let Some(line) = input["command"].as_str() else {
+            return Ok(Outcome::refused(
+                "invalid",
+                "bash failed (invalid): `command` must be a string".to_owned(),
+            ));
+        };
+        let shell = |code: i32, text: String| {
+            Ok(Outcome::refused(
+                &format!("exit_{code}"),
+                format!("{text}\n[exit code {code}]"),
+            ))
+        };
+        let words = match split_words(line) {
+            Ok(words) => words,
+            Err(why) => return shell(2, format!("bash: {why}")),
+        };
+        let Some(program) = words.first() else {
+            return Ok(Outcome {
+                text: String::new(),
+                is_error: false,
+                error_code: None,
+            });
+        };
+        if program != "cutweave" {
+            return shell(127, format!("bash: {program}: command not found"));
+        }
+        let sub = words.get(1).map_or("", String::as_str);
+        if !sub.is_empty() && !sub.starts_with('-') && sub != "help" && !ALLOWED.contains(&sub) {
+            return shell(
+                2,
+                format!(
+                    "cutweave: `{sub}` is not available in this environment (use exec, query, \
+                     describe, commands)"
+                ),
+            );
+        }
+        if let Some(flag) = words.iter().find(|w| SPAWNING.contains(&w.as_str())) {
+            return shell(
+                2,
+                format!(
+                    "cutweave: `{flag}` is not needed here: the engine is already running and \
+                     cutweave attaches to it"
+                ),
+            );
+        }
+        self.run(&words)
     }
 }
 

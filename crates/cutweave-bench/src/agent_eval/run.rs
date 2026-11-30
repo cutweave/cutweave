@@ -16,7 +16,8 @@ use super::anthropic::{
     tool_results_message,
 };
 use super::surface::{
-    EvalEngine, IMPORTS_PLACEHOLDER, McpSurface, Outcome, ToolDef, ToolSurface, replace_text,
+    CliSurface, EvalEngine, IMPORTS_PLACEHOLDER, McpSurface, Outcome, ToolDef, ToolSurface,
+    replace_text,
 };
 use super::tasks::{Scene, Task, task};
 use super::transcript::{Call, FORMAT, Measures, ToolSizes, Transcript, Turn, measure};
@@ -45,8 +46,11 @@ pub struct Variant {
     pub name: &'static str,
     /// What it is, for `--list` and the report.
     pub what: &'static str,
-    /// The MCP endpoint whose list the model gets.
+    /// The MCP endpoint whose list the model gets (empty for the command line).
     pub endpoint: &'static str,
+    /// The model gets a shell with the `cutweave` command and the skill that teaches it
+    /// ([`CliSurface`]) instead of an MCP connection.
+    pub cli: bool,
     /// The task's own core tools are left out of the list the model is shown, so their
     /// commands have to go through `cutweave_execute`. The server is not changed.
     pub hide_core: bool,
@@ -56,13 +60,14 @@ pub struct Variant {
     pub available: bool,
 }
 
-/// The variants. `cli-skill` (the command line with a skill instead of MCP) is WP-2I.10: a
-/// second [`ToolSurface`] with a shell tool, to be added here with `available: true`.
+/// The variants. `cli-skill` (WP-2I.10) is the command line with a skill instead of MCP: the
+/// second [`ToolSurface`], [`CliSurface`], with a `bash` tool and the skill's text.
 pub static VARIANTS: [Variant; 6] = [
     Variant {
         name: "standard",
         what: "the standard list (/mcp): no parameter descriptions",
         endpoint: "/mcp",
+        cli: false,
         hide_core: false,
         batching: Batching::Free,
         available: true,
@@ -71,6 +76,7 @@ pub static VARIANTS: [Variant; 6] = [
         name: "described",
         what: "the described list (/mcp/described): every parameter described",
         endpoint: "/mcp/described",
+        cli: false,
         hide_core: false,
         batching: Batching::Free,
         available: true,
@@ -79,6 +85,7 @@ pub static VARIANTS: [Variant; 6] = [
         name: "via-execute",
         what: "the standard list without the task's core tools: the same commands through cutweave_execute",
         endpoint: "/mcp",
+        cli: false,
         hide_core: true,
         batching: Batching::Free,
         available: true,
@@ -87,6 +94,7 @@ pub static VARIANTS: [Variant; 6] = [
         name: "batch",
         what: "the standard list; the task asks for all changes in one cutweave_execute call",
         endpoint: "/mcp",
+        cli: false,
         hide_core: false,
         batching: Batching::OneBatch,
         available: true,
@@ -95,17 +103,19 @@ pub static VARIANTS: [Variant; 6] = [
         name: "no-batch",
         what: "the standard list; the task asks for one change per call",
         endpoint: "/mcp",
+        cli: false,
         hide_core: false,
         batching: Batching::Forbidden,
         available: true,
     },
     Variant {
         name: "cli-skill",
-        what: "the command line with a skill instead of MCP (not built: arrives with WP-2I.10)",
+        what: "the command line with a skill instead of MCP: a shell that runs `cutweave exec|query|describe`",
         endpoint: "",
+        cli: true,
         hide_core: false,
         batching: Batching::Free,
-        available: false,
+        available: true,
     },
 ];
 
@@ -150,6 +160,15 @@ impl Variant {
             .filter(|tool| !(self.hide_core && task.core_tools.contains(&tool.name.as_str())))
             .cloned()
             .collect()
+    }
+}
+
+/// What a transcript says about how the model was connected: the MCP endpoint, or `cli`.
+fn endpoint_of(variant: &Variant) -> String {
+    if variant.cli {
+        "cli".to_owned()
+    } else {
+        variant.endpoint.to_owned()
     }
 }
 
@@ -356,8 +375,8 @@ impl Plan {
 pub struct Stage {
     /// The engine.
     pub engine: EvalEngine,
-    /// The MCP session.
-    pub surface: McpSurface,
+    /// The MCP session, or the shell of the command-line variant.
+    pub surface: Box<dyn ToolSurface>,
     /// The project before the session.
     pub scene: Scene,
     /// The tools the model is shown.
@@ -372,7 +391,15 @@ impl Stage {
         let scratch = bench.scratch.join(plan.label().replace('/', "_"));
         let engine = EvalEngine::start(bench.exe, &scratch)?;
         let scene = Scene::new(&engine.fixture, &engine.imports_text())?;
-        let surface = McpSurface::connect(bench.rt, &engine.engine, plan.variant.endpoint)?;
+        let surface: Box<dyn ToolSurface> = if plan.variant.cli {
+            Box::new(CliSurface::new(bench.exe, &engine))
+        } else {
+            Box::new(McpSurface::connect(
+                bench.rt,
+                &engine.engine,
+                plan.variant.endpoint,
+            )?)
+        };
         let shown = plan.variant.shown(plan.task, surface.tools());
         let prompt = plan.variant.prompt(plan.task, &scene);
         Ok(Stage {
@@ -397,7 +424,7 @@ pub fn run_session(
     let mut stage = Stage::open(bench, plan)?;
     let imports = stage.engine.imports_text();
     let conducted = conduct(
-        &mut stage.surface,
+        stage.surface.as_mut(),
         transport,
         &Conduct {
             shape,
@@ -416,7 +443,7 @@ pub fn run_session(
         variant: plan.variant.name.to_owned(),
         client: plan.client.name().to_owned(),
         model: shape.model.clone(),
-        endpoint: plan.variant.endpoint.to_owned(),
+        endpoint: endpoint_of(plan.variant),
         tools: tool_sizes(&stage.shown, shape.mode, shape.search, &conducted.loaded),
         system_bytes: system_prompt(stage.surface.instructions()).len() as u64,
         turns: conducted.turns,
@@ -473,7 +500,7 @@ pub fn replay(bench: &Bench<'_>, recorded: &Transcript) -> Result<Replayed, Benc
         loaded.extend(turn.searches.iter().flat_map(|s| s.found.iter().cloned()));
         for (c, call) in turn.calls.iter().enumerate() {
             let input = replace_text(&call.input, IMPORTS_PLACEHOLDER, &imports);
-            let outcome = dispatch(&mut stage.surface, &stage.shown, &call.tool, &input)?;
+            let outcome = dispatch(stage.surface.as_mut(), &stage.shown, &call.tool, &input)?;
             if outcome.is_error != call.is_error {
                 let first_line = outcome.text.lines().next().unwrap_or_default();
                 differences.push(format!(
@@ -502,7 +529,7 @@ pub fn replay(bench: &Bench<'_>, recorded: &Transcript) -> Result<Replayed, Benc
         variant: variant_name,
         client: client_name,
         model: recorded.model.clone(),
-        endpoint: plan.variant.endpoint.to_owned(),
+        endpoint: endpoint_of(plan.variant),
         tools: tool_sizes(&stage.shown, plan.client, ToolSearch::Bm25, &loaded),
         system_bytes: system_prompt(stage.surface.instructions()).len() as u64,
         turns,
@@ -730,7 +757,10 @@ mod tests {
                 "cli-skill"
             ]
         );
-        assert!(!variant("cli-skill").unwrap().available);
+        let cli = variant("cli-skill").unwrap();
+        assert!(cli.available && cli.cli && cli.endpoint.is_empty());
+        assert_eq!(endpoint_of(cli), "cli");
+        assert_eq!(endpoint_of(variant("batch").unwrap()), "/mcp");
         assert_eq!(variant("described").unwrap().endpoint, "/mcp/described");
         let via = variant("via-execute").unwrap();
         assert!(via.applies_to(split) && !via.applies_to(long_tail));
@@ -753,6 +783,11 @@ mod tests {
         assert_eq!(applicable(via), 9);
         assert_eq!(applicable(batch), 4);
         assert_eq!(applicable(variant("no-batch").unwrap()), 4);
+        // Every task runs through the command line, the one without a core tool included.
+        assert_eq!(applicable(cli), 10);
+        let one_tool = [tool("bash", true)];
+        assert_eq!(cli.shown(long_tail, &one_tool).len(), 1);
+        assert_eq!(cli.shown(split, &one_tool).len(), 1);
     }
 
     #[test]

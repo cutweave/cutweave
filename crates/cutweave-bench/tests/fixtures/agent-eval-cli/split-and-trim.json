@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "task": "split-and-trim",
+  "variant": "cli-skill",
+  "client": "upfront",
+  "model": "none (written by hand)",
+  "endpoint": "cli",
+  "tools": {
+    "count": 1,
+    "sent_bytes": 499,
+    "upfront_bytes": 499,
+    "loaded_bytes": 0
+  },
+  "system_bytes": 5675,
+  "turns": [
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave query project.info"
+          },
+          "is_error": false,
+          "result_bytes": 1118
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave query timeline.get '{\"depth\":2}'"
+          },
+          "is_error": true,
+          "error_code": "invalid",
+          "result_bytes": 128
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+          },
+          "is_error": false,
+          "result_bytes": 5604
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave describe clip.trim"
+          },
+          "is_error": false,
+          "result_bytes": 8534
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave exec '[{\"cmd\":\"clip.split\",\"args\":{\"item\":\"itm_00000000000d767ea5b84b3e1d426e24\",\"at\":\"f:1262\"}},{\"cmd\":\"clip.trim\",\"args\":{\"item\":{\"$ref\":\"steps[0].output.right\"},\"edge\":\"end\",\"delta\":\"-5s\"}}]'"
+          },
+          "is_error": false,
+          "result_bytes": 1475
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": []
+    }
+  ],
+  "ended": "end_turn"
+}

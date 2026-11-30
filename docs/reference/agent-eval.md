@@ -1,6 +1,6 @@
 # Agent evaluation
 
-How well does a model use Cutweave's tools? `cutweave-bench agent-eval` measures it (WP-2I.09; [ADR-0040](../adr/0040-mcp-at-scale.md), question 4; what to measure and why: [research 11](../research/11-mcp-at-scale.md)). It gives a model one task at a time and an MCP connection to a fresh headless engine, records every tool call, and lets a checker read the final document. The same task is given in several variants, so one run compares them.
+How well does a model use Cutweave's tools? `cutweave-bench agent-eval` measures it (WP-2I.09; [ADR-0040](../adr/0040-mcp-at-scale.md), question 4; what to measure and why: [research 11](../research/11-mcp-at-scale.md)). It gives a model one task at a time and an MCP connection to a fresh headless engine (or, for the variant `cli-skill`, a shell with the `cutweave` command and a skill, see [The command line with a skill](#the-command-line-with-a-skill)), records every tool call, and lets a checker read the final document. The same task is given in several variants, so one run compares them.
 
 It needs a model and an API key, so **it never runs in the gate or in CI**. It runs when someone starts it. What the gate runs is a replay of recorded sessions with no model and no network (see [What the gate runs](#what-the-gate-runs)).
 
@@ -12,7 +12,7 @@ ANTHROPIC_API_KEY=... cargo run -p cutweave-bench -- agent-eval
 
 (PowerShell: `$env:ANTHROPIC_API_KEY = '...'; cargo run -p cutweave-bench -- agent-eval`.)
 
-That is the whole command: 57 sessions on `claude-sonnet-5-5`, one after the other; expect roughly half an hour (an estimate: about five requests per session). It needs Python 3 on the `PATH` (standard library only) and nothing else: no GPU, no FFmpeg, no audio device. Without the key it prints how to run it and exits 0.
+That is the whole command: 67 sessions on `claude-sonnet-5-5`, one after the other; expect roughly half an hour (an estimate: about five requests per session). It needs Python 3 on the `PATH` (standard library only) and nothing else: no GPU, no FFmpeg, no audio device. Without the key it prints how to run it and exits 0.
 
 Before spending anything:
 
@@ -44,7 +44,7 @@ A default run on `claude-sonnet-5-5` is estimated at **about 3 million input tok
 
 - A session is about five requests (look at the project, read the timeline, one or two edits, the closing sentence). Every request sends the tool definitions, the system prompt (about 900 tokens with the server instructions) and the conversation so far (a timeline read is about 1,400 tokens).
 - Per request that is about 10,000 tokens with the standard list upfront (6,700 of definitions), 16,000 with the described list (12,700), and 4,000 to 6,000 in the deferred mode (700 of definitions at the start, plus what a search loads).
-- So a session reads about 50,000 tokens (standard, upfront), 80,000 (described, upfront), 25,000 (deferred), 65,000 (through `cutweave_execute`, which takes more turns). Over the 57 sessions: 10 × 50k + 10 × 80k + 20 × 25k + 9 × 65k + 8 × 50k ≈ 2.8 million, rounded up to 3.
+- So a session reads about 50,000 tokens (standard, upfront), 80,000 (described, upfront), 25,000 (deferred), 65,000 (through `cutweave_execute`, which takes more turns). Over the 57 MCP sessions: 10 × 50k + 10 × 80k + 20 × 25k + 9 × 65k + 8 × 50k ≈ 2.8 million, rounded up to 3. The ten `cli-skill` sessions are not in that estimate: they have not been measured (see below); their system prompt is the skill, about 1,600 tokens, and one tool definition of about 100.
 - Output: about 1,500 tokens per session with thinking, so about 0.1 million.
 - At 2 dollars per million input tokens and 10 per million output tokens that is 7 dollars if nothing is cached. Requests ask for prompt caching and most of every request repeats the one before, so the real figure should be near 3.
 
@@ -87,7 +87,7 @@ A checker reads the document the session ended with (`project.snapshot`, and the
 | `via-execute` | The standard list without the task's own core tools, so the same commands have to go through `cutweave_execute`. The runner leaves them out of the list it shows the model; the server is not changed | The nine with a core tool |
 | `batch` | The standard list; the task also says "make all the changes in a single cutweave_execute call" | The four with two changes |
 | `no-batch` | The standard list; the task also says "one change per call" | The same four |
-| `cli-skill` | The command line with a skill instead of MCP | Not built: WP-2I.10 adds it |
+| `cli-skill` | The command line with a skill instead of MCP: one `bash` tool that runs `cutweave exec`, `query`, `describe` and `commands`, and the skill in the system prompt. Always the `upfront` client (one tool, nothing to defer) | All ten |
 
 And two **client modes**, which say how the tool definitions reach the model:
 
@@ -147,10 +147,19 @@ cargo run -p cutweave-bench -- agent-eval --record my-session.json --out recorde
 
 | | |
 |---|---|
-| The runner | `crates/cutweave-bench/src/agent_eval/` (`tasks.rs`: tasks and checkers; `run.rs`: the session loop, variants, replay; `anthropic.rs`: the API request and response shapes; `surface.rs`: the MCP connection and the engine; `transcript.rs`: measures; `report.rs`: the report) |
+| The runner | `crates/cutweave-bench/src/agent_eval/` (`tasks.rs`: tasks and checkers; `run.rs`: the session loop, variants, replay; `anthropic.rs`: the API request and response shapes; `surface.rs`: the MCP connection, the shell of the command line, and the engine; `shell.rs`: the shell line the command-line surface reads; `transcript.rs`: measures; `report.rs`: the report) |
 | The HTTPS request | `scripts/agent-eval-post.py`. The workspace has no HTTP client with TLS (reqwest is built without it, for loopback only), and the evaluation does not add one: Python's standard library sends the one request |
 | Adding a task | A `Task` in `tasks.rs` with a prompt, a checker and its unit tests, and a recorded session in the fixtures folder |
-| Adding the command line path (WP-2I.10) | A second `ToolSurface` in `surface.rs` (a shell tool, the skill's text as instructions) and `available: true` on the `cli-skill` variant in `run.rs` |
+| The command line with a skill (WP-2I.10) | `CliSurface` in `surface.rs` (the second `ToolSurface`), the variant `cli-skill` in `run.rs`, the skill in `agent-kit/skills/cutweave-cli/SKILL.md`, ten recorded sessions in `crates/cutweave-bench/tests/fixtures/agent-eval-cli/` |
+
+## The command line with a skill
+
+`cli-skill` is the same ten tasks with the other way in: an agent that has a shell and no MCP. The model gets one tool, `bash`, and the skill [`agent-kit/skills/cutweave-cli/SKILL.md`](../../agent-kit/skills/cutweave-cli/SKILL.md) as its instructions (without its front matter: what an agent has once the skill is loaded), in the place of the MCP tool list and the server instructions. The skill teaches `cutweave exec`, `query`, `describe` and `commands`, the catalog map of the server instructions, the batch form, revisions and undo; a test (`tests/cli_skill.rs`) keeps its namespace list equal to the server's and every command it names registered.
+
+- **What runs.** A `bash` call runs the real `cutweave` code (`cutweave-bench cli ...` is the `cutweave` binary's own entry point) attached to the session's engine through its run-file, the way an agent on a user's machine attaches to the app. The runner adds the run-file folder; nothing else is changed.
+- **What does not.** It is a restricted shell: one `cutweave` call per line, POSIX quoting, and a refusal with a reason for a pipe, a redirect, `&&`, a variable or a glob. No other program runs, and `engine`, `mcp` and `render` are refused (the engine is already running). A real shell can pipe `cutweave query` into `jq` or `grep`; this one cannot, so a model that would have done that pays in more output here. The numbers are for this shell, not for every shell.
+- **The measures** count the same things as on MCP: a `cutweave exec` step is a tool use named `cutweave exec:clip.split`, `cutweave describe` counts as a describe call, `cutweave commands` as a search call, an `exec` with two or more steps as a batch. Input and output tokens are the API's own, as for MCP. The report's section "MCP against the command line with a skill" sets `cli-skill` against `standard` in every client mode that ran, on the tasks both ran, with success, turns, tokens in and out, tool results, definitions and the size of the system prompt.
+- **Not measured until someone runs it.** The comparison needs a model and a key, which the gate has none of. `cutweave-bench agent-eval --variants standard,cli-skill` runs both (30 sessions: `standard` in both client modes, `cli-skill` upfront; 20 with `--client upfront`) and writes the section. The ten recorded sessions in `tests/fixtures/agent-eval-cli/` run in the gate with no model: they show that every task can be done through the command line, and their token counts are zero because no model made them.
 
 ## Limits
 
