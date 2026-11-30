@@ -14,9 +14,10 @@
 //! cutweave-bench agent-eval [...]
 //!                               the agent evaluation (WP-2I.09): a model does tasks over MCP
 //!                               and how it uses the tools is measured; on demand, needs a key
+//! cutweave-bench playback|scrub|sync|export [...]
+//!                               the playback benchmarks (WP-2J.03): dropped frames, scrub
+//!                               latency, A/V sync and export speed on the full engine
 //! ```
-//!
-//! WP-2J.03 adds `playback`, `scrub`, `sync` and `export`.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -24,7 +25,8 @@ use std::process::ExitCode;
 use cutweave_bench::probes::{LONG_SESSION, Scale, Workspace, editing, run_all};
 use cutweave_bench::{BenchError, cli, workspace_root};
 
-const USAGE: &str = "usage: cutweave-bench <gen|run|engine|crash|agent-eval> [options]
+const USAGE: &str =
+    "usage: cutweave-bench <gen|run|engine|crash|agent-eval|playback|scrub|sync|export> [options]
   gen [...]     write fixture projects (`gen --help`)
   run [--smoke] [--with-media] [--long] [--editing] [--out FILE]
                 run the engine suite once and write the result JSON (--long: the editing
@@ -36,7 +38,10 @@ const USAGE: &str = "usage: cutweave-bench <gen|run|engine|crash|agent-eval> [op
                 (`crash --help`)
   agent-eval [--model ID] [--dry-run] [--replay FILE] [...]
                 give a model the evaluation's tasks over MCP and measure how it uses the
-                tools; needs ANTHROPIC_API_KEY, never part of the gate (`agent-eval --help`)";
+                tools; needs ANTHROPIC_API_KEY, never part of the gate (`agent-eval --help`)
+  playback|scrub|sync|export [...]
+                the playback benchmarks (WP-2J.03), each with its own result file
+                (`playback --help`)";
 
 fn run(args: &[String]) -> Result<bool, BenchError> {
     let (mut scale, mut with_media, mut out, mut long) = (Scale::full(), false, None, false);
@@ -117,6 +122,18 @@ fn main() -> ExitCode {
                 print!("{report}");
                 passed
             }),
+        Some("playback" | "scrub" | "sync" | "export") if args.iter().any(|a| a == "--help") => {
+            println!("{}", cutweave_bench::playback::USAGE);
+            Ok(true)
+        }
+        Some(name @ ("playback" | "scrub" | "sync" | "export")) => {
+            cutweave_bench::playback::command(&workspace_root(), name, &args[1..]).map(
+                |(report, passed)| {
+                    print!("{report}");
+                    passed
+                },
+            )
+        }
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);

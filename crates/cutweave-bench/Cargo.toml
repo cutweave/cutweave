@@ -1,6 +1,6 @@
 [package]
 name = "cutweave-bench"
-description = "Cutweave: seeded benchmark projects, the engine benchmark suite (WP-2J.01), the crash harness (WP-2J.05) and the agent evaluation (WP-2I.09)"
+description = "Cutweave: seeded benchmark projects, the engine benchmark suite (WP-2J.01), the playback, scrub, A/V sync and export benchmarks (WP-2J.03), the crash harness (WP-2J.05) and the agent evaluation (WP-2I.09)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,10 +8,10 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
-# `cutweave-bench gen|run|engine|crash|agent-eval`: the generator, the suite without criterion,
-# the engine child process the start and memory probes measure, the crash harness (WP-2J.05)
-# and the agent evaluation (WP-2I.09; on demand, with a model).
-# WP-2J.03 adds `playback|scrub|sync|export`.
+# `cutweave-bench gen|run|engine|crash|agent-eval|playback|scrub|sync|export`: the generator, the
+# suite without criterion, the engine child process the start and memory probes measure, the
+# crash harness (WP-2J.05), the agent evaluation (WP-2I.09; on demand, with a model) and the
+# playback, scrub, A/V sync and export benchmarks (WP-2J.03).
 [[bin]]
 name = "cutweave-bench"
 path = "src/main.rs"
@@ -33,6 +33,13 @@ cutweave-commands = { path = "../cutweave-commands" }
 cutweave-engine = { path = "../cutweave-engine" }
 cutweave-model = { path = "../cutweave-model" }
 cutweave-ops = { path = "../cutweave-ops" }
+# The playback benchmarks (WP-2J.03) run the full engine in this process and drive the
+# transport directly for their self-tests: the same workspace crates the engine already builds,
+# so no new crate enters the lock file.
+cutweave-audio = { path = "../cutweave-audio", default-features = false, features = ["device"] }
+cutweave-media = { path = "../cutweave-media" }
+cutweave-render = { path = "../cutweave-render", default-features = false, features = ["gpu"] }
+cutweave-playback = { path = "../cutweave-playback", features = ["transport"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

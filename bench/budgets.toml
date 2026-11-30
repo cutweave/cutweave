@@ -136,3 +136,21 @@ op = "<"
 value = 5000
 unit = "ms"
 machine_scope = ["any"]
+
+# The playback benchmarks (`cutweave-bench playback|sync`, WP-2J.03): limits other work packages
+# set that need that harness to be checked.
+[[wp]]
+id = "playback_nested3_1080p30_dropped_frames"
+metric = "Playback of a 3-level nest of compound clips at 1080p30 over 30 s on an iGPU: dropped frames (WP-2B.04, issue #299)"
+op = "<="
+value = 0
+unit = "frames"
+machine_scope = ["ref-win-igpu", "ref-mac-m1"]
+
+[[wp]]
+id = "av_sync_drift_frames"
+metric = "A/V sync drift over a 30-minute soak: the change of the median offset between the first and the last minute (WP-2J.03; the drift clause of the av_sync_offset_ms row)"
+op = "<"
+value = 1
+unit = "frames"
+machine_scope = ["any"]
