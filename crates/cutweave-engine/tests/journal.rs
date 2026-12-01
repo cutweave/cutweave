@@ -5,8 +5,7 @@
 //! journals, and `replay(journal) == live document` as a property.
 //!
 //! One test covers a transaction the commit path should not have committed (#337): replay
-//! restores it, and the valid work after it, rather than stopping and calling the journal
-//! damaged.
+//! restores it, and the valid work after it, rather than stopping and reporting lost records.
 
 #![allow(
     clippy::unwrap_used,
@@ -102,7 +101,7 @@ fn unsaved_work_is_recovered_with_history_and_undo_reverts_the_last_recovered_tx
     assert_eq!(available.records, 4);
     assert_eq!(available.base_rev, Rev::ZERO);
     assert_eq!(available.last_rev, live.committed_rev);
-    assert!(!available.damaged);
+    assert!(!available.chain_incomplete);
     assert_eq!(s.recovered.report.applied, 4);
     assert!(s.recovered.report.stopped.is_none());
     assert_eq!(s.handle.committed_snapshot().doc, live.doc);
@@ -163,7 +162,7 @@ fn truncating_the_last_record_at_every_offset_recovers_the_previous_one() {
         let mut store = opened.store;
         let available = opened.report.recovery.clone().unwrap();
         assert_eq!(available.records, 8, "offset {len}");
-        assert_eq!(available.damaged, len != cut_from, "offset {len}");
+        assert_eq!(available.chain_incomplete, len != cut_from, "offset {len}");
         let recovered = store
             .recover(&opened.project, &RecoverOptions::at(WallTime::UNIX_EPOCH))
             .unwrap();
@@ -255,7 +254,7 @@ fn a_corrupt_record_stops_replay_and_its_segment_is_preserved() {
 /// So both halves are pinned here. The commit is accepted live and the committed document then
 /// fails `validate()` -- still true, and the thing a prevention fix will change. And recovery
 /// restores it, restores the valid work after it, reports it in `ReplayReport::invalid`, and
-/// does **not** call the journal damaged or set it aside: nothing was lost.
+/// neither reports lost records nor sets the segment aside: nothing was lost.
 #[test]
 fn a_commit_that_breaks_an_invariant_is_restored_with_the_work_after_it() {
     let t = TempDir::new("invariant");

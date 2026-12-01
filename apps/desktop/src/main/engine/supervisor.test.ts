@@ -78,7 +78,7 @@ class FakeRpc implements EngineRpc {
     if (method === "project.recover") {
       const applied = this.side.recovery ? 3 : 0;
       this.side.recovery = false;
-      return Promise.resolve({ applied, damaged: false, invalid: 0 });
+      return Promise.resolve({ applied, records_lost: false, invalid: 0 });
     }
     return Promise.resolve({});
   }
@@ -691,7 +691,7 @@ describe("supervised restart and recovery", () => {
     expect(h.sup.status).toMatchObject({
       state: "ready",
       generation: 2,
-      recovery: { project: "/work/film.cutweave", applied: 3, damaged: false },
+      recovery: { project: "/work/film.cutweave", applied: 3, records_lost: false },
     });
     // `ready` (and with it the renderer's credentials) only after the recovery.
     expect(h.states()).toEqual(["starting", "ready", "crashed", "restarting", "ready"]);

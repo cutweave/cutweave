@@ -97,8 +97,8 @@ export const ExportJobs = showNotices(() => [
  * Crash recovery brought the unsaved edits back, and some of them left the project breaking a
  * model invariant (#337): the engine should not have committed them. The notice leads with the
  * work being back, then says the project is worth a look. It is a warning, not a success, so it
- * waits to be read instead of going by itself, and it never says "damaged": nothing was lost,
- * and `damaged` means a journal that could not be read.
+ * waits to be read instead of going by itself, and it never says anything was lost, because
+ * nothing was: that is what `records_lost` is for.
  */
 export const ChangesRestoredWithInvariantBreak = showNotices(() => [
   {

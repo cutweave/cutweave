@@ -409,17 +409,17 @@ impl PendingJournal {
             );
         }
         let file_len = self.scan.segments[resume.segment].file_len;
-        // "Damaged" means the journal could not be read and work was therefore lost, which is
-        // why it also preserves the segment for inspection. A record that broke a model
-        // invariant is not that: the journal was read in full, every transaction was restored
-        // and the segment is still the one being appended to, so it is reported through
-        // `report.invalid` instead (#337). Telling someone their project is damaged when
-        // nothing was lost spends the credibility the next real warning needs.
-        let damaged = report
+        // Records were lost: replay stopped at something it could not read or apply, so that
+        // record and everything after it are gone, which is also why the segment is preserved
+        // for inspection. A record that broke a model invariant is not that: the journal was
+        // read in full, every transaction was restored and the segment is still the one being
+        // appended to, so it is reported through `report.invalid` instead (#337). Saying work
+        // was lost when none was spends the credibility the next real warning needs.
+        let records_lost = report
             .stopped
             .as_ref()
             .is_some_and(|s| s.reason != StopReason::Truncated);
-        let preserve = (discard && file_len > resume.offset) || damaged;
+        let preserve = (discard && file_len > resume.offset) || records_lost;
         self.plan = Some(Plan {
             resume: Some(resume),
             preserve_resume: preserve,

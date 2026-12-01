@@ -1129,7 +1129,7 @@ fn recovery_replays_edits_after_a_save_that_remove_media_imported_before_it() {
     assert_eq!(opened["project"]["recovery"]["records"], 2);
     let recovered = must(&conn, "project.recover", json!({}));
     assert_eq!(recovered["applied"], 2, "{recovered}");
-    assert_eq!(recovered["damaged"], false);
+    assert_eq!(recovered["records_lost"], false);
     assert_eq!(must(&conn, "project.info", json!({}))["name"], "After");
     let media = must(&conn, "media.list", json!({}));
     assert_eq!(media["media"].as_array().map(Vec::len), Some(0), "{media}");
@@ -1179,7 +1179,7 @@ fn recovery_waits_for_a_decision_then_restores_and_autosaves() {
 
     let recovered = must(&conn, "project.recover", json!({}));
     assert_eq!(recovered["applied"], 3);
-    assert_eq!(recovered["damaged"], false);
+    assert_eq!(recovered["records_lost"], false);
     assert!(recovered["project"]["recovery"].is_null());
     assert_eq!(must(&conn, "project.info", json!({}))["name"], "Edit 2");
     // Undo history came back with the journal.

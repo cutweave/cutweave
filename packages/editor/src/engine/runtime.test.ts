@@ -557,7 +557,7 @@ describe("startEngineRuntime across engine restarts", () => {
     s.emit({
       state: "ready",
       generation: 2,
-      recovery: { project: "/w/film.cutweave", applied: 1, damaged: false },
+      recovery: { project: "/w/film.cutweave", applied: 1, records_lost: false },
     });
     await s.runtime.connection.whenReady();
     await flushPromises(80);

@@ -78,7 +78,13 @@ afterEach(() => {
 
 describe("recovery dialog", () => {
   const lastAt = new Date(2026, 10, 23, 14, 5).getTime();
-  const recovery = { records: 3, base_rev: 1, last_rev: 4, last_ts: lastAt, damaged: false };
+  const recovery = {
+    records: 3,
+    base_rev: 1,
+    last_rev: 4,
+    last_ts: lastAt,
+    chain_incomplete: false,
+  };
 
   it("offers Restore with the edit count and time, and Discard; it cannot be dismissed", async () => {
     sessionStore.setState({ recovery });
@@ -97,7 +103,11 @@ describe("recovery dialog", () => {
 
   it("Restore sends project.recover, closes the dialog and says how many edits came back", async () => {
     sessionStore.setState({ recovery });
-    engine.answer("project.recover", () => ({ project: status(), applied: 3, damaged: false }));
+    engine.answer("project.recover", () => ({
+      project: status(),
+      applied: 3,
+      records_lost: false,
+    }));
     render(wrap(h(ProjectDialogs)));
     await userEvent
       .setup()
@@ -116,7 +126,7 @@ describe("recovery dialog", () => {
     engine.answer("project.discard_recovery", () => ({
       project: status(),
       applied: 0,
-      damaged: false,
+      records_lost: false,
     }));
     render(wrap(h(ProjectDialogs)));
     await userEvent.setup().click(await screen.findByRole("button", { name: "Discard" }));
@@ -124,11 +134,11 @@ describe("recovery dialog", () => {
     expect(engine.names()).toEqual(["project.discard_recovery"]);
   });
 
-  it("says when the journal ended in a damaged entry, and keeps the dialog if Restore fails", async () => {
-    sessionStore.setState({ recovery: { ...recovery, records: 1, damaged: true } });
+  it("says when the journal stops early, and keeps the dialog if Restore fails", async () => {
+    sessionStore.setState({ recovery: { ...recovery, records: 1, chain_incomplete: true } });
     engine.reject("project.recover", new Error("journal unreadable"));
     render(wrap(h(ProjectDialogs)));
-    expect(await screen.findByText(/damaged entry/)).toBeTruthy();
+    expect(await screen.findByText(/stops before its end/)).toBeTruthy();
     expect(screen.getByText(/1 edit from 14:05 can be restored/)).toBeTruthy();
     await userEvent.setup().click(screen.getByRole("button", { name: /Restore unsaved changes/ }));
     await waitFor(() => expect(toastStore.getState().notices).toHaveLength(1));

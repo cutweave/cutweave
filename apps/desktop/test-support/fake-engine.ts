@@ -261,7 +261,7 @@ function projectStatus() {
     dirty: false,
     read_only: null,
     recovery: recoveryPending
-      ? { records: 3, base_rev: 0, last_rev: 3, last_ts: 0, damaged: false }
+      ? { records: 3, base_rev: 0, last_rev: 3, last_ts: 0, chain_incomplete: false }
       : null,
   };
 }
@@ -631,7 +631,7 @@ function handle(client: Client, text: string): void {
     case "project.recover": {
       const applied = recoveryPending ? 3 : 0;
       recoveryPending = false;
-      ok({ project: projectStatus(), applied, damaged: false, invalid: 0 });
+      ok({ project: projectStatus(), applied, records_lost: false, invalid: 0 });
       broadcast("doc.reset", {});
       return;
     }

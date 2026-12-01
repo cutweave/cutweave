@@ -578,7 +578,7 @@ describe("crash recovery against real engines", () => {
       const recovery = b.stores.session.getState().recovery;
       expect(recovery, "a cold open of a project with unsaved work offers recovery").not.toBeNull();
       expect(recovery?.records).toBeGreaterThanOrEqual(4);
-      expect(recovery?.damaged).toBe(false);
+      expect(recovery?.chain_incomplete).toBe(false);
 
       expect(await b.controller.recover()).toBe(true);
       expect(b.stores.session.getState().recovery).toBeNull();

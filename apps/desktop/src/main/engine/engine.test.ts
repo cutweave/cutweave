@@ -285,7 +285,7 @@ describe("EngineSupervisor with the fake engine", () => {
     expect(sup.status.recovery).toEqual({
       project: "/fake/film.cutweave",
       applied: 3,
-      damaged: false,
+      records_lost: false,
       invalid: 0,
     });
     expect(sup.credentials?.port).toBe(first?.port);

@@ -198,7 +198,7 @@ describe.skipIf(!available)("EngineSupervisor with the real engine", { retry: 1 
     expect(sup.status.recovery).toEqual({
       project: saved.path,
       applied: 3,
-      damaged: false,
+      records_lost: false,
       invalid: 0,
     });
     const second = sup.credentials;

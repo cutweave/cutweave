@@ -96,8 +96,9 @@ pub struct RecoveryInfo {
     pub last_rev: Rev,
     /// When the last of them was committed.
     pub last_ts: WallTime,
-    /// The journal ends with a damaged record (replay stops there).
-    pub damaged: bool,
+    /// The journal's records do not run unbroken to its end (a torn or corrupt tail, or a
+    /// revision gap), so replay stops before the end. An ordinary crash sets this.
+    pub chain_incomplete: bool,
 }
 
 impl From<&RecoveryAvailable> for RecoveryInfo {
@@ -107,7 +108,7 @@ impl From<&RecoveryAvailable> for RecoveryInfo {
             base_rev: r.base_rev,
             last_rev: r.last_rev,
             last_ts: r.last_ts,
-            damaged: r.damaged,
+            chain_incomplete: r.chain_incomplete,
         }
     }
 }

@@ -519,7 +519,7 @@ export class ProjectController {
         const out = (await this.#call("project.recover", {})) as {
           project: ProjectStatus;
           applied: number;
-          damaged: boolean;
+          records_lost: boolean;
           invalid?: number;
         };
         this.#applyStatus(out.project);

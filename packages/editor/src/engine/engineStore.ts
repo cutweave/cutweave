@@ -7,7 +7,8 @@ import { createStore } from "zustand/vanilla";
 export interface EngineRecoveryView {
   readonly project: string;
   readonly applied: number;
-  readonly damaged: boolean;
+  /** Replay stopped at a record it could not read or apply, losing it and everything after. */
+  readonly records_lost: boolean;
 }
 
 /**

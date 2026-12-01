@@ -124,7 +124,7 @@ impl DirScan {
         let mut rev = base.base_rev;
         let mut records = 0;
         let mut last_ts = None;
-        let mut damaged = false;
+        let mut chain_incomplete = false;
         'segments: for segment in chain {
             for decoded in &segment.entries {
                 let Entry::Commit(c) = &decoded.entry else {
@@ -135,7 +135,7 @@ impl DirScan {
                     continue;
                 }
                 if c.prev_committed_rev != rev {
-                    damaged = true;
+                    chain_incomplete = true;
                     break 'segments;
                 }
                 rev = c.rev;
@@ -143,7 +143,7 @@ impl DirScan {
                 last_ts = Some(c.at);
             }
             if segment.stop.is_some() {
-                damaged = true;
+                chain_incomplete = true;
                 break;
             }
         }
@@ -152,7 +152,7 @@ impl DirScan {
             base_rev: base.base_rev,
             last_rev: rev,
             last_ts: last_ts?,
-            damaged,
+            chain_incomplete,
         })
     }
 }
@@ -169,9 +169,13 @@ pub struct RecoveryAvailable {
     pub last_rev: Rev,
     /// When the last of them was committed.
     pub last_ts: WallTime,
-    /// The journal ends with a torn or corrupt record (a crash mid-write; never an
-    /// acknowledged transaction) or a gap; replay stops there.
-    pub damaged: bool,
+    /// The chain of records does not run unbroken to the journal's end: it finishes in a torn
+    /// or corrupt record, or a revision gap, so replay will stop before the end. **An ordinary
+    /// crash sets this**, because the journal ends mid-write; that record was never
+    /// acknowledged, so this says where replay stops, not that anything acknowledged is at
+    /// risk. What replay actually lost is
+    /// [`ProjectRecoverOutput::records_lost`](crate::session::ProjectRecoverOutput).
+    pub chain_incomplete: bool,
 }
 
 /// Where replay stopped early, and why.

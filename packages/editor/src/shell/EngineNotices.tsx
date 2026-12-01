@@ -103,7 +103,9 @@ function RestartNotice({ notice }: { notice: EngineNotice }) {
       dismissLabel={t("ui.dismiss")}
       duration={RESTART_NOTICE_MS}
       title={t("engine.restarted.recoveredTitle")}
-      message={recovery.damaged ? `${restored} ${t("engine.restarted.damaged")}` : restored}
+      message={
+        recovery.records_lost ? `${restored} ${t("engine.restarted.recordsLost")}` : restored
+      }
     />
   );
 }
