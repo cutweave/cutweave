@@ -18,7 +18,7 @@ import { parseArgs, writeJson } from "./common.mjs";
 import { SPIKE } from "./paths.mjs";
 
 const a = parseArgs(process.argv.slice(2));
-const renderers = (a.renderers ?? "chrome,electron").split(",");
+const renderers = (a.renderers ?? "chrome,electron,electroncdp").split(",");
 const RAW = join(SPIKE, "results", "raw");
 
 let hits = [];
@@ -59,14 +59,16 @@ const variants = {
 };
 const summary = { probes: [], watchdogs: [] };
 for (const r of renderers) {
-  const script = r === "chrome" ? "render-chrome.mjs" : "render-electron.mjs";
-  const mode = r === "chrome" ? "screenshot" : "capture";
+  const script = r === "electron" ? "render-electron.mjs" : "render-chrome.mjs";
+  const mode = r === "electron" ? "capture" : "screenshot";
+  const bin = r === "electroncdp" ? ["--binary", "electron"] : [];
   for (const [v, extra] of Object.entries(variants)) {
     for (const pass of [1, 2]) {
       if (pass === 2 && v !== "full") continue; // second pass only checks persistence
       hits = [];
       const json = join(RAW, `sandbox-${r}-${v}-${pass}.json`);
       const args = ["--comp", "sandbox", "--mode", mode, "--frames", "0-5", "--probe", "--json", json, ...extra];
+      args.push(...bin);
       if (r === "chrome") args.push("--probe-print");
       const res = await run(script, args);
       await new Promise((x) => setTimeout(x, 500)); // late beacons
@@ -100,7 +102,7 @@ for (const r of renderers) {
   for (const [comp, extra] of wd) {
     const json = join(RAW, `watchdog-${r}-${comp}.json`);
     const t0 = performance.now();
-    const res = await run(script, ["--comp", comp, "--mode", mode, "--frames", "0-15", "--json", json, "--overall-timeout-ms", "60000", ...extra], 120000);
+    const res = await run(script, ["--comp", comp, "--mode", mode, "--frames", "0-15", "--json", json, "--overall-timeout-ms", "60000", ...bin, ...extra], 120000);
     const wall = Math.round(performance.now() - t0);
     let j = {};
     try {

@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { Cdp, withTimeout } from "./cdp.mjs";
 import { PROBE_DONE, ffmpegSink, frameList, memSampler, parseArgs, runtimeSource, sha, stats, writeJson } from "./common.mjs";
-import { COMPS, SPIKE, chromePath } from "./paths.mjs";
+import { COMPS, SPIKE, chromePath, electronPath } from "./paths.mjs";
 import { ORIGIN, compDir, resolve } from "./serve.mjs";
 
 const a = parseArgs(process.argv.slice(2));
@@ -30,7 +30,11 @@ const log = { blocked: [], dialogs: [], targets: [], console: [], exceptions: []
 const tmpRoot = join(SPIKE, ".tmp");
 mkdirSync(tmpRoot, { recursive: true });
 const profile = mkdtempSync(join(tmpRoot, "chrome-"));
-const browser = chromePath();
+// --binary electron: the same CDP driver against Electron's Chromium (src/electron-cdp-host.mjs).
+const isElectron = a.binary === "electron";
+const browser = isElectron
+  ? { executablePath: electronPath(), buildId: "electron-45.4.1" }
+  : chromePath();
 const args = [
   "--remote-debugging-pipe",
   `--user-data-dir=${profile}`,
@@ -61,6 +65,9 @@ if (!a["no-netblock"]) {
   );
 }
 if (!a.gpu) args.push("--disable-gpu");
+// BeginFrame screenshots ignore an emulated device scale factor (measured: a 2x emulation still
+// gave 1920x1080 frames), so in that mode the scale is a launch flag instead.
+if (mode === "beginframe" && scale !== 1) args.push(`--force-device-scale-factor=${scale}`);
 if (mode === "beginframe") {
   args.push(
     "--deterministic-mode",
@@ -73,7 +80,10 @@ if (mode === "beginframe") {
     "--disable-image-animation-resync",
   );
 }
-const proc = spawn(browser.executablePath, args, { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+if (isElectron) args.push(join(SPIKE, "src", "electron-cdp-host.mjs"), "--scale", String(scale), ...(a.gpu ? [] : ["--no-gpu"]));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const proc = spawn(browser.executablePath, args, { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"], env });
 let stderr = "";
 proc.stderr.on("data", (d) => {
   stderr += d;
@@ -99,7 +109,7 @@ function killTree(reason) {
 let goneReject;
 const gone = new Promise((_, rej) => (goneReject = rej));
 gone.catch(() => {});
-const result = { renderer: "chrome-headless-shell", version: browser.buildId, mode, scale, fps, comp: a.comp, gpu: !!a.gpu };
+const result = { renderer: isElectron ? "electron-cdp" : "chrome-headless-shell", version: browser.buildId, mode, scale, fps, comp: a.comp, gpu: !!a.gpu };
 const extra = {};
 if (a.underlay) extra["/__underlay.png"] = readFileSync(a.underlay);
 
@@ -110,12 +120,23 @@ async function main() {
 
   const W = 1920;
   const H = 1080;
-  const { targetId } = await cdp.send("Target.createTarget", {
-    url: "about:blank",
-    width: W * scale,
-    height: H * scale,
-    enableBeginFrameControl: mode === "beginframe",
-  });
+  let targetId;
+  if (isElectron) {
+    // The host opens one offscreen window; find its page target.
+    for (let i = 0; i < 100 && !targetId; i++) {
+      const { targetInfos } = await cdp.send("Target.getTargets");
+      targetId = targetInfos.find((x) => x.type === "page")?.targetId;
+      if (!targetId) await new Promise((r) => setTimeout(r, 50));
+    }
+    if (!targetId) throw new Error("no page target from the Electron host");
+  } else {
+    ({ targetId } = await cdp.send("Target.createTarget", {
+      url: "about:blank",
+      width: mode === "beginframe" ? W : W * scale,
+      height: mode === "beginframe" ? H : H * scale,
+      enableBeginFrameControl: mode === "beginframe",
+    }));
+  }
   const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
   const s = cdp.session(sessionId);
   await cdp.send("Target.setDiscoverTargets", { discover: true });
@@ -164,7 +185,7 @@ async function main() {
     s.send("Log.enable"),
     s.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] }),
     s.send("Page.setInterceptFileChooserDialog", { enabled: true }),
-    s.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: scale, mobile: false }),
+    isElectron ? Promise.resolve() : s.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mode === "beginframe" ? 0 : scale, mobile: false }),
     s.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } }),
     s.send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"] }), runImmediately: true }),
     s.send("Inspector.enable"),
@@ -288,7 +309,8 @@ async function main() {
     const pr = await s.send("Runtime.evaluate", { expression: "JSON.stringify(window.__probe ?? null)", returnByValue: true });
     result.probe = JSON.parse(pr.result.value);
   }
-  await cdp.send("Browser.close").catch(() => {});
+  if (isElectron) killTree("done");
+  else await cdp.send("Browser.close").catch(() => {});
 }
 
 let failure = null;

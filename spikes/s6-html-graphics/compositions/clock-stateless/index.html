@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Determinism probe: animation driven by Date.now, performance.now, rAF and Math.random, all as functions of the frame time. -->
+<html lang="en"><head><meta charset="UTF-8" /><style>
+html, body { margin: 0; background: transparent; }
+#root { position: relative; width: 1920px; height: 1080px; }
+.b { position: absolute; width: 120px; height: 120px; border-radius: 24px; }
+</style></head>
+<body><div id="root" data-composition-id="clock-stateless" data-start="0" data-duration="1" data-width="1920" data-height="1080">
+<div class="b" id="a" style="top:100px;background:#f4b63f"></div>
+<div class="b" id="b" style="top:300px;background:#7fb3ff"></div>
+<div class="b" id="c" style="top:500px;background:#ff78a0"></div>
+<div class="b" id="d" style="top:700px;background:#8cffd2"></div>
+</div>
+<script>
+// Every value is a function of the frame's time: seek-safe.
+const t0 = Date.now();
+function tick() {
+  document.getElementById("a").style.left = `${100 + (Date.now() - t0) * 1.5}px`;
+  document.getElementById("b").style.left = `${100 + performance.now() * 1.5}px`;
+  document.getElementById("c").style.transform = `rotate(${performance.now() * 0.36}deg)`;
+  document.getElementById("c").style.left = "900px";
+  const r = Math.random();
+  document.getElementById("d").style.left = `${100 + r * 1600}px`;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script></body></html>
