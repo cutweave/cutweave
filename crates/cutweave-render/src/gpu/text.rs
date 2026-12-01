@@ -222,22 +222,29 @@ impl TextState {
         self.atlas.as_ref().map(Atlas::stats)
     }
 
-    /// The atlas over `fonts`, a new one when the font set changed (glyph ids and font ids are
-    /// only meaningful in one set).
+    /// The atlas over `fonts`. A font id is a position in one set, so a new set has to be told
+    /// to the atlas; it is **not** a reason to throw the atlas away. `Atlas::set_fonts` remaps
+    /// every resident glyph onto the new ids, so the cells, the pages and this texture all stay
+    /// valid and no glyph is generated a second time (#323). The pages do not change, so the
+    /// texture is kept: `upload_atlas` recreates it only when the page count grows.
     fn atlas_for(&mut self, fonts: &Arc<FontDb>) -> &mut Atlas {
         let same =
             self.atlas.is_some() && self.fonts.as_ref().is_some_and(|f| Arc::ptr_eq(f, fonts));
         if !same {
             self.fonts = Some(Arc::clone(fonts));
-            self.texture = None;
-            self.atlas = Some(Atlas::new(
-                (**fonts).clone(),
-                AtlasConfig {
-                    params: ATLAS_PARAMS,
-                    mode: self.mode,
-                    ..AtlasConfig::default()
-                },
-            ));
+            match &mut self.atlas {
+                Some(atlas) => atlas.set_fonts((**fonts).clone()),
+                None => {
+                    self.atlas = Some(Atlas::new(
+                        (**fonts).clone(),
+                        AtlasConfig {
+                            params: ATLAS_PARAMS,
+                            mode: self.mode,
+                            ..AtlasConfig::default()
+                        },
+                    ));
+                }
+            }
         }
         self.atlas
             .get_or_insert_with(|| Atlas::new(FontDb::new(), AtlasConfig::default()))

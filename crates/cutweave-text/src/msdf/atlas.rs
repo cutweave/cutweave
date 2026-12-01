@@ -481,21 +481,60 @@ impl Atlas {
         self.cfg.mode = mode;
     }
 
-    /// Replaces the font set (a project font was added, the font set changed). Everything
-    /// resident is forgotten: a [`FontId`] is only meaningful in one [`FontDb`] state.
+    /// Replaces the font set (the background system-font scan finished, a project font was
+    /// added, a project was closed).
+    ///
+    /// A [`FontId`] is a position in one [`FontDb`] state, so every resident key is **remapped**
+    /// through the face's [`FaceKey`](crate::fonts::FaceKey) identity rather than dropped. A
+    /// glyph of a face the new set still holds keeps its cell, its pixels and its metrics:
+    /// nothing is generated again,
+    /// nothing is uploaded again, and the page texture stays valid (the pages and their skylines
+    /// are untouched, so [`texture_desc`](Self::texture_desc) does not change either).
+    ///
+    /// Glyphs of a face the new set does not hold are forgotten; their cells stay occupied until
+    /// the page is evicted, exactly as the page-granular eviction leaves a cell. Glyphs still
+    /// being generated are dropped, because a worker's answer carries the id it was asked with:
+    /// the next [`ensure`](Self::ensure) asks for them again.
     pub fn set_fonts(&mut self, fonts: FontDb) {
+        // The faces anything resident or loaded refers to, under the ids of the old set.
+        let held: BTreeSet<FontId> = self
+            .slots
+            .keys()
+            .map(|k| k.font)
+            .chain(self.faces.keys().copied())
+            .collect();
+        let moved: HashMap<FontId, FontId> = held
+            .into_iter()
+            .filter_map(|old| {
+                let key = self.fonts.face_key(old)?;
+                Some((old, fonts.id_of_key(&key)?))
+            })
+            .collect();
         self.fonts = fonts;
-        self.faces.clear();
-        self.slots.clear();
-        self.pending.clear();
-        self.uploads.clear();
-        self.epoch += 1;
+        // The loaded bytes and their content hash survive, so a surviving face is not read
+        // from disk or hashed again either.
+        self.faces = std::mem::take(&mut self.faces)
+            .into_iter()
+            .filter_map(|(old, info)| Some((*moved.get(&old)?, info)))
+            .collect();
+        self.slots = std::mem::take(&mut self.slots)
+            .into_iter()
+            .filter_map(|(mut key, slot)| {
+                key.font = *moved.get(&key.font)?;
+                Some((key, slot))
+            })
+            .collect();
         for p in &mut self.pages {
-            p.sky.clear();
-            p.glyphs.clear();
-            p.last_used = 0;
+            p.glyphs.retain_mut(|key| match moved.get(&key.font) {
+                Some(new) => {
+                    key.font = *new;
+                    true
+                }
+                None => false,
+            });
         }
-        self.synced_layers = 0;
+        self.pending.clear();
+        self.epoch += 1;
     }
 
     /// Starts a frame: glyphs and pages used from here on are safe from eviction until the next
