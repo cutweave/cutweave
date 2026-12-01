@@ -101,6 +101,16 @@ existing blocking dispatch, with no change to `cutweave-jobs`.
 An optional `include: Option<Vec<ItemInclude>>` with values `visual` and `audio`, mirroring the
 house pattern already used by `media.list{include}`.
 
+**Exactly which properties each section carries**, since "visual" and "audio" are otherwise open to
+reading: `visual` is `transform` (position, scale, rotation, anchor), `opacity`, `crop` (four
+edges), `flip` and `blend_mode`; `audio` is `gain`, `pan`, `fade_in` and `fade_out`. **Not
+included, by decision:** a clip's source position and speed, `preserve_pitch`, `voice_effect`, and
+`VisualProps::extra` (fields written by a newer version this one does not understand). Those stay
+behind `item.get`, named in the query's own doc comment. The line is the arithmetic above: these
+are the properties whose cost was measured and whose absence forces the extra calls this addition
+exists to remove. `include` is a **typed projection, not a passthrough** — which is also why
+`extra` is excluded on principle rather than on cost.
+
 - **Depth 2 only**; at a lower depth it is `Invalid` at `/include`, like the existing `range`,
   `limit` and `cursor` guards.
 - **Absent by default, and the default result is byte-for-byte what it is today.** No existing
