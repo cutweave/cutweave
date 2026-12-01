@@ -96,9 +96,9 @@ Every entry is against engine code `079a6106`.
 
 No error responses in this session.
 
-## Draft issues
+## Issues filed
 
-Not filed; the integrator files them. Edit B's only notable friction (1) is edit A's draft issue 2, "Shot detection and media contact sheets for logging footage" (`enhancement,phase:P2,epic:2I`); add this edit's three wrong source ranges to it as evidence. Friction 2 and 3 are P3 polish and need no issue unless the integrator wants one.
+Edit B's only notable friction (1) is edit A's issue 2 ([#403](https://github.com/cutweave/cutweave/issues/403)), "Shot detection and media contact sheets for logging footage" (`enhancement,phase:P2,epic:2I`); its three wrong source ranges are cited there as evidence. Friction 2 and 3 are P3 polish and need no issue unless the integrator wants one.
 
 ## Data-loss incidents
 
