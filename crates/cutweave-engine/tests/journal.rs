@@ -3,6 +3,9 @@
 //! offset, corruption, secret redaction, the dedup window across restarts and saves,
 //! deterministic ids after recovery, rotation and compaction, gestures, discard, stale
 //! journals, and `replay(journal) == live document` as a property.
+//!
+//! One test pins a divergence rather than a guarantee: replay checks the model's invariants
+//! and the commit path does not (#337), so a commit the engine accepted can stop recovery.
 
 #![allow(
     clippy::unwrap_used,
@@ -239,6 +242,48 @@ fn a_corrupt_record_stops_replay_and_its_segment_is_preserved() {
     let s = open_session(&folder, &SessionOptions::default());
     assert!(s.recovered.report.stopped.is_none());
     assert_eq!(s.handle.committed_snapshot().doc, expected);
+}
+
+/// #337: the commit path and the replay path do not check the same things. `DocState`
+/// validates a transaction's view only when it was rebased onto later commits (and an undo or
+/// redo before applying it); a transaction that breaks an invariant on its own commits
+/// without complaint. `replay` does check, and stops at the first record that introduces a
+/// violation -- so a commit the engine itself accepted is not replayable, and recovery drops
+/// it together with every commit after it.
+///
+/// This pins that divergence. When the commit path starts checking -- whichever way the owner
+/// decides it should (refuse before committing, or report an engine bug after) -- this is the
+/// test that has to change.
+#[test]
+fn a_commit_that_breaks_an_invariant_is_accepted_live_but_stops_replay() {
+    let t = TempDir::new("invariant");
+    let folder = create_project(&t.0, "Invariant", &fixture(1));
+    let (offset, before) = {
+        let s = open_session(&folder, &SessionOptions::default());
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 3);
+        let before = s.handle.committed_snapshot().doc.clone();
+        let offset = fs::metadata(s.journal.segment_path()).unwrap().len();
+        let item = items(&s.handle.snapshot().doc)[0];
+        submit(&s.handle, &ui(), "item.link_alone", json!({"item": item})).unwrap();
+        assert!(
+            s.handle.committed_snapshot().doc.validate().is_err(),
+            "the commit left the document invalid, and the engine committed it anyway"
+        );
+        // A commit after it, to show what replay takes down with the bad record.
+        append(&s.handle, tr[0], 4);
+        (offset, before)
+    };
+    let s = open_session(&folder, &SessionOptions::default());
+    let stop = s.recovered.report.stopped.clone().unwrap();
+    assert!(
+        matches!(stop.reason, StopReason::Invariant(_)),
+        "{:?}",
+        stop.reason
+    );
+    assert_eq!(stop.offset, offset);
+    assert_eq!(s.recovered.report.applied, 1, "the two later commits are lost");
+    assert_eq!(s.handle.committed_snapshot().doc, before);
 }
 
 #[test]

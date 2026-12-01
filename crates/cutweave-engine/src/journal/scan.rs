@@ -284,9 +284,16 @@ pub(crate) fn replay(scan: &DirScan, base: &Project, apply: bool) -> Option<Repl
     if replayed.report.applied == 0 {
         return Some(replayed);
     }
-    // Patches with matching preimages reproduce the committed documents exactly, and the
-    // engine never commits one that breaks an invariant; check once, and only when something
-    // is off, find the first record that introduced it.
+    // Patches with matching preimages reproduce the committed documents exactly, so one check
+    // of the end state almost always answers for the whole chain; only when something is off
+    // is a second pass needed to find the first record that introduced it.
+    //
+    // This is the only invariant check on the recovery path, and the commit path has no
+    // matching one (#337): `DocState` validates a transaction's view only when it was rebased
+    // onto later commits, and an undo or a redo before applying it. A transaction that broke
+    // an invariant on its own is committed live without complaint, and then stops replay here
+    // -- recovery drops it and everything after it. Until the commit path checks too, this is
+    // a divergence, not a guarantee; `journal.rs` pins it.
     let before = base.violations();
     if replayed
         .project

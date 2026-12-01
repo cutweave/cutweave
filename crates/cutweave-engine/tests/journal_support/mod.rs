@@ -27,8 +27,8 @@ use cutweave_engine::journal::{
 };
 use cutweave_engine::project_io::{OpenReport, ProjectStore};
 use cutweave_model::{
-    Clip, Duration, FrameRate, IdGen, Item, ItemId, MediaAsset, MediaKind, ProbeInfo, Project,
-    SampleRate, SeededGen, Sequence, SequenceFormat, Track, TrackId, TrackKind,
+    Clip, Duration, FrameRate, GroupId, IdGen, Item, ItemId, MediaAsset, MediaKind, ProbeInfo,
+    Project, SampleRate, SeededGen, Sequence, SequenceFormat, Track, TrackId, TrackKind,
 };
 use serde_json::{Value, json};
 
@@ -236,6 +236,35 @@ impl Command for RenameProject {
     }
 }
 
+/// Puts an item alone in a fresh linked group, which breaks INV-8 (every linked group has two
+/// or more members). No production command does this; it exists so a test can commit a
+/// transaction that leaves the document invalid. The commit path does not check the committed
+/// document against the model's invariants (#337), so this succeeds; the journal's replay does
+/// check, and stops at the record.
+#[command(
+    name = "item.link_alone",
+    summary = "Put an item alone in a linked group (breaks an invariant)",
+    undoable,
+    mcp = "hidden",
+    annotations(destructive = false)
+)]
+pub struct LinkAlone {
+    /// The item.
+    pub item: ItemId,
+}
+
+impl Command for LinkAlone {
+    type Output = Done;
+
+    fn apply(&self, tx: &mut Tx<'_>) -> Result<Done, CmdError> {
+        let group: GroupId = tx.new_id();
+        tx.update_item(self.item, |item| {
+            item.set_linked_group(Some(group));
+            Ok(Done {})
+        })
+    }
+}
+
 /// Stores a provider key (stand-in for `ai.set_key`): stamps the provider into the project
 /// name so the transaction changes the document and is journaled. The key is `#[secret]`.
 #[command(
@@ -276,6 +305,8 @@ pub fn registry() -> Arc<Registry> {
         .register::<DeleteItem>()
         .unwrap()
         .register::<RenameProject>()
+        .unwrap()
+        .register::<LinkAlone>()
         .unwrap()
         .register::<SetKey>()
         .unwrap();
