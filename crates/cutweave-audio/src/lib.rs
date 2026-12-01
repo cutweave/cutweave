@@ -67,6 +67,12 @@
 //!   meter, and ends the take when the device goes away. [`InputDevice::Null`] and
 //!   [`FakeInput`] record a known signal with no hardware at all: capture rules and the
 //!   testing seam are in [`input`](crate::input).
+//!
+//! WP-2E.07 adds the voice effects as offline DSP ([`voicefx`]): pitch, chipmunk, deep, robot, echo
+//! and telephone, rendered over a clip's whole source range by a background job into a cached
+//! WAV that the mixer plays like any other source. Nothing of it runs in the audio callback;
+//! where each effect runs, what it allocates and how its renders are kept reproducible are in
+//! the module docs.
 
 mod automation;
 mod bus;
@@ -91,6 +97,7 @@ pub mod source;
 mod stretch;
 mod tone;
 mod voice;
+pub mod voicefx;
 mod worker;
 
 pub use bus::{BusGraph, BusLevel, BusParams, MasterParams};
@@ -115,6 +122,6 @@ pub use output::{
     output_devices,
 };
 pub use rt::{Mixer, RenderInfo};
-pub use source::{PcmFormat, PcmSource, SourceFactory, SourceRequest};
+pub use source::{ClipEffect, PcmFormat, PcmSource, SourceFactory, SourceRequest};
 pub use stretch::{StretchNode, preserves_pitch};
 pub use tone::{Tone, ToneFactory, ToneSource, ToneSpec};

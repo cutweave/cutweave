@@ -31,6 +31,7 @@ import { playbackStore } from "./state/playbackStore.ts";
 import { recordingStore } from "./state/recordingStore.ts";
 import { toastStore } from "./state/toastStore.ts";
 import { viewStore } from "./state/viewStore.ts";
+import { voiceEffectStore } from "./state/voiceEffectStore.ts";
 
 /** The browser's localStorage when it works (the view store's old home of the theme). */
 function localStorageOrNull(): Storage | null {
@@ -86,6 +87,7 @@ async function boot(): Promise<void> {
       session: sessionStore,
       agents: agentsStore,
       recording: recordingStore,
+      voiceEffects: voiceEffectStore,
     };
     // A notice names an agent when it connects or disconnects (Settings > Notifications).
     new AgentNotices({

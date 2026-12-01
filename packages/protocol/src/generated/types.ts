@@ -373,6 +373,12 @@ export type AudioListDevicesOutput = {
 };
 
 /**
+ *  Lists the voice effects `audio.set_voice_effect` offers, each with its parameters: type,
+ *  range, default and how the inspector draws it (`x-ui`).
+ */
+export type AudioListVoiceEffects = Record<string, never>;
+
+/**
  *  Normalizes loudness: `{items: [...], target: -14}`, `{item, preset: "podcast"}` or, for the
  *  whole mix, `{mode: "master_gain", preset: "broadcast"}`. The target is in LUFS (or a
  *  `preset`: `social` −14, `podcast` −16, `broadcast` −23, `streaming_music` −14; default −14).
@@ -451,6 +457,12 @@ export type AudioProps = {
 	 *  documents written before it (the v2 fill-in adds it): `true`.
 	 */
 	preserve_pitch?: boolean,
+	/**
+	 *  A voice effect on the clip's sound (WP-2E.07): the source range is rendered through it
+	 *  once, by a job, into a cached file the mixer plays in place of the original. `None` (and
+	 *  absent in documents written before it, which are not rewritten to carry it) is no effect.
+	 */
+	voice_effect?: VoiceEffect | null,
 } & { [key in string]: unknown };
 
 /**
@@ -742,6 +754,36 @@ export type AudioSetPan = {
 	auto_key?: boolean | null,
 	/**  Sequence time (the playhead) to key at. */
 	at?: TimeInput | null,
+};
+
+/**
+ *  Sets a clip's voice effect: `{item, effect: "pitch", params: {semitones: 5}}`, `{item,
+ *  effect: "echo", params: {delay_ms: 250, feedback: 0.5, mix: 0.4}}` or `{item, effect:
+ *  "none"}`. Effects: `pitch` (±12 semitones, `preserve_formants`), `chipmunk` (+7 st), `deep`
+ *  (−6 st), `robot` (`carrier_hz` 50–150, `intensity`), `echo` (`delay_ms` 50–1000, `feedback`,
+ *  `mix`), `telephone` (a 300–3400 Hz band, optional `noise_db`). The same setting for the whole
+ *  clip, no keyframes. The effect is rendered once, offline, over the clip's source range: while
+ *  that is pending the original plays and the clip says it is being prepared; export plays the
+ *  same render as the preview. `audio.list_voice_effects` lists the parameters. `Locked` if the
+ *  track is locked.
+ */
+export type AudioSetVoiceEffect = {
+	/**  The item (or `items`). */
+	item?: ItemId | null,
+	/**  Items to give the same effect. */
+	items?: ItemId[] | null,
+	/**  The effect. */
+	effect: VoiceEffectName,
+	/**  Its parameters; absent ones take their defaults. */
+	params?: VoiceEffectParams | null,
+};
+
+/**  Result of `audio.set_voice_effect`. */
+export type AudioSetVoiceEffectOutput = {
+	/**  The clips whose effect changed (empty when they already had it). */
+	changed: ItemId[],
+	/**  The effect now on the clips; null for none. */
+	effect: VoiceEffect | null,
 };
 
 /**  Clip volume (`audio.set` with `kind: volume`; a wrapper over `item.set_props`). */
@@ -5184,6 +5226,12 @@ export type ListPresetsOutput = {
 	presets: ExportPresetEntry[],
 	/**  Problems loading the presets (a damaged user file); empty when fine. */
 	problems: string[],
+};
+
+/**  Result of `audio.list_voice_effects`. */
+export type ListVoiceEffectsOutput = {
+	/**  The effects, in the order a menu shows them (`none` first). */
+	effects: VoiceEffectInfo[],
 };
 
 /**  What `edit.locks` returns. */
@@ -10492,6 +10540,145 @@ export type VisualProps = {
 	/**  How the item combines with what is below. */
 	blend_mode: BlendMode,
 } & { [key in string]: unknown };
+
+/**
+ *  A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,
+ *  milliseconds, decibels, fractions); the audio crate turns them into whole numbers in finer
+ *  units when it renders, so two settings that round to the same sound share a cached file.
+ */
+export type VoiceEffect = 
+/**  Shifts the pitch by `semitones` (-12 to 12) and keeps the duration. */
+{ effect: "pitch"; 
+/**  The shift in semitones. */
+semitones: number; 
+/**
+ *  Keeps the voice's character (its formants) where it was; works best from about
+ *  200 Hz up, and only partly for a deep voice.
+ */
+preserve_formants: boolean } | 
+/**  Seven semitones up, formants moving with the pitch. */
+{ effect: "chipmunk" } | 
+/**  Six semitones down, formants moving with the pitch. */
+{ effect: "deep" } | 
+/**  Ring modulation and a short comb. */
+{ effect: "robot"; 
+/**  The modulator in hertz, 50 to 150. */
+carrier_hz: number; 
+/**  How much of the effect, 0 to 1. */
+intensity: number } | 
+/**  Repeats that fade away. */
+{ effect: "echo"; 
+/**  The time between repeats in milliseconds, 50 to 1000. */
+delay_ms: number; 
+/**  How much of each repeat feeds the next, 0 to 0.95. */
+feedback: number; 
+/**  The level of the repeats against the voice, 0 to 1. */
+mix: number; 
+/**
+ *  Lets the repeats play on past the end of the clip (at most 8 s, and no further
+ *  than the next clip on the track starts). Off, they are cut where the clip ends.
+ *  A fade out that ends in silence silences the tail too.
+ */
+tail?: boolean } | 
+/**  A narrow band, 300 to 3400 Hz, with a mild distortion. */
+{ effect: "telephone"; 
+/**  Line noise at this level in dBFS, -60 to -20; absent for none. */
+noise_db?: number | null };
+
+/**  One effect and its parameters. */
+export type VoiceEffectInfo = {
+	/**  The name for `audio.set_voice_effect`. */
+	effect: VoiceEffectName,
+	/**  What the inspector calls it. */
+	label: string,
+	/**  What it does, in a sentence. */
+	summary: string,
+	/**  Its parameters (none for the presets). */
+	params: VoiceParamInfo[],
+};
+
+/**  The effects, by the name commands and jobs use. */
+export type VoiceEffectName = 
+/**  Remove the effect. */
+"none" | 
+/**  Shift the pitch by up to 12 semitones either way, keeping the duration. */
+"pitch" | 
+/**  Seven semitones up: a small, fast voice. */
+"chipmunk" | 
+/**  Six semitones down: a large, slow voice. */
+"deep" | 
+/**  Ring modulation and a short comb: a metallic voice. */
+"robot" | 
+/**  Repeats that fade away. */
+"echo" | 
+/**  A narrow band with a little distortion: a voice on the line. */
+"telephone";
+
+/**
+ *  The parameters of the effects. Each effect takes its own and refuses the others, so a typo is
+ *  an error rather than a setting that does nothing.
+ */
+export type VoiceEffectParams = {
+	/**  `pitch`: the shift in semitones, `-12..=12` (required). */
+	semitones: number | null,
+	/**
+	 *  `pitch`: keep the voice's character where it was (default true). Works best from a
+	 *  fundamental of about 200 Hz and up, and only partly for a deep voice.
+	 */
+	preserve_formants: boolean | null,
+	/**  `robot`: the modulator in Hz, `50..=150` (default 100). */
+	carrier_hz: number | null,
+	/**  `robot`: how much of the effect, `0..=1` (default 1). */
+	intensity: number | null,
+	/**  `echo`: the time between repeats in ms, `50..=1000` (default 300). */
+	delay_ms: number | null,
+	/**  `echo`: how much of each repeat feeds the next, `0..=0.95` (default 0.4). */
+	feedback: number | null,
+	/**  `echo`: the level of the repeats against the voice, `0..=1` (default 0.5). */
+	mix: number | null,
+	/**
+	 *  `echo`: let the repeats play on past the end of the clip, up to 8 s and no further than
+	 *  the next clip on the track (default false). The clip itself is no longer; a fade out
+	 *  that ends in silence silences the tail too.
+	 */
+	tail: boolean | null,
+	/**  `telephone`: line noise in dBFS, `-60..=-20` (default none). */
+	noise_db: number | null,
+};
+
+/**  One parameter of an effect. */
+export type VoiceParamInfo = {
+	/**  The name in `params`. */
+	name: string,
+	/**  What the inspector calls it. */
+	label: string,
+	/**  `number`, `integer` or `boolean`. */
+	type: string,
+	/**  The smallest value (numbers). */
+	minimum: number | null,
+	/**  The largest value (numbers). */
+	maximum: number | null,
+	/**  The value when the parameter is left out; null when it is required or off. */
+	default: number | null,
+	/**  The default of a toggle. */
+	default_on: boolean | null,
+	/**  The parameter is required. */
+	required: boolean,
+	/**  How the inspector draws it. */
+	"x-ui": VoiceParamUi,
+};
+
+/**  How the inspector draws a parameter: the `x-ui` hint of the schema-driven inspector. */
+export type VoiceParamUi = {
+	/**  `slider`, `number` or `toggle`. */
+	widget: string,
+	/**  The unit shown after the value (`st`, `Hz`, `ms`, `dB`, `%`), if any. */
+	unit: string | null,
+	/**  The step of a slider. */
+	step: number | null,
+	/**  How the stored value shows: `percent` for a 0 to 1 value drawn as 0 to 100. */
+	display: string | null,
+};
 
 /**  A wall-clock instant: milliseconds since the Unix epoch. */
 export type WallTime = number;

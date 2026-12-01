@@ -3100,6 +3100,7 @@
     "normalized": "Normalized",
     "sessionOnly": "Shows what was normalized in this editing session. It is not saved with the project, so it is gone after a restart. The clip keeps its gain.",
     "limited": "Limited",
+    "preparingEffect": "Preparing voice effect",
     "history": {
       "volume": "Change volume",
       "addPoint": "Add volume point",

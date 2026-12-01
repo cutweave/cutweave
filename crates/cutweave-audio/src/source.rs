@@ -35,7 +35,9 @@
 //!
 //! Nothing else changes: the lane renderer, resampler and real-time graph are source-agnostic.
 
-use cutweave_model::{MediaId, SampleRate, Time};
+use cutweave_model::{ItemId, MediaId, SampleRate, Time};
+
+use crate::voicefx::VoiceFx;
 
 use crate::error::SourceError;
 
@@ -67,6 +69,19 @@ pub struct SourceRequest {
     pub start: Time,
     /// End of that range (exclusive). A hint: reads may continue past it.
     pub end: Time,
+    /// The voice effect the clip plays through (WP-2E.07). Sources that know nothing of effects
+    /// ignore it; the decorator [`VoiceFxSources`](crate::voicefx::VoiceFxSources) is what
+    /// answers it.
+    pub effect: Option<ClipEffect>,
+}
+
+/// The voice effect of a clip, and which clip it is (so a render in progress can be shown on it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClipEffect {
+    /// The clip.
+    pub item: ItemId,
+    /// The effect.
+    pub fx: VoiceFx,
 }
 
 /// A pull source of interleaved `f32` PCM in its native format.
@@ -84,6 +99,12 @@ pub trait PcmSource: Send {
     /// Fills `out` (a whole number of frames) with the next frames and returns how many frames it
     /// wrote. Short reads are allowed; `Ok(0)` means end of stream.
     fn read(&mut self, out: &mut [f32]) -> Result<usize, SourceError>;
+
+    /// Whether the source holds an effect's tail past the clip's range (WP-2E.07): only the
+    /// cached render of an echo does. A clip with a tail plays silence there from any other.
+    fn has_tail(&self) -> bool {
+        false
+    }
 }
 
 /// Opens a [`PcmSource`] per clip. Shared by all worker threads.

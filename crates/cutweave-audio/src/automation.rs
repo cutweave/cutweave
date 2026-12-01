@@ -60,6 +60,9 @@ pub(crate) struct Envelope {
     pub origin: i64,
     /// Length of the whole clip in output samples.
     pub len: i64,
+    /// Samples past `len` that still play (an echo's tail, WP-2E.07): the gains at the clip's last
+    /// sample are held, so a fade out that ends in silence ends the tail too.
+    pub hold: i64,
     /// Fade in, clamped to the clip.
     pub fade_in: FadeFrames,
     /// Fade out, clamped to the clip.
@@ -144,6 +147,7 @@ impl Envelope {
             pan: seg.pan.clone(),
             origin,
             len,
+            hold: 0,
             fade_in,
             fade_out,
             // One `Outer` per enclosing compound clip, in the order the segment lists them.
@@ -190,6 +194,7 @@ impl Envelope {
             pan: Animatable::Static(0.0),
             origin,
             len,
+            hold: 0,
             fade_in: none,
             fade_out: none,
             outer: Vec::new(),
@@ -326,7 +331,7 @@ impl Automation {
         }
         for (i, (o, s)) in out.iter_mut().zip(src).enumerate() {
             let k = k0 + i as i64;
-            if k < 0 || k >= self.env.len {
+            if k < 0 || k >= self.env.len + self.env.hold {
                 continue;
             }
             let j = k / GRID;
@@ -339,7 +344,8 @@ impl Automation {
                 o[0] += s[0] * g0[0];
                 o[1] += s[1] * g0[1];
             } else {
-                let f = (k - a) as f32 / (b - a) as f32;
+                // Past the last control point (a held tail) the gains stay at it.
+                let f = ((k - a) as f32 / (b - a) as f32).min(1.0);
                 o[0] += s[0] * (g0[0] + (g1[0] - g0[0]) * f);
                 o[1] += s[1] * (g0[1] + (g1[1] - g0[1]) * f);
             }

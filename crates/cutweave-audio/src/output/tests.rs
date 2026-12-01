@@ -176,6 +176,7 @@ fn tone_mixer() -> (Mixer, MixerHandle, Vec<AudioSegment>) {
         reverse: false,
         speed: (1, 1),
         preserve_pitch: true,
+        voice_effect: None,
         sample_rate: RATE,
         enclosing: Vec::new(),
     };

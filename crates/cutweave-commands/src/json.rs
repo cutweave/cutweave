@@ -226,7 +226,7 @@ fn edit_array(
 /// `{2, 2}` would read back as `{1, 1}`.
 /// Whether two objects at `path` are different variants of a tagged union whose variants share
 /// no fields, so that their halfway states are not valid values (a text item's style, `source`
-/// `named` or `inline`, and a text fill, `kind` `solid`, `linear` or `radial`, WP-3A.01): such
+/// `named` or `inline`, and a text fill, `kind` `solid`, `linear` or `radial`, WP-3A.01, and a clip's voice effect): such
 /// a value is replaced whole. Other `kind` fields (a marker's, a media asset's) are still
 /// diffed field by field.
 fn tag_differs(
@@ -237,6 +237,9 @@ fn tag_differs(
     let key = match path.split_last() {
         Some((_, last)) if last == "style" => "source",
         Some((_, last)) if last == "fill" => "kind",
+        // A clip's voice effect, `effect` `pitch`, `echo` and so on (WP-2E.07): the variants have their
+        // own parameters, and halfway between two of them a required one is missing.
+        Some((_, last)) if last == "voice_effect" => "effect",
         _ => return false,
     };
     let tag =

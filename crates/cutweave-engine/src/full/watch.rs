@@ -35,6 +35,7 @@ use super::audio::{AudioFeed, LivePcm};
 use super::frames::MediaFrames;
 use super::preview::{Shown, source_info, timing_of};
 use super::proxy::FullProxies;
+use super::voicefx::FullVoiceFx;
 
 /// How long the thread waits for an event before looking at its stop flag.
 const POLL: StdDuration = StdDuration::from_millis(50);
@@ -50,6 +51,8 @@ pub(crate) struct Targets {
     pub(crate) thumbs: Option<Arc<ThumbCache>>,
     /// Proxies to ask for when a clip plays long-GOP media backwards.
     pub(crate) proxies: Option<Arc<FullProxies>>,
+    /// Voice-effect renders to queue for the clips that play through one (WP-2E.07).
+    pub(crate) voicefx: Option<Arc<FullVoiceFx>>,
 }
 
 impl Targets {
@@ -76,6 +79,9 @@ impl Targets {
         }
         self.pcm.set_doc(Some(doc));
         self.feed.document(doc);
+        if let Some(voicefx) = &self.voicefx {
+            voicefx.reconcile(doc, &self.feed);
+        }
         for hash in self.frames.forget_stale() {
             if let Some(thumbs) = &self.thumbs
                 && let Err(e) = thumbs.disk().remove_media(&hash)

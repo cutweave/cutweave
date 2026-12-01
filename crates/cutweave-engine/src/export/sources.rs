@@ -56,13 +56,27 @@ pub trait ExportSources: Send + Sync {
 #[derive(Clone)]
 pub struct DecoderSources {
     backend: Arc<dyn MediaBackend>,
+    /// Where voice-effect renders are kept (WP-2E.07): an export plays the clips with effects
+    /// from it, rendering any that is missing.
+    voicefx: Option<cutweave_audio::voicefx::VoiceFxCache>,
 }
 
 impl DecoderSources {
     /// Sources decoding with `backend`.
     #[must_use]
     pub fn new(backend: Arc<dyn MediaBackend>) -> DecoderSources {
-        DecoderSources { backend }
+        DecoderSources {
+            backend,
+            voicefx: None,
+        }
+    }
+
+    /// The same sources, playing voice effects from `cache` and rendering them there when they
+    /// are missing, so an export and the preview play the one file (WP-2E.07).
+    #[must_use]
+    pub fn with_voicefx(mut self, cache: cutweave_audio::voicefx::VoiceFxCache) -> DecoderSources {
+        self.voicefx = Some(cache);
+        self
     }
 }
 
@@ -78,7 +92,22 @@ impl ExportSources for DecoderSources {
     }
 
     fn audio(&self, doc: &Project) -> Arc<dyn SourceFactory> {
-        Arc::new(DecoderPcmFactory::new(Arc::clone(&self.backend), doc))
+        let decoding = Arc::new(DecoderPcmFactory::new(Arc::clone(&self.backend), doc));
+        let Some(cache) = &self.voicefx else {
+            return decoding;
+        };
+        let hashes: HashMap<MediaId, String> = doc
+            .media
+            .values()
+            .filter_map(|a| Some((a.id, a.content_hash.clone()?)))
+            .collect();
+        Arc::new(cutweave_audio::voicefx::VoiceFxSources::new(
+            decoding,
+            cache.clone(),
+            move |media| hashes.get(&media).cloned(),
+            cutweave_audio::voicefx::Miss::Render,
+            |_| {},
+        ))
     }
 
     fn offline(&self, asset: &MediaAsset) -> bool {

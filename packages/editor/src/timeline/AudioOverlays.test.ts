@@ -13,6 +13,7 @@ import { i18n } from "../i18n/index.ts";
 import { normalizeLedger, recordNormalize } from "../mixer/normalizeLedger.ts";
 import { docStore } from "../state/docStore.ts";
 import { initialViewState, viewStore } from "../state/viewStore.ts";
+import { voiceEffectStore } from "../state/voiceEffectStore.ts";
 import { createFakeEngine, type FakeEngine } from "../testing/fakeEngine.ts";
 import { FLICKS, sampleProject, sec } from "../testing/fixtures.ts";
 import { AudioOverlays } from "./AudioOverlays.tsx";
@@ -51,6 +52,7 @@ beforeEach(() => {
   viewStore.setState({ ...initialViewState, layouts: {} });
   docStore.setState({ status: "empty", rev: 0, committedRev: 0, project: null });
   normalizeLedger.setState({ notes: new Map() });
+  voiceEffectStore.getState().clear();
   engine = createFakeEngine();
   engine.install();
   load(sampleProject());
@@ -261,5 +263,30 @@ describe("the normalize badge", () => {
     expect(screen.getByText("Normalized")).toBeTruthy();
     act(() => load(sampleProject({ itm_a: { audio: { gain: 2, pan: 0 } } })));
     expect(screen.queryByText("Normalized")).toBeNull();
+  });
+});
+
+describe("the voice effect badge", () => {
+  it("says the effect is being prepared while the engine lists the clip, and goes when it is done", () => {
+    viewStore.setState({ selection: [] } as never);
+    load(sampleProject());
+    mount();
+    expect(screen.queryByText("Preparing voice effect")).toBeNull();
+    act(() => voiceEffectStore.getState().apply({ pending: ["itm_a"] }));
+    expect(screen.getByText("Preparing voice effect")).toBeTruthy();
+    // Another clip's effect does not mark this one.
+    act(() => voiceEffectStore.getState().apply({ pending: ["itm_other"] }));
+    expect(screen.queryByText("Preparing voice effect")).toBeNull();
+    act(() => voiceEffectStore.getState().apply({ pending: ["itm_a"] }));
+    act(() => voiceEffectStore.getState().apply({ pending: [] }));
+    expect(screen.queryByText("Preparing voice effect")).toBeNull();
+  });
+
+  it("ignores an event it does not understand and forgets everything on clear", () => {
+    voiceEffectStore.getState().apply({ pending: ["itm_a"] });
+    voiceEffectStore.getState().apply({ nonsense: true });
+    expect([...voiceEffectStore.getState().pending]).toEqual(["itm_a"]);
+    voiceEffectStore.getState().clear();
+    expect(voiceEffectStore.getState().pending.size).toBe(0);
   });
 });

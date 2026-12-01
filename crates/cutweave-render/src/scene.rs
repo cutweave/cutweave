@@ -447,6 +447,9 @@ pub struct AudioSegment {
     /// Whether the audio keeps its pitch at another speed (the clip's `audio.preserve_pitch`,
     /// WP-2D.02); inside a compound clip, whether every level asks for it.
     pub preserve_pitch: bool,
+    /// The clip's voice effect (`audio.voice_effect`, WP-2E.07), played from its cached render.
+    /// Inside a compound clip, the inner clip's own.
+    pub voice_effect: Option<cutweave_model::VoiceEffect>,
     /// Sample rate of the sequence the segment is mixed into.
     pub sample_rate: SampleRate,
     /// The compound clips this segment plays inside (WP-2B.04), outermost first; empty for a

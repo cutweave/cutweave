@@ -82,7 +82,7 @@ pub use id::{
 };
 pub use item::{
     AudioProps, BlendMode, Clip, Crop, Fade, FadeCurve, Flip, Item, PropMut, PropRef, Transform,
-    Vec2, VisualProps,
+    Vec2, VisualProps, VoiceEffect,
 };
 pub use marker::{InOut, Marker, MarkerKind, MarkerKindError, Markers};
 pub use media::{

@@ -64,6 +64,7 @@ mod preview_alloc;
 pub mod proxy;
 #[cfg(all(test, feature = "ffmpeg"))]
 mod reverse_ffmpeg;
+mod voicefx;
 mod watch;
 
 use std::any::TypeId;
@@ -102,6 +103,7 @@ use self::gpu::{LateGpu, LateRenderer};
 use self::media::{Caches, IndexStage, ThumbStage, WaveformStage};
 use self::preview::{CompositorSlot, DocSources, PreviewSource};
 use self::proxy::FullProxies;
+use self::voicefx::FullVoiceFx;
 use self::watch::{DocWatcher, Targets};
 use crate::config::{AudioConfig, EngineMode, GpuConfig};
 use crate::export::{DecoderSources, ExportServices};
@@ -261,6 +263,8 @@ struct Started {
     probe: Option<Arc<dyn MediaProbe>>,
     /// Proxies (WP-2F.01), when there is a backend and a cache database.
     proxies: Option<Arc<FullProxies>>,
+    /// Voice-effect renders (WP-2E.07), when there is a cache folder to keep them in.
+    voicefx: Option<Arc<FullVoiceFx>>,
     lost_reported: Arc<AtomicBool>,
     /// Warms the backend's capabilities (joined at shutdown).
     caps_thread: Option<JoinHandle<()>>,
@@ -693,6 +697,7 @@ impl FullSubsystems {
             frames: Arc::clone(&started.frames),
             thumbs: started.caches.thumbs.clone(),
             proxies: started.proxies.clone(),
+            voicefx: started.voicefx.clone(),
         };
         let watcher = match DocWatcher::spawn(doc.clone(), targets) {
             Ok(w) => w,
@@ -1093,6 +1098,17 @@ impl Subsystems for FullSubsystems {
             }
         };
         let proxies = self.proxies(&caches, host);
+        // Voice effects play from renders kept next to the other derived data (WP-2E.07).
+        let voicefx = caches.root.as_ref().map(|root| {
+            let cache = cutweave_audio::voicefx::VoiceFxCache::new(root.join("voicefx"));
+            self.inner.pcm.enable_voicefx(cache.clone());
+            Arc::new(FullVoiceFx::new(
+                cache,
+                host.link.clone(),
+                host.events.clone(),
+                Arc::clone(&self.inner.pcm),
+            ))
+        });
         let frames = Arc::new(
             MediaFrames::new(
                 self.inner.config.media.clone(),
@@ -1137,6 +1153,7 @@ impl Subsystems for FullSubsystems {
             stages,
             probe,
             proxies,
+            voicefx,
             lost_reported: Arc::new(AtomicBool::new(false)),
             caps_thread: self.warm_capabilities(),
         };
@@ -1183,7 +1200,12 @@ impl Subsystems for FullSubsystems {
         let backend = self.inner.config.media.as_ref()?;
         let services = ExportServices::new(
             Arc::clone(backend),
-            Arc::new(DecoderSources::new(Arc::clone(backend))),
+            Arc::new(match &started.voicefx {
+                Some(voicefx) => {
+                    DecoderSources::new(Arc::clone(backend)).with_voicefx(voicefx.cache().clone())
+                }
+                None => DecoderSources::new(Arc::clone(backend)),
+            }),
             Arc::clone(&started.renderer),
         );
         // The preview comes first: exports wait a little per frame while it is busy.

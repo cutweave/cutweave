@@ -725,6 +725,7 @@ mod tests {
             reverse: false,
             speed: (1, 1),
             preserve_pitch: true,
+            voice_effect: None,
             sample_rate: SampleRate::HZ_48_000,
             enclosing: Vec::new(),
         };

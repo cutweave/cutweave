@@ -100,6 +100,10 @@ pub const REVERSE_SLOW_EVENT: &str = "media.reverse_slow";
 /// (WP-2E.02).
 pub const METERS_EVENT: &str = "playback.meters";
 
+/// The `audio.voice_effects` event: the clips whose voice effect is still being prepared, so the
+/// editor can say so (WP-2E.07). Sent whenever the set changes; the payload is the whole set.
+pub const VOICE_EFFECTS_EVENT: &str = "audio.voice_effects";
+
 /// The events subsystems emit, as `(name, summary)` (for the generated events catalog).
 pub const SUBSYSTEM_EVENTS: &[(&str, &str)] = &[
     (
@@ -109,6 +113,10 @@ pub const SUBSYSTEM_EVENTS: &[(&str, &str)] = &[
     (
         DEGRADED_EVENT,
         "A subsystem runs in a reduced mode (audio on the null clock, software rendering); payload: {subsystem, reason}",
+    ),
+    (
+        VOICE_EFFECTS_EVENT,
+        "The clips whose voice effect is still being prepared (they play the original meanwhile); payload: {pending: [item ids]}, the whole set each time (WP-2E.07)",
     ),
     (
         REVERSE_SLOW_EVENT,
