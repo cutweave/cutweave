@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { workspaceAliases } from "../../vite-shared.ts";
+import { sharedTestTimeouts, workspaceAliases } from "../../vite-shared.ts";
 import { ensureMathModule, STAGED_MODULE } from "../protocol/wasm/ensure.ts";
 
 const MATH_MODULE_ID = "virtual:cutweave-math-wasm";
@@ -38,4 +38,9 @@ export default defineConfig({
   plugins: [react(), mathModule()],
   resolve: { alias: workspaceAliases },
   server: { port: 5173 },
+  // Only the timeouts: the file selection stays Vitest's default, so a package-local
+  // `vitest run` picks the same suites it always did. Without these it would get Vitest's
+  // 5 s per-test default while the gate's root config allows 20 s, so a local run judged
+  // a test harsher than CI did and reproduced a different failure (#277, #315).
+  test: { ...sharedTestTimeouts },
 });
