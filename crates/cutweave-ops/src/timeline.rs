@@ -11,8 +11,8 @@
 
 use cutweave_commands::{CmdError, Query, QueryCtx, Registry, RegistryError, query, wire};
 use cutweave_model::{
-    Animatable, Color, Duration, GroupId, Item, ItemId, MediaId, Sequence, SequenceFormat,
-    SequenceId, Time, TimeInput, TrackId, TrackKind,
+    Animatable, AudioProps, BlendMode, Color, Duration, Fade, GroupId, Item, ItemId, MediaId,
+    Sequence, SequenceFormat, SequenceId, Time, TimeInput, TrackId, TrackKind, Vec2, VisualProps,
 };
 
 use crate::detail::{Detail, present};
@@ -87,12 +87,168 @@ pub const MAX_GET_DEPTH: u8 = 2;
 /// Largest `limit` of `timeline.get`.
 pub const MAX_GET_LIMIT: u32 = 1000;
 
+/// Most keyframes `timeline.get` returns across every included property of every listed item
+/// in one call (ADR-0056). A keyed property may hold up to
+/// [`MAX_KEYFRAMES`](cutweave_model::MAX_KEYFRAMES) keys *each*, so without this an `include`
+/// read of a long timeline could answer with megabytes; over it the call fails `Invalid` at
+/// `/include` and says to narrow the read with `range` or `limit`. Exactly this many keys is
+/// allowed.
+pub const MAX_INCLUDED_KEYS: usize = 200;
+
+/// What `timeline.get` adds to each listed item on request (`include`, depth 2; ADR-0056):
+/// `visual` is the item's transform, opacity, crop, flip and blend mode, `audio` its gain, pan
+/// and fades. Only the properties that are *not* at their default are returned, so an item
+/// nobody has touched costs nothing.
+// Variants documented above: a plain string `enum` keeps the MCP core tools small (R33).
+#[allow(missing_docs)]
+#[wire]
+#[derive(Copy, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemInclude {
+    Visual,
+    Audio,
+}
+
+/// `value`, unless it is `default`: then `None`, and the field is left out. The `include` rule
+/// (ADR-0056), which — unlike [`Detail::unless_default`] — does not depend on `detail`: a
+/// property at its default is never returned, and a keyed property never equals a static
+/// default, so keys always come through.
+fn set_only<T: PartialEq>(value: T, default: &T) -> Option<T> {
+    (value != *default).then_some(value)
+}
+
+/// Keys of one included property, or 0 when it is absent or static ([`MAX_INCLUDED_KEYS`]).
+fn key_count<T>(value: &Option<Animatable<T>>) -> usize {
+    value.as_ref().map_or(0, |v| v.sample_times().count())
+}
+
+/// Placement on the canvas that is not at its default, with `include: ["visual"]`. A keyed
+/// property is `{"keyframes": [...]}`, as `item.get` serves it.
+#[wire]
+#[derive(Default)]
+pub struct TransformValues {
+    /// Offset of the anchor from the canvas center; left out while centred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<Vec2>")]
+    pub position: Option<Animatable<Vec2>>,
+    /// Size multiplier per axis; left out while unscaled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<Vec2>")]
+    pub scale: Option<Animatable<Vec2>>,
+    /// Clockwise rotation in degrees; left out while unrotated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub rotation: Option<Animatable<f64>>,
+    /// The point `position` places and rotation turns around; left out at the item's centre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<Vec2>")]
+    pub anchor: Option<Animatable<Vec2>>,
+}
+
+/// Edges of the source picture cut away that are not at their default (no crop), with
+/// `include: ["visual"]`.
+#[wire]
+#[derive(Default)]
+pub struct CropValues {
+    /// Fraction removed from the left edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub left: Option<Animatable<f64>>,
+    /// Fraction removed from the top edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub top: Option<Animatable<f64>>,
+    /// Fraction removed from the right edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub right: Option<Animatable<f64>>,
+    /// Fraction removed from the bottom edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub bottom: Option<Animatable<f64>>,
+}
+
+/// Mirroring that is not at its default (no mirroring), with `include: ["visual"]`.
+#[wire]
+#[derive(Default)]
+pub struct FlipValues {
+    /// Mirror left-right.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<bool>")]
+    pub horizontal: Option<Animatable<bool>>,
+    /// Mirror top-bottom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<bool>")]
+    pub vertical: Option<Animatable<bool>>,
+}
+
+/// An item's visual properties that are not at their default, with `include: ["visual"]`
+/// (ADR-0056). Every member is left out at its default, and the whole object is left out when
+/// all of them are; `item.get` returns them all, default or not.
+#[wire]
+#[derive(Default)]
+pub struct VisualValues {
+    /// Placement on the canvas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "TransformValues")]
+    pub transform: Option<TransformValues>,
+    /// Opacity `0.0..=1.0`; left out while fully opaque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub opacity: Option<Animatable<f64>>,
+    /// Edges cut away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "CropValues")]
+    pub crop: Option<CropValues>,
+    /// Mirroring.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "FlipValues")]
+    pub flip: Option<FlipValues>,
+    /// How the item combines with what is below; left out while `normal`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "BlendMode")]
+    pub blend_mode: Option<BlendMode>,
+}
+
+/// A clip's gain, pan and fades that are not at their default, with `include: ["audio"]`
+/// (ADR-0056). `preserve_pitch` and `voice_effect` are not included at any `include`:
+/// `item.get` returns them. Absent for an item that is not a clip.
+#[wire]
+#[derive(Default)]
+pub struct AudioValues {
+    /// Clip gain in dB; left out at `0`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub gain: Option<Animatable<f64>>,
+    /// Stereo position, `-1` (left) to `1` (right); left out while centred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Animatable<f64>")]
+    #[specta(type = Option<Animatable<specta_typescript::Number>>)]
+    pub pan: Option<Animatable<f64>>,
+    /// Fade from silence at the start; left out when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Fade")]
+    pub fade_in: Option<Fade>,
+    /// Fade to silence at the end; left out when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Fade")]
+    pub fade_out: Option<Fade>,
+}
+
 /// One item of a track (depth 2).
 #[wire]
 pub struct ItemSummary {
     /// The item.
     pub id: ItemId,
-    /// Its own name, when it has one (`item.set_props`); otherwise its media's name is shown.
+    /// Its own name (`item.set_props`), or a text item's first line; absent when it has
+    /// neither; a clip never shows its media's name here.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Item kind (`clip`).
@@ -115,11 +271,16 @@ pub struct ItemSummary {
 /// One item of a track as `timeline.get` lists it (depth 2). With `detail: "concise"` it is
 /// `id`, `name` (when it has one), `start` and `duration`, plus `kind` when it is not `clip`
 /// and `enabled` when it is `false`; `item.get` or a full read returns the rest.
+///
+/// `visual` and `audio` are there only with `include` (ADR-0056) and are the same in both
+/// detail levels: `detail` decides how much of the item's *structure* is listed, `include`
+/// whether its *properties* are.
 #[wire]
 pub struct TimelineItem {
     /// The item.
     pub id: ItemId,
-    /// Its own name, when it has one (`item.set_props`); otherwise its media's name is shown.
+    /// Its own name (`item.set_props`), or a text item's first line; absent when it has
+    /// neither; a clip never shows its media's name here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Item kind (`clip`). Concise leaves out `clip`.
@@ -156,6 +317,17 @@ pub struct TimelineItem {
     /// out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_label: Option<Color>,
+    /// The visual properties that are not at their default, with `include: ["visual"]`; absent
+    /// without it, and absent when every one of them is at its default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "VisualValues")]
+    pub visual: Option<VisualValues>,
+    /// A clip's gain, pan and fades that are not at their default, with `include: ["audio"]`;
+    /// absent without it, when every one of them is at its default, and for an item that is
+    /// not a clip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "AudioValues")]
+    pub audio: Option<AudioValues>,
 }
 
 /// One track (depth 1 and 2). With `detail: "concise"` the toggles, `height` and `gain` are
@@ -265,6 +437,19 @@ pub const GET_FIELDS: [&str; 4] = ["name", "format", "duration", "tracks"];
 /// `height` and `gain` at their defaults and an item's `media`, `linked_group`, `color_label`,
 /// `kind: "clip"` and `enabled: true` (`item.get` or a full read returns them). The sequence's
 /// own fields are the same in both.
+///
+/// An item's `name` is always listed. Its properties are not, unless `include` asks for them
+/// (depth 2 only, ADR-0056): `include: ["visual"]` adds each item's transform, opacity, crop,
+/// flip and blend mode, `["audio"]` its gain, pan and fades, and **only the ones that are not
+/// at their default**, so the items nobody has touched cost nothing and a read without
+/// `include` returns exactly the bytes it did before the parameter existed. A keyed property
+/// comes as `{"keyframes": [...]}`, the shape `item.get` serves, so verifying a reframe or a
+/// fade needs no further call. One call returns at most [`MAX_INCLUDED_KEYS`] keys in all;
+/// past that it fails and asks for a narrower `range` or `limit`. What `include` leaves out —
+/// a clip's source position and speed, the fields of a newer file this version does not know,
+/// `preserve_pitch`, `voice_effect`, and every property at its default — is in `item.get`
+/// (`fields` picks `name`, `source`, `audio` or `visual`), and `keyframe.eval` samples one
+/// property over a range.
 #[query(
     name = "timeline.get",
     summary = "Get a sequence: summary (depth 0), tracks (1) or tracks with items (2)",
@@ -286,15 +471,21 @@ pub struct TimelineGet {
     /// `full` (default) or `concise`: ids, names and times, without track and item values at
     /// their defaults or an item's media, link and color label.
     pub detail: Option<Detail>,
+    /// Depth 2: add each item's properties that are not at their default: `visual`, `audio`.
+    pub include: Option<Vec<ItemInclude>>,
 }
 
-/// The items `timeline.get` lists at depth 2: which of them, and how many.
+/// The items `timeline.get` lists at depth 2: which of them, how many, and what each carries.
 struct ItemPage {
     /// `[from, to)` in flicks.
     range: Option<(i64, i64)>,
     limit: Option<usize>,
     cursor: Option<ItemId>,
     detail: Detail,
+    /// `include: ["visual"]`.
+    visual: bool,
+    /// `include: ["audio"]`.
+    audio: bool,
 }
 
 /// The listed items of each track, in track order, and the next page's cursor.
@@ -314,6 +505,12 @@ impl ItemPage {
                         "it selects items, which only depth 2 lists",
                     ));
                 }
+            }
+            if get.include.is_some() {
+                return Err(CmdError::invalid(
+                    "/include",
+                    "it adds properties to items, which only depth 2 lists",
+                ));
             }
         }
         let rate = sequence.format.frame_rate;
@@ -353,11 +550,18 @@ impl ItemPage {
                 "a cursor continues a paged read: pass the same `limit` again",
             ));
         }
+        let asked = |what: ItemInclude| {
+            get.include
+                .as_ref()
+                .is_some_and(|i| i.iter().any(|x| *x == what))
+        };
         Ok(ItemPage {
             range,
             limit,
             cursor: get.cursor,
             detail: get.detail.unwrap_or_default(),
+            visual: asked(ItemInclude::Visual),
+            audio: asked(ItemInclude::Audio),
         })
     }
 
@@ -376,6 +580,8 @@ impl ItemPage {
         let mut last = None;
         let mut next_cursor = None;
         let mut tracks = Vec::new();
+        // Keys of the included properties of every item listed so far: MAX_INCLUDED_KEYS caps it.
+        let mut keys = 0usize;
         for track in sequence.tracks_in_order() {
             let mut items = Vec::new();
             for item in track.items.iter().filter(|i| self.overlaps(i)) {
@@ -391,7 +597,19 @@ impl ItemPage {
                 }
                 left -= 1;
                 last = Some(item.id());
-                items.push(timeline_item(item, self.detail));
+                let listed = timeline_item(item, self.detail, self.visual, self.audio);
+                keys = keys.saturating_add(included_keys(&listed));
+                if keys > MAX_INCLUDED_KEYS {
+                    return Err(CmdError::invalid(
+                        "/include",
+                        format!(
+                            "the included properties of the listed items hold more than \
+                             {MAX_INCLUDED_KEYS} keyframes: read a narrower `range`, or page \
+                             with `limit`"
+                        ),
+                    ));
+                }
+                items.push(listed);
             }
             tracks.push(items);
         }
@@ -447,9 +665,83 @@ pub(crate) fn item_summary(item: &Item) -> ItemSummary {
     }
 }
 
+/// An item's visual properties that are away from the model's defaults, or `None` when none of
+/// them is (`include: ["visual"]`, ADR-0056). The defaults come from [`VisualProps::default`],
+/// so this cannot drift from the model.
+fn visual_values(props: &VisualProps) -> Option<VisualValues> {
+    let d = VisualProps::default();
+    let transform = TransformValues {
+        position: set_only(props.transform.position.clone(), &d.transform.position),
+        scale: set_only(props.transform.scale.clone(), &d.transform.scale),
+        rotation: set_only(props.transform.rotation.clone(), &d.transform.rotation),
+        anchor: set_only(props.transform.anchor.clone(), &d.transform.anchor),
+    };
+    let crop = CropValues {
+        left: set_only(props.crop.left.clone(), &d.crop.left),
+        top: set_only(props.crop.top.clone(), &d.crop.top),
+        right: set_only(props.crop.right.clone(), &d.crop.right),
+        bottom: set_only(props.crop.bottom.clone(), &d.crop.bottom),
+    };
+    let flip = FlipValues {
+        horizontal: set_only(props.flip.horizontal.clone(), &d.flip.horizontal),
+        vertical: set_only(props.flip.vertical.clone(), &d.flip.vertical),
+    };
+    let values = VisualValues {
+        transform: set_only(transform, &TransformValues::default()),
+        opacity: set_only(props.opacity.clone(), &d.opacity),
+        crop: set_only(crop, &CropValues::default()),
+        flip: set_only(flip, &FlipValues::default()),
+        blend_mode: set_only(props.blend_mode, &d.blend_mode),
+    };
+    set_only(values, &VisualValues::default())
+}
+
+/// A clip's gain, pan and fades that are away from the model's defaults, or `None` when none of
+/// them is (`include: ["audio"]`, ADR-0056). `preserve_pitch` and `voice_effect` are never
+/// included: `item.get` returns them.
+fn audio_values(props: &AudioProps) -> Option<AudioValues> {
+    let d = AudioProps::default();
+    let values = AudioValues {
+        gain: set_only(props.gain.clone(), &d.gain),
+        pan: set_only(props.pan.clone(), &d.pan),
+        fade_in: set_only(props.fade_in, &d.fade_in),
+        fade_out: set_only(props.fade_out, &d.fade_out),
+    };
+    set_only(values, &AudioValues::default())
+}
+
+/// Keyframes in one listed item's included properties ([`MAX_INCLUDED_KEYS`]). A fade and a
+/// blend mode are not animatable, so they hold none.
+fn included_keys(item: &TimelineItem) -> usize {
+    let mut n = 0;
+    if let Some(v) = &item.visual {
+        if let Some(t) = &v.transform {
+            n += key_count(&t.position)
+                + key_count(&t.scale)
+                + key_count(&t.rotation)
+                + key_count(&t.anchor);
+        }
+        n += key_count(&v.opacity);
+        if let Some(c) = &v.crop {
+            n += key_count(&c.left)
+                + key_count(&c.top)
+                + key_count(&c.right)
+                + key_count(&c.bottom);
+        }
+        if let Some(f) = &v.flip {
+            n += key_count(&f.horizontal) + key_count(&f.vertical);
+        }
+    }
+    if let Some(a) = &item.audio {
+        n += key_count(&a.gain) + key_count(&a.pan);
+    }
+    n
+}
+
 /// An item as `timeline.get` lists it: all of [`item_summary`] in a full read, and what
-/// [`TimelineItem`] says in a concise one.
-fn timeline_item(item: &Item, detail: Detail) -> TimelineItem {
+/// [`TimelineItem`] says in a concise one, plus the properties `include` asked for (the same in
+/// both detail levels).
+fn timeline_item(item: &Item, detail: Detail, visual: bool, audio: bool) -> TimelineItem {
     let all = item_summary(item);
     TimelineItem {
         id: all.id,
@@ -461,6 +753,10 @@ fn timeline_item(item: &Item, detail: Detail) -> TimelineItem {
         linked_group: detail.full_only(all.linked_group),
         enabled: detail.unless_default(all.enabled, &true),
         color_label: detail.full_only(all.color_label).flatten(),
+        visual: visual.then(|| visual_values(item.visual())).flatten(),
+        audio: audio
+            .then(|| item.as_clip().and_then(|c| audio_values(&c.audio)))
+            .flatten(),
     }
 }
 
