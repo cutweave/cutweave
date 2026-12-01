@@ -1,0 +1,19 @@
+{
+  "comp": "chart",
+  "size": "1080p",
+  "codec": "utvideo",
+  "bytes": 161217300,
+  "mb_per_min": 1934.6,
+  "encode_s": 0.89,
+  "encode_fps": 168.9,
+  "decode_fps": 253.7,
+  "png_decode_baseline_s": 0.35,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 0,
+    "alpha_psnr_min_db": 99.0,
+    "premul_rgb_psnr_min_db": 99.0,
+    "premul_rgb_max_err": 0.0,
+    "over_video_psnr_min_db": 99.0
+  }
+}

@@ -162,7 +162,7 @@ def table():
     print("|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         f = r["fidelity"] or {}
-        lossless = f.get("lossless")
+        lossless = f.get("lossless") or (f.get("alpha_max_err") == 0 and f.get("premul_rgb_psnr_min_db", 0) >= 99)
         print(f"| {r['comp']} | {r['size']} | {r['codec']} | {r['mb_per_min']} | {r['encode_fps'] or '-'} | {r['decode_fps']} | "
               f"{'0' if lossless else f.get('alpha_max_err')} | {'lossless' if lossless else f.get('premul_rgb_psnr_min_db')} | "
               f"{'lossless' if lossless else f.get('over_video_psnr_min_db')} |")

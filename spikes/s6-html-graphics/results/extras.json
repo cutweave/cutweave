@@ -314,6 +314,15 @@
       "shuffled_differ_whole_tile": 76,
       "fps_partial": 15.62,
       "fps_whole_tile": 14.48
+    },
+    {
+      "renderer": "Electron, `capturePage`",
+      "comp": "heavy",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 149,
+      "shuffled_differ_whole_tile": 149,
+      "fps_partial": 2.61,
+      "fps_whole_tile": 2.97
     }
   ]
 }

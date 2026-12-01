@@ -1,0 +1,10 @@
+{
+  "comp": "lower-third",
+  "format": "mov",
+  "workers": "1",
+  "exit": 0,
+  "seconds": 20,
+  "fps": 7.48,
+  "bytes": 47749169,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\lower-third-mov-w1.mov"
+}

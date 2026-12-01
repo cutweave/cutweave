@@ -1,0 +1,19 @@
+{
+  "comp": "chart",
+  "size": "2160p",
+  "codec": "png-ffmpeg",
+  "bytes": 27617987,
+  "mb_per_min": 331.4,
+  "encode_s": 4.73,
+  "encode_fps": 31.7,
+  "decode_fps": 94.1,
+  "png_decode_baseline_s": 1.49,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 0,
+    "alpha_psnr_min_db": 99.0,
+    "premul_rgb_psnr_min_db": 99.0,
+    "premul_rgb_max_err": 0.0,
+    "over_video_psnr_min_db": 99.0
+  }
+}

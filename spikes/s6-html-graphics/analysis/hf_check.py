@@ -29,7 +29,7 @@ def decode(path, n, w=1920, h=1080):
     dec = ["-c:v", "libvpx-vp9"] if str(path).endswith(".webm") else []
     out = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", *dec, "-i", str(path), "-vf", f"select=eq(n\\,{n})",
                           "-frames:v", "1", "-pix_fmt", "rgba", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(out, dtype=np.uint8).reshape(h, w, 4).astype(np.int16) if len(out) == w * h * 4 else None
+    return np.frombuffer(out, dtype=np.uint8).reshape(h, w, 4).astype(np.int32) if len(out) == w * h * 4 else None
 
 
 def main():
@@ -44,11 +44,11 @@ def main():
         out = pathlib.Path(r["out"])
         if out.is_dir():
             pngs = sorted(out.glob("*.png"))
-            img = np.asarray(Image.open(pngs[n]).convert("RGBA")).astype(np.int16) if len(pngs) > n else None
+            img = np.asarray(Image.open(pngs[n]).convert("RGBA")).astype(np.int32) if len(pngs) > n else None
             r["frames"] = len(pngs)
         else:
             img = decode(out, n)
-        ref = np.asarray(Image.open(SPIKE / "out" / "xr" / f"bench-chrome-screenshot-{r['comp']}-1080p" / f"f{n:04d}.png").convert("RGBA")).astype(np.int16)
+        ref = np.asarray(Image.open(SPIKE / "out" / "xr" / f"bench-chrome-screenshot-{r['comp']}-1080p" / f"f{n:04d}.png").convert("RGBA")).astype(np.int32)
         if img is None:
             r["check"] = {"decoded": False}
             continue

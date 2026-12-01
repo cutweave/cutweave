@@ -1,0 +1,10 @@
+{
+  "comp": "chart",
+  "format": "webm",
+  "workers": "1",
+  "exit": 0,
+  "seconds": 19.3,
+  "fps": 7.76,
+  "bytes": 372115,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\chart-webm-w1.webm"
+}

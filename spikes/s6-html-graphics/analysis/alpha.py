@@ -127,7 +127,7 @@ def classify(rows):
         comp_err.append((np.abs(got - col) * r["got"][3] / 255).max())  # error after compositing
     hi = [e for r, e in zip([r for r in rows if r["got"][3]], straight_err) if r["alpha"] >= 32]
     return {
-        "verdict": "straight" if np.median(straight_err) < np.median(premul_err) else "premultiplied",
+        "verdict": "no alpha (opaque)" if max(alpha_err) > 200 else "straight" if np.median(straight_err) < np.median(premul_err) else "premultiplied",
         "alpha_max_err": max(alpha_err),
         "straight_colour_err_max_all": float(max(straight_err)),
         "straight_colour_err_max_alpha_ge_32": float(max(hi)) if hi else None,
@@ -225,7 +225,13 @@ def analyse():
         if not p.exists():
             continue
         scale = 2 if d.name.endswith("2x") else 1
-        img = rgba(p)
+        try:
+            img = rgba(p)
+        except Exception:  # noqa: BLE001 - an empty frame (Electron's GPU paint path) is a result
+            res["calibration"][d.name] = {"verdict": "empty file", "alpha_max_err": None, "straight_colour_err_max_all": None,
+                                          "straight_colour_err_max_alpha_ge_32": None, "error_after_compositing_max_levels": None}
+            res["fringes"][d.name] = {}
+            continue
         res["calibration"][d.name] = classify(patches(img, scale))
         res["fringes"][d.name] = fringe(img, scale)
         raw = d / "f0000.bgra"
@@ -255,7 +261,7 @@ def analyse():
     print("|---|---|---|---|---|---|")
     for k, v in res["calibration"].items():
         fr = res["fringes"][k].get("text-28px") or {}
-        print(f"| {k} | {v['verdict']} | {v['alpha_max_err']} | {v['straight_colour_err_max_all']:.0f} / {v['straight_colour_err_max_alpha_ge_32']} | {v['error_after_compositing_max_levels']} | {fr.get('edge_rgb_min')}, {fr.get('edge_share_below_250')} |")
+        print(f"| {k} | {v['verdict']} | {v['alpha_max_err']} | {v['straight_colour_err_max_all'] if v['straight_colour_err_max_all'] is None else round(v['straight_colour_err_max_all'])} / {v['straight_colour_err_max_alpha_ge_32']} | {v['error_after_compositing_max_levels']} | {fr.get('edge_rgb_min')}, {fr.get('edge_share_below_250')} |")
     print()
     for k, v in res["in_memory"].items():
         print(f"in memory {k}: {v}")

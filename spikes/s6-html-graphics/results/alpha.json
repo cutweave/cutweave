@@ -14,6 +14,20 @@
       "straight_colour_err_max_alpha_ge_32": 1.0,
       "error_after_compositing_max_levels": 0.88
     },
+    "chrome-beginframe-fastpng-gpu-alpha-test-1x": {
+      "verdict": "straight",
+      "alpha_max_err": 0,
+      "straight_colour_err_max_all": 127.0,
+      "straight_colour_err_max_alpha_ge_32": 1.0,
+      "error_after_compositing_max_levels": 0.88
+    },
+    "chrome-beginframe-gpu-alpha-test-1x": {
+      "verdict": "straight",
+      "alpha_max_err": 0,
+      "straight_colour_err_max_all": 127.0,
+      "straight_colour_err_max_alpha_ge_32": 1.0,
+      "error_after_compositing_max_levels": 0.88
+    },
     "chrome-screenshot-alpha-test-1x": {
       "verdict": "straight",
       "alpha_max_err": 0,
@@ -35,6 +49,20 @@
       "straight_colour_err_max_alpha_ge_32": 1.0,
       "error_after_compositing_max_levels": 0.88
     },
+    "chrome-screenshot-fastpng-gpu-alpha-test-1x": {
+      "verdict": "straight",
+      "alpha_max_err": 0,
+      "straight_colour_err_max_all": 127.0,
+      "straight_colour_err_max_alpha_ge_32": 1.0,
+      "error_after_compositing_max_levels": 0.88
+    },
+    "chrome-screenshot-gpu-alpha-test-1x": {
+      "verdict": "straight",
+      "alpha_max_err": 0,
+      "straight_colour_err_max_all": 127.0,
+      "straight_colour_err_max_alpha_ge_32": 1.0,
+      "error_after_compositing_max_levels": 0.88
+    },
     "electron-capture-alpha-test-1x": {
       "verdict": "straight",
       "alpha_max_err": 0,
@@ -49,14 +77,35 @@
       "straight_colour_err_max_alpha_ge_32": 1.0,
       "error_after_compositing_max_levels": 0.88
     },
-    "electron-paint-alpha-test-1x": {
+    "electron-capture-gpu-alpha-test-1x": {
       "verdict": "straight",
+      "alpha_max_err": 0,
+      "straight_colour_err_max_all": 127.0,
+      "straight_colour_err_max_alpha_ge_32": 1.0,
+      "error_after_compositing_max_levels": 0.88
+    },
+    "electron-paint-alpha-test-1x": {
+      "verdict": "no alpha (opaque)",
       "alpha_max_err": 254,
       "straight_colour_err_max_all": 254.0,
       "straight_colour_err_max_alpha_ge_32": 223.0,
       "error_after_compositing_max_levels": 254.0
     },
+    "electron-paint-gpu-alpha-test-1x": {
+      "verdict": "empty file",
+      "alpha_max_err": null,
+      "straight_colour_err_max_all": null,
+      "straight_colour_err_max_alpha_ge_32": null,
+      "error_after_compositing_max_levels": null
+    },
     "electroncdp-screenshot-alpha-test-1x": {
+      "verdict": "straight",
+      "alpha_max_err": 0,
+      "straight_colour_err_max_all": 127.0,
+      "straight_colour_err_max_alpha_ge_32": 1.0,
+      "error_after_compositing_max_levels": 0.88
+    },
+    "electroncdp-screenshot-gpu-alpha-test-1x": {
       "verdict": "straight",
       "alpha_max_err": 0,
       "straight_colour_err_max_all": 127.0,
@@ -117,6 +166,58 @@
         "edge_share_below_250": 0.0225
       }
     },
+    "chrome-beginframe-fastpng-gpu-alpha-test-1x": {
+      "text-96px": {
+        "edge_pixels": 6636,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "text-28px": {
+        "edge_pixels": 5808,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "disc": {
+        "edge_pixels": 46460,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.01,
+        "edge_share_below_250": 0.0282
+      },
+      "ramp": {
+        "edge_pixels": 137120,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.24,
+        "edge_share_below_250": 0.0225
+      }
+    },
+    "chrome-beginframe-gpu-alpha-test-1x": {
+      "text-96px": {
+        "edge_pixels": 6636,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "text-28px": {
+        "edge_pixels": 5808,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "disc": {
+        "edge_pixels": 46460,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.01,
+        "edge_share_below_250": 0.0282
+      },
+      "ramp": {
+        "edge_pixels": 137120,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.24,
+        "edge_share_below_250": 0.0225
+      }
+    },
     "chrome-screenshot-alpha-test-1x": {
       "text-96px": {
         "edge_pixels": 6636,
@@ -195,6 +296,58 @@
         "edge_share_below_250": 0.0225
       }
     },
+    "chrome-screenshot-fastpng-gpu-alpha-test-1x": {
+      "text-96px": {
+        "edge_pixels": 6636,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "text-28px": {
+        "edge_pixels": 5808,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "disc": {
+        "edge_pixels": 46460,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.01,
+        "edge_share_below_250": 0.0282
+      },
+      "ramp": {
+        "edge_pixels": 137120,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.24,
+        "edge_share_below_250": 0.0225
+      }
+    },
+    "chrome-screenshot-gpu-alpha-test-1x": {
+      "text-96px": {
+        "edge_pixels": 6636,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "text-28px": {
+        "edge_pixels": 5808,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "disc": {
+        "edge_pixels": 46460,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.01,
+        "edge_share_below_250": 0.0282
+      },
+      "ramp": {
+        "edge_pixels": 137120,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.24,
+        "edge_share_below_250": 0.0225
+      }
+    },
     "electron-capture-alpha-test-1x": {
       "text-96px": {
         "edge_pixels": 6636,
@@ -247,12 +400,39 @@
         "edge_share_below_250": 0.0227
       }
     },
+    "electron-capture-gpu-alpha-test-1x": {
+      "text-96px": {
+        "edge_pixels": 6636,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "text-28px": {
+        "edge_pixels": 5808,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "disc": {
+        "edge_pixels": 46460,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.06,
+        "edge_share_below_250": 0.0273
+      },
+      "ramp": {
+        "edge_pixels": 137120,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.23,
+        "edge_share_below_250": 0.0228
+      }
+    },
     "electron-paint-alpha-test-1x": {
       "text-96px": null,
       "text-28px": null,
       "disc": null,
       "ramp": null
     },
+    "electron-paint-gpu-alpha-test-1x": {},
     "electroncdp-screenshot-alpha-test-1x": {
       "text-96px": {
         "edge_pixels": 6636,
@@ -278,6 +458,32 @@
         "edge_rgb_mean": 254.24,
         "edge_share_below_250": 0.0225
       }
+    },
+    "electroncdp-screenshot-gpu-alpha-test-1x": {
+      "text-96px": {
+        "edge_pixels": 6636,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "text-28px": {
+        "edge_pixels": 5808,
+        "edge_rgb_min": 255,
+        "edge_rgb_mean": 255.0,
+        "edge_share_below_250": 0.0
+      },
+      "disc": {
+        "edge_pixels": 46460,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.06,
+        "edge_share_below_250": 0.0273
+      },
+      "ramp": {
+        "edge_pixels": 137120,
+        "edge_rgb_min": 0,
+        "edge_rgb_mean": 254.23,
+        "edge_share_below_250": 0.0228
+      }
     }
   },
   "in_memory": {
@@ -288,8 +494,15 @@
       "straight_colour_err_max_alpha_ge_32": 223.0,
       "error_after_compositing_max_levels": 63.75
     },
+    "electron-capture-gpu-alpha-test-1x": {
+      "verdict": "premultiplied",
+      "alpha_max_err": 0,
+      "straight_colour_err_max_all": 254.0,
+      "straight_colour_err_max_alpha_ge_32": 223.0,
+      "error_after_compositing_max_levels": 63.75
+    },
     "electron-paint-alpha-test-1x": {
-      "verdict": "straight",
+      "verdict": "no alpha (opaque)",
       "alpha_max_err": 254,
       "straight_colour_err_max_all": 254.0,
       "straight_colour_err_max_alpha_ge_32": 223.0,

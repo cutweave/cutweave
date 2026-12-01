@@ -1,0 +1,19 @@
+{
+  "comp": "lower-third",
+  "size": "2160p",
+  "codec": "utvideo",
+  "bytes": 652250848,
+  "mb_per_min": 7827.0,
+  "encode_s": 4.11,
+  "encode_fps": 36.5,
+  "decode_fps": 57.4,
+  "png_decode_baseline_s": 1.65,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 0,
+    "alpha_psnr_min_db": 99.0,
+    "premul_rgb_psnr_min_db": 99.0,
+    "premul_rgb_max_err": 0.0,
+    "over_video_psnr_min_db": 99.0
+  }
+}

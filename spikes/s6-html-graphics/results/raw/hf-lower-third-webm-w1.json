@@ -1,0 +1,10 @@
+{
+  "comp": "lower-third",
+  "format": "webm",
+  "workers": "1",
+  "exit": 0,
+  "seconds": 19,
+  "fps": 7.88,
+  "bytes": 361243,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\lower-third-webm-w1.webm"
+}

@@ -21,7 +21,8 @@ def main():
     renderers = list(dict.fromkeys(p["renderer"] for p in probes))
     full = {p["renderer"]: p for p in probes if p["variant"] == "full" and p["pass"] == 1}
     names = [c["name"] for c in full[renderers[0]]["cases"]]
-    print("| Case | " + " | ".join(renderers) + " |")
+    label = {"chrome": "chrome-headless-shell (CDP)", "electron": "Electron harness (protocol.handle)", "electroncdp": "Electron (CDP driver)"}
+    print("| Case | " + " | ".join(label.get(r, r) for r in renderers) + " |")
     print("|---|" + "---|" * len(renderers))
     for n in names:
         cells = []
@@ -42,7 +43,7 @@ def main():
             hits[h["proto"]] = hits.get(h["proto"], 0) + 1
         hit = ", ".join(f"{k} x{v}" for k, v in hits.items()) or "nothing"
         win = sum(1 for t in p["targets"] if t["type"] in ("page", "window.open"))
-        print(f"| {p['renderer']} | {p['variant']}{' (2nd run)' if p['pass'] == 2 else ''} | {hit} | {len(p['blocked'])} | {len(p['dialogs'])} | {win} | {len(p['permissions'])} | {len(p['downloads'])} | {p['csp']} |")
+        print(f"| {label.get(p['renderer'], p['renderer'])} | {p['variant']}{' (2nd run)' if p['pass'] == 2 else ''} | {hit} | {len(p['blocked'])} | {len(p['dialogs'])} | {win} | {len(p['permissions'])} | {len(p['downloads'])} | {p['csp']} |")
     print()
     print("| Renderer | Page | Ended by | After (ms) | Peak private MB | Notes |")
     print("|---|---|---|---|---|---|")
@@ -60,7 +61,7 @@ def main():
         else:
             how, at = "?", None
         mem = (w["memory"] or {}).get("peak_private_mb")
-        print(f"| {w['renderer']} | {w['comp']} | {how} | {at} | {mem} | {w['failure'][:80]} |")
+        print(f"| {label.get(w['renderer'], w['renderer'])} | {w['comp']} | {how} | {at} | {mem} | {w['failure'][:80]} |")
     return 0
 
 
