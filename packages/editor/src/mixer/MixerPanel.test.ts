@@ -86,7 +86,7 @@ describe("the mixer's strips", () => {
     expect(screen.getByRole("group", { name: "Master" })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "TRK_V" })).toBeNull();
     expect(screen.getByRole("slider", { name: "TRK_A level" }).getAttribute("aria-valuetext")).toBe(
-      "0.0 dB",
+      "0.0 dB",
     );
   });
 

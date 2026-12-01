@@ -275,7 +275,7 @@ describe("ExportController", () => {
     expect(state.getState().active).toBeNull();
     const [notice] = toasts.getState().notices;
     expect(notice?.title).toBe("export.queued.title");
-    expect(notice?.message).toBe('export.queued.sized {"name":"film.mp4","size":"53 MB"}');
+    expect(notice?.message).toBe('export.queued.sized {"name":"film.mp4","size":"53 MB"}');
     notice?.actions?.[0]?.onClick();
     expect(showQueue).toHaveBeenCalled();
   });

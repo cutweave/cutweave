@@ -125,8 +125,8 @@ describe("the summary", () => {
     expect(ratioText(1080, 1350)).toBe("4:5");
     expect(clockText(200)).toBe("3:20");
     expect(clockText(3725)).toBe("1:02:05");
-    expect(humanBytes(54_300_000)).toBe("55 MB");
-    expect(humanBytes(3_450_000_000)).toBe("3.4 GB");
+    expect(humanBytes(54_300_000)).toBe("55 MB");
+    expect(humanBytes(3_450_000_000)).toBe("3.4 GB");
   });
 
   it("takes the engine's estimate for a bitrate preset and guesses an upper end for a quality", () => {
@@ -196,7 +196,7 @@ describe("warnings in words", () => {
     });
     expect(
       warningText({ code: "SizeOverLimit", message: "x" }, { ...ctx, spec: spec("x-portrait") }),
-    ).toMatchObject({ vars: { platform: "X", size: "630 MB", limit: "537 MB" } });
+    ).toMatchObject({ vars: { platform: "X", size: "630 MB", limit: "537 MB" } });
     expect(warningText({ code: "FrameRateCapped", message: "x" }, reels)).toMatchObject({
       vars: { max: "30", fps: "30" },
     });

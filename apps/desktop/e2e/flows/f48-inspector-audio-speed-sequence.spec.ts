@@ -88,7 +88,7 @@ test.describe("F48 inspector: sound, speed and sequence", () => {
       await page.keyboard.press("Enter");
       await expect.poll(async () => (await item(page, a1.id)).audio.gain, BOUND).toBe(-6);
       await expect.poll(async () => (await item(page, a2.id)).audio.gain, BOUND).toBe(-6);
-      await expect(volume).toHaveAttribute("aria-valuetext", "-6.0 dB");
+      await expect(volume).toHaveAttribute("aria-valuetext", "-6.0 dB");
       await pan.dblclick();
       await page.keyboard.type("-0.5");
       await page.keyboard.press("Enter");

@@ -197,7 +197,7 @@ describe("Import… with a numbered run of pictures", () => {
     await waitFor(() => expect(notices().some((n) => n.tone === "success")).toBe(true));
     const done = notices().find((n) => n.tone === "success");
     expect(done?.title).toBe("Image sequence imported");
-    expect(done?.message).toBe("300 pictures at 30 fps.");
+    expect(done?.message).toBe("300 pictures at 30 fps.");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -226,7 +226,7 @@ describe("Import… with a numbered run of pictures", () => {
     );
     await waitFor(() => expect(notices().some((n) => n.tone === "warning")).toBe(true));
     expect(notices().find((n) => n.tone === "success")?.message).toBe(
-      "297 pictures at 23.976 fps.",
+      "297 pictures at 23.976 fps.",
     );
     const gaps = notices().find((n) => n.tone === "warning");
     expect(gaps?.title).toBe("Some pictures are missing");

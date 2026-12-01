@@ -129,7 +129,7 @@ describe("SequenceSettingsDialog", () => {
     mount();
     act(() => openSequenceSettings(A));
     expect(await options("Fill")).toEqual([
-      "Colour only",
+      "Color only",
       "Blurred picture",
       "Image",
       "Transparent",
@@ -175,7 +175,7 @@ describe("SequenceSettingsDialog", () => {
     load(sampleProject());
     mount();
     act(() => openSequenceSettings(A));
-    expect(await options("Fill")).toEqual(["Colour only", "Blurred picture", "Transparent"]);
+    expect(await options("Fill")).toEqual(["Color only", "Blurred picture", "Transparent"]);
     expect(dialog().textContent).toContain("import it into the media bin first");
   });
 
