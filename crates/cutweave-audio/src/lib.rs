@@ -79,6 +79,7 @@ mod bus;
 mod clock;
 mod control;
 mod dsp;
+mod duck;
 mod error;
 pub mod input;
 mod lane;
@@ -103,6 +104,7 @@ pub use bus::{BusGraph, BusLevel, BusParams, MasterParams};
 pub use clock::{AudioClock, ClockReading, ClockState, ManualClock};
 pub use control::{MIN_PREFETCH_MS, MixerConfig, MixerHandle, MixerStats};
 pub use dsp::{CHANNELS, db_to_gain};
+pub use duck::{DETECTOR_MS, DUCK_WINDOW_MS, DuckCurve, DuckParams, DuckPoint};
 pub use error::{InputError, MixError, OutputError, SourceError};
 pub use input::{
     AudioInput, CHECKPOINT, Capture, FakeInput, INPUT_ENV, InputConfig, InputDevice, InputInfo,
@@ -113,7 +115,7 @@ pub use limiter::{
     MAX_CEILING_DBTP, MAX_LOOKAHEAD_MS, MAX_RELEASE_MS, MIN_CEILING_DBTP,
 };
 pub use meter::{LevelReport, Levels, Loudness, LoudnessMeter, TrackLevels, analyze_levels, to_db};
-pub use offline::{AudioChunk, MIXDOWN_CHUNK_FRAMES, Mixdown, mixdown, mixdown_with};
+pub use offline::{AudioChunk, MIXDOWN_CHUNK_FRAMES, Mixdown, duck_curve, mixdown, mixdown_with};
 pub use output::{
     AUDIO_ENV, AudioOutput, DEFAULT_BUFFER_FRAMES, DeviceInfo, MAX_METER_BUSES, METER_HZ,
     MeterFrame, OutputConfig, OutputDevice, OutputInfo, OutputState, OutputStats, StartError,

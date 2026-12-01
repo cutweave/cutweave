@@ -240,7 +240,7 @@ function ClipControls({
         </span>
       ) : null}
       {note !== null && wide && !preparing ? (
-        <span className="cw-audio__badge">
+        <span className="cw-audio__badge" title={t("audioLine.sessionOnly")}>
           <StatusChip tone={note.limited ? "warning" : "neutral"}>
             {t(note.limited ? "audioLine.limited" : "audioLine.normalized")}
           </StatusChip>

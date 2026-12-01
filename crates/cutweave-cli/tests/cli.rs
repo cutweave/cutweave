@@ -225,6 +225,33 @@ fn commands_json_length_is_the_registry_size() {
 }
 
 #[test]
+fn commands_takes_a_filter_on_names_and_summaries() {
+    let out = cutweave(&["commands", "AUDIO.set"]);
+    assert_eq!(out.status.code(), Some(0));
+    let table = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(table.lines().count() >= 1, "{table}");
+    assert!(
+        table
+            .lines()
+            .all(|l| l.to_lowercase().contains("audio.set"))
+    );
+    let by_word = cutweave(&["commands", "fade", "--json"]);
+    let list = stdout_json(&by_word);
+    let names: Vec<&str> = list
+        .as_array()
+        .expect("a list")
+        .iter()
+        .filter_map(|e| e["name"].as_str())
+        .collect();
+    assert!(names.contains(&"audio.set_fade"), "{names:?}");
+    let all = cutweave(&["commands", "--json"]);
+    assert!(names.len() < stdout_json(&all).as_array().map_or(0, Vec::len) / 4);
+    let none = cutweave(&["commands", "no-such-thing"]);
+    assert_eq!(none.status.code(), Some(0));
+    assert_eq!(none.stdout.len(), 0);
+}
+
+#[test]
 fn describe_prints_the_schema_and_rejects_unknown_names() {
     let out = cutweave(&["describe", "clip.split"]);
     assert_eq!(out.status.code(), Some(0));

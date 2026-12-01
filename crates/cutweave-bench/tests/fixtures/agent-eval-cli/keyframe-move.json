@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "task": "keyframe-move",
+  "variant": "cli-skill",
+  "client": "upfront",
+  "model": "none (written by hand)",
+  "endpoint": "cli",
+  "tools": {
+    "count": 1,
+    "sent_bytes": 499,
+    "upfront_bytes": 499,
+    "loaded_bytes": 0
+  },
+  "system_bytes": 5675,
+  "turns": [
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave query project.info"
+          },
+          "is_error": false,
+          "result_bytes": 1115
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+          },
+          "is_error": false,
+          "result_bytes": 5604
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": [
+        {
+          "tool": "bash",
+          "input": {
+            "command": "cutweave exec '{\"cmd\":\"keyframe.set\",\"args\":{\"item\":\"itm_00000000001371d8801b3b58a1b148c5\",\"prop\":\"transform.position\",\"keys\":[{\"t\":\"0s\",\"value\":{\"x\":-0.5,\"y\":0}},{\"t\":\"2s\",\"value\":{\"x\":0,\"y\":0}}]}}'"
+          },
+          "is_error": false,
+          "result_bytes": 370
+        }
+      ]
+    },
+    {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "stop_reason": "",
+      "calls": []
+    }
+  ],
+  "ended": "end_turn"
+}

@@ -316,6 +316,39 @@ export type Crop = {
 } & { [key in string]: unknown };
 
 /**
+ *  The ducking of one track (WP-2E.06): while the `sources` (the voices) are louder than
+ *  `threshold_db`, the track is pulled down by `reduction_db`. `Track::ducking` absent: not
+ *  ducked. The numbers are the ones the mixer runs (arch §9, `cutweave-audio` `duck`).
+ */
+export type Ducking = {
+	/**  Off: the track plays unducked (the settings are kept). */
+	enabled?: boolean,
+	/**  The tracks whose level ducks this one. */
+	sources?: TrackId[],
+	/**
+	 *  The level of the sources, in dB of their RMS, above which the track is ducked
+	 *  (`-80..=0`, default −35).
+	 */
+	threshold_db?: number,
+	/**  The gain reduction in dB (`-60..=0`, default −12). */
+	reduction_db?: number,
+	/**  Milliseconds to pull the whole reduction down (`0..=2000`, default 50). */
+	attack_ms?: number,
+	/**  Milliseconds to give the whole reduction back (`0..=5000`, default 400). */
+	release_ms?: number,
+	/**
+	 *  Milliseconds the reduction stays after the sources fall under the threshold (`0..=2000`,
+	 *  default 100).
+	 */
+	hold_ms?: number,
+	/**
+	 *  Milliseconds the reduction starts before the sources reach the track (`0..=20`, default
+	 *  10).
+	 */
+	lookahead_ms?: number,
+} & { [key in string]: unknown };
+
+/**
  *  A non-negative span of time in flicks (item durations, media durations).
  * 
  *  Always within `0..=`[`MAX_SAFE_FLICKS`]. Serialized as a JSON integer, exported to TypeScript
@@ -1559,6 +1592,17 @@ export type Track = {
 	 *  out of the file while centred, so documents written before the field read the same.
 	 */
 	pan?: number,
+	/**
+	 *  What the track is for (WP-2E.06): `voice` tracks are what `audio.auto_duck` ducks the music
+	 *  under. Left out of the file while `none`, so documents written before the field read the
+	 *  same.
+	 */
+	role?: TrackRole,
+	/**
+	 *  Auto-ducking of this track (WP-2E.06): the track is pulled down while the `sources` are
+	 *  loud. Left out of the file while the track has none.
+	 */
+	ducking?: Ducking | null,
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };
@@ -1585,6 +1629,20 @@ export type TrackKind =
 "caption" | 
 /**  Adjustment layers (later versions). */
 "adjustment";
+
+/**
+ *  What an audio track is for (WP-2E.06). Only `voice` has an effect today: it makes the track a
+ *  source of `audio.auto_duck`. `music` is the track `audio.auto_duck` is usually applied to.
+ */
+export type TrackRole = 
+/**  No role (the default). */
+"none" | 
+/**  Speech: ducks the tracks `audio.auto_duck` is applied to. */
+"voice" | 
+/**  Music: the usual target of ducking. */
+"music" | 
+/**  Sound effects. */
+"sfx";
 
 /**
  *  Transfer characteristics (H.273).

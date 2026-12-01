@@ -3050,6 +3050,24 @@
       "shortTerm": "Short-term (LUFS)",
       "integrated": "Integrated (LUFS)"
     },
+    "ducking": {
+      "role": "{track} role",
+      "roles": {
+        "none": "No role",
+        "voice": "Voice",
+        "music": "Music",
+        "sfx": "Effects"
+      },
+      "button": "Duck",
+      "buttonLabel": "Duck {track} under the voice tracks",
+      "section": "Ducking of {track}",
+      "sources": "Ducked by",
+      "amount": "Amount (dB)",
+      "attack": "Attack (ms)",
+      "release": "Release (ms)",
+      "reduction": "Ducking now (dB)",
+      "reductionLabel": "{track} ducking now"
+    },
     "history": {
       "gain": "Change {track} level",
       "pan": "Change {track} pan",
@@ -3061,7 +3079,15 @@
       "solo": "Solo track",
       "unsolo": "Unsolo track",
       "limiterOn": "Turn the limiter on",
-      "limiterOff": "Turn the limiter off"
+      "limiterOff": "Turn the limiter off",
+      "role": "Set track role",
+      "duck": "Duck under voice",
+      "unduck": "Turn ducking off",
+      "reenable": "Turn ducking on",
+      "duckSources": "Change what ducks the track",
+      "duckAmount": "Change the ducking amount",
+      "duckAttack": "Change the ducking attack",
+      "duckRelease": "Change the ducking release"
     }
   },
   "audioLine": {
@@ -3072,6 +3098,7 @@
     "fadeOut": "Fade out of {clip}",
     "fadeLength": "{seconds} s",
     "normalized": "Normalized",
+    "sessionOnly": "Shows what was normalized in this editing session. It is not saved with the project, so it is gone after a restart. The clip keeps its gain.",
     "limited": "Limited",
     "preparingEffect": "Preparing voice effect",
     "history": {

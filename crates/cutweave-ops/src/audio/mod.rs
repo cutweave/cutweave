@@ -12,6 +12,9 @@
 //!   over a range, measured by the engine ([`levels`]).
 //! * [`AudioSetMaster`] (`audio.set_master`, WP-2E.02b, ADR-0034): a sequence's master gain and
 //!   limiter, saved in `Sequence.mix` and exported ([`master`]).
+//! * [`TrackSetRole`] (`track.set_role`), [`AudioSetDucking`] (`audio.set_ducking`),
+//!   [`AudioAutoDuck`] (`audio.auto_duck`) and [`GetDuckCurve`] (`audio.get_duck_curve`,
+//!   WP-2E.06): sidechain ducking of a track under the voice tracks ([`duck`]).
 //! * [`AnalyzeLoudness`] (`audio.analyze_loudness`, WP-2E.03): integrated loudness and true
 //!   peak of clips or of the mix, a cached `analysis` job ([`loudness`]).
 //! * [`AudioNormalize`] (`audio.normalize`, WP-2E.03): clip or master gain that meets a LUFS
@@ -33,6 +36,7 @@
 use cutweave_commands::{CmdError, Command, QueryCtx, Registry, RegistryError, Tx, command, wire};
 use cutweave_model::{Clip, Duration, Fade, FadeCurve, ItemId, Project, PropId, TimeInput};
 
+pub mod duck;
 pub mod extract;
 pub mod levels;
 pub mod loudness;
@@ -41,6 +45,10 @@ pub mod normalize;
 pub mod record;
 pub mod voicefx;
 
+pub use duck::{
+    AudioAutoDuck, AudioSetDucking, DuckBreakpoint, DuckCurveRequest, DuckingOutput, GetDuckCurve,
+    GetDuckCurveOutput, TrackSetRole, TrackSetRoleOutput,
+};
 pub use extract::{AudioExtract, AudioExtractOutput, ExtractLink};
 pub use loudness::{
     AnalyzeLoudness, AnalyzeLoudnessOutput, AudioEdits, ClipLoudness, LoudnessCache, LoudnessCtx,
@@ -86,6 +94,10 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<AudioSetGain>()?
         .register::<AudioSetMaster>()?
         .register::<GetLevels>()?
+        .register::<TrackSetRole>()?
+        .register::<AudioSetDucking>()?
+        .register::<AudioAutoDuck>()?
+        .register::<GetDuckCurve>()?
         .register::<AnalyzeLoudness>()?
         .register::<AudioNormalize>()?
         .register::<AudioExtract>()?

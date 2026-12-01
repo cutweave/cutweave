@@ -729,6 +729,63 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
       ],
       "type": "object"
     },
+    "Ducking": {
+      "description": "The ducking of one track (WP-2E.06): while the `sources` (the voices) are louder than\n`threshold_db`, the track is pulled down by `reduction_db`. `Track::ducking` absent: not\nducked. The numbers are the ones the mixer runs (arch §9, `cutweave-audio` `duck`).",
+      "properties": {
+        "attack_ms": {
+          "default": 50.0,
+          "description": "Milliseconds to pull the whole reduction down (`0..=2000`, default 50).",
+          "format": "double",
+          "type": "number"
+        },
+        "enabled": {
+          "default": true,
+          "description": "Off: the track plays unducked (the settings are kept).",
+          "type": "boolean"
+        },
+        "hold_ms": {
+          "default": 100.0,
+          "description": "Milliseconds the reduction stays after the sources fall under the threshold (`0..=2000`,\ndefault 100).",
+          "format": "double",
+          "type": "number"
+        },
+        "lookahead_ms": {
+          "default": 10.0,
+          "description": "Milliseconds the reduction starts before the sources reach the track (`0..=20`, default\n10).",
+          "format": "double",
+          "type": "number"
+        },
+        "reduction_db": {
+          "default": -12.0,
+          "description": "The gain reduction in dB (`-60..=0`, default −12).",
+          "format": "double",
+          "type": "number"
+        },
+        "release_ms": {
+          "default": 400.0,
+          "description": "Milliseconds to give the whole reduction back (`0..=5000`, default 400).",
+          "format": "double",
+          "type": "number"
+        },
+        "sources": {
+          "default": [],
+          "description": "The tracks whose level ducks this one.",
+          "items": {
+            "description": "A Track id: `^trk_[0-9a-f]{32}$`.",
+            "pattern": "^trk_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "threshold_db": {
+          "default": -35.0,
+          "description": "The level of the sources, in dB of their RMS, above which the track is ducked\n(`-80..=0`, default −35).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Fade": {
       "description": "A fade at one end of a clip. A zero duration is no fade. Fades are measured on the clip as\nplaced (after trimming), so trimming keeps their length unless the clip becomes shorter than\nboth fades together, when they are scaled down at playback (the stored values stay).",
       "properties": {
@@ -3123,6 +3180,17 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           },
           "type": "object"
         },
+        "ducking": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ducking"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Auto-ducking of this track (WP-2E.06): the track is pulled down while the `sources` are\nloud. Left out of the file while the track has none."
+        },
         "gain": {
           "$ref": "#/$defs/Animatable_double",
           "description": "Track gain in decibels (0.0 = unchanged): a bare number, or keys over **sequence** time\n(`{\"keyframes\": [...]}`; a track has no start, keyframes §3.1, ADR-0034). The mixer\napplies keys with control points every 64 samples, like a clip's gain."
@@ -3180,6 +3248,10 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           "format": "double",
           "type": "number"
         },
+        "role": {
+          "$ref": "#/$defs/TrackRole",
+          "description": "What the track is for (WP-2E.06): `voice` tracks are what `audio.auto_duck` ducks the music\nunder. Left out of the file while `none`, so documents written before the field read the\nsame."
+        },
         "solo": {
           "description": "Solo (audio): when any track is solo, only solo tracks are heard.",
           "type": "boolean"
@@ -3226,6 +3298,31 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         {
           "const": "adjustment",
           "description": "Adjustment layers (later versions).",
+          "type": "string"
+        }
+      ]
+    },
+    "TrackRole": {
+      "description": "What an audio track is for (WP-2E.06). Only `voice` has an effect today: it makes the track a\nsource of `audio.auto_duck`. `music` is the track `audio.auto_duck` is usually applied to.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "No role (the default).",
+          "type": "string"
+        },
+        {
+          "const": "voice",
+          "description": "Speech: ducks the tracks `audio.auto_duck` is applied to.",
+          "type": "string"
+        },
+        {
+          "const": "music",
+          "description": "Music: the usual target of ducking.",
+          "type": "string"
+        },
+        {
+          "const": "sfx",
+          "description": "Sound effects.",
           "type": "string"
         }
       ]

@@ -244,6 +244,17 @@ describe("the normalize badge", () => {
     expect(screen.getByText("Normalized")).toBeTruthy();
   });
 
+  it("says on the badge that it is a hint for this session and will not survive a restart", () => {
+    viewStore.setState({ selection: [] } as never);
+    load(sampleProject({ itm_a: { audio: { gain: 6, pan: 0 } } }));
+    mount();
+    act(() => recordNormalize(answer(6, false)));
+    const tip = screen.getByText("Normalized").closest("[title]")?.getAttribute("title") ?? "";
+    expect(tip).toContain("this editing session");
+    expect(tip).toContain("gone after a restart");
+    expect(tip).toContain("keeps its gain");
+  });
+
   it("goes when the volume is changed afterwards", () => {
     viewStore.setState({ selection: [] } as never);
     load(sampleProject({ itm_a: { audio: { gain: 6, pan: 0 } } }));

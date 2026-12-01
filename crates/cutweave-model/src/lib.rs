@@ -107,9 +107,12 @@ pub use project::{
 pub use rate::{FrameRate, Rounding, SampleRate};
 pub use sequence::{
     BackgroundFill, BackgroundFit, BlurSource, Color, ColorError, ColorSpace,
-    DEFAULT_LIMITER_CEILING_DBTP, LimiterSettings, MAX_BACKGROUND_BLUR_RADIUS,
-    MAX_LIMITER_CEILING_DBTP, MAX_MASTER_GAIN_DB, MIN_LIMITER_CEILING_DBTP, MIN_MASTER_GAIN_DB,
-    MixSettings, Sequence, SequenceFormat, Track, TrackItems, TrackKind,
+    DEFAULT_DUCK_ATTACK_MS, DEFAULT_DUCK_HOLD_MS, DEFAULT_DUCK_LOOKAHEAD_MS,
+    DEFAULT_DUCK_REDUCTION_DB, DEFAULT_DUCK_RELEASE_MS, DEFAULT_DUCK_THRESHOLD_DB,
+    DEFAULT_LIMITER_CEILING_DBTP, Ducking, LimiterSettings, MAX_BACKGROUND_BLUR_RADIUS,
+    MAX_DUCK_LOOKAHEAD_MS, MAX_LIMITER_CEILING_DBTP, MAX_MASTER_GAIN_DB, MIN_LIMITER_CEILING_DBTP,
+    MIN_MASTER_GAIN_DB, MixSettings, Sequence, SequenceFormat, Track, TrackItems, TrackKind,
+    TrackRole,
 };
 pub use settings_patch::{SettingsInEffect, SettingsPatch, SettingsPatchError};
 pub use snap::{SnapError, SnapIndex, SnapKind, SnapKinds, SnapOptions, SnapTarget, Snapped, snap};

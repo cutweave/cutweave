@@ -108,7 +108,7 @@ pub const VOICE_EFFECTS_EVENT: &str = "audio.voice_effects";
 pub const SUBSYSTEM_EVENTS: &[(&str, &str)] = &[
     (
         METERS_EVENT,
-        "The meters, 30 times a second while playing (WP-2E.02); payload: {t, master{peak_db[2], rms_db[2], true_peak_db, lufs_momentary, lufs_short_term, lufs_integrated, gr_db}, buses[{track, peak_db[2], rms_db[2]}]} (dB values null when silent; RMS on the AES17 scale)",
+        "The meters, 30 times a second while playing (WP-2E.02); payload: {t, master{peak_db[2], rms_db[2], true_peak_db, lufs_momentary, lufs_short_term, lufs_integrated, gr_db}, buses[{track, peak_db[2], rms_db[2], gr_db}]} (dB values null when silent; RMS on the AES17 scale)",
     ),
     (
         DEGRADED_EVENT,

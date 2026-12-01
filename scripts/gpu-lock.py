@@ -16,7 +16,7 @@ crashed a Windows laptop (2026-11-25). Usage:
 * Runs start at below-normal priority so the desktop stays responsive. The OS releases the lock
   when the holder exits or dies; `<lock>.holder` names the holder for anyone waiting.
 
-* On Windows the command's temp dir is `<checkout>/.tmp` (see `scripts/repo_temp.py`).
+* On Windows the command's temp dir is the main checkout's `.tmp`, shared by all worktrees (see `scripts/repo_temp.py`).
 * Before the run, the checkout's stale build files are deleted, at most once an hour (see
   `scripts/prune_target.py`; `CUTWEAVE_KEEP_BUILD=1` turns it off).
 
@@ -117,7 +117,7 @@ def main() -> int:
         if found:
             args = [found, *args[1:]]
     joined = " ".join(args)
-    # LOCK was resolved from the system temp dir above; only what we start moves to `.tmp`.
+    # LOCK was resolved from the system temp dir above; only what we start moves to the shared `.tmp`.
     checkout = Path(__file__).resolve().parent.parent
     use_repo_temp(checkout)
     if os.environ.get("CUTWEAVE_GPU_LOCK_HELD") != "1" and os.environ.get(PRUNED_ENV) != "1":

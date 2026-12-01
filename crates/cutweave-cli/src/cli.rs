@@ -258,6 +258,11 @@ pub struct EnginesCmd {
 /// `cutweave commands`.
 #[derive(Debug, Args)]
 pub struct CommandsCmd {
+    /// Only the commands and queries whose name or summary contains this text (any case):
+    /// `audio` for a namespace, `fade` for a word a person would say. A shell without `grep`
+    /// still gets a short list.
+    #[arg(value_name = "FILTER")]
+    pub filter: Option<String>,
     /// Print a JSON array (name, kind, summary, scope, flags) instead of a table.
     #[arg(long)]
     pub json: bool,

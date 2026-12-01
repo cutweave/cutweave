@@ -231,6 +231,16 @@ export type Attribute =
 /**  Clip gain, pan and fades. */
 "audio";
 
+/**
+ *  "Duck under voice": ducks `track` under every audio track whose role is `voice`, with the
+ *  default numbers (any earlier numbers are reset). `Invalid` when no other track has the role:
+ *  set it with `track.set_role`.
+ */
+export type AudioAutoDuck = {
+	/**  The track to pull down (the music). */
+	track: TrackId,
+};
+
 /**  What `audio.set` changes. */
 export type AudioChange = 
 /**  Fade in and/or out. */
@@ -626,6 +636,38 @@ export type AudioSet = {
 	auto_key?: boolean | null,
 	/**  Sequence time (the playhead) to key at. */
 	at?: TimeInput | null,
+};
+
+/**
+ *  Ducks a track under other tracks (WP-2E.06): while the `sources` are louder than
+ *  `threshold_db` the track is pulled down by `reduction_db`, `attack_ms` to get there, `hold_ms`
+ *  kept after the sources fall quiet, then `release_ms` to come back; `lookahead_ms` starts it
+ *  early. Absent fields keep their value (a first call starts from the defaults: -35 dB, -12 dB,
+ *  50 ms, 400 ms, 100 ms, 10 ms; enabled; no sources). `enabled: false` plays the track unducked
+ *  and keeps the settings; `clear: true` removes them. `audio.auto_duck` picks the sources by
+ *  role. Example: `{track, sources: [voice_track], reduction_db: -9}`.
+ */
+export type AudioSetDucking = {
+	/**  The track to pull down (the music). */
+	track: TrackId,
+	/**  Switch the ducking on or off. */
+	enabled?: boolean | null,
+	/**  The tracks whose level ducks it (the voices); not the track itself. */
+	sources?: TrackId[] | null,
+	/**  Level of the sources in dB RMS above which the track is ducked, `-80..=0`. */
+	threshold_db?: number | null,
+	/**  Gain reduction in dB, `-60..=0`. */
+	reduction_db?: number | null,
+	/**  Milliseconds to pull the whole reduction down, `0..=2000`. */
+	attack_ms?: number | null,
+	/**  Milliseconds to give the whole reduction back, `0..=5000`. */
+	release_ms?: number | null,
+	/**  Milliseconds the reduction stays after the sources fall quiet, `0..=2000`. */
+	hold_ms?: number | null,
+	/**  Milliseconds the reduction starts before the sources arrive, `0..=20`. */
+	lookahead_ms?: number | null,
+	/**  Remove the ducking (the other fields must be absent). */
+	clear?: boolean | null,
 };
 
 /**  Fade in and out of a clip (`audio.set` with `kind: fade`). */
@@ -2312,6 +2354,57 @@ export type DocReset = {
 	committed_rev: Rev,
 };
 
+/**  A breakpoint of the gain-reduction curve. */
+export type DuckBreakpoint = {
+	/**  Sequence time (flicks). */
+	t: Time,
+	/**  The gain reduction in dB (0 or negative). */
+	gr_db: number,
+};
+
+/**
+ *  The ducking of one track (WP-2E.06): while the `sources` (the voices) are louder than
+ *  `threshold_db`, the track is pulled down by `reduction_db`. `Track::ducking` absent: not
+ *  ducked. The numbers are the ones the mixer runs (arch §9, `cutweave-audio` `duck`).
+ */
+export type Ducking = {
+	/**  Off: the track plays unducked (the settings are kept). */
+	enabled?: boolean,
+	/**  The tracks whose level ducks this one. */
+	sources?: TrackId[],
+	/**
+	 *  The level of the sources, in dB of their RMS, above which the track is ducked
+	 *  (`-80..=0`, default −35).
+	 */
+	threshold_db?: number,
+	/**  The gain reduction in dB (`-60..=0`, default −12). */
+	reduction_db?: number,
+	/**  Milliseconds to pull the whole reduction down (`0..=2000`, default 50). */
+	attack_ms?: number,
+	/**  Milliseconds to give the whole reduction back (`0..=5000`, default 400). */
+	release_ms?: number,
+	/**
+	 *  Milliseconds the reduction stays after the sources fall under the threshold (`0..=2000`,
+	 *  default 100).
+	 */
+	hold_ms?: number,
+	/**
+	 *  Milliseconds the reduction starts before the sources reach the track (`0..=20`, default
+	 *  10).
+	 */
+	lookahead_ms?: number,
+} & { [key in string]: unknown };
+
+/**  Result of `audio.set_ducking` and `audio.auto_duck`. */
+export type DuckingOutput = {
+	/**  The ducked track. */
+	track: TrackId,
+	/**  Its ducking now (`null`: none). */
+	ducking: Ducking | null,
+	/**  Whether anything changed. */
+	changed: boolean,
+};
+
 /**  One copy. */
 export type DuplicatedItem = {
 	/**  The copied item. */
@@ -3357,6 +3450,37 @@ export type GestureCancelled = {
 	rev: Rev,
 	/**  The committed revision (unchanged: nothing was committed). */
 	committed_rev: Rev,
+};
+
+/**
+ *  The gain reduction `audio.auto_duck` or `audio.set_ducking` gives a track over a range, as
+ *  breakpoints in sequence time, for drawing the shading on the music track. The engine runs the
+ *  mixer's own ducker over the sources' audio, so it is the gain playback and export apply.
+ *  Read-only; it decodes the sources of the range, so a long range takes a while.
+ */
+export type GetDuckCurve = {
+	/**  The ducked track. */
+	track: TrackId,
+	/**  Start: flicks, "2.5s", "f:60" or a timecode (default 0). */
+	from?: TimeInput | null,
+	/**  End, exclusive, at most the sequence end (default: the sequence end). */
+	to?: TimeInput | null,
+};
+
+/**  Result of `audio.get_duck_curve`. */
+export type GetDuckCurveOutput = {
+	/**  The ducked track. */
+	track: TrackId,
+	/**  Range start (sequence time). */
+	from: Time,
+	/**  Range end, exclusive. */
+	to: Time,
+	/**
+	 *  The breakpoints, first at `from`: the reduction at a time between two is the straight
+	 *  line between them in dB (within 0.05 dB of the gain the mixer applies). A track with no
+	 *  ducker, or one that is switched off, has a flat curve at 0 dB.
+	 */
+	points: DuckBreakpoint[],
 };
 
 /**
@@ -9582,6 +9706,17 @@ export type Track = {
 	 *  out of the file while centred, so documents written before the field read the same.
 	 */
 	pan?: number,
+	/**
+	 *  What the track is for (WP-2E.06): `voice` tracks are what `audio.auto_duck` ducks the music
+	 *  under. Left out of the file while `none`, so documents written before the field read the
+	 *  same.
+	 */
+	role?: TrackRole,
+	/**
+	 *  Auto-ducking of this track (WP-2E.06): the track is pulled down while the `sources` are
+	 *  loud. Left out of the file while the track has none.
+	 */
+	ducking?: Ducking | null,
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };
@@ -9732,6 +9867,20 @@ export type TrackReorderOutput = {
 };
 
 /**
+ *  What an audio track is for (WP-2E.06). Only `voice` has an effect today: it makes the track a
+ *  source of `audio.auto_duck`. `music` is the track `audio.auto_duck` is usually applied to.
+ */
+export type TrackRole = 
+/**  No role (the default). */
+"none" | 
+/**  Speech: ducks the tracks `audio.auto_duck` is applied to. */
+"voice" | 
+/**  Music: the usual target of ducking. */
+"music" | 
+/**  Sound effects. */
+"sfx";
+
+/**
  *  Changes track properties; absent fields keep their value. Works on locked tracks (that is
  *  how a track is unlocked). `gain` sets one static gain, removing any gain keys (use
  *  `track.set_gain` to key a keyframed gain at the playhead); `pan` is the bus balance.
@@ -9852,6 +10001,27 @@ export type TrackSetOutput = {
 	gain: Animatable<number>,
 	/**  Bus balance, `-1` (left) to `1` (right). */
 	pan: number,
+};
+
+/**
+ *  Says what an audio track is for: `voice`, `music`, `sfx` or `none`. A `voice` track is a source
+ *  of `audio.auto_duck`. The role changes no sound by itself. Works on a locked track.
+ */
+export type TrackSetRole = {
+	/**  The audio track. */
+	track: TrackId,
+	/**  Its role. */
+	role: TrackRole,
+};
+
+/**  Result of `track.set_role`. */
+export type TrackSetRoleOutput = {
+	/**  The track. */
+	track: TrackId,
+	/**  Its role now. */
+	role: TrackRole,
+	/**  Whether the role changed. */
+	changed: boolean,
 };
 
 /**

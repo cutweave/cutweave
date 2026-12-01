@@ -46,6 +46,7 @@ use rtrb::{Producer, RingBuffer};
 
 use crate::bus::{BusGraph, MasterParams};
 use crate::dsp::{CHANNELS, db_to_gain};
+use crate::duck::{DUCK_WINDOW_MS, DuckParams, DuckStage};
 use crate::error::MixError;
 use crate::lane::LaneRenderer;
 use crate::limiter::{Limiter, LimiterConfig};
@@ -206,6 +207,12 @@ pub(crate) struct Control {
     desired: Vec<BusPlan>,
     /// The master bus of the last `set_mix`.
     master: MasterParams,
+    /// The duckers of the last `set_mix`.
+    ducking: Vec<DuckParams>,
+    /// Every ducker since the last seek, cleared ones included.
+    duck_seen: Vec<DuckParams>,
+    /// Frames the real-time thread mixes per step (the size of the ducking scratch).
+    max_frames: usize,
     desired_seek: Option<i64>,
     dirty: bool,
     model: Vec<BusModel>,
@@ -218,10 +225,12 @@ pub(crate) struct Control {
 
 impl Control {
     /// The buses and master the next plan should have; marks the state dirty when they differ.
-    fn set_desired(&mut self, plan: Vec<BusPlan>, master: MasterParams) {
-        if self.desired != plan || self.master != master {
+    fn set_desired(&mut self, plan: Vec<BusPlan>, buses: &BusGraph) {
+        let master = buses.master();
+        if self.desired != plan || self.master != master || self.ducking != buses.ducking() {
             self.desired = plan;
             self.master = master;
+            self.ducking = buses.ducking().to_vec();
             self.dirty = true;
         }
     }
@@ -263,7 +272,7 @@ impl Control {
 
     // The plan crosses into the real-time thread as a box so that thread never allocates or
     // frees it (it moves the box back through the garbage ring).
-    #[allow(clippy::unnecessary_box_returns)]
+    #[allow(clippy::unnecessary_box_returns, clippy::too_many_lines)]
     fn build(&mut self) -> Box<RtPlan> {
         self.seq += 1;
         let seq = self.seq;
@@ -352,12 +361,36 @@ impl Control {
                 )
             })
             .collect();
+        // Every buffer of the ducking stage is allocated here, not on the real-time thread.
+        // A ducker that was cleared stays in the stage, switched off, until the next seek: its
+        // reduction then releases instead of stepping, and the delay glides away.
+        if seek.is_some() {
+            self.duck_seen.clear();
+        }
+        let mut duckers = self.ducking.clone();
+        for ghost in &self.duck_seen {
+            if !duckers.iter().any(|d| d.target == ghost.target) {
+                duckers.push(DuckParams {
+                    enabled: false,
+                    ..ghost.clone()
+                });
+            }
+        }
+        self.duck_seen.clone_from(&duckers);
+        let duck = DuckStage::new(
+            self.rate,
+            self.max_frames,
+            self.model.iter().map(|m| m.track),
+            &duckers,
+            !duckers.is_empty(),
+        );
         Box::new(RtPlan {
             seq,
             seek,
             buses,
             deliver,
             master: self.master,
+            duck,
         })
     }
 
@@ -480,6 +513,11 @@ impl Mixer {
             ));
         }
         config.limiter.validate()?;
+        if config.limiter.lookahead_ms + DUCK_WINDOW_MS >= config.edit_latency_ms {
+            return Err(MixError::Config(
+                "the limiter look-ahead and the ducking window must be shorter than edit_latency_ms",
+            ));
+        }
         let rate = config.rate;
         let frames = |ms| ms_to_frames(rate, ms);
         let ring_frames = usize::try_from(frames(config.prefetch_ms)?)
@@ -509,6 +547,9 @@ impl Mixer {
             graph: BusGraph::new(),
             desired: Vec::new(),
             master: MasterParams::UNITY,
+            ducking: Vec::new(),
+            duck_seen: Vec::new(),
+            max_frames: config.max_render_frames,
             desired_seek: None,
             dirty: false,
             model: Vec::new(),
@@ -620,7 +661,7 @@ impl MixerHandle {
         let mut c = self.control();
         c.segments = segments.to_vec();
         c.graph = buses.clone();
-        c.set_desired(plan, buses.master());
+        c.set_desired(plan, buses);
         c.flush();
         Ok(())
     }
@@ -631,14 +672,16 @@ impl MixerHandle {
     /// played the original switch to the render (a short gap at the switch, once).
     pub fn refresh_sources(&self) {
         let mut c = self.control();
+        // The bus settings (master, ducking) are not touched: only the clips of the plan are
+        // taken away and put back, so no live value can be overwritten by a stale one.
         let desired = std::mem::take(&mut c.desired);
-        let master = c.master;
         // First nothing, then the same again: the lanes are dropped and rebuilt on the current
         // sources. Both plans are queued in order; the real-time thread hands each over at its
         // edit sample.
-        c.set_desired(Vec::new(), master);
+        c.dirty = true;
         c.flush();
-        c.set_desired(desired, master);
+        c.desired = desired;
+        c.dirty = true;
         c.flush();
     }
 
@@ -649,7 +692,7 @@ impl MixerHandle {
         let mut c = self.control();
         let plan = plan_buses(&c.segments, self.rate, buses)?;
         c.graph = buses.clone();
-        c.set_desired(plan, buses.master());
+        c.set_desired(plan, buses);
         c.flush();
         Ok(())
     }

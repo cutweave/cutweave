@@ -89,6 +89,12 @@ fn main() -> ExitCode {
     let outcome = match args.first().map(String::as_str) {
         // Exit directly: a blocked stdin read must not delay the exit.
         Some("engine") => std::process::exit(cutweave_engine::launch::main()),
+        // The `cutweave` command line itself, for the agent evaluation's shell (WP-2I.10):
+        // `cutweave-bench cli exec ...` is `cutweave exec ...`.
+        Some("cli") => std::process::exit(cutweave_cli::run(
+            std::iter::once(std::ffi::OsString::from("cutweave"))
+                .chain(std::env::args_os().skip(2)),
+        )),
         Some("gen") if args.iter().any(|a| a == "--help") => {
             println!("{}", cli::GEN_USAGE);
             Ok(true)

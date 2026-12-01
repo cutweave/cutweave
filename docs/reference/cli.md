@@ -261,7 +261,11 @@ Options:
 ```text
 List the registered commands and queries
 
-Usage: cutweave commands [OPTIONS]
+Usage: cutweave commands [OPTIONS] [FILTER]
+
+Arguments:
+  [FILTER]
+          Only the commands and queries whose name or summary contains this text (any case): `audio` for a namespace, `fade` for a word a person would say. A shell without `grep` still gets a short list
 
 Options:
       --json

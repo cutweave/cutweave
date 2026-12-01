@@ -592,6 +592,15 @@ pub struct Track {
     #[serde(default, skip_serializing_if = "is_centre")]
     #[specta(type = specta_typescript::Number)]
     pub pan: f64,
+    /// What the track is for (WP-2E.06): `voice` tracks are what `audio.auto_duck` ducks the music
+    /// under. Left out of the file while `none`, so documents written before the field read the
+    /// same.
+    #[serde(default, skip_serializing_if = "TrackRole::is_none")]
+    pub role: TrackRole,
+    /// Auto-ducking of this track (WP-2E.06): the track is pulled down while the `sources` are
+    /// loud. Left out of the file while the track has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ducking: Option<Box<Ducking>>,
     /// Plugin data (arch §4.3).
     pub custom: Custom,
     /// Fields unknown to this version.
@@ -617,9 +626,169 @@ impl Track {
             height: None,
             gain: Animatable::Static(0.0),
             pan: 0.0,
+            role: TrackRole::None,
+            ducking: None,
             custom: Custom::new(),
             extra: Extra::new(),
         }
+    }
+}
+
+/// What an audio track is for (WP-2E.06). Only `voice` has an effect today: it makes the track a
+/// source of `audio.auto_duck`. `music` is the track `audio.auto_duck` is usually applied to.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, specta::Type,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackRole {
+    /// No role (the default).
+    #[default]
+    None,
+    /// Speech: ducks the tracks `audio.auto_duck` is applied to.
+    Voice,
+    /// Music: the usual target of ducking.
+    Music,
+    /// Sound effects.
+    Sfx,
+}
+
+impl TrackRole {
+    /// Whether this is the default (left out of the file).
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        *self == TrackRole::None
+    }
+}
+
+/// The default of [`Ducking::threshold_db`].
+pub const DEFAULT_DUCK_THRESHOLD_DB: f64 = -35.0;
+/// The default of [`Ducking::reduction_db`].
+pub const DEFAULT_DUCK_REDUCTION_DB: f64 = -12.0;
+/// The default of [`Ducking::attack_ms`].
+pub const DEFAULT_DUCK_ATTACK_MS: f64 = 50.0;
+/// The default of [`Ducking::release_ms`].
+pub const DEFAULT_DUCK_RELEASE_MS: f64 = 400.0;
+/// The default of [`Ducking::hold_ms`].
+pub const DEFAULT_DUCK_HOLD_MS: f64 = 100.0;
+/// The default of [`Ducking::lookahead_ms`].
+pub const DEFAULT_DUCK_LOOKAHEAD_MS: f64 = 10.0;
+/// The largest [`Ducking::lookahead_ms`] (the mixer's ducking window).
+pub const MAX_DUCK_LOOKAHEAD_MS: f64 = 20.0;
+
+/// The ducking of one track (WP-2E.06): while the `sources` (the voices) are louder than
+/// `threshold_db`, the track is pulled down by `reduction_db`. `Track::ducking` absent: not
+/// ducked. The numbers are the ones the mixer runs (arch §9, `cutweave-audio` `duck`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
+pub struct Ducking {
+    /// Off: the track plays unducked (the settings are kept).
+    #[serde(default = "ducking_on")]
+    pub enabled: bool,
+    /// The tracks whose level ducks this one.
+    #[serde(default)]
+    pub sources: Vec<TrackId>,
+    /// The level of the sources, in dB of their RMS, above which the track is ducked
+    /// (`-80..=0`, default −35).
+    #[serde(default = "default_threshold")]
+    #[specta(type = specta_typescript::Number)]
+    pub threshold_db: f64,
+    /// The gain reduction in dB (`-60..=0`, default −12).
+    #[serde(default = "default_reduction")]
+    #[specta(type = specta_typescript::Number)]
+    pub reduction_db: f64,
+    /// Milliseconds to pull the whole reduction down (`0..=2000`, default 50).
+    #[serde(default = "default_attack")]
+    #[specta(type = specta_typescript::Number)]
+    pub attack_ms: f64,
+    /// Milliseconds to give the whole reduction back (`0..=5000`, default 400).
+    #[serde(default = "default_release")]
+    #[specta(type = specta_typescript::Number)]
+    pub release_ms: f64,
+    /// Milliseconds the reduction stays after the sources fall under the threshold (`0..=2000`,
+    /// default 100).
+    #[serde(default = "default_hold")]
+    #[specta(type = specta_typescript::Number)]
+    pub hold_ms: f64,
+    /// Milliseconds the reduction starts before the sources reach the track (`0..=20`, default
+    /// 10).
+    #[serde(default = "default_lookahead")]
+    #[specta(type = specta_typescript::Number)]
+    pub lookahead_ms: f64,
+    /// Fields unknown to this version.
+    #[serde(flatten)]
+    #[schemars(skip)]
+    pub extra: Extra,
+}
+
+const fn ducking_on() -> bool {
+    true
+}
+const fn default_threshold() -> f64 {
+    DEFAULT_DUCK_THRESHOLD_DB
+}
+const fn default_reduction() -> f64 {
+    DEFAULT_DUCK_REDUCTION_DB
+}
+const fn default_attack() -> f64 {
+    DEFAULT_DUCK_ATTACK_MS
+}
+const fn default_release() -> f64 {
+    DEFAULT_DUCK_RELEASE_MS
+}
+const fn default_hold() -> f64 {
+    DEFAULT_DUCK_HOLD_MS
+}
+const fn default_lookahead() -> f64 {
+    DEFAULT_DUCK_LOOKAHEAD_MS
+}
+
+impl Default for Ducking {
+    /// On, no sources, the defaults of every number.
+    fn default() -> Ducking {
+        Ducking {
+            enabled: true,
+            sources: Vec::new(),
+            threshold_db: DEFAULT_DUCK_THRESHOLD_DB,
+            reduction_db: DEFAULT_DUCK_REDUCTION_DB,
+            attack_ms: DEFAULT_DUCK_ATTACK_MS,
+            release_ms: DEFAULT_DUCK_RELEASE_MS,
+            hold_ms: DEFAULT_DUCK_HOLD_MS,
+            lookahead_ms: DEFAULT_DUCK_LOOKAHEAD_MS,
+            extra: Extra::new(),
+        }
+    }
+}
+
+impl Ducking {
+    /// What is wrong with the numbers, if anything: the field (a JSON Pointer below `ducking`)
+    /// and why.
+    #[must_use]
+    pub fn problem(&self) -> Option<(&'static str, &'static str)> {
+        let check = |v: f64, lo: f64, hi: f64| v.is_finite() && (lo..=hi).contains(&v);
+        if !check(self.threshold_db, -80.0, 0.0) {
+            return Some((
+                "/threshold_db",
+                "the threshold must be between -80 and 0 dB",
+            ));
+        }
+        if !check(self.reduction_db, -60.0, 0.0) {
+            return Some((
+                "/reduction_db",
+                "the reduction must be between -60 and 0 dB",
+            ));
+        }
+        if !check(self.attack_ms, 0.0, 2000.0) {
+            return Some(("/attack_ms", "the attack must be between 0 and 2000 ms"));
+        }
+        if !check(self.release_ms, 0.0, 5000.0) {
+            return Some(("/release_ms", "the release must be between 0 and 5000 ms"));
+        }
+        if !check(self.hold_ms, 0.0, 2000.0) {
+            return Some(("/hold_ms", "the hold must be between 0 and 2000 ms"));
+        }
+        if !check(self.lookahead_ms, 0.0, MAX_DUCK_LOOKAHEAD_MS) {
+            return Some(("/lookahead_ms", "the lookahead must be between 0 and 20 ms"));
+        }
+        None
     }
 }
 

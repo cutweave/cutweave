@@ -15,11 +15,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use cutweave_bench::agent_eval::anthropic::ClientMode;
 use cutweave_bench::agent_eval::anthropic::{
     PythonTransport, Stop, Transport as _, Usage, parse_reply,
 };
-use cutweave_bench::agent_eval::run::{Bench, Replayed, replay};
-use cutweave_bench::agent_eval::tasks::TASKS;
+use cutweave_bench::agent_eval::run::{Bench, Plan, Replayed, Stage, replay, variant};
+use cutweave_bench::agent_eval::surface::{SHELL_TOOL, skill_body};
+use cutweave_bench::agent_eval::tasks::{TASKS, task};
 use cutweave_bench::agent_eval::transcript::{Transcript, tokens_estimate};
 use cutweave_bench::workspace_root;
 use serde_json::json;
@@ -37,6 +39,13 @@ fn runtime() -> Arc<Runtime> {
 fn recorded(task: &str) -> Transcript {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/agent-eval")
+        .join(format!("{task}.json"));
+    serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
+}
+
+fn recorded_cli(task: &str) -> Transcript {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/agent-eval-cli")
         .join(format!("{task}.json"));
     serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
 }
@@ -452,6 +461,262 @@ fn a_run_against_a_scripted_model_on_this_machine_writes_a_result_and_a_report()
     let report = std::fs::read_to_string(out.join(&names[1])).unwrap();
     assert!(
         report.contains("| set-speed | `standard` | upfront | pass | 3 | 2 | 2/2 |"),
+        "{report}"
+    );
+}
+
+/// The acceptance criterion of WP-2I.10: the ten tasks run through the command line. Each
+/// task has a session that does it with `cutweave exec`, `query` and `describe` in the
+/// shell of the `cli-skill` variant, and the same checker as on MCP accepts what the engine
+/// made of it. No model: the sessions were written by hand and their token counts are zero.
+#[test]
+fn the_ten_tasks_run_through_the_command_line() {
+    let rt = runtime();
+    let ids: Vec<&str> = TASKS.iter().map(|task| task.id).collect();
+    let mut sessions = Vec::new();
+    for group in ids.chunks(3) {
+        let done: Vec<Replayed> = std::thread::scope(|scope| {
+            let handles: Vec<_> = group
+                .iter()
+                .map(|id| {
+                    let rt = &rt;
+                    scope.spawn(move || {
+                        replayed(rt, &format!("agent-eval-cli-{id}"), &recorded_cli(id))
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        sessions.extend(done);
+    }
+    assert_eq!(sessions.len(), 10);
+    for replayed in &sessions {
+        let s = &replayed.session;
+        assert_eq!(s.variant, "cli-skill", "{}", s.task);
+        assert!(s.measures.success, "{}: {}", s.task, s.measures.failure);
+        assert_eq!(replayed.differences, Vec::<String>::new(), "{}", s.task);
+        // One tool, whose definition is small, and the skill as the instructions.
+        assert_eq!(s.transcript.tools.count, 1);
+        assert!(s.measures.tool_definition_tokens < 200, "{:?}", s.measures);
+        assert!(s.transcript.system_bytes > skill_body().len() as u64);
+        assert_eq!(s.transcript.endpoint, "cli");
+    }
+    let of = |task: &str| {
+        &sessions
+            .iter()
+            .find(|r| r.session.task == task)
+            .unwrap()
+            .session
+    };
+    // The batch form with a reference to an earlier step's output.
+    let split = of("split-and-trim");
+    assert_eq!(split.measures.batches, 1);
+    assert_eq!(split.measures.describe_calls, 1);
+    // The catalog route of the long-tail task: look for a command, describe it, run it.
+    let long_tail = &of("long-tail").measures;
+    assert_eq!((long_tail.search_calls, long_tail.describe_calls), (1, 1));
+    // Undo and a checkpoint, each its own call.
+    assert!(of("undo-and-checkpoint").measures.tools_used >= 5);
+    // A list or a read comes back as the engine's JSON, in the size the model would read.
+    assert!(
+        split.measures.tool_result_tokens > 1_000,
+        "{:?}",
+        split.measures
+    );
+}
+
+/// The shell of the `cli-skill` variant on a real engine: what it runs, what it refuses, and
+/// how a failure reads. No model.
+#[test]
+fn the_shell_runs_cutweave_and_nothing_else() {
+    let rt = runtime();
+    let scratch = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("agent-eval-cli-shell");
+    let bench = Bench {
+        exe: Path::new(env!("CARGO_BIN_EXE_cutweave-bench")),
+        scratch: &scratch,
+        rt: &rt,
+    };
+    let plan = Plan {
+        task: task("set-speed").unwrap(),
+        variant: variant("cli-skill").unwrap(),
+        client: ClientMode::Upfront,
+    };
+    let mut stage = Stage::open(&bench, &plan).unwrap();
+    assert_eq!(stage.shown.len(), 1);
+    assert_eq!(stage.shown[0].name, SHELL_TOOL);
+    assert_eq!(stage.surface.instructions(), skill_body());
+    let mut run = |line: &str| {
+        stage
+            .surface
+            .call(SHELL_TOOL, &json!({ "command": line }))
+            .unwrap()
+    };
+    // A read: the engine's JSON on standard output.
+    let info = run("cutweave query project.info");
+    assert!(!info.is_error, "{}", info.text);
+    assert!(info.text.contains("seq_"), "{}", info.text);
+    // The catalog, filtered: a short list.
+    let fade = run("cutweave commands fade");
+    assert!(fade.text.contains("audio.set_fade"), "{}", fade.text);
+    assert!(fade.text.lines().count() < 20, "{}", fade.text);
+    assert!(
+        run("cutweave describe audio.set_fade")
+            .text
+            .contains("input_schema")
+    );
+    // The engine's own error, with its code, and the exit status.
+    let bad = run("cutweave exec '{\"cmd\":\"clip.set_speed\",\"args\":{}}'");
+    assert!(bad.is_error);
+    assert_eq!(bad.error_code.as_deref(), Some("invalid"), "{}", bad.text);
+    assert!(bad.text.ends_with("[exit code 1]"), "{}", bad.text);
+    let missing = run("cutweave describe no.such");
+    assert_eq!(missing.error_code.as_deref(), Some("not_found"));
+    // What a plain `cutweave` call has no use for, and what would start another engine.
+    for (line, code, why) in [
+        ("ls -la", "exit_127", "command not found"),
+        (
+            "cutweave query project.info | head",
+            "exit_2",
+            "not supported",
+        ),
+        ("cutweave engine --headless", "exit_2", "not available"),
+        (
+            "cutweave query project.info --headless",
+            "exit_2",
+            "not needed",
+        ),
+        ("cutweave mcp", "exit_2", "not available"),
+    ] {
+        let refused = run(line);
+        assert_eq!(refused.error_code.as_deref(), Some(code), "{line}");
+        assert!(refused.text.contains(why), "{line}: {}", refused.text);
+    }
+    // An empty line is nothing; a call without a string is invalid.
+    assert!(!run("").is_error);
+    let invalid = stage
+        .surface
+        .call(SHELL_TOOL, &json!({"command": 7}))
+        .unwrap();
+    assert_eq!(invalid.error_code.as_deref(), Some("invalid"));
+    // Another tool name never reaches the shell.
+    let unknown = stage.surface.call("project_info", &json!({})).unwrap();
+    assert_eq!(unknown.error_code.as_deref(), Some("unknown_tool"));
+}
+
+/// The same run on the command line: the "model" on this machine answers with `bash` calls
+/// (look, set the speed, done). The model is sent the shell tool and the skill, the engine's
+/// answers come back as `cutweave`'s own output, and the report carries the section that sets
+/// the command line against MCP. The key is a made-up one.
+#[test]
+#[allow(clippy::too_many_lines)] // the scripted model, the run and what it wrote, in one story
+fn a_run_of_the_command_line_variant_against_a_scripted_model_writes_a_result_and_a_report() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!(
+        "http://127.0.0.1:{}/v1/messages",
+        listener.local_addr().unwrap().port()
+    );
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("agent-eval-cli-run");
+    let _ = std::fs::remove_dir_all(&dir);
+    let shell = |id: &str, command: &str| {
+        json!({"content": [{"type": "tool_use", "id": id, "name": "bash",
+                            "input": {"command": command}}],
+               "stop_reason": "tool_use",
+               "usage": {"input_tokens": 12, "cache_read_input_tokens": 0, "output_tokens": 40}})
+        .to_string()
+    };
+    let speed = r#"cutweave exec '{"cmd":"clip.set_speed","args":{"item":"itm_00000000001273cfbb25fc71bda8f9c3","speed":"2x"}}'"#;
+    let replies = [
+        shell("toolu_1", "cutweave query project.info"),
+        shell("toolu_2", speed),
+        json!({"content": [{"type": "text", "text": "The clip now plays at double speed."}],
+               "stop_reason": "end_turn",
+               "usage": {"input_tokens": 9, "cache_read_input_tokens": 500, "output_tokens": 11}})
+        .to_string(),
+    ];
+    let (output, requests) = std::thread::scope(|scope| {
+        let server = scope.spawn(|| {
+            let serve = |reply: &String| serve_once(&listener, "200 OK", "", reply).1;
+            replies.iter().map(serve).collect::<Vec<String>>()
+        });
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_cutweave-bench"))
+            .args([
+                "agent-eval",
+                "--tasks",
+                "set-speed",
+                "--variants",
+                "cli-skill",
+            ])
+            .args(["--api-url", &url])
+            .arg("--out")
+            .arg(dir.join("out"))
+            .arg("--scratch")
+            .arg(dir.join("scratch"))
+            .env("ANTHROPIC_API_KEY", "made-up-key-for-the-test")
+            .output()
+            .unwrap();
+        (output, server.join().unwrap())
+    });
+    let said = String::from_utf8_lossy(&output.stdout).into_owned();
+    let errors = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(output.status.success(), "{said}\n{errors}");
+    assert!(
+        said.starts_with("1 of 1 sessions passed\n"),
+        "{said}\n{errors}"
+    );
+    assert!(!said.contains("made-up-key") && !errors.contains("made-up-key"));
+
+    let requests: Vec<serde_json::Value> = requests
+        .iter()
+        .map(|r| serde_json::from_str(r).unwrap())
+        .collect();
+    // One tool, the shell; the skill is in the system prompt; the task is the same text.
+    let tools = requests[0]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "bash");
+    assert!(
+        requests[0]["system"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("# Driving Cutweave from a shell")
+    );
+    assert_eq!(
+        requests[0]["messages"][0]["content"],
+        "Make the first clip on video track V2 play at double speed."
+    );
+    // What the engine answered is what `cutweave` printed: the JSON of the query, then of exec.
+    let answer = |n: usize, at: usize| {
+        requests[n]["messages"][at]["content"][0]["content"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert!(answer(1, 2).contains("seq_"), "{}", answer(1, 2));
+    let done: serde_json::Value = serde_json::from_str(answer(2, 4).trim()).unwrap();
+    assert!(done["rev"].as_u64().is_some(), "{done}");
+
+    let out = dir.join("out");
+    let mut names: Vec<String> = std::fs::read_dir(&out)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names.len(), 2, "{names:?}");
+    let written: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join(&names[0])).unwrap()).unwrap();
+    let session = &written["sessions"][0];
+    assert_eq!(session["variant"], "cli-skill");
+    assert_eq!(session["measures"]["success"], true);
+    assert_eq!(session["measures"]["turns"], 3);
+    assert_eq!(session["measures"]["input_tokens"], 12 + 12 + 9 + 500);
+    assert_eq!(session["transcript"]["endpoint"], "cli");
+    let report = std::fs::read_to_string(out.join(&names[1])).unwrap();
+    assert!(
+        report.contains("| set-speed | `cli-skill` | upfront | pass | 3 | 2 | 2/2 |"),
+        "{report}"
+    );
+    assert!(report.contains("## MCP against the command line with a skill"));
+    assert!(
+        report.contains("no task ran in both `standard` (`upfront` client) and `cli-skill`"),
         "{report}"
     );
 }

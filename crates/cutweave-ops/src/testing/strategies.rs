@@ -318,6 +318,8 @@ struct Trk {
     fpf: i64,
     /// End of its last item, in frames.
     end: i64,
+    /// Has the voice role (the sources of `audio.auto_duck`).
+    voice: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -387,6 +389,7 @@ impl Pools {
                     kind: t.kind,
                     fpf,
                     end: frames(t.items.end().flicks()),
+                    voice: t.role == cutweave_model::TrackRole::Voice,
                 });
                 for i in t.items.iter() {
                     pools.items.push(Itm {
@@ -617,6 +620,10 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "audio.set_gain" => (edits.div_ceil(3), audio_set_gain(p)),
         "audio.set_master" => (2, audio_set_master(p)),
         "audio.get_levels" => (1, audio_get_levels(p)),
+        "track.set_role" => (3, track_set_role(p)),
+        "audio.set_ducking" => (2, audio_set_ducking(p)),
+        "audio.auto_duck" => (3, audio_auto_duck(p)),
+        "audio.get_duck_curve" => (1, audio_get_duck_curve(p)),
         "audio.analyze_loudness" => (1, audio_analyze_loudness(p)),
         "audio.normalize" => (1, audio_normalize(p)),
         "audio.extract" => (edits.div_ceil(3), audio_extract(p)),
@@ -2434,6 +2441,111 @@ fn timeline_list_markers(p: &Pools) -> BoxedStrategy<Value> {
     let invalid = fresh::<SequenceId>()
         .prop_map(|sequence| json!({"sequence": sequence}))
         .boxed();
+    mix(valid, invalid)
+}
+
+/// `track.set_role` (WP-2E.06): an audio track and a role; sometimes a track that is not there.
+fn track_set_role(p: &Pools) -> BoxedStrategy<Value> {
+    // Mostly voices: `audio.auto_duck` only works once some track has the role.
+    let role = select(vec!["voice", "voice", "voice", "none", "music", "sfx"]);
+    let valid = (one_of(audio_tracks(p)), role.clone())
+        .prop_map(|(track, role)| json!({"track": track, "role": role}))
+        .boxed();
+    let invalid = (fresh::<TrackId>(), role)
+        .prop_map(|(track, role)| json!({"track": track, "role": role}))
+        .boxed();
+    mix(valid, invalid)
+}
+
+/// `audio.set_ducking`: some of the numbers and the sources (other audio tracks), or `clear`;
+/// sometimes numbers out of range, a track that is not there, or nothing at all.
+fn audio_set_ducking(p: &Pools) -> BoxedStrategy<Value> {
+    let tracks = audio_tracks(p);
+    let valid = (
+        one_of(tracks.clone()),
+        option::of(any::<bool>()),
+        option::of(vec(one_of(tracks), 0..=2)),
+        option::of(-80.0..=0.0_f64),
+        option::of(-60.0..=0.0_f64),
+        option::of(0.0..=2000.0_f64),
+        option::of(0.0..=20.0_f64),
+        any::<bool>(),
+    )
+        .prop_map(
+            |(track, enabled, sources, threshold, reduction, attack, lookahead, clear)| {
+                if clear {
+                    return json!({"track": track, "clear": true});
+                }
+                // A track never ducks itself: drop it from its own sources.
+                let sources =
+                    sources.map(|s| s.into_iter().filter(|t| *t != track).collect::<Vec<_>>());
+                json!({
+                    "track": track, "enabled": enabled, "sources": sources,
+                    "threshold_db": threshold, "reduction_db": reduction,
+                    "attack_ms": attack, "lookahead_ms": lookahead,
+                })
+            },
+        )
+        .boxed();
+    let invalid = prop_oneof![
+        fresh::<TrackId>().prop_map(|track| json!({"track": track, "enabled": true})),
+        one_of(audio_tracks(p)).prop_map(|track| json!({"track": track})),
+        one_of(audio_tracks(p)).prop_map(|track| json!({"track": track, "reduction_db": -90.0})),
+        one_of(audio_tracks(p)).prop_map(|track| json!({"track": track, "lookahead_ms": 99.0})),
+        one_of(audio_tracks(p)).prop_map(|track| json!({"track": track, "sources": [track]})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
+/// `audio.auto_duck`: an audio track (it fails while no other track has the voice role).
+fn audio_auto_duck(p: &Pools) -> BoxedStrategy<Value> {
+    // Tracks with another voice track in their sequence, when there are any.
+    let ducked: Vec<TrackId> = p
+        .tracks
+        .iter()
+        .filter(|t| t.kind == TrackKind::Audio)
+        .filter(|t| {
+            p.tracks
+                .iter()
+                .any(|v| v.voice && v.seq == t.seq && v.id != t.id)
+        })
+        .map(|t| t.id)
+        .collect();
+    let valid = one_of(if ducked.is_empty() {
+        audio_tracks(p)
+    } else {
+        ducked
+    })
+    .prop_map(|track| json!({"track": track}))
+    .boxed();
+    let invalid = fresh::<TrackId>()
+        .prop_map(|track| json!({"track": track}))
+        .boxed();
+    mix(valid, invalid)
+}
+
+/// `audio.get_duck_curve`: a track, sometimes a range; sometimes an empty or too long one.
+fn audio_get_duck_curve(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(audio_tracks(p)),
+        option::of(select(vec![("0s", "1s"), ("0.5s", "f:30"), ("f:0", "2s")])),
+    )
+        .prop_map(|(track, range)| {
+            let mut v = json!({"track": track});
+            if let Some((from, to)) = range {
+                v["from"] = json!(from);
+                v["to"] = json!(to);
+            }
+            v
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        fresh::<TrackId>().prop_map(|track| json!({"track": track})),
+        one_of(audio_tracks(p)).prop_map(|track| json!({"track": track, "from": "2s", "to": "1s"})),
+        one_of(audio_tracks(p)).prop_map(|track| json!({"track": track, "to": "99999s"})),
+    ]
+    .boxed();
     mix(valid, invalid)
 }
 

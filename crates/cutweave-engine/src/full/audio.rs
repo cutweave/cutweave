@@ -92,6 +92,9 @@ pub struct BusMeters {
     pub peak_db: [Option<f64>; 2],
     /// RMS over the window, left and right, dBFS on the AES17 scale.
     pub rms_db: [Option<f64>; 2],
+    /// The deepest gain reduction of the track's ducker in the window, dB (0: none, or the track
+    /// has no ducker; WP-2E.06). The levels above are before the ducker.
+    pub gr_db: f64,
 }
 
 /// The `playback.meters` payload.
@@ -113,6 +116,7 @@ impl PlaybackMeters {
             track: b.track,
             peak_db: b.peak.map(meter_db),
             rms_db: b.rms.map(rms_db),
+            gr_db: meter_db(b.duck_gain).map_or(0.0, |db| (-db).max(0.0)),
         };
         PlaybackMeters {
             t: frame.at,
