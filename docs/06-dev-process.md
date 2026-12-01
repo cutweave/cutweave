@@ -104,6 +104,7 @@ stateDiagram-v2
 - [ ] Every new mutation is a **registered command**, shows up in the generated schema, TS client and MCP catalog, and passes the parity test.
 - [ ] No secrets or paths leaked into logs. Filesystem access goes through allowlists; network goes through the gateway only.
 - [ ] Docs are updated: the command reference (auto-generated), plus user or dev docs if behaviour changed, plus an ADR if a decision was made.
+- [ ] **Known limits stay linked to their issues.** A limit written in a WP's as-built notes or a spec keeps its text; when an issue is filed for it, the same commit adds "Since filed (#NNN)" to that bullet, and the fix that closes it turns that into "Since built (#NNN)". If the limit's wording understates the defect, add the half-clause that says what the issue is about; if the limit is really an open decision, say which decision.
 - [ ] License headers are present, and no new dependency fails `cargo-deny` or the JS license check.
 
 ## 7. Review checklist
