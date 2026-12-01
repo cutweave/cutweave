@@ -25,8 +25,12 @@ retries = 2
 # 39.7 s, but three of its tests miss the deadline when it runs beside full_engine, media_cache and
 # media_http. The retries above cannot help, because the contention outlives them -- all three
 # failed both attempts.
+# `transport_order a_transport_command_does_not_wait_for_document_edits_in_flight` asserts an ordering
+# in wall-clock time (a transport command must not wait on edits still in flight), so it needs the
+# machine to itself to tell the two apart: alone it passes in about 9-12 s, in the full suite it took
+# 37 s and failed (issue #344). Not a retry: a transport command that really waits is a stall.
 [[profile.default.overrides]]
-filter = 'test(/round_trip_p95|reverse_p95|takes_under_/) | binary_id(cutweave-engine::launch)'
+filter = 'test(/round_trip_p95|reverse_p95|takes_under_|a_transport_command_does_not_wait_for_document_edits_in_flight/) | binary_id(cutweave-engine::launch)'
 threads-required = "num-test-threads"
 
 # Write a JUnit report of every run to `target/nextest/default/junit.xml`. A gate's nextest output
