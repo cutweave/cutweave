@@ -317,6 +317,8 @@ pub struct ChildEngine {
     lines: Receiver<String>,
     /// From the spawn to the `ready` line.
     pub ready_after: Duration,
+    /// The folder with its run-file, where `cutweave exec --run-dir` finds it.
+    pub run_dir: PathBuf,
 }
 
 /// How to start a [`ChildEngine`].
@@ -430,6 +432,7 @@ impl ChildEngine {
             mcp_token: mcp.unwrap_or_default(),
             lines,
             ready_after,
+            run_dir,
         };
         // On an error the drop above kills the process.
         engine.token =

@@ -17,6 +17,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::anthropic::{SearchUse, Usage};
+use super::shell::Invocation;
+use super::surface::SHELL_TOOL;
 
 /// The version of the transcript and result format.
 pub const FORMAT: u32 = 1;
@@ -121,13 +123,14 @@ pub struct Measures {
     /// The ones that did not, with the error code.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub first_calls_invalid: Vec<String>,
-    /// Calls of `cutweave_describe_command`.
+    /// Calls of `cutweave_describe_command` (on the command line, `cutweave describe`).
     pub describe_calls: u64,
-    /// Calls of `cutweave_search_commands`.
+    /// Calls of `cutweave_search_commands` (on the command line, `cutweave commands`).
     pub search_calls: u64,
     /// Searches with the API's tool search (the deferred mode).
     pub tool_search_calls: u64,
-    /// Calls of `cutweave_execute` with two or more steps.
+    /// Calls of `cutweave_execute` with two or more steps (on the command line, `cutweave
+    /// exec` with two or more).
     pub batches: u64,
     /// Input tokens over all requests, cached or not (the API's count).
     pub input_tokens: u64,
@@ -151,8 +154,26 @@ pub fn tokens_estimate(bytes: u64) -> u64 {
     bytes.div_ceil(4)
 }
 
-/// The names under which a call counts for "was the first call valid".
+/// The `cutweave` call a `bash` call made, when it made one.
+fn cutweave_call(call: &Call) -> Option<Invocation> {
+    if call.tool != SHELL_TOOL {
+        return None;
+    }
+    Invocation::of(call.input["command"].as_str()?)
+}
+
+/// The names under which a call counts for "was the first call valid". On the command line
+/// they are the ones MCP has: `cutweave exec:clip.split` is `cutweave_execute:clip.split`,
+/// `cutweave query:timeline.get` is `cutweave_query:timeline.get`.
 fn first_call_keys(call: &Call) -> Vec<String> {
+    if let Some(run) = cutweave_call(call) {
+        let named = |what: &str| format!("cutweave {}:{what}", run.sub);
+        return match (run.sub.as_str(), &run.name) {
+            ("exec", _) if !run.steps.is_empty() => run.steps.iter().map(|s| named(s)).collect(),
+            (_, Some(name)) => vec![named(name)],
+            _ => vec![format!("cutweave {}", run.sub)],
+        };
+    }
     let inner: Vec<&str> = match call.tool.as_str() {
         "cutweave_execute" => call.input["steps"]
             .as_array()
@@ -196,6 +217,12 @@ pub fn measure(transcript: &Transcript, verdict: &Result<(), String>) -> Measure
             m.tool_calls += 1;
             m.tool_errors += u64::from(call.is_error);
             result_bytes += call.result_bytes;
+            if let Some(run) = cutweave_call(call) {
+                // `describe` is the command line's describe call, `commands` its search.
+                m.describe_calls += u64::from(run.sub == "describe");
+                m.search_calls += u64::from(run.sub == "commands");
+                m.batches += u64::from(run.steps.len() >= 2);
+            }
             match call.tool.as_str() {
                 "cutweave_describe_command" => m.describe_calls += 1,
                 "cutweave_search_commands" => m.search_calls += 1,
@@ -351,5 +378,42 @@ mod tests {
         assert_eq!(transcript.turns[0].usage, Usage::default());
         assert_eq!(tokens_estimate(0), 0);
         assert_eq!(tokens_estimate(5), 2);
+    }
+
+    #[test]
+    fn a_session_on_the_command_line_counts_what_a_session_on_mcp_counts() {
+        let bash = |command: &str, error: Option<&str>| {
+            call("bash", json!({ "command": command }), error, 100)
+        };
+        let transcript = Transcript {
+            turns: vec![Turn {
+                calls: vec![
+                    bash("cutweave query project.info", None),
+                    bash(
+                        "cutweave query timeline.get '{\"depth\":2}'",
+                        Some("invalid"),
+                    ),
+                    bash("cutweave commands fade", None),
+                    bash("cutweave describe audio.set_fade", None),
+                    bash(
+                        "cutweave exec '[{\"cmd\":\"clip.split\",\"args\":{}},{\"cmd\":\"clip.trim\",\"args\":{}}]'",
+                        None,
+                    ),
+                    bash("cutweave exec '{\"cmd\":\"edit.undo\",\"args\":{}}'", None),
+                    bash("ls", Some("exit_127")),
+                ],
+                ..Turn::default()
+            }],
+            ..Transcript::default()
+        };
+        let m = measure(&transcript, &Ok(()));
+        assert_eq!((m.tool_calls, m.tool_errors), (7, 2));
+        assert_eq!((m.describe_calls, m.search_calls, m.batches), (1, 1, 1));
+        assert_eq!(
+            m.first_calls_invalid,
+            ["cutweave query:timeline.get (invalid)", "bash (exit_127)"]
+        );
+        // project.info, timeline.get, commands, describe:audio.set_fade, split, trim, undo, ls.
+        assert_eq!((m.tools_used, m.first_calls_valid), (8, 6));
     }
 }

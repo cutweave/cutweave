@@ -16,8 +16,9 @@
 //! network (`tests/agent_eval.rs`), so the runner and the checkers cannot rot.
 //!
 //! - [`tasks`]: the ten tasks and their checkers.
-//! - [`surface`]: the tools a model is given ([`surface::ToolSurface`]; MCP today, the
-//!   command line with a skill in WP-2I.10) and the engine of a session.
+//! - [`surface`]: the tools a model is given ([`surface::ToolSurface`]: MCP, or the command
+//!   line with a skill, WP-2I.10) and the engine of a session. [`shell`]: the shell line the
+//!   command-line surface understands.
 //! - [`anthropic`]: the Messages API request and response shapes, and the one HTTPS POST
 //!   (made by `scripts/agent-eval-post.py`: the workspace has no HTTP client with TLS).
 //! - [`run`]: the session loop, the variants, and the replay.
@@ -29,6 +30,7 @@
 pub mod anthropic;
 pub mod report;
 pub mod run;
+pub mod shell;
 pub mod surface;
 pub mod tasks;
 pub mod transcript;
@@ -44,7 +46,6 @@ use anthropic::{
 };
 use report::{ESTIMATES, RunResult, markdown};
 use run::{Bench, Plan, Stage, VARIANTS, replay, run_session, system_prompt, variant};
-use surface::ToolSurface as _;
 use tasks::{TASKS, task};
 use transcript::{FORMAT, Transcript};
 
@@ -53,7 +54,8 @@ use crate::result::iso_date;
 
 /// `cutweave-bench agent-eval --help`.
 pub const USAGE: &str = "usage: cutweave-bench agent-eval [options]
-  Gives a model the evaluation's tasks over MCP on a fresh headless engine and writes a dated
+  Gives a model the evaluation's tasks over MCP, or over the command line with a skill
+  (variant cli-skill: a shell that runs `cutweave exec|query|describe`), on a fresh headless engine and writes a dated
   result (JSON) and report (Markdown) to docs/reference/agent-eval/. Needs ANTHROPIC_API_KEY
   in the environment; without it this prints how to run it and exits 0. Never part of the gate.
 
@@ -82,9 +84,9 @@ pub const USAGE: &str = "usage: cutweave-bench agent-eval [options]
 /// What to say when there is no key.
 pub const HOW_TO_RUN: &str = "agent-eval: ANTHROPIC_API_KEY is not set, so nothing was run.
 
-The evaluation gives a model the ten tasks over MCP and measures how it uses the tools. It
-needs an Anthropic API key in the environment and costs real money: a default run is
-57 sessions (docs/reference/agent-eval.md has the estimate). To run it:
+The evaluation gives a model the ten tasks over MCP, or over the command line with a skill
+(`cli-skill`), and measures how it uses the tools. It needs an Anthropic API key in the
+environment and costs real money: a default run is 67 sessions (docs/reference/agent-eval.md has the estimate). To run it:
 
   ANTHROPIC_API_KEY=... cargo run -p cutweave-bench -- agent-eval
 
@@ -223,7 +225,9 @@ impl EvalArgs {
             // Deferring definitions is what the described list is for (ADR-0040), so by
             // default the two lists are compared in both modes and the rest upfront.
             let lists = matches!(variant.name, "standard" | "described");
+            // The command line has one tool and nothing to defer: always upfront.
             let clients = match &self.clients {
+                _ if variant.cli => vec![ClientMode::Upfront],
                 Some(clients) => clients.clone(),
                 None if lists => vec![ClientMode::Upfront, ClientMode::Deferred],
                 None => vec![ClientMode::Upfront],
@@ -578,11 +582,12 @@ mod tests {
     }
 
     #[test]
-    fn a_default_run_is_57_sessions() {
+    fn a_default_run_is_67_sessions() {
         let (plans, skipped) = parse("").unwrap().plans().unwrap();
         // standard and described in both client modes (40), via-execute on the nine tasks
-        // with a core tool, batch and no-batch on the four tasks with two changes.
-        assert_eq!(plans.len(), 40 + 9 + 4 + 4);
+        // with a core tool, batch and no-batch on the four tasks with two changes, and the
+        // command line on all ten, in the one mode it has.
+        assert_eq!(plans.len(), 40 + 9 + 4 + 4 + 10);
         assert_eq!(skipped, Vec::<String>::new());
         let labels: Vec<String> = plans.iter().map(Plan::label).collect();
         assert_eq!(labels[0], "split-and-trim/standard/upfront");
@@ -593,18 +598,25 @@ mod tests {
                 .any(|l| l.starts_with("long-tail/via-execute"))
         );
         assert!(!labels.iter().any(|l| l.ends_with("/batch/deferred")));
-        assert!(HOW_TO_RUN.contains("57 sessions"));
+        assert!(HOW_TO_RUN.contains("67 sessions"));
         // One client mode for everything, when asked for.
         let deferred = parse("--client deferred").unwrap().plans().unwrap().0;
-        assert_eq!(deferred.len(), 10 + 10 + 9 + 4 + 4);
-        // A variant that is not built is named, not run.
-        let (plans, skipped) = parse("--variants standard,cli-skill --tasks set-speed")
+        // (the command line does not defer anything, so it stays upfront).
+        assert_eq!(deferred.len(), 10 + 10 + 9 + 4 + 4 + 10);
+        let both = parse("--variants standard,cli-skill --tasks set-speed --client both")
             .unwrap()
             .plans()
-            .unwrap();
-        assert_eq!((plans.len(), skipped.len()), (2, 1));
-        assert!(skipped[0].contains("WP-2I.10"));
-        assert!(parse("--variants cli-skill").unwrap().plans().is_err());
+            .unwrap()
+            .0;
+        let labels: Vec<String> = both.iter().map(Plan::label).collect();
+        assert_eq!(
+            labels,
+            [
+                "set-speed/standard/upfront",
+                "set-speed/standard/deferred",
+                "set-speed/cli-skill/upfront"
+            ]
+        );
         assert!(
             parse("--variants batch --tasks set-speed")
                 .unwrap()

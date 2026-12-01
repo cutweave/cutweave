@@ -1050,6 +1050,12 @@ fn check_track_mix(track_path: &str, track: &crate::Track, out: &mut Vec<Invaria
             reason: format!("the pan must be between -1 and 1, got {}", track.pan),
         });
     }
+    if let Some((field, reason)) = track.ducking.as_deref().and_then(crate::Ducking::problem) {
+        out.push(Invariant::InvalidValue {
+            path: format!("{track_path}/ducking{field}"),
+            reason: reason.to_owned(),
+        });
+    }
 }
 
 fn check_finite(path: &str, value: f64, out: &mut Vec<Invariant>) {

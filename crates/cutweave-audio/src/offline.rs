@@ -2,14 +2,15 @@
 //! Offline mixdown (export, analysis, tests): the same graph as the real-time mixer, driven
 //! synchronously.
 //!
-//! Lanes come from the same [`LaneRenderer`] the workers run, buses from the same
-//! [`mix_bus`](crate::bus) stage and the master from the same gain and [`Limiter`], so a
+//! Lanes come from the same [`LaneRenderer`] the workers run, buses from the same gain ramps and
+//! the same ducking stage (delay and gain), and the master from the same gain and [`Limiter`], so a
 //! real-time render with no underruns equals the mixdown of the same range.
 //!
-//! **Latency compensation.** The limiter delays the master by [`Limiter::latency`] frames, so
-//! the lanes run that far ahead of the output: before its first chunk a mixdown feeds the
-//! limiter the first `latency` frames of the range (and drops what comes out, the silence the
-//! limiter starts with), exactly as the real-time mixer does after a seek. Output sample `n`
+//! **Latency compensation.** The ducking window delays every bus and the limiter delays the
+//! master by [`Limiter::latency`] frames, so the lanes run that far ahead of the output: before
+//! its first chunk a mixdown feeds the master the first `latency` frames of the range (and drops
+//! what comes out, the silence the delay lines start with), exactly as the real-time mixer does
+//! after a seek. Output sample `n`
 //! is therefore timeline sample `n`.
 
 use std::ops::Range;
@@ -19,8 +20,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use cutweave_model::{Rounding, SampleRate, Time, TimeError, TrackId};
 use cutweave_render::AudioSegment;
 
-use crate::bus::{BusGraph, MasterBus, StereoRamp, mix_bus};
+use crate::bus::{BusGraph, MasterBus, StereoRamp};
 use crate::dsp::{CHANNELS, Ramp};
+use crate::duck::{CurveBuilder, DuckCurve, DuckStage};
 use crate::error::MixError;
 use crate::lane::LaneRenderer;
 use crate::limiter::{Limiter, LimiterConfig};
@@ -68,6 +70,7 @@ fn mix_limiter(buses: &BusGraph, limiter: LimiterConfig) -> LimiterConfig {
 /// The lanes, buses and master of an offline mix, and where the lanes are.
 pub(crate) struct OfflineGraph {
     buses: Vec<OfflineBus>,
+    duck: DuckStage,
     master: MasterBus,
     /// Output sample of the lanes' next frame (`latency` ahead of the output once primed).
     lane_pos: i64,
@@ -88,7 +91,7 @@ impl OfflineGraph {
         errors: &Arc<AtomicU64>,
     ) -> Result<OfflineGraph, MixError> {
         let (graph_buses, buses_master_gain) = (buses, buses.master().gain());
-        let buses = plan_buses(segments, rate, buses)?
+        let buses: Vec<OfflineBus> = plan_buses(segments, rate, buses)?
             .into_iter()
             .map(|bus| OfflineBus {
                 track: bus.track,
@@ -97,8 +100,16 @@ impl OfflineGraph {
                     .with_track_gain(bus.envelope.as_ref()),
             })
             .collect();
+        let duck = DuckStage::new(
+            rate,
+            MIXDOWN_CHUNK_FRAMES,
+            buses.iter().map(|b| b.track),
+            graph_buses.ducking(),
+            false,
+        );
         Ok(OfflineGraph {
             buses,
+            duck,
             master: MasterBus {
                 mix_gain: Ramp::at(buses_master_gain),
                 limiter: Limiter::new(mix_limiter(graph_buses, limiter), rate)?,
@@ -115,9 +126,10 @@ impl OfflineGraph {
         self.buses.iter().map(|b| b.track)
     }
 
-    /// Frames the master delays (the lanes run this far ahead).
+    /// Frames the mix is delayed by, the ducking window and the master (the lanes run this far
+    /// ahead).
     pub fn latency(&self) -> usize {
-        self.master.latency()
+        self.duck.delay_frames() + self.master.latency()
     }
 
     /// The limiter's smallest gain since the last call.
@@ -127,24 +139,44 @@ impl OfflineGraph {
 
     /// Mixes the lanes' next `out.len() / 2` frames into `out` (overwritten, before the master)
     /// and advances them. `tap(bus, lane_pos, post_fader)` sees every bus's post-fader signal
-    /// of the block, which starts at lane sample `lane_pos`.
-    fn mix_lanes(&mut self, out: &mut [f32], tap: &mut dyn FnMut(usize, i64, &[f32])) {
+    /// of the block, which starts at lane sample `lane_pos`; `gains(ducker, at, gains)` sees the
+    /// linear gain applied to each frame of a ducked track, from timeline sample `at`.
+    fn mix_lanes(
+        &mut self,
+        out: &mut [f32],
+        tap: &mut dyn FnMut(usize, i64, &[f32]),
+        gains: &mut dyn FnMut(usize, i64, &[f32]),
+    ) {
         out.fill(0.0);
         for chunk in out.chunks_mut(MIXDOWN_CHUNK_FRAMES * CHANNELS) {
+            let frames = chunk.len() / CHANNELS;
             let lane = &mut self.scratch[..chunk.len()];
+            self.duck.begin(frames);
             for (i, bus) in self.buses.iter_mut().enumerate() {
                 bus.lane.render(lane);
-                mix_bus(&mut bus.gains, lane, chunk);
+                bus.gains.apply(lane);
                 tap(i, self.lane_pos, lane);
+                self.duck.push(i, lane);
             }
-            self.lane_pos += i64::try_from(chunk.len() / CHANNELS).unwrap_or(0);
+            self.duck.finish(frames, chunk);
+            for k in 0..self.duck.duckers() {
+                // What leaves the stage now is the timeline `window` frames behind the lanes.
+                let window = i64::try_from(self.duck.delay_frames()).unwrap_or(0);
+                gains(k, self.lane_pos - window, self.duck.applied(k, frames));
+            }
+            self.lane_pos += i64::try_from(frames).unwrap_or(0);
         }
     }
 
     /// Writes the next `out.len() / 2` output frames into `out` (after the master): the first
-    /// call first primes the limiter with `latency` frames of the lanes. `tap` as in
+    /// call first primes the master with `latency` frames of the lanes. `tap` and `gains` as in
     /// [`mix_lanes`](Self::mix_lanes), for every lane block (the priming one included).
-    pub fn render(&mut self, out: &mut [f32], tap: &mut dyn FnMut(usize, i64, &[f32])) {
+    pub fn render(
+        &mut self,
+        out: &mut [f32],
+        tap: &mut dyn FnMut(usize, i64, &[f32]),
+        gains: &mut dyn FnMut(usize, i64, &[f32]),
+    ) {
         if !self.primed {
             self.primed = true;
             let mut left = self.latency();
@@ -152,12 +184,12 @@ impl OfflineGraph {
             while left > 0 {
                 let n = left.min(MIXDOWN_CHUNK_FRAMES);
                 let block = &mut pre[..n * CHANNELS];
-                self.mix_lanes(block, tap);
+                self.mix_lanes(block, tap, gains);
                 self.master.process(block);
                 left -= n;
             }
         }
-        self.mix_lanes(out, tap);
+        self.mix_lanes(out, tap, gains);
         self.master.process(out);
     }
 }
@@ -257,6 +289,66 @@ pub fn mixdown_with(
     })
 }
 
+/// The gain reduction `buses`' ducker of `track` applies over `range`, as breakpoints (the
+/// shading of the gain-reduction lane, `audio.get_duck_curve`). It runs the same stage as the
+/// mixdown on the source tracks' audio alone, so it is the gain the mixdown applies to the
+/// track, to within [`DuckCurve::TOLERANCE_DB`] of the breakpoint fit. A track with no ducker has
+/// a flat curve at 0 dB. Allocates per call; runs on the calling thread.
+pub fn duck_curve(
+    sources: &Arc<dyn SourceFactory>,
+    segments: &[AudioSegment],
+    buses: &BusGraph,
+    track: TrackId,
+    range: Range<Time>,
+    rate: SampleRate,
+) -> Result<DuckCurve, MixError> {
+    let (start, end) = sample_range(&range, rate);
+    let mut curve = CurveBuilder::new();
+    let Some(params) = buses.ducking_of(track) else {
+        curve.add(start, 1.0);
+        return Ok(curve.finish(rate, start..end));
+    };
+    // Only what the sidechain hears is rendered; the ducked track's own audio is not needed.
+    let heard: Vec<AudioSegment> = segments
+        .iter()
+        .filter(|s| s.track != track && params.sources.contains(&s.track))
+        .cloned()
+        .collect();
+    let errors = Arc::new(AtomicU64::new(0));
+    let mut graph = OfflineGraph::new(
+        sources,
+        &heard,
+        &buses.for_duck_curve(track),
+        start,
+        rate,
+        LimiterConfig::disabled(),
+        &errors,
+    )?;
+    let mut out = vec![0.0f32; MIXDOWN_CHUNK_FRAMES * CHANNELS];
+    let mut pos = start;
+    while pos < end {
+        let frames = usize::try_from(end - pos)
+            .unwrap_or(usize::MAX)
+            .min(MIXDOWN_CHUNK_FRAMES);
+        graph.render(
+            &mut out[..frames * CHANNELS],
+            &mut |_, _, _| {},
+            &mut |_, at, gains| {
+                // The stage's first output is the window before the range, and the priming
+                // delivers some of the range early; only the range counts.
+                for (j, g) in gains.iter().enumerate() {
+                    let sample = at + i64::try_from(j).unwrap_or(0);
+                    if (start..end).contains(&sample) {
+                        curve.add(sample, *g);
+                    }
+                }
+            },
+        );
+        pos += i64::try_from(frames).unwrap_or(0);
+    }
+    Ok(curve.finish(rate, start..end))
+}
+
 impl Iterator for Mixdown {
     type Item = AudioChunk;
 
@@ -267,7 +359,8 @@ impl Iterator for Mixdown {
             return None;
         }
         let mut samples = vec![0.0; frames * CHANNELS];
-        self.graph.render(&mut samples, &mut |_, _, _| {});
+        self.graph
+            .render(&mut samples, &mut |_, _, _| {}, &mut |_, _, _| {});
         let chunk = AudioChunk {
             start: self.pos,
             rate: self.rate,

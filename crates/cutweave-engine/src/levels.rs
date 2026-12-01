@@ -136,6 +136,51 @@ impl LevelsAnalyzer for EngineLevels {
         .map_err(|e| CmdError::internal(format!("cannot mix the audio: {e}")))?;
         Ok(measured(&report))
     }
+
+    fn duck_curve(
+        &self,
+        doc: &Project,
+        request: &cutweave_ops::audio::DuckCurveRequest,
+    ) -> Result<Vec<cutweave_ops::audio::DuckBreakpoint>, CmdError> {
+        self.curve(doc, request)
+    }
+}
+
+impl EngineLevels {
+    fn curve(
+        &self,
+        doc: &Project,
+        request: &cutweave_ops::audio::DuckCurveRequest,
+    ) -> Result<Vec<cutweave_ops::audio::DuckBreakpoint>, CmdError> {
+        let sequence = doc
+            .sequences
+            .get(&request.sequence)
+            .ok_or_else(|| CmdError::invalid("/track", "the sequence is gone"))?;
+        let rate = sequence.format.sample_rate;
+        let (segments, buses) = mix_of(doc, request.sequence, request.start, request.end)
+            .map_err(|e| CmdError::internal(format!("cannot evaluate the audio: {e}")))?;
+        let curve = cutweave_audio::duck_curve(
+            &self.sources.audio(doc),
+            &segments,
+            &buses,
+            request.track,
+            request.start..request.end,
+            rate,
+        )
+        .map_err(|e| CmdError::internal(format!("cannot mix the audio: {e}")))?;
+        curve
+            .points
+            .iter()
+            .map(|p| {
+                rate.samples_to_time(p.sample)
+                    .map(|t| cutweave_ops::audio::DuckBreakpoint {
+                        t,
+                        gr_db: p.gr_db.min(0.0),
+                    })
+                    .map_err(|e| CmdError::internal(format!("bad curve time: {e}")))
+            })
+            .collect()
+    }
 }
 
 /// Loudness readings in the app's cache folder (ADR-0047): the cache crate keeps bytes, this
