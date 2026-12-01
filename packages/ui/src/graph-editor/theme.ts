@@ -10,7 +10,7 @@ export interface GraphTheme {
   readonly text: string;
   readonly textStrong: string;
   readonly playhead: string;
-  /** Selected keys and their handles: marigold is "here". */
+  /** Selected keys and their handles: `marigold-text`, the marigold that reads on a light surface. */
   readonly selected: string;
   readonly onSelected: string;
   readonly marquee: string;
@@ -34,14 +34,14 @@ export interface GraphTheme {
 }
 
 const CURVE_TOKENS = [
-  "--label-blue",
-  "--label-orange",
-  "--label-green",
-  "--label-pink",
-  "--label-teal",
-  "--label-purple",
-  "--label-lime",
-  "--label-red",
+  "--graph-curve-1",
+  "--graph-curve-2",
+  "--graph-curve-3",
+  "--graph-curve-4",
+  "--graph-curve-5",
+  "--graph-curve-6",
+  "--graph-curve-7",
+  "--graph-curve-8",
 ] as const;
 
 /** How many curve colours the theme has. */
@@ -85,7 +85,7 @@ export function readGraphTheme(el: HTMLElement): GraphTheme {
     text: v("--text-muted"),
     textStrong: v("--text-primary"),
     playhead: v("--playhead"),
-    selected: v("--marigold"),
+    selected: v("--marigold-text"),
     onSelected: v("--on-marigold"),
     marquee: v("--marigold-subtle"),
     guide: v("--overlay-guide"),

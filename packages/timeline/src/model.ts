@@ -38,7 +38,7 @@ export interface TimelineMarker {
   /** Length of a range marker, flicks; absent or `null` for a point marker. */
   readonly duration?: number | null;
   readonly label: string;
-  /** The marker's own color from the document (`#rrggbb[aa]`); default the marigold token. */
+  /** The marker's own color from the document (`#rrggbb[aa]`); default the text-secondary token. */
   readonly color?: string;
   readonly kind: MarkerKind;
 }

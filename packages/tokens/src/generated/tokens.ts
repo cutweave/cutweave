@@ -20,8 +20,8 @@ export const colors = {
     "border-subtle": "#262626",
     "border-default": "#363636",
     "border-control": "#6e6e6e",
-    "scrollbar-thumb": "#464646",
-    "scrollbar-thumb-hover": "#6e6e6e",
+    "scrollbar-thumb": "#7a7a7a",
+    "scrollbar-thumb-hover": "#a3a3a3",
     "text-primary": "#ececec",
     "text-secondary": "#a9a9a9",
     "text-muted": "#979797",
@@ -56,6 +56,14 @@ export const colors = {
     "label-blue": "#4a8fe0",
     "label-purple": "#9a6fe0",
     "label-pink": "#e06aa0",
+    "graph-curve-1": "#4a8fe0",
+    "graph-curve-2": "#e8833a",
+    "graph-curve-3": "#3fae6e",
+    "graph-curve-4": "#e06aa0",
+    "graph-curve-5": "#2aa7a0",
+    "graph-curve-6": "#9a6fe0",
+    "graph-curve-7": "#a3b83a",
+    "graph-curve-8": "#e5534b",
     "success": "#58c08b",
     "warning": "#f0903f",
     "danger": "#f0625a",
@@ -81,8 +89,8 @@ export const colors = {
     "border-subtle": "#e0e0e0",
     "border-default": "#d0d0d0",
     "border-control": "#828282",
-    "scrollbar-thumb": "#bdbdbd",
-    "scrollbar-thumb-hover": "#8f8f8f",
+    "scrollbar-thumb": "#777777",
+    "scrollbar-thumb-hover": "#5c5c5c",
     "text-primary": "#161616",
     "text-secondary": "#4c4c4c",
     "text-muted": "#636363",
@@ -117,6 +125,14 @@ export const colors = {
     "label-blue": "#4a8fe0",
     "label-purple": "#9a6fe0",
     "label-pink": "#e06aa0",
+    "graph-curve-1": "#3683dd",
+    "graph-curve-2": "#cd6418",
+    "graph-curve-3": "#35925c",
+    "graph-curve-4": "#da4c8d",
+    "graph-curve-5": "#248f89",
+    "graph-curve-6": "#9669df",
+    "graph-curve-7": "#7a892b",
+    "graph-curve-8": "#e44d44",
     "success": "#1f7f4a",
     "warning": "#a8560f",
     "danger": "#c2332b",
@@ -179,6 +195,14 @@ export type ColorTokenName =
   | "label-blue"
   | "label-purple"
   | "label-pink"
+  | "graph-curve-1"
+  | "graph-curve-2"
+  | "graph-curve-3"
+  | "graph-curve-4"
+  | "graph-curve-5"
+  | "graph-curve-6"
+  | "graph-curve-7"
+  | "graph-curve-8"
   | "success"
   | "warning"
   | "danger"

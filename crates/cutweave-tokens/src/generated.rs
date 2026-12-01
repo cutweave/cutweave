@@ -57,15 +57,15 @@ pub mod dark {
         srgb: [110, 110, 110, 255],
         linear: [0.15592647, 0.15592647, 0.15592647, 1.0],
     };
-    /// `scrollbar-thumb`: #464646
+    /// `scrollbar-thumb`: #7a7a7a
     pub const SCROLLBAR_THUMB: Color = Color {
-        srgb: [70, 70, 70, 255],
-        linear: [0.061246052, 0.061246052, 0.061246052, 1.0],
+        srgb: [122, 122, 122, 255],
+        linear: [0.19461784, 0.19461784, 0.19461784, 1.0],
     };
-    /// `scrollbar-thumb-hover`: #6e6e6e
+    /// `scrollbar-thumb-hover`: #a3a3a3
     pub const SCROLLBAR_THUMB_HOVER: Color = Color {
-        srgb: [110, 110, 110, 255],
-        linear: [0.15592647, 0.15592647, 0.15592647, 1.0],
+        srgb: [163, 163, 163, 255],
+        linear: [0.3662526, 0.3662526, 0.3662526, 1.0],
     };
     /// `text-primary`: #ececec
     pub const TEXT_PRIMARY: Color = Color {
@@ -237,6 +237,46 @@ pub mod dark {
         srgb: [224, 106, 160, 255],
         linear: [0.7454042, 0.14412847, 0.3515326, 1.0],
     };
+    /// `graph-curve-1`: #4a8fe0
+    pub const GRAPH_CURVE_1: Color = Color {
+        srgb: [74, 143, 224, 255],
+        linear: [0.06847817, 0.2746773, 0.7454042, 1.0],
+    };
+    /// `graph-curve-2`: #e8833a
+    pub const GRAPH_CURVE_2: Color = Color {
+        srgb: [232, 131, 58, 255],
+        linear: [0.80695224, 0.22696587, 0.04231141, 1.0],
+    };
+    /// `graph-curve-3`: #3fae6e
+    pub const GRAPH_CURVE_3: Color = Color {
+        srgb: [63, 174, 110, 255],
+        linear: [0.049706567, 0.42326766, 0.15592647, 1.0],
+    };
+    /// `graph-curve-4`: #e06aa0
+    pub const GRAPH_CURVE_4: Color = Color {
+        srgb: [224, 106, 160, 255],
+        linear: [0.7454042, 0.14412847, 0.3515326, 1.0],
+    };
+    /// `graph-curve-5`: #2aa7a0
+    pub const GRAPH_CURVE_5: Color = Color {
+        srgb: [42, 167, 160, 255],
+        linear: [0.023153367, 0.38642943, 0.3515326, 1.0],
+    };
+    /// `graph-curve-6`: #9a6fe0
+    pub const GRAPH_CURVE_6: Color = Color {
+        srgb: [154, 111, 224, 255],
+        linear: [0.3231432, 0.15896083, 0.7454042, 1.0],
+    };
+    /// `graph-curve-7`: #a3b83a
+    pub const GRAPH_CURVE_7: Color = Color {
+        srgb: [163, 184, 58, 255],
+        linear: [0.3662526, 0.47932017, 0.04231141, 1.0],
+    };
+    /// `graph-curve-8`: #e5534b
+    pub const GRAPH_CURVE_8: Color = Color {
+        srgb: [229, 83, 75, 255],
+        linear: [0.7835378, 0.08650046, 0.070360094, 1.0],
+    };
     /// `success`: #58c08b
     pub const SUCCESS: Color = Color {
         srgb: [88, 192, 139, 255],
@@ -351,6 +391,14 @@ pub mod dark {
         ("label-blue", LABEL_BLUE),
         ("label-purple", LABEL_PURPLE),
         ("label-pink", LABEL_PINK),
+        ("graph-curve-1", GRAPH_CURVE_1),
+        ("graph-curve-2", GRAPH_CURVE_2),
+        ("graph-curve-3", GRAPH_CURVE_3),
+        ("graph-curve-4", GRAPH_CURVE_4),
+        ("graph-curve-5", GRAPH_CURVE_5),
+        ("graph-curve-6", GRAPH_CURVE_6),
+        ("graph-curve-7", GRAPH_CURVE_7),
+        ("graph-curve-8", GRAPH_CURVE_8),
         ("success", SUCCESS),
         ("warning", WARNING),
         ("danger", DANGER),
@@ -421,15 +469,15 @@ pub mod light {
         srgb: [130, 130, 130, 255],
         linear: [0.22322796, 0.22322796, 0.22322796, 1.0],
     };
-    /// `scrollbar-thumb`: #bdbdbd
+    /// `scrollbar-thumb`: #777777
     pub const SCROLLBAR_THUMB: Color = Color {
-        srgb: [189, 189, 189, 255],
-        linear: [0.50888133, 0.50888133, 0.50888133, 1.0],
+        srgb: [119, 119, 119, 255],
+        linear: [0.18447499, 0.18447499, 0.18447499, 1.0],
     };
-    /// `scrollbar-thumb-hover`: #8f8f8f
+    /// `scrollbar-thumb-hover`: #5c5c5c
     pub const SCROLLBAR_THUMB_HOVER: Color = Color {
-        srgb: [143, 143, 143, 255],
-        linear: [0.2746773, 0.2746773, 0.2746773, 1.0],
+        srgb: [92, 92, 92, 255],
+        linear: [0.107023105, 0.107023105, 0.107023105, 1.0],
     };
     /// `text-primary`: #161616
     pub const TEXT_PRIMARY: Color = Color {
@@ -601,6 +649,46 @@ pub mod light {
         srgb: [224, 106, 160, 255],
         linear: [0.7454042, 0.14412847, 0.3515326, 1.0],
     };
+    /// `graph-curve-1`: #3683dd
+    pub const GRAPH_CURVE_1: Color = Color {
+        srgb: [54, 131, 221, 255],
+        linear: [0.03688945, 0.22696587, 0.7230551, 1.0],
+    };
+    /// `graph-curve-2`: #cd6418
+    pub const GRAPH_CURVE_2: Color = Color {
+        srgb: [205, 100, 24, 255],
+        linear: [0.61049557, 0.12743768, 0.009134059, 1.0],
+    };
+    /// `graph-curve-3`: #35925c
+    pub const GRAPH_CURVE_3: Color = Color {
+        srgb: [53, 146, 92, 255],
+        linear: [0.035601314, 0.28744084, 0.107023105, 1.0],
+    };
+    /// `graph-curve-4`: #da4c8d
+    pub const GRAPH_CURVE_4: Color = Color {
+        srgb: [218, 76, 141, 255],
+        linear: [0.7011019, 0.07227185, 0.2663556, 1.0],
+    };
+    /// `graph-curve-5`: #248f89
+    pub const GRAPH_CURVE_5: Color = Color {
+        srgb: [36, 143, 137, 255],
+        linear: [0.017641954, 0.2746773, 0.25015828, 1.0],
+    };
+    /// `graph-curve-6`: #9669df
+    pub const GRAPH_CURVE_6: Color = Color {
+        srgb: [150, 105, 223, 255],
+        linear: [0.3049873, 0.14126329, 0.7379104, 1.0],
+    };
+    /// `graph-curve-7`: #7a892b
+    pub const GRAPH_CURVE_7: Color = Color {
+        srgb: [122, 137, 43, 255],
+        linear: [0.19461784, 0.25015828, 0.024157632, 1.0],
+    };
+    /// `graph-curve-8`: #e44d44
+    pub const GRAPH_CURVE_8: Color = Color {
+        srgb: [228, 77, 68, 255],
+        linear: [0.7758222, 0.07421357, 0.05780543, 1.0],
+    };
     /// `success`: #1f7f4a
     pub const SUCCESS: Color = Color {
         srgb: [31, 127, 74, 255],
@@ -715,6 +803,14 @@ pub mod light {
         ("label-blue", LABEL_BLUE),
         ("label-purple", LABEL_PURPLE),
         ("label-pink", LABEL_PINK),
+        ("graph-curve-1", GRAPH_CURVE_1),
+        ("graph-curve-2", GRAPH_CURVE_2),
+        ("graph-curve-3", GRAPH_CURVE_3),
+        ("graph-curve-4", GRAPH_CURVE_4),
+        ("graph-curve-5", GRAPH_CURVE_5),
+        ("graph-curve-6", GRAPH_CURVE_6),
+        ("graph-curve-7", GRAPH_CURVE_7),
+        ("graph-curve-8", GRAPH_CURVE_8),
         ("success", SUCCESS),
         ("warning", WARNING),
         ("danger", DANGER),

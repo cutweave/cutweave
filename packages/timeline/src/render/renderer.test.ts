@@ -115,11 +115,15 @@ describe("sequence markers in the ruler", () => {
     const fills = rec.named("fill");
     expect(fills.some((c) => c.fillStyle === "#ff0000")).toBe(true);
     expect(fills.some((c) => c.fillStyle === "#00ff00")).toBe(true);
-    // Default color is the marigold token; the range bar is drawn at the disabled opacity.
+    // Default color is the text-secondary token; the range bar is drawn at the disabled opacity.
     expect(
-      fills.some((c) => c.fillStyle === "var(--marigold)" && c.globalAlpha === th.opacityDisabled),
+      fills.some(
+        (c) => c.fillStyle === "var(--text-secondary)" && c.globalAlpha === th.opacityDisabled,
+      ),
     ).toBe(true);
-    expect(fills.some((c) => c.fillStyle === "var(--marigold)" && c.globalAlpha === 1)).toBe(true);
+    expect(fills.some((c) => c.fillStyle === "var(--text-secondary)" && c.globalAlpha === 1)).toBe(
+      true,
+    );
   });
 
   it("finds the marker under the pointer for the interaction layer", () => {

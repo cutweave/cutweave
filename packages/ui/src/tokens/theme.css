@@ -47,6 +47,14 @@
   --color-label-blue: var(--label-blue);
   --color-label-purple: var(--label-purple);
   --color-label-pink: var(--label-pink);
+  --color-graph-curve-1: var(--graph-curve-1);
+  --color-graph-curve-2: var(--graph-curve-2);
+  --color-graph-curve-3: var(--graph-curve-3);
+  --color-graph-curve-4: var(--graph-curve-4);
+  --color-graph-curve-5: var(--graph-curve-5);
+  --color-graph-curve-6: var(--graph-curve-6);
+  --color-graph-curve-7: var(--graph-curve-7);
+  --color-graph-curve-8: var(--graph-curve-8);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);

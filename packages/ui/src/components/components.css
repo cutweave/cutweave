@@ -153,16 +153,24 @@
 .cw-layoutpicker__frame {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1;
-  opacity: 0.5;
+  stroke-width: var(--border-thin);
+  opacity: var(--opacity-disabled);
 }
 .cw-layoutpicker__cell {
   fill: currentColor;
-  opacity: 0.45;
+  opacity: var(--opacity-disabled);
 }
 .cw-layoutpicker__cell--first {
-  fill: var(--marigold);
+  fill: var(--marigold-text);
   opacity: 1;
+}
+/* Disabled: frame and cells are all text-disabled, the first cell included. */
+.cw-layoutpicker__btn:disabled .cw-layoutpicker__frame,
+.cw-layoutpicker__btn:disabled .cw-layoutpicker__cell {
+  opacity: 1;
+}
+.cw-layoutpicker__btn:disabled .cw-layoutpicker__cell--first {
+  fill: currentColor;
 }
 .cw-toolbar {
   display: inline-flex;
@@ -362,7 +370,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: var(--marigold);
+  background: var(--marigold-text);
   border-radius: inherit;
 }
 .cw-slider__thumb {
@@ -371,7 +379,7 @@
   width: var(--space-3);
   height: var(--space-3);
   background: var(--surface-2);
-  border: var(--border-thick) solid var(--marigold);
+  border: var(--border-thick) solid var(--marigold-text);
   border-radius: var(--radius-full);
 }
 .cw-slider__value {
@@ -1448,7 +1456,7 @@
 .cw-bar__fill {
   width: var(--value, 0%);
   height: 100%;
-  background: var(--marigold);
+  background: var(--marigold-text);
   border-radius: inherit;
 }
 .cw-mono {
@@ -1975,8 +1983,8 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-2);
-  border: var(--border-thin) solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border: var(--border-thin) solid var(--border-default);
+  border-radius: var(--radius-lg);
   background: var(--surface-2);
   color: var(--text-primary);
   cursor: pointer;
@@ -1996,7 +2004,7 @@
 }
 .cw-foldertile:focus-visible {
   outline: var(--border-thick) solid var(--focus-ring);
-  outline-offset: var(--border-thick);
+  outline-offset: 1px;
 }
 .cw-foldertile__glyph {
   display: flex;
@@ -2004,7 +2012,7 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 16 / 9;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--surface-3);
   color: var(--text-secondary);
 }

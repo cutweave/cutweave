@@ -120,7 +120,7 @@ export function markerPinHeight(th: { space1: number; space2: number }): number 
 }
 
 /**
- * Sequence markers in the lower part of the ruler, in their own colors (default marigold): a
+ * Sequence markers in the lower part of the ruler, in their own colors (default text-secondary: marigold is the playhead, the one "here"): a
  * range marker's span as a thin bar, a pin at every user and chapter marker (a chapter also gets
  * a stem up the ruler), a tick per beat (beats closer than 2 px are thinned). Consecutive markers
  * of one color share a path.
@@ -143,7 +143,7 @@ function drawMarkers(s: RenderState, t0: number, t1: number, baseY: number): voi
     if (m.t > t1) break;
     const d = m.duration ?? 0;
     if (d <= 0 || m.t + d < t0) continue;
-    color = batch(s, color, m.color ?? th.marigold);
+    color = batch(s, color, m.color ?? th.textSecondary);
     const a = Math.max(Math.round(s.x(m.t)), vp.headerWidth);
     const b = Math.round(s.x(m.t + d));
     if (b > a) ctx.rect(a, baseY - th.space1, b - a, th.space1);
@@ -160,7 +160,7 @@ function drawMarkers(s: RenderState, t0: number, t1: number, baseY: number): voi
     if (m.t < t0 - w / 2 / s.k) continue;
     const x = Math.round(s.x(m.t)) + 0.5;
     if (x < vp.headerWidth) continue;
-    color = batch(s, color, m.color ?? th.marigold);
+    color = batch(s, color, m.color ?? th.textSecondary);
     if (m.kind === "beat") {
       if (x - lastBeat < 2) continue;
       lastBeat = x;
