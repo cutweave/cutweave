@@ -590,8 +590,8 @@ pub struct MediaImportOutput {
     /// (peak pyramid), so a video with sound queues three jobs, a silent video two, an audio
     /// file one and a still picture none. A duplicate queues none, and the list is empty when
     /// no analysis stage is installed. Which stage a job is, is its `label` (`job.status`, or
-    /// `job.list` with `media_id` for every job of one asset). `job.wait` takes one id at a
-    /// time; waiting for every id is what makes the whole import's analysis done. Only `index`
+    /// `job.list` with `media_id` for every job of one asset). `job.wait_all` waits for the
+    /// whole list in one call (`job.wait` takes one id at a time). Only `index`
     /// gates reading frames; `thumbnails` and `waveform` fill caches, and a stage that fails
     /// leaves the asset usable. A proxy build the import queues is not in this list:
     /// `media[].proxy` is `queued` for it and `media.proxy_status` has its job.
@@ -608,7 +608,7 @@ pub struct MediaImportOutput {
 /// or too slow to probe are listed in `failed` and get no asset. Files whose content is
 /// already in the project are returned as duplicates. Background analysis (frame index,
 /// thumbnails, waveform) then runs as jobs whose ids are returned in `job_ids`: one job per
-/// stage that applies to each new file, which `job.wait` waits for one id at a time. Agents and
+/// stage that applies to each new file, which `job.wait_all` waits for in one call. Agents and
 /// headless callers may only import from the project folder and user-approved folders; any
 /// other path fails the call with `Invalid` at `/paths/<i>`.
 ///

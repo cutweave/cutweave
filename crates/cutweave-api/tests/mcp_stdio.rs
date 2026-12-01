@@ -133,6 +133,20 @@ async fn scripted_edit(h: &Harness, agent: &Client) {
             .await;
         assert_eq!(done["state"], "succeeded");
     }
+    // `job.wait_all` over this transport too (#353, ADR-0056): the catalog command that waits
+    // for the whole import in one call, here on jobs that already finished.
+    let waited = agent
+        .ok(
+            "cutweave_query",
+            json!({
+                "name": "job.wait_all",
+                "args": { "job_ids": imported["job_ids"], "timeout_ms": 10_000 }
+            }),
+        )
+        .await;
+    assert_eq!(waited["all_done"], true, "{waited}");
+    assert_eq!(waited["total"], imported["job_ids"].as_array().unwrap().len());
+    assert_eq!(waited["jobs"], json!([]), "concise: nothing to report");
     let inserted = agent
         .ok(
             "timeline_insert",

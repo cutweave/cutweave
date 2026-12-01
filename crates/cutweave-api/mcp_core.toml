@@ -143,7 +143,7 @@ example = '{"item":"itm_…","prop":"opacity","keys":[{"at":"6s","value":0,"easi
 [[tool]]
 name = "media_import"
 command = "media.import"
-description = "Import media files by absolute path. Returns media_ids at once; analysis queues a job per stage (job_ids), one job_wait each."
+description = "Import media files by absolute path. Returns media_ids at once; analysis runs as jobs (job_ids); cutweave_query job.wait_all waits for them all."
 example = '{"paths":["C:/footage/a.mp4"]}'
 
 [[tool]]
@@ -387,6 +387,7 @@ purpose = "what the user sees in the app: playhead, selection, zoom"
 "item.move" = ["nudge", "shift", "drag", "reposition", "slide", "clip", "later", "earlier"]
 "item.set_props" = ["zoom", "scale", "resize", "bigger", "smaller", "rotate", "position", "transparent", "mirror", "hide", "disable", "rename", "size", "crop", "clip", "flip"]
 "item.unlink" = ["separate", "ungroup", "sound", "apart"]
+"job.wait_all" = ["wait", "all", "jobs", "finish", "analysis", "ready", "batch"]
 "keyframe.set" = ["animate", "animation", "keyframe", "ramp", "move"]
 "media.filmstrip" = ["thumbnails", "thumbnail", "strip", "frames", "look", "inside", "preview"]
 "media.find_missing" = ["offline", "lost", "broken"]
