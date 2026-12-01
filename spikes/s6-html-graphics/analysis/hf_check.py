@@ -33,7 +33,9 @@ def decode(path, n, w=1920, h=1080):
 
 
 def main():
-    rows = json.loads((SPIKE / "results" / "raw" / "hf-reference.json").read_text(encoding="utf-8"))
+    rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((SPIKE / "results" / "raw").glob("hf-*-*-w*.json"))]
+    order = {"lower-third": 0, "chart": 1, "heavy": 2}
+    rows.sort(key=lambda r: (order.get(r["comp"], 9), r["format"], str(r["workers"])))
     for r in rows:
         if r["exit"] != 0:
             r["check"] = None

@@ -162,7 +162,7 @@ async function main() {
     send("Page.enable"),
     send("Runtime.enable"),
     send("Log.enable"),
-    send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"], primeTimelines: !a["no-prime"], flatGsap: !!a["flat-gsap"] }), runImmediately: true }),
+    send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"], primeTimelines: !a["no-prime"], flatGsap: !!a["flat-gsap"], noWillChange: !!a["no-will-change"] }), runImmediately: true }),
   ]);
   if (a.underlay) {
     await send("Page.addScriptToEvaluateOnNewDocument", {

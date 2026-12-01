@@ -14,7 +14,7 @@ import { COMPS, SPIKE, chromePath, ffmpegBin } from "./paths.mjs";
 const a = parseArgs(process.argv.slice(2));
 const comps = (a.comps ?? "lower-third,chart,heavy").split(",");
 const formats = (a.formats ?? "mov,webm,png-sequence").split(",");
-const workersList = (a.workers ?? "1,auto").split(",");
+const workersList = (a.workers ?? "1,4").split(","); // at most 4 renderers at once (machine rule)
 const work = join(SPIKE, ".tmp", "hf");
 const outDir = join(SPIKE, "out", "hf");
 mkdirSync(outDir, { recursive: true });
@@ -69,8 +69,9 @@ for (const comp of comps) {
       const row = { comp, format, workers, exit: res.code, seconds: +s.toFixed(1), fps: +(150 / s).toFixed(2), bytes: size(out), out };
       if (res.code) row.log = res.log.slice(-1200);
       results.push(row);
+      writeJson(join(SPIKE, "results", "raw", `hf-${comp}-${format}-w${workers}.json`), row);
       console.log(JSON.stringify({ ...row, log: row.log?.slice(-300) }));
     }
   }
 }
-writeJson(join(SPIKE, "results", "raw", "hf-reference.json"), results);
+

@@ -6,7 +6,10 @@
 //   fastpng  Chrome's fast PNG path (optimizeForSpeed) against the default, same frames
 //   tile     whole-tile raster (--disable-partial-raster): forward vs shuffled, and its speed cost
 //
-//   node src/extras.mjs [--only preview,clock,pool,fastpng,tile]
+//   node src/extras.mjs [--only preview,clock,pool,fastpng,tile] [--renderer substring] [--comp name]
+//                       [--mode screenshot|beginframe]
+// Take the GPU lock per piece (one renderer and one composition per call), not for the whole run.
+// Every piece writes results/raw/extra-*.json; analysis/extras_table.py builds the tables.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +20,7 @@ const a = parseArgs(process.argv.slice(2));
 const only = (a.only ?? "preview,clock,pool,fastpng,tile").split(",");
 const RAW = join(SPIKE, "results", "raw");
 const out = {};
+const pick = (name, comp) => (!a.renderer || name.includes(a.renderer)) && (!a.comp || comp === a.comp);
 
 function run(script, args) {
   return new Promise((resolve) => {
@@ -42,6 +46,7 @@ if (only.includes("preview")) {
   out.preview = [];
   for (const [name, [script, extra]] of Object.entries(R)) {
     for (const comp of ["lower-third", "heavy"]) {
+      if (!pick(name, comp)) continue;
       const json = join(RAW, `extra-preview-${name.replace(/\W+/g, "_")}-${comp}.json`);
       await run(script, ["--comp", comp, "--scale", "0.5", "--json", json, ...extra]);
       const j = read(json);
@@ -54,6 +59,7 @@ if (only.includes("preview")) {
 if (only.includes("clock")) {
   out.clock = [];
   for (const comp of ["clock-stateless", "clock-stateful"]) {
+    if (a.comp && comp !== a.comp) continue;
     const h = {};
     for (const [k, extra] of [["a", []], ["b", []], ["shuffle", ["--order", "shuffle"]], ["reverse", ["--order", "reverse"]]]) {
       const json = join(RAW, `extra-clock-${comp}-${k}.json`);
@@ -70,6 +76,7 @@ if (only.includes("pool")) {
   out.pool = [];
   for (const [name, [script, extra]] of [["chrome screenshot", R["chrome screenshot"]], ["electron (CDP) screenshot", R["electron (CDP) screenshot"]]]) {
     for (const comp of ["lower-third", "heavy"]) {
+      if (!pick(name, comp)) continue;
       for (const n of [1, 2, 4]) {
         const per = Math.ceil(150 / n);
         const jobs = [];
@@ -82,6 +89,7 @@ if (only.includes("pool")) {
         await Promise.all(jobs);
         const wall = performance.now() - t0;
         out.pool.push({ renderer: name, comp, processes: n, wallS: +(wall / 1000).toFixed(1), fps: +((150 * 1000) / wall).toFixed(2) });
+        writeJson(join(RAW, `extra-poolsum-${name.replace(/\W+/g, "_")}-${comp}-${n}.json`), out.pool.at(-1));
         console.log(JSON.stringify(out.pool.at(-1)));
       }
     }
@@ -90,7 +98,9 @@ if (only.includes("pool")) {
 if (only.includes("fastpng")) {
   out.fastpng = [];
   for (const mode of ["screenshot", "beginframe"]) {
+    if (a.mode && mode !== a.mode) continue;
     for (const [comp, scale] of [["lower-third", 1], ["chart", 1], ["heavy", 1], ["lower-third", 2]]) {
+      if (a.comp && comp !== a.comp) continue;
       const row = { mode, comp, scale, frames: "30-89" };
       for (const fast of [false, true]) {
         const json = join(RAW, `extra-fastpng-${mode}-${comp}-${scale}x-${fast ? "fast" : "default"}.json`);
@@ -107,6 +117,7 @@ if (only.includes("tile")) {
   out.tile = [];
   for (const [name, [script, extra]] of Object.entries(R)) {
     for (const comp of ["lower-third", "chart", "heavy"]) {
+      if (!pick(name, comp)) continue;
       const h = {};
       const row = { renderer: name, comp };
       for (const [k, more] of [["forward", []], ["shuffle", ["--order", "shuffle"]]]) {
@@ -124,4 +135,4 @@ if (only.includes("tile")) {
     }
   }
 }
-writeJson(join(SPIKE, "results", `extras-${only.join("-")}.json`), out);
+console.log(JSON.stringify({ done: only, renderer: a.renderer ?? null, comp: a.comp ?? null }));

@@ -66,7 +66,9 @@ result.endToEndMs = exit.at;
 if (result.frames) result.endToEndFps = +((result.frames * 1000) / exit.at).toFixed(2);
 if (result.coldStartMs) result.coldStartMs.spawnToReady = readyAt;
 if (result.failure) result.stderrTail = stderr.slice(-1500);
-rmSync(scratch, { recursive: true, force: true, maxRetries: 5 });
+try {
+  rmSync(scratch, { recursive: true, force: true, maxRetries: 5 });
+} catch {} // a profile file still locked by Windows must not lose the result
 if (a.json) writeJson(a.json, result);
 const { hashes, log, ...brief } = result;
 console.log(JSON.stringify({ ...brief, blocked: log?.blocked?.length, dialogs: log?.dialogs?.length }, null, 1).slice(0, 3000));

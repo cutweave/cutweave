@@ -2,10 +2,12 @@
 """The intermediate the engine would cache: PNG sequence vs ProRes 4444 vs VP9 alpha WebM (plus
 two lossless codecs for reference), with the repo's FFmpeg bundle.
 
-    python -I analysis/encode.py [--render]
+    python analysis/encode.py --render COMP SCALE [--frames a-b]   # one PNG sequence (or part of one)
+    python analysis/encode.py --encode COMP SCALE CODEC          # one row (CODEC: png-sequence or a key of CODECS)
+    python analysis/encode.py --table                            # results/encode.json and the table
 
---render first writes each sample composition as a full PNG sequence (chrome-headless-shell,
-screenshot capture, software) at 1080p and 4K under out/seq/. Then, per sequence and codec:
+Sequences are chrome-headless-shell screenshot captures (software) under out/seq/. Per sequence and
+codec:
 size per minute, encode time and fps (FFmpeg wall clock, PNG decode included; the PNG-decode-only
 time is reported as the baseline), decode fps (to RGBA, the codec's alpha-capable decoder), and
 fidelity against the source frames on every 5th frame: alpha error, premultiplied-colour PSNR
@@ -52,13 +54,14 @@ def run(args):
     return time.perf_counter() - t0
 
 
-def render(comp, scale):
+def render(comp, scale, frames=None):
     out = SEQ / f"{comp}-{scale}x"
-    if (out / "f0149.png").exists():
-        return
-    r = subprocess.run(["node", str(SPIKE / "src" / "render-chrome.mjs"), "--comp", comp, "--mode", "screenshot", "--scale", str(scale),
-                        "--out", str(out), "--frame-timeout-ms", "60000"], cwd=SPIKE, capture_output=True, text=True)
-    print(f"render {comp} {scale}x: exit {r.returncode}", flush=True)
+    args = ["node", str(SPIKE / "src" / "render-chrome.mjs"), "--comp", comp, "--mode", "screenshot", "--scale", str(scale),
+            "--out", str(out), "--frame-timeout-ms", "60000"]
+    if frames:
+        args += ["--frames", frames]
+    r = subprocess.run(args, cwd=SPIKE, capture_output=True, text=True)
+    print(f"render {comp} {scale}x {frames or 'all'}: exit {r.returncode}", flush=True)
 
 
 def underlay(w, h):
@@ -114,56 +117,75 @@ def fidelity(src_dir, path, dec_args, w, h, under):
     }
 
 
-def main():
-    global FF
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--render", action="store_true")
-    a = ap.parse_args()
-    FF = node_path("m.ffmpegBin()")
-    ENC.mkdir(parents=True, exist_ok=True)
-    if a.render:
-        for scale in (1, 2):
-            for comp in COMPS:
-                render(comp, scale)
-    results = []
+def encode_one(comp, scale, codec):
+    """One sequence, one intermediate: one row in results/raw/encode-<comp>-<scale>x-<codec>.json."""
+    w, h = 1920 * scale, 1080 * scale
+    src = SEQ / f"{comp}-{scale}x"
+    frames = sorted(src.glob("f*.png"))
+    if len(frames) != 150:
+        print(f"skip {comp} {scale}x: {len(frames)} frames")
+        return
+    pattern = str(src / "f%04d.png")
+    dur = len(frames) / FPS
+    base = run([FF, "-hide_banner", "-loglevel", "error", "-framerate", str(FPS), "-i", pattern, "-f", "null", "-"])
+    if codec == "png-sequence":
+        png_bytes = sum(f.stat().st_size for f in frames)
+        row = {"comp": comp, "size": f"{h}p", "codec": "png-sequence (Chrome's PNGs)", "bytes": png_bytes,
+               "mb_per_min": round(png_bytes / dur * 60 / 1e6, 1), "encode_s": 0, "encode_fps": None,
+               "decode_fps": round(len(frames) / base, 1), "png_decode_baseline_s": round(base, 2), "fidelity": {"lossless": True}}
+    else:
+        ext, enc_args, dec_args = CODECS[codec]
+        dst = ENC / f"{comp}-{scale}x-{codec}.{ext}"
+        t = run([FF, "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", pattern, *enc_args, str(dst)])
+        dec_t = run([FF, "-hide_banner", "-loglevel", "error", *dec_args, "-i", str(dst), "-pix_fmt", "rgba", "-f", "null", "-"])
+        size = dst.stat().st_size
+        fid = fidelity(src, dst, dec_args, w, h, underlay(w, h))
+        row = {"comp": comp, "size": f"{h}p", "codec": codec, "bytes": size, "mb_per_min": round(size / dur * 60 / 1e6, 1),
+               "encode_s": round(t, 2), "encode_fps": round(len(frames) / t, 1), "decode_fps": round(len(frames) / dec_t, 1),
+               "png_decode_baseline_s": round(base, 2), "fidelity": fid}
+        dst.unlink()
+    (SPIKE / "results" / "raw" / f"encode-{comp}-{scale}x-{codec}.json").write_text(json.dumps(row, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps(row), flush=True)
+
+
+def table():
+    order = ["png-sequence", *CODECS]
+    rows = []
     for scale in (1, 2):
-        w, h = 1920 * scale, 1080 * scale
-        under = underlay(w, h)
         for comp in COMPS:
-            src = SEQ / f"{comp}-{scale}x"
-            frames = sorted(src.glob("f*.png"))
-            if len(frames) != 150:
-                print(f"skip {comp} {scale}x: {len(frames)} frames")
-                continue
-            pattern = str(src / "f%04d.png")
-            png_bytes = sum(f.stat().st_size for f in frames)
-            dur = len(frames) / FPS
-            base = run([FF, "-hide_banner", "-loglevel", "error", "-framerate", str(FPS), "-i", pattern, "-f", "null", "-"])
-            results.append({"comp": comp, "size": f"{h}p", "codec": "png-sequence (Chrome's PNGs)", "bytes": png_bytes,
-                            "mb_per_min": round(png_bytes / dur * 60 / 1e6, 1), "encode_s": 0, "encode_fps": None,
-                            "decode_fps": round(len(frames) / base, 1), "png_decode_baseline_s": round(base, 2),
-                            "fidelity": {"lossless": True}})
-            for codec, (ext, enc_args, dec_args) in CODECS.items():
-                dst = ENC / f"{comp}-{scale}x-{codec}.{ext}"
-                t = run([FF, "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", pattern, *enc_args, str(dst)])
-                dec_t = run([FF, "-hide_banner", "-loglevel", "error", *dec_args, "-i", str(dst), "-pix_fmt", "rgba", "-f", "null", "-"])
-                size = dst.stat().st_size
-                fid = fidelity(src, dst, dec_args, w, h, under)
-                row = {"comp": comp, "size": f"{h}p", "codec": codec, "bytes": size, "mb_per_min": round(size / dur * 60 / 1e6, 1),
-                       "encode_s": round(t, 2), "encode_fps": round(len(frames) / t, 1), "decode_fps": round(len(frames) / dec_t, 1),
-                       "png_decode_baseline_s": round(base, 2), "fidelity": fid}
-                results.append(row)
-                print(json.dumps(row), flush=True)
-                dst.unlink()
-    (SPIKE / "results" / "encode.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n")
+            for codec in order:
+                p = SPIKE / "results" / "raw" / f"encode-{comp}-{scale}x-{codec}.json"
+                if p.exists():
+                    rows.append(json.loads(p.read_text(encoding="utf-8")))
+    (SPIKE / "results" / "encode.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("| Composition | Size | Intermediate | MB per minute | Encode fps | Decode fps | Alpha max err | Premult. RGB PSNR min dB | Over video PSNR min dB |")
     print("|---|---|---|---|---|---|---|---|---|")
-    for r in results:
+    for r in rows:
         f = r["fidelity"] or {}
         lossless = f.get("lossless")
         print(f"| {r['comp']} | {r['size']} | {r['codec']} | {r['mb_per_min']} | {r['encode_fps'] or '-'} | {r['decode_fps']} | "
               f"{'0' if lossless else f.get('alpha_max_err')} | {'lossless' if lossless else f.get('premul_rgb_psnr_min_db')} | "
               f"{'lossless' if lossless else f.get('over_video_psnr_min_db')} |")
+
+
+def main():
+    """Pieces, so each GPU-lock call stays short:
+    --render COMP SCALE [--frames a-b] | --encode COMP SCALE CODEC | --table"""
+    global FF
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--render", nargs=2, metavar=("COMP", "SCALE"))
+    ap.add_argument("--frames")
+    ap.add_argument("--encode", nargs=3, metavar=("COMP", "SCALE", "CODEC"))
+    ap.add_argument("--table", action="store_true")
+    a = ap.parse_args()
+    FF = node_path("m.ffmpegBin()")
+    ENC.mkdir(parents=True, exist_ok=True)
+    if a.render:
+        render(a.render[0], int(a.render[1]), a.frames)
+    if a.encode:
+        encode_one(a.encode[0], int(a.encode[1]), a.encode[2])
+    if a.table:
+        table()
     return 0
 
 

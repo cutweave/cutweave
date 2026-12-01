@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Benchmark matrix, run one job at a time (run it through scripts/gpu-lock.py). Each job is one
+// Benchmark matrix, one job at a time. Take scripts/gpu-lock.py per job (`--only <job name>`, the
+// names from `--list`), never around the whole matrix: other gates need the GPU in between. Each job is one
 // renderer process; results go to results/raw/bench-*.json and are skipped when present
 // (resume), unless --force. Kinds:
 //   speed   all 150 frames forward, frames kept in memory (capture fps, cold start, memory, hashes)

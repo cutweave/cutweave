@@ -176,6 +176,13 @@
       // GSAP promotes animated elements to compositor layers with 3D transforms (force3D: "auto");
       // such a layer keeps the raster scale it was first drawn at, which depends on earlier frames.
       if (cfg.flatGsap && window.gsap && typeof window.gsap.config === "function") window.gsap.config({ force3D: false });
+      // A layer promoted by will-change: transform keeps the raster scale it was first drawn at,
+      // so a scaled element's pixels depend on which frames came before (opt-in experiment).
+      if (cfg.noWillChange) {
+        const st = document.createElement("style");
+        st.textContent = "*, *::before, *::after { will-change: auto !important; }";
+        document.head.appendChild(st);
+      }
       if (cfg.primeTimelines) {
         rngState = hash32(cfg.seed >>> 0, 0xfffffffe);
         for (const tl of Object.values(window.__timelines || {})) {

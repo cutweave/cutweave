@@ -193,7 +193,7 @@ async function main() {
     s.send("Page.setInterceptFileChooserDialog", { enabled: true }),
     isElectron ? Promise.resolve() : s.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mode === "beginframe" ? 0 : scale, mobile: false }),
     s.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } }),
-    s.send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"], primeTimelines: !a["no-prime"], flatGsap: !!a["flat-gsap"] }), runImmediately: true }),
+    s.send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"], primeTimelines: !a["no-prime"], flatGsap: !!a["flat-gsap"], noWillChange: !!a["no-will-change"] }), runImmediately: true }),
     s.send("Inspector.enable"),
   ]);
   s.on("Inspector.targetCrashed", () => {
@@ -337,7 +337,9 @@ if (watchdog) result.watchdog = watchdog;
 result.failure = failure;
 result.log = log;
 if (failure) result.stderrTail = stderr.slice(-1500);
-rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+try {
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+} catch {} // a profile file still locked by Windows must not lose the result
 if (a.json) writeJson(a.json, result);
 const { hashes, log: l, ...brief } = result;
 console.log(JSON.stringify({ ...brief, blocked: l.blocked.length, dialogs: l.dialogs.length }, null, 1).slice(0, 3000));

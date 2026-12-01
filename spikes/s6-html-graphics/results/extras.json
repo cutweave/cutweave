@@ -1,0 +1,319 @@
+{
+  "preview": [
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "lower-third",
+      "fps": 19.05,
+      "capture_ms_p50": 49.67,
+      "failure": null
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "heavy",
+      "fps": 5.52,
+      "capture_ms_p50": 196.14,
+      "failure": null
+    },
+    {
+      "renderer": "chrome-headless-shell, BeginFrame",
+      "comp": "lower-third",
+      "fps": 61.57,
+      "capture_ms_p50": 15.94,
+      "failure": null
+    },
+    {
+      "renderer": "chrome-headless-shell, BeginFrame",
+      "comp": "heavy",
+      "fps": 9.52,
+      "capture_ms_p50": 115.72,
+      "failure": null
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "lower-third",
+      "fps": 39.48,
+      "capture_ms_p50": 24.57,
+      "failure": null
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "heavy",
+      "fps": 6.67,
+      "capture_ms_p50": 161.69,
+      "failure": null
+    },
+    {
+      "renderer": "Electron, `capturePage`",
+      "comp": "lower-third",
+      "fps": 48.94,
+      "capture_ms_p50": 15.66,
+      "failure": null
+    },
+    {
+      "renderer": "Electron, `capturePage`",
+      "comp": "heavy",
+      "fps": 7.9,
+      "capture_ms_p50": 131.96,
+      "failure": null
+    }
+  ],
+  "clock": [
+    {
+      "comp": "clock-stateless",
+      "frames": 30,
+      "two_processes": 0,
+      "shuffled": 0,
+      "reversed": 0
+    },
+    {
+      "comp": "clock-stateful",
+      "frames": 30,
+      "two_processes": 0,
+      "shuffled": 30,
+      "reversed": 30
+    }
+  ],
+  "pool": [
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "lower-third",
+      "processes": 1,
+      "wall_s": 20.2,
+      "fps": 7.44
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "lower-third",
+      "processes": 2,
+      "wall_s": 10.4,
+      "fps": 14.37
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "lower-third",
+      "processes": 4,
+      "wall_s": 5.8,
+      "fps": 26.05
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "heavy",
+      "processes": 1,
+      "wall_s": 106.4,
+      "fps": 1.41
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "heavy",
+      "processes": 2,
+      "wall_s": 71,
+      "fps": 2.11
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "heavy",
+      "processes": 4,
+      "wall_s": 53.8,
+      "fps": 2.79
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "lower-third",
+      "processes": 1,
+      "wall_s": 25.4,
+      "fps": 5.92
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "lower-third",
+      "processes": 2,
+      "wall_s": 42,
+      "fps": 3.57
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "lower-third",
+      "processes": 4,
+      "wall_s": 5.9,
+      "fps": 25.45
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "heavy",
+      "processes": 1,
+      "wall_s": 109.6,
+      "fps": 1.37
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "heavy",
+      "processes": 2,
+      "wall_s": 45.8,
+      "fps": 3.27
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "heavy",
+      "processes": 4,
+      "wall_s": 27.8,
+      "fps": 5.39
+    }
+  ],
+  "fastpng": [
+    {
+      "mode": "screenshot",
+      "comp": "lower-third",
+      "size": "1080p",
+      "default_fps": 10.52,
+      "fast_fps": 19.25,
+      "default_ms": 98.18,
+      "fast_ms": 49.42
+    },
+    {
+      "mode": "screenshot",
+      "comp": "chart",
+      "size": "1080p",
+      "default_fps": 10.86,
+      "fast_fps": 19.05,
+      "default_ms": 89.52,
+      "fast_ms": 49.04
+    },
+    {
+      "mode": "screenshot",
+      "comp": "heavy",
+      "size": "1080p",
+      "default_fps": 1.73,
+      "fast_fps": 2.9,
+      "default_ms": 567.43,
+      "fast_ms": 331.78
+    },
+    {
+      "mode": "screenshot",
+      "comp": "lower-third",
+      "size": "4K",
+      "default_fps": 4.32,
+      "fast_fps": 9.66,
+      "default_ms": 227.75,
+      "fast_ms": 97.97
+    },
+    {
+      "mode": "beginframe",
+      "comp": "lower-third",
+      "size": "1080p",
+      "default_fps": 16.69,
+      "fast_fps": 44.5,
+      "default_ms": 58.13,
+      "fast_ms": 21.2
+    },
+    {
+      "mode": "beginframe",
+      "comp": "chart",
+      "size": "1080p",
+      "default_fps": 19.81,
+      "fast_fps": 38.17,
+      "default_ms": 49.06,
+      "fast_ms": 24.56
+    },
+    {
+      "mode": "beginframe",
+      "comp": "heavy",
+      "size": "1080p",
+      "default_fps": 2.59,
+      "fast_fps": 5.95,
+      "default_ms": 395.27,
+      "fast_ms": 163.71
+    },
+    {
+      "mode": "beginframe",
+      "comp": "lower-third",
+      "size": "4K",
+      "default_fps": 5.01,
+      "fast_fps": 14.56,
+      "default_ms": 193.63,
+      "fast_ms": 65.11
+    }
+  ],
+  "tile": [
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "lower-third",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 91,
+      "shuffled_differ_whole_tile": 0,
+      "fps_partial": 11.07,
+      "fps_whole_tile": 11.8
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "chart",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 0,
+      "shuffled_differ_whole_tile": 0,
+      "fps_partial": 11.36,
+      "fps_whole_tile": 11.51
+    },
+    {
+      "renderer": "chrome-headless-shell, `captureScreenshot`",
+      "comp": "heavy",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 46,
+      "shuffled_differ_whole_tile": 45,
+      "fps_partial": 1.66,
+      "fps_whole_tile": 2.04
+    },
+    {
+      "renderer": "chrome-headless-shell, BeginFrame",
+      "comp": "lower-third",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 96,
+      "shuffled_differ_whole_tile": 6,
+      "fps_partial": 16.73,
+      "fps_whole_tile": 18.44
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "lower-third",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 91,
+      "shuffled_differ_whole_tile": 0,
+      "fps_partial": 16.05,
+      "fps_whole_tile": 4.76
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "chart",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 0,
+      "shuffled_differ_whole_tile": 0,
+      "fps_partial": 15.5,
+      "fps_whole_tile": 11.28
+    },
+    {
+      "renderer": "Electron's Chromium, CDP `captureScreenshot`",
+      "comp": "heavy",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 76,
+      "shuffled_differ_whole_tile": 9,
+      "fps_partial": 2.05,
+      "fps_whole_tile": 1.64
+    },
+    {
+      "renderer": "Electron, `capturePage`",
+      "comp": "lower-third",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 96,
+      "shuffled_differ_whole_tile": 8,
+      "fps_partial": 16.37,
+      "fps_whole_tile": 8.89
+    },
+    {
+      "renderer": "Electron, `capturePage`",
+      "comp": "chart",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 73,
+      "shuffled_differ_whole_tile": 76,
+      "fps_partial": 15.62,
+      "fps_whole_tile": 14.48
+    }
+  ]
+}
