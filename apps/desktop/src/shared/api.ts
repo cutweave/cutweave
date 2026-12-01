@@ -238,6 +238,50 @@ export type AgentFolderResult =
   | { readonly status: "cancelled" };
 
 /**
+ * Why the editor did **not** confirm a window close (issue #367). The close handshake has exactly
+ * two answers — `window:confirmClose` or this — so a close main held can never end in silence.
+ *
+ * A closed list of codes rather than prose, for the reason ADR-0052 gives for `Invalid`'s reason
+ * code: main has to decide what to do with the answer and must not do it by matching English. One
+ * flat list with no family segment, because this is one channel of one handshake, not the whole
+ * model. A client that meets a code it does not know treats it as "the close was refused" — the
+ * same rule ADR-0052 states for an unfamiliar reason.
+ *
+ * - `cancelled`: the person chose Cancel in "Save changes to …?". The window stays open because
+ *   that is what they asked for; nothing is wrong.
+ * - `not_saved`: they chose Save and the project was not saved — the engine refused it, the
+ *   project is read-only, or they backed out of the "Save project as" dialog.
+ * - `not_discarded`: they chose Discard and the engine refused to drop the changes. This is the
+ *   state issue #367 describes: with no engine to answer, `project.close` cannot be honoured.
+ * - `internal_error`: the editor's own settle flow failed. The window stays open, and the person
+ *   is told, because closing it would lose work for a reason nobody understands yet.
+ */
+export const CLOSE_CANCEL_REASONS = [
+  "cancelled",
+  "not_saved",
+  "not_discarded",
+  "internal_error",
+] as const;
+export type CloseCancelReason = (typeof CLOSE_CANCEL_REASONS)[number];
+
+/**
+ * The longest `detail` of a {@link CloseCancelRequest}. Short on purpose: the detail is one error
+ * code or a truncated exception text for the quit log, never a message for a person, so main
+ * never holds an unbounded string the renderer chose.
+ */
+export const MAX_CLOSE_CANCEL_DETAIL = 200;
+
+/**
+ * The editor's refusal of a held close (issue #367). `detail` is for the `[quit]` log only — the
+ * refused command's error code, or a truncated exception text for `internal_error`. What the
+ * person reads is the editor's own toast, in their language; main never renders this.
+ */
+export interface CloseCancelRequest {
+  readonly reason: CloseCancelReason;
+  readonly detail?: string;
+}
+
+/**
  * Edit > Cut, Copy, Paste and Select all of the in-app menu bar: main runs them on the focused
  * element of the editor window, as the native menu's edit roles did (WP-1M.09).
  */
@@ -511,12 +555,15 @@ export interface CutweaveApi {
   /**
    * Closing the window with unsaved changes (WP-1M.07): the editor reports whether the project is
    * dirty; main then holds a close request, asks the editor (`onCloseRequested`) and closes only
-   * after `confirmClose`.
+   * after `confirmClose`. Every asked close is answered: `confirmClose`, or `cancelClose` with the
+   * reason the window stays open (issue #367) — never silence.
    */
   readonly window: {
     setDirty(dirty: boolean): Promise<void>;
     onCloseRequested(listener: () => void): Unsubscribe;
     confirmClose(): Promise<void>;
+    /** The other answer to `onCloseRequested`: the window stays open, and why (issue #367). */
+    cancelClose(reason: CloseCancelReason, detail?: string): Promise<void>;
     /** View > Toggle full screen (F11). */
     toggleFullScreen(): Promise<void>;
     /** The theme the editor shows: the OS window-controls overlay takes its colors (Windows, Linux). */

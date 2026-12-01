@@ -190,6 +190,8 @@ export function createCutweaveApi(
           if (value === true) listener();
         }),
       confirmClose: () => invoke("window:confirmClose"),
+      cancelClose: (reason, detail) =>
+        invoke("window:cancelClose", detail === undefined ? { reason } : { reason, detail }),
       toggleFullScreen: () => invoke("window:toggleFullScreen"),
       setTheme: (theme) => invoke("window:setTheme", theme),
       reload: () => invoke("window:reload"),

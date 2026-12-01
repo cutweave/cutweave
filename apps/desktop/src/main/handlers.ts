@@ -9,6 +9,7 @@ import {
   type AgentConnectInfo,
   type AppFolder,
   type AppInfo,
+  type CloseCancelRequest,
   type EditAction,
   type EngineConnection,
   type EngineStatus,
@@ -78,6 +79,11 @@ export interface HandlerDeps {
   setWindowDirty(dirty: boolean): void;
   /** The editor settled unsaved changes: close the window without asking again. */
   confirmWindowClose(): void;
+  /**
+   * The editor did not settle them and says why (issue #367). The window stays open; this exists
+   * so a held close always ends in an answer main can see, log and act on, rather than in silence.
+   */
+  cancelWindowClose(request: CloseCancelRequest): void;
   /** Shows the native multi-file picker; resolves to the chosen paths or null when cancelled. */
   chooseMediaFiles(): Promise<readonly string[] | null>;
   /** Shows the native multi-folder picker; resolves to the chosen paths or null when cancelled. */
@@ -282,6 +288,9 @@ export function createHandlers(deps: HandlerDeps): InvokeHandlers {
     },
     "window:confirmClose": () => {
       deps.confirmWindowClose();
+    },
+    "window:cancelClose": (request) => {
+      deps.cancelWindowClose(request);
     },
     "dialog:pickMediaFiles": async () => {
       const chosen = await deps.chooseMediaFiles();

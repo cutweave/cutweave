@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it, vi } from "vitest";
-import { MAX_CLIPBOARD_TEXT } from "../shared/api.ts";
+import { MAX_CLIPBOARD_TEXT, MAX_CLOSE_CANCEL_DETAIL } from "../shared/api.ts";
 import { isMenuCommand } from "../shared/ipc-contract.ts";
 import {
   createSenderCheck,
@@ -26,6 +26,7 @@ const handlers = (): InvokeHandlers => ({
   "recent:clear": vi.fn(),
   "window:setDirty": vi.fn(),
   "window:confirmClose": vi.fn(),
+  "window:cancelClose": vi.fn(),
   "dialog:pickMediaFiles": vi.fn(() => null),
   "dialog:pickMediaFolders": vi.fn(() => null),
   "dialog:chooseExportFile": vi.fn(() => null),
@@ -119,6 +120,30 @@ describe("ipc registry", () => {
     expect(h["shell:showItemInFolder"]).toHaveBeenCalledWith("C:/exports/out.mp4");
     expect(h["shell:showItemInFolder"]).toHaveBeenCalledTimes(1);
     expect(() => call("engine:getConnection", okEvent, "extra")).toThrow(IpcValidationError);
+  });
+
+  it("accepts a close refusal only as a known code with a bounded detail (issue #367)", () => {
+    const h = handlers();
+    const call = register(h);
+    for (const bad of [
+      { reason: "nope" },
+      { reason: "cancelled", detail: "x".repeat(MAX_CLOSE_CANCEL_DETAIL + 1) },
+      { reason: "cancelled", extra: 1 },
+      { detail: "no reason" },
+      "cancelled",
+      {},
+    ]) {
+      expect(() => call("window:cancelClose", okEvent, bad), JSON.stringify(bad)).toThrow(
+        IpcValidationError,
+      );
+    }
+    call("window:cancelClose", okEvent, { reason: "not_discarded", detail: "unsupported" });
+    call("window:cancelClose", okEvent, { reason: "cancelled" });
+    expect(h["window:cancelClose"]).toHaveBeenCalledTimes(2);
+    expect(h["window:cancelClose"]).toHaveBeenNthCalledWith(1, {
+      reason: "not_discarded",
+      detail: "unsupported",
+    });
   });
 
   it("accepts only https links for openExternal", async () => {

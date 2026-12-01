@@ -10,6 +10,10 @@
 // in the journal and is offered again by the recovery dialog the next time the project opens.
 // Open passes `discard_unsaved: true` instead, and only after the person chose Discard
 // (ADR-0029); when the engine refuses an open for changes the editor did not count, it asks then.
+//
+// The window-close handshake is fail-safe (issue #367): `requestClose` always answers main, with
+// `confirmClose` or with an explicit cancel carrying a reason code, so a close main holds can
+// never end in silence and leave a window that cannot be closed at all.
 
 import { type ProjectStatus, RpcError } from "@cutweave/protocol";
 import type { StoreApi } from "zustand/vanilla";
@@ -21,7 +25,12 @@ import type { DocStore } from "../state/docStore.ts";
 import type { ToastStore } from "../state/toastStore.ts";
 import type { Translate } from "../timeline/errors.ts";
 import { applyNewProjectWorkspace } from "../workspace/newProject.ts";
-import { type DesktopBridge, isSessionCommand, type SessionMenuCommand } from "./desktop.ts";
+import {
+  type CloseCancelReason,
+  type DesktopBridge,
+  isSessionCommand,
+  type SessionMenuCommand,
+} from "./desktop.ts";
 import { asRpcError, describeProjectError, isUnsavedChanges } from "./errors.ts";
 import { stepName } from "./historyLabels.ts";
 import { hasUnsavedWork, type SessionStore } from "./sessionStore.ts";
@@ -52,6 +61,23 @@ function textFieldFocused(): boolean {
   const el = focusedDocument()?.activeElement as HTMLElement | null | undefined;
   if (el === null || el === undefined) return false;
   return el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+}
+
+/**
+ * What settling unsaved changes came to. A "stay" names its reason with a code from the close
+ * handshake's closed list (issue #367), and `detail` is a short diagnostic for main's quit log —
+ * an error code, never text for a person.
+ */
+type SettleResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: CloseCancelReason; readonly detail?: string };
+
+/** The longest `detail` that crosses to main (`MAX_CLOSE_CANCEL_DETAIL` in apps/desktop). */
+const MAX_DETAIL = 200;
+
+/** A bounded, log-only description of an unexpected failure. */
+function shortDetail(error: unknown): string {
+  return String(error instanceof Error ? error.message : error).slice(0, MAX_DETAIL);
 }
 
 /**
@@ -289,19 +315,34 @@ export class ProjectController {
    * the person chose to discard: the project is then closed without saving); `false`: stay.
    */
   async settleUnsaved(): Promise<boolean> {
-    if (!this.hasUnsavedWork()) return true;
+    return (await this.#settle()).ok;
+  }
+
+  /**
+   * `settleUnsaved` with the reason it did not settle, for the close handshake (issue #367):
+   * every "stay" names which of the three choices was taken and what came of it, so main gets a
+   * code instead of silence. The flows that only need "go on or not" use `settleUnsaved`.
+   */
+  async #settle(): Promise<SettleResult> {
+    if (!this.hasUnsavedWork()) return { ok: true };
     const choice = await this.#askUnsaved();
-    if (choice === "cancel") return false;
-    if (choice === "save") return this.save();
+    if (choice === "cancel") return { ok: false, reason: "cancelled" };
+    if (choice === "save") {
+      // `save` has already said why, when there was anything to say: a refusal raises the toast,
+      // and backing out of "Save project as" is the person's own answer.
+      return (await this.save()) ? { ok: true } : { ok: false, reason: "not_saved" };
+    }
     try {
       const out = (await this.#call("project.close", { save: false })) as {
         project: ProjectStatus;
       };
       this.#applyStatus(out.project);
-      return true;
+      return { ok: true };
     } catch (error) {
-      this.#fail("projectUi.failed.save", error);
-      return false;
+      // Discard was what was asked for, so the refusal is about discarding, not about saving.
+      // With no engine to answer `project.close` this is the state issue #367 describes.
+      this.#fail("projectUi.failed.discard", error);
+      return { ok: false, reason: "not_discarded", detail: asRpcError(error).code };
     }
   }
 
@@ -310,10 +351,49 @@ export class ProjectController {
     return hasUnsavedWork(this.#deps.session.getState(), this.#deps.doc.getState().project);
   }
 
-  /** The desktop shell asks to close the window; a dirty project is settled first. */
+  /**
+   * The desktop shell asks to close the window; a dirty project is settled first. **Every path
+   * out of here answers main** (issue #367): `confirmClose` when the changes are settled, or
+   * `cancelClose` with the reason the window stays open. It used to return without answering when
+   * settling failed — for instance when a dead or blocked engine refused `project.close` — and
+   * main's close guard then held the window open for good, with nothing to retry and nothing said.
+   *
+   * What a refusal should *become* is not decided here. Whether a dirty project with no engine
+   * ought to be closed and left to the recovery journal, or kept open with Save shown as
+   * impossible, is a product decision (issue #367, options 1 and 2); both reach main through this
+   * same answer, which is why this is fixed on its own.
+   */
   async requestClose(): Promise<void> {
-    if (!(await this.settleUnsaved())) return;
-    await this.#deps.desktop?.window?.confirmClose();
+    let result: SettleResult;
+    try {
+      result = await this.#settle();
+    } catch (error) {
+      // A defect in the settle flow must not become an unclosable window: it is an answer too.
+      this.#reportCloseDefect(error);
+      result = { ok: false, reason: "internal_error", detail: shortDetail(error) };
+    }
+    const win = this.#deps.desktop?.window;
+    if (win === undefined) return;
+    try {
+      if (result.ok) await win.confirmClose();
+      else await win.cancelClose?.(result.reason, result.detail);
+    } catch {
+      // The bridge itself is gone or refused the answer. Nothing here can close the window, and
+      // main's guard already lets a dead renderer's window go (`CloseGuard.holds`).
+    }
+  }
+
+  /**
+   * An unexpected failure while settling: the window stays open and the person is told, through
+   * the same toast store every other project failure uses.
+   */
+  #reportCloseDefect(error: unknown): void {
+    const { t, toasts } = this.#deps;
+    toasts.getState().push({
+      tone: "danger",
+      title: t("projectUi.failed.close"),
+      message: t("projectUi.reason.closeInternal", { detail: shortDetail(error) }),
+    });
   }
 
   // ---- new, open, save ----------------------------------------------------------------------

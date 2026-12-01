@@ -11,6 +11,7 @@ import {
   type AgentFolderResult,
   type AppFolder,
   type AppInfo,
+  type CloseCancelRequest,
   type EditAction,
   type EngineConnection,
   type EngineStatus,
@@ -37,6 +38,12 @@ export interface InvokeChannels {
   "recent:clear": { args: []; result: undefined };
   "window:setDirty": { args: [dirty: boolean]; result: undefined };
   "window:confirmClose": { args: []; result: undefined };
+  /**
+   * The editor did not confirm a held close and says why (issue #367): the other answer to
+   * `window:closeRequested`, so the handshake can never end in silence. The reason is a code from
+   * a closed list; `detail` is a bounded diagnostic for the `[quit]` log, never shown to anyone.
+   */
+  "window:cancelClose": { args: [request: CloseCancelRequest]; result: undefined };
   /** Native multi-file picker for media import (WP-1M.03): absolute paths, or null when cancelled. */
   "dialog:pickMediaFiles": { args: []; result: string[] | null };
   /**

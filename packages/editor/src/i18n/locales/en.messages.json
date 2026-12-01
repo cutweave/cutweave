@@ -7034,6 +7034,10 @@
     "message": "Changes not discarded",
     "args": []
   },
+  "projectUi.failed.close": {
+    "message": "Window not closed",
+    "args": []
+  },
   "projectUi.failed.undo": {
     "message": "Nothing was undone",
     "args": []
@@ -7081,6 +7085,15 @@
     "args": [
       {
         "name": "message",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.reason.closeInternal": {
+    "message": "The unsaved changes could not be settled, so the window stayed open: {detail}",
+    "args": [
+      {
+        "name": "detail",
         "kind": "argument"
       }
     ]

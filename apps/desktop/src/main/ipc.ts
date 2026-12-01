@@ -13,9 +13,11 @@ import {
 import {
   AGENT_CLIENTS,
   APP_FOLDERS,
+  CLOSE_CANCEL_REASONS,
   EDIT_ACTIONS,
   EXPORT_CONTAINERS,
   MAX_CLIPBOARD_TEXT,
+  MAX_CLOSE_CANCEL_DETAIL,
   MAX_NOTICE_BODY,
   MAX_NOTICE_TITLE,
   THEMES,
@@ -87,6 +89,14 @@ export const invokeSchemas = {
   "recent:clear": noArgs,
   "window:setDirty": z.tuple([z.boolean()]),
   "window:confirmClose": noArgs,
+  // The other answer to a held close (issue #367): a reason code from the closed list, and an
+  // optional bounded diagnostic for the quit log. Nothing here is prose main shows anyone.
+  "window:cancelClose": z.tuple([
+    z.strictObject({
+      reason: z.enum(CLOSE_CANCEL_REASONS),
+      detail: z.string().max(MAX_CLOSE_CANCEL_DETAIL).optional(),
+    }),
+  ]),
   "dialog:pickMediaFiles": noArgs,
   "dialog:pickMediaFolders": noArgs,
   "dialog:chooseExportFile": z.union([

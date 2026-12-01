@@ -4,6 +4,11 @@
 // is set, main holds the first close, tells the editor (`window:closeRequested`) and closes only
 // once the editor answers `window:confirmClose` (saved, or the person chose to discard).
 // A renderer that is gone or hung cannot answer, so it never holds the window.
+//
+// The editor always answers (issue #367): `window:cancelClose` carries the reason when it did not
+// settle them, so a close this guard holds cannot end in silence. A refusal means the window stays
+// open — the guard is unchanged by it, and the editor has told the person why. What a refusal
+// ought to become when no engine can ever save the project is a product decision (issue #367).
 
 export class CloseGuard {
   #dirty = false;

@@ -549,6 +549,16 @@ if (!app.requestSingleInstanceLock()) {
           closeGuard.confirm();
           mainWindow?.close();
         },
+        // The editor refused the held close and said why (issue #367). The window stays open — a
+        // refusal means "stay" — but the handshake is over and the reason is in the quit log,
+        // where a stuck close used to leave nothing at all. What the person is told is the
+        // editor's own toast; main renders none of this. Whether a dirty project with no engine
+        // to save it should instead be closed and left to recovery is a product decision this
+        // deliberately does not take: either answer reaches main through this same channel.
+        cancelWindowClose: ({ reason, detail }) => {
+          const why = detail === undefined ? reason : `${reason} (${detail})`;
+          logQuit(`close refused by the editor: ${why}`);
+        },
         chooseMediaFiles: async () => {
           const result = await dialog.showOpenDialog({
             properties: ["openFile", "multiSelections"],
