@@ -248,7 +248,7 @@ test.describe("F45 preview handles", () => {
     }
   });
 
-  test("with two overlapping clips on screen the top one has the handles and a corner scales both, neither moving", async () => {
+  test("with two overlapping clips on screen the handles follow the clip clicked last, and a corner scales both, neither moving", async () => {
     test.setTimeout(240_000);
     const work = workspace();
     const { app, page, close } = await launchFlowApp(work);
@@ -283,12 +283,17 @@ test.describe("F45 preview handles", () => {
       await editorCaughtUp(page);
       const before = { top: await placed(page, top), bottom: await placed(page, bottom) };
 
-      // Both are selected and both on screen (the playhead is at 0). Handles are on the top clip.
+      // Both are selected and both on screen (the playhead is at 0).
       const handle = page.locator('.cw-xform__handle[data-handle="br"]');
       await expect(handle).toHaveCount(1);
       const corner = await centre(handle);
       const frame = await page.locator(".cw-xform").boundingBox();
       if (frame === null) throw new Error("no overlay box");
+      // The lower clip was the one Shift+clicked last, so the handles are on it (its corner is
+      // the frame's bottom right) and not on the topmost, whose corner is the small one at the
+      // top right (about 0.95 across, 0.35 down).
+      expect((corner.x - frame.x) / frame.width).toBeGreaterThan(0.9);
+      expect((corner.y - frame.y) / frame.height).toBeGreaterThan(0.9);
       await drag(page, corner, {
         x: corner.x + frame.width * 0.1,
         y: corner.y + frame.height * 0.1,

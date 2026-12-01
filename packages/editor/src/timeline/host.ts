@@ -1281,6 +1281,9 @@ export class TimelineHost {
       case "set_selection":
         view.setSelection(intent.ids.map(itemRef));
         return;
+      case "clicked_item":
+        view.setLastClicked(intent.id as ItemId);
+        return;
       case "set_cursor":
         this.ui.setState({ cursor: intent.cursor });
         this.#applyCursor();

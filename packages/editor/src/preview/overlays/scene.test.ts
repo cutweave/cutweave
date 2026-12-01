@@ -147,6 +147,35 @@ describe("buildScene", () => {
     expect(buildScene(project({}, null), sel("itm_1"), 0)?.unseen).toHaveLength(0);
   });
 
+  it("puts the clip last clicked first among those on screen, else the topmost, else the selection's order", () => {
+    const two = (lastClicked: string | null, order: string[]) => {
+      const p = project({}, { width: 1920, height: 1080 });
+      const seq = (
+        p.sequences as unknown as Record<
+          string,
+          {
+            tracks: Record<string, { id: string; items: Record<string, { start: number }> }>;
+            track_order: string[];
+          }
+        >
+      ).seq_1;
+      const lower = seq?.tracks.trk_v;
+      if (seq === undefined || lower === undefined) throw new Error("no track");
+      // itm_2 moves to the upper track and starts with itm_1, so both are on screen.
+      const itm2 = { ...lower.items.itm_2, start: 0 };
+      delete lower.items.itm_2;
+      seq.tracks.trk_up = { ...lower, id: "trk_up", items: { itm_2: itm2 } };
+      seq.track_order = ["trk_up", "trk_v"];
+      return buildScene(p, sel(...order), 0, lastClicked)?.selected.map((l) => l.id);
+    };
+    // The fallback: nothing clicked, so the topmost (itm_2's track), whatever the selection's order.
+    expect(two(null, ["itm_1", "itm_2"])).toEqual(["itm_2", "itm_1"]);
+    // The lower clip was clicked last: it leads.
+    expect(two("itm_1", ["itm_2", "itm_1"])).toEqual(["itm_1", "itm_2"]);
+    // A clicked clip that is not among those selected and on screen changes nothing.
+    expect(two("itm_9", ["itm_1", "itm_2"])).toEqual(["itm_2", "itm_1"]);
+  });
+
   it("unions several clips' bounds", () => {
     const scene = buildScene(
       project({ scale: { x: 0.5, y: 0.5 } }, { width: 1920, height: 1080 }),

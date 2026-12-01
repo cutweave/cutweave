@@ -52,6 +52,7 @@ export function buildScene(
   project: Project | null,
   selection: readonly SelectionRef[],
   playhead: number,
+  lastClicked: string | null = null,
 ): Scene | null {
   if (project === null) return null;
   const seqId = selectActiveSequenceId(project);
@@ -87,13 +88,16 @@ export function buildScene(
       }
     }
   }
-  // The topmost picture first (`track_order` runs top to bottom), then the selection's order: the
-  // first is the clip whose handles are drawn, the one a scale or rotate drag follows. The
-  // selection does not record which clip was clicked last, so that is not what picks it.
+  // The first is the clip whose handles are drawn, the one a scale or rotate drag follows: the
+  // clip last clicked (`viewStore.lastClicked`) while it is one of those on screen; otherwise
+  // (nothing clicked yet, or it was deselected or is off screen) the topmost picture
+  // (`track_order` runs top to bottom), then the selection's order.
   const order = selection.filter((s) => s.kind === "item").map((s) => s.id as string);
   selected.sort(
     (a, b) =>
-      (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) || order.indexOf(a.id) - order.indexOf(b.id),
+      Number(b.id === lastClicked) - Number(a.id === lastClicked) ||
+      (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) ||
+      order.indexOf(a.id) - order.indexOf(b.id),
   );
   unseen.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return { canvas, playhead, selected, unseen, others };

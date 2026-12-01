@@ -138,11 +138,12 @@ export function TransformOverlay() {
   const { t } = useTranslation();
   const project = useDocStore((s) => s.project);
   const selection = useViewStore((s) => s.selection);
+  const lastClicked = useViewStore((s) => s.lastClicked);
   const playhead = useViewStore((s) => s.playhead);
   const cropMode = useGuides((s) => s.cropMode);
   const scene = useMemo(
-    () => buildScene(project, selection, playhead),
-    [project, selection, playhead],
+    () => buildScene(project, selection, playhead, lastClicked),
+    [project, selection, playhead, lastClicked],
   );
   const rootRef = useRef<HTMLDivElement>(null);
   const editor = useOverlayEditor();
