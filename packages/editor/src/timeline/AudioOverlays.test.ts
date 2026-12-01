@@ -178,7 +178,7 @@ describe("the controls of a selected audio clip", () => {
     );
     mount();
     const second = screen.getByRole("slider", { name: "Volume point 2 of 2, itm_a" });
-    expect(second.getAttribute("aria-valuetext")).toBe("0.0 dB");
+    expect(second.getAttribute("aria-valuetext")).toBe("0.0 dB");
     fireEvent.keyDown(second, { key: "ArrowRight" });
     await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
     const moved = engine.calls.find((c) => c.name === "keyframe.set")?.input as {

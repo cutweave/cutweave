@@ -1141,7 +1141,7 @@
     "args": []
   },
   "settings.rows.dropFrame.description": {
-    "message": "At 29.97 and 59.94 fps, show drop-frame timecode (with a semicolon), which keeps pace with the clock.",
+    "message": "At 29.97 and 59.94 fps, show drop-frame timecode (with a semicolon), which keeps pace with the clock.",
     "args": []
   },
   "settings.rows.dropFrame.keywords": {
@@ -1165,7 +1165,7 @@
     "args": []
   },
   "settings.rows.sequenceFormat.none": {
-    "message": "Cutweave's format: 1920 × 1080 at 30 fps",
+    "message": "Cutweave's format: 1920 × 1080 at 30 fps",
     "args": []
   },
   "settings.rows.qualityPlaying.label": {
@@ -1281,7 +1281,7 @@
     "args": []
   },
   "settings.rows.interval.description": {
-    "message": "While you edit. Cutweave also saves 2 s after your last change.",
+    "message": "While you edit. Cutweave also saves 2 s after your last change.",
     "args": []
   },
   "settings.rows.interval.keywords": {
@@ -1289,7 +1289,7 @@
     "args": []
   },
   "settings.rows.interval.s30": {
-    "message": "30 s",
+    "message": "30 s",
     "args": []
   },
   "settings.rows.interval.m1": {
@@ -1501,7 +1501,7 @@
     "args": []
   },
   "settings.rows.frameMemory.description": {
-    "message": "How much memory the preview may use to keep frames it has already decoded. Auto uses the smaller of 1 GB and a quarter of this computer's memory.",
+    "message": "How much memory the preview may use to keep frames it has already decoded. Auto uses the smaller of 1 GB and a quarter of this computer's memory.",
     "args": []
   },
   "settings.rows.frameMemory.keywords": {
@@ -1874,7 +1874,7 @@
     "args": []
   },
   "settings.rows.proxyPolicy.description": {
-    "message": "Which video gets a proxy in a new project. Auto makes one for H.264 and HEVC video that is slow to scrub: larger than 1920 pixels, faster than 60 fps, or 10-bit HEVC.",
+    "message": "Which video gets a proxy in a new project. Auto makes one for H.264 and HEVC video that is slow to scrub: larger than 1920 pixels, faster than 60 fps, or 10-bit HEVC.",
     "args": []
   },
   "settings.rows.proxyPolicy.keywords": {
@@ -3397,7 +3397,7 @@
     "args": []
   },
   "assets.empty.filters.body": {
-    "message": "Color looks and filters appear here, with a strength slider in the inspector.",
+    "message": "Colour looks and filters appear here, with a strength slider in the inspector.",
     "args": []
   },
   "assets.empty.templates.title": {
@@ -3461,7 +3461,7 @@
     "args": []
   },
   "mediaBin.card.fps": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -3597,11 +3597,11 @@
     "args": []
   },
   "mediaBin.filters.under10s": {
-    "message": "Under 10 s",
+    "message": "Under 10 s",
     "args": []
   },
   "mediaBin.filters.10sTo1m": {
-    "message": "10 s to 1 min",
+    "message": "10 s to 1 min",
     "args": []
   },
   "mediaBin.filters.1To5m": {
@@ -4247,7 +4247,7 @@
     "args": []
   },
   "mediaBin.sequence.doneBody": {
-    "message": "{count} pictures at {fps} fps.",
+    "message": "{count} pictures at {fps} fps.",
     "args": [
       {
         "name": "count",
@@ -5093,7 +5093,7 @@
     "args": []
   },
   "preview.overlay.pixelReadout": {
-    "message": "Zoom {zoom} % ({ratio} sequence px per screen px)",
+    "message": "Zoom {zoom} % ({ratio} sequence px per screen px)",
     "args": [
       {
         "name": "ratio",
@@ -5241,23 +5241,23 @@
     "args": []
   },
   "preview.reduced.forced": {
-    "message": "CUTWEAVE_PREVIEW=jpeg is set, so frames arrive as still images at up to 15 fps.",
+    "message": "CUTWEAVE_PREVIEW=jpeg is set, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.webgpu": {
-    "message": "WebGPU is not available here, so frames arrive as still images at up to 15 fps.",
+    "message": "WebGPU is not available here, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.noAddon": {
-    "message": "The fast preview bridge did not load, so frames arrive as still images at up to 15 fps.",
+    "message": "The fast preview bridge did not load, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.noRing": {
-    "message": "This engine does not stream preview frames, so they arrive as still images at up to 15 fps.",
+    "message": "This engine does not stream preview frames, so they arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.ring": {
-    "message": "The preview stream stopped, so frames arrive as still images at up to 15 fps.",
+    "message": "The preview stream stopped, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.noFramesTitle": {
@@ -5624,7 +5624,7 @@
     "args": []
   },
   "inspector.media.audioValue": {
-    "message": "{rate} Hz, {channels} ch",
+    "message": "{rate} Hz, {channels} ch",
     "args": [
       {
         "name": "channels",
@@ -6008,7 +6008,7 @@
     "args": []
   },
   "inspector.sequence.rateValue": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -6061,7 +6061,7 @@
     "args": []
   },
   "inspector.sequence.fills.color": {
-    "message": "Color only",
+    "message": "Colour only",
     "args": []
   },
   "inspector.sequence.fills.blur": {
@@ -6628,7 +6628,7 @@
     "args": []
   },
   "history.labelColor": {
-    "message": "Set color label",
+    "message": "Set colour label",
     "args": []
   },
   "mathStartup.versionTitle": {
@@ -7368,7 +7368,7 @@
     "args": []
   },
   "projectSettings.defaultsSaved": {
-    "message": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "message": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
     "args": [
       {
         "name": "format",
@@ -7385,7 +7385,7 @@
     ]
   },
   "projectSettings.defaultsSavedWithoutFormat": {
-    "message": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "message": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
     "args": [
       {
         "name": "proxies",
@@ -7398,7 +7398,7 @@
     ]
   },
   "projectSettings.formatValue": {
-    "message": "{width} × {height} at {fps} fps",
+    "message": "{width} × {height} at {fps} fps",
     "args": [
       {
         "name": "fps",
@@ -7443,7 +7443,7 @@
     "args": []
   },
   "projectSettings.fields.colorSpace": {
-    "message": "Color space",
+    "message": "Colour space",
     "args": []
   },
   "projectSettings.fields.proxies": {
@@ -7455,7 +7455,7 @@
     "args": []
   },
   "projectSettings.hz": {
-    "message": "{rate} Hz",
+    "message": "{rate} Hz",
     "args": [
       {
         "name": "rate",
@@ -8047,7 +8047,7 @@
     ]
   },
   "export.summary.fps": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -8150,7 +8150,7 @@
     ]
   },
   "export.warnings.fps": {
-    "message": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
+    "message": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
     "args": [
       {
         "name": "fps",
@@ -8390,7 +8390,7 @@
     "args": []
   },
   "export.options.color": {
-    "message": "Color tags",
+    "message": "Colour tags",
     "args": []
   },
   "export.options.primaries": {
@@ -8677,7 +8677,7 @@
     "args": []
   },
   "export.progress.fps": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -9321,7 +9321,7 @@
     "args": []
   },
   "contextMenu.reason.volumeAtZero": {
-    "message": "The volume is already 0 dB",
+    "message": "The volume is already 0 dB",
     "args": []
   },
   "contextMenu.reason.oneClip": {
@@ -9756,7 +9756,7 @@
     "args": []
   },
   "contextMenu.command.itemSetLabelColor": {
-    "message": "Color label",
+    "message": "Colour label",
     "args": []
   },
   "contextMenu.command.timelineOverwrite": {
@@ -10613,7 +10613,7 @@
     "args": []
   },
   "contextMenu.item.colorLabel": {
-    "message": "Color label",
+    "message": "Colour label",
     "args": []
   },
   "contextMenu.item.colorLabelNone": {
@@ -10641,7 +10641,7 @@
     "args": []
   },
   "contextMenu.item.resetClipVolume": {
-    "message": "Reset to 0 dB",
+    "message": "Reset to 0 dB",
     "args": []
   },
   "contextMenu.item.addVolumePoint": {
@@ -10653,7 +10653,7 @@
     "args": []
   },
   "contextMenu.item.resetLevel": {
-    "message": "Reset to 0 dB",
+    "message": "Reset to 0 dB",
     "args": []
   },
   "contextMenu.item.interpolation": {
@@ -10889,7 +10889,7 @@
     "args": []
   },
   "contextMenu.dialog.markerColor": {
-    "message": "Marker color",
+    "message": "Marker colour",
     "args": []
   },
   "contextMenu.dialog.markerLength": {
@@ -11643,7 +11643,7 @@
     ]
   },
   "mixer.db": {
-    "message": "{db} dB",
+    "message": "{db} dB",
     "args": [
       {
         "name": "db",
@@ -11982,7 +11982,7 @@
     ]
   },
   "audioLine.db": {
-    "message": "{db} dB",
+    "message": "{db} dB",
     "args": [
       {
         "name": "db",
@@ -12009,7 +12009,7 @@
     ]
   },
   "audioLine.fadeLength": {
-    "message": "{seconds} s",
+    "message": "{seconds} s",
     "args": [
       {
         "name": "seconds",

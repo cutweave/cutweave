@@ -331,7 +331,7 @@ describe("the Sequence section", () => {
     expect(screen.getByRole("spinbutton", { name: "Height" }).getAttribute("aria-valuenow")).toBe(
       "1080",
     );
-    expect(chosen("Frame rate")).toBe("30 fps");
+    expect(chosen("Frame rate")).toBe("30 fps");
   });
 
   it("sets the canvas width with the chosen reframe, as one command", async () => {
@@ -354,7 +354,7 @@ describe("the Sequence section", () => {
     nothing();
     view();
     const user = userEvent.setup();
-    await choose(user, "Frame rate", "24 fps");
+    await choose(user, "Frame rate", "24 fps");
     await waitFor(() => expect(calls("sequence.set_format")).toHaveLength(1));
     expect(calls("sequence.set_format")[0]).toEqual({
       sequence: "seq_1",
@@ -382,8 +382,8 @@ describe("the Sequence section", () => {
     view();
     const user = userEvent.setup();
     // No fill: the color only, and no blur controls. An image is not offered here.
-    expect(chosen("Fill")).toBe("Color only");
-    expect(await options(user, "Fill")).toEqual(["Color only", "Blurred picture", "Transparent"]);
+    expect(chosen("Fill")).toBe("Colour only");
+    expect(await options(user, "Fill")).toEqual(["Colour only", "Blurred picture", "Transparent"]);
     expect(screen.queryByRole("slider", { name: "Blur" })).toBeNull();
     await choose(user, "Fill", "Blurred picture");
     await waitFor(() => expect(calls("sequence.set_background")).toHaveLength(1));
@@ -418,7 +418,7 @@ describe("the Sequence section", () => {
     view();
     expect(chosen("Fill")).toBe("Image");
     expect(await options(userEvent.setup(), "Fill")).toEqual([
-      "Color only",
+      "Colour only",
       "Blurred picture",
       "Image",
       "Transparent",

@@ -170,7 +170,7 @@ describe("the project settings form", () => {
         }),
       ).sequenceFormat,
     ).toBe("1080x1920 30000/1001 48000 rec709 #000000");
-    expect(formatWords(settingsOf().default_format, t)).toBe("1920 × 1080 at 30 fps");
+    expect(formatWords(settingsOf().default_format, t)).toBe("1920 × 1080 at 30 fps");
     // The preference counts whole seconds, at least one.
     expect(defaultsOf(settingsOf({ still_duration: 0.2 * FLICKS_PER_SECOND })).stillSeconds).toBe(
       1,
@@ -240,8 +240,8 @@ describe("the Project settings dialog", () => {
       ]),
     );
     const said = (await within(dialog).findByRole("status")).textContent;
-    expect(said).toContain("3 s");
-    expect(said).toContain("1920 × 1080 at 30 fps");
+    expect(said).toContain("3 s");
+    expect(said).toContain("1920 × 1080 at 30 fps");
   });
 
   // WP-2H.08's acceptance: an optional key added to `ProjectSettings` (a test build of the

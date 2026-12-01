@@ -210,11 +210,11 @@ test.describe("F64 edit a marker and give a clip a colour label", () => {
       g = await timelineGeometry(page);
       const box = clipBox(g, clipAt(g, "V1", 1).id);
       const clipMenu = page.getByRole("menu", { name: "Clip actions for interview.mp4" });
-      const labelMenu = page.getByRole("menu", { name: "Color label" });
+      const labelMenu = page.getByRole("menu", { name: "Colour label" });
       const openLabelMenu = async () => {
         await page.mouse.click(box.x + 40, box.y, { button: "right" });
         await expect(clipMenu).toBeVisible();
-        await clipMenu.getByRole("menuitem", { name: /^Color label/ }).click();
+        await clipMenu.getByRole("menuitem", { name: /^Colour label/ }).click();
         await expect(labelMenu).toBeVisible();
       };
       await openLabelMenu();
