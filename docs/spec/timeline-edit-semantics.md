@@ -712,7 +712,7 @@ Selection is view state (`view.selection`, not undoable, not journaled; agents s
 Each of these is refused (`Unsupported` or `Invalid` as noted) or simply absent; none is silently approximated.
 
 - Multicam editing (post-1.0).
-- Nested compound clips: a compound clip inside a compound clip (WP-2B.04 supports one level; deeper nesting is `Unsupported`).
+- ~~Nested compound clips: a compound clip inside a compound clip (WP-2B.04 supports one level; deeper nesting is `Unsupported`).~~ **No longer true since WP-2B.04 was built (2026-11-29).** A compound clip may hold compound clips: `MAX_COMPOUND_DEPTH` is 8 sequences per chain and `MAX_COMPOUND_SCENES` 64 nested canvases per frame (`crates/cutweave-model/src/compound.rs`); only a document past one of those is refused (`compound.too_deep`, `compound.too_wide`).
 - Track targeting UI (source/record patching); the engine's `tracks` and `audio_track` params exist, the editor uses defaults.
 - Linked members out of sync (offset links, sync badges) and J/L cuts inside a link: trim one member with `unlink: true` instead.
 - Transitions (P4, epic 4B): no overlaps at cuts in P2.
