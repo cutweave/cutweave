@@ -73,7 +73,7 @@ export const curveArgs = (ctx: MenuContext) => {
 export const TIMELINE_KEYFRAME: MenuSurfaceDef = {
   id: "timeline.keyframe",
   name: () => ({ key: "contextMenu.name.keyframe" }),
-  groups: ["easing", "copy", "remove", "navigate"],
+  groups: ["easing", "copy", "navigate", "remove"],
   rows: [
     {
       id: "interpolation",

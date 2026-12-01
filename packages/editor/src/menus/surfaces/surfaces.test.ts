@@ -320,6 +320,19 @@ describe("the clip menu", () => {
     expect(m.item("Split at playhead").disabledReason).toBe("Select one clip");
   });
 
+  it("puts the danger rows last, after a separator: Delete and Ripple delete close the menu", () => {
+    // (The menu bar's Clip menu and the macOS menu follow the same rule: appMenu.test.ts.)
+    const m = menuFor("timeline.clip", { ids: [C1] });
+    const tail = m.menu.entries.slice(-4).map((e) => (e.kind === "separator" ? "---" : e.kind));
+    // The last entries: a separator, then the two rows (no submenu or heading among them).
+    expect(m.menu.entries.slice(-3).map((e) => (e.kind === "separator" ? "---" : e.label))).toEqual(
+      ["---", "Delete clip", "Ripple delete"],
+    );
+    expect(tail[0]).not.toBe("---");
+    expect(m.item("Delete clip").variant).toBe("danger");
+    expect(m.item("Ripple delete").variant).toBe("danger");
+  });
+
   it("deletes the whole selection with one command", async () => {
     viewStore.getState().setSelection([C1, C2].map((id) => ({ kind: "item", id }) as never));
     await menuFor("timeline.clip", { ids: [C1] }).choose("Delete 2 clips");
@@ -711,9 +724,11 @@ describe("the edge menu (WP-2A.04)", () => {
 describe("the track, lane, ruler and playhead menus", () => {
   it("shows the track's flags as check rows and flips them with track.set", async () => {
     const m = menuFor("timeline.track", { ids: [A1] });
-    expect(m.item("Unmute").checked).toBe(true);
+    // The label stays and the check shows the state: a muted track reads "Mute", checked.
+    expect(m.item("Mute").checked).toBe(true);
     expect(m.item("Lock").checked).toBe(false);
-    await m.choose("Unmute");
+    expect(m.items.some((i) => /^(Unmute|Unsolo|Show|Unlock)/.test(i.label))).toBe(false);
+    await m.choose("Mute");
     expect(call).toHaveBeenCalledWith("track.set", { track: A1, muted: false });
     call.mockClear();
     await menuFor("timeline.track", { ids: [V1] }).choose("Lock");
@@ -1637,7 +1652,7 @@ describe("a choice is never lost", () => {
         services,
       );
     });
-    const item = await screen.findByRole("menuitemcheckbox", { name: /^Unmute/ });
+    const item = await screen.findByRole("menuitemcheckbox", { name: /^Mute/ });
     act(() => {
       item.click();
       openContextMenu(
@@ -2174,7 +2189,7 @@ describe("the audio menus (WP-2E.05)", () => {
 
   it("gives a track's fader Reset, Mute and Solo, and the master's only Reset", async () => {
     const m = menuFor("mixer.fader", { ids: [A1], data: { master: false } });
-    expect(m.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Unmute", "Solo"]);
+    expect(m.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Mute", "Solo"]);
     await m.choose("Reset to 0 dB");
     expect(call).toHaveBeenCalledWith("track.set_gain", { track: A1, db: 0 });
     await m.choose("Solo");

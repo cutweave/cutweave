@@ -264,6 +264,26 @@
     "message": "Previous sequence",
     "args": []
   },
+  "menu.reason.notReady": {
+    "message": "Wait for the project to finish opening or saving",
+    "args": []
+  },
+  "menu.reason.recovering": {
+    "message": "Restore or discard the recovered changes first",
+    "args": []
+  },
+  "menu.reason.emptyTimeline": {
+    "message": "Add a clip to the timeline first",
+    "args": []
+  },
+  "menu.reason.desktopOnly": {
+    "message": "Only in the desktop app",
+    "args": []
+  },
+  "menu.reason.unavailable": {
+    "message": "Not available for the current selection",
+    "args": []
+  },
   "saveStatus.saved": {
     "message": "All changes saved",
     "args": []

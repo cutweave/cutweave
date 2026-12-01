@@ -337,7 +337,7 @@ test.describe("F42 context menus", () => {
       await expect.poll(async () => (await layout(page))[0]?.clips).toEqual([[1, 10]]);
       await editorCaughtUp(page);
 
-      // A track header: Mute (the menu then reads Unmute, checked), Lock, and a drag is refused.
+      // A track header: Mute (the menu keeps "Mute" and shows the check), Lock, and a drag is refused.
       g = await timelineGeometry(page);
       const header = { x: g.box.x + 12, y: laneY(g, "V1") };
       // Mute is the audio track's; Lock is V1's.
@@ -360,14 +360,14 @@ test.describe("F42 context menus", () => {
           });
         }).toPass({ timeout: 10_000 });
       };
-      await reopenWith(audioHeader, audioMenu, /^Unmute/);
+      await reopenWith(audioHeader, audioMenu, /^Mute/);
       await page.keyboard.press("Escape");
       await page.mouse.click(header.x, header.y, { button: "right" });
       const trackMenu = page.getByRole("menu", { name: "Track actions for V1" });
       await expect(trackMenu).toBeVisible();
       await trackMenu.getByRole("menuitemcheckbox", { name: /^Lock/ }).click();
       await expect(menu).toHaveCount(0); // the chosen command runs once the menu has closed
-      await reopenWith(header, trackMenu, /^Unlock/);
+      await reopenWith(header, trackMenu, /^Lock/);
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
       const before = await layout(page);
@@ -385,7 +385,7 @@ test.describe("F42 context menus", () => {
       await expect(clipMenu.getByText("Track is locked").first()).toBeAttached();
       await page.keyboard.press("Escape");
       await page.mouse.click(header.x, header.y, { button: "right" });
-      await trackMenu.getByRole("menuitemcheckbox", { name: /^Unlock/ }).click();
+      await trackMenu.getByRole("menuitemcheckbox", { name: /^Lock/ }).click();
       await expect(menu).toHaveCount(0);
 
       // An empty lane: Add track above puts one more track on the timeline (one undo step).

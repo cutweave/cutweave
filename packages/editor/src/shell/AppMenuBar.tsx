@@ -22,6 +22,7 @@ function toEntry(entry: AppMenuEntry, deps: AppCommandDeps): MenuBarEntry {
         id: "recent",
         label: entry.label,
         disabled: !entry.enabled,
+        disabledReason: entry.reason,
         items:
           entry.items.length === 0
             ? [{ id: "none", label: entry.emptyLabel, disabled: true }]
@@ -62,6 +63,8 @@ function toEntry(entry: AppMenuEntry, deps: AppCommandDeps): MenuBarEntry {
         label: entry.label,
         shortcut: entry.shortcut,
         disabled: !entry.enabled,
+        disabledReason: entry.reason,
+        ...(entry.danger === true && { variant: "danger" as const }),
         onSelect: () => runCommandById(entry.id),
       };
     case "command":
@@ -70,6 +73,7 @@ function toEntry(entry: AppMenuEntry, deps: AppCommandDeps): MenuBarEntry {
         label: entry.label,
         shortcut: entry.shortcut,
         disabled: !entry.enabled,
+        disabledReason: entry.reason,
         onSelect: () => runAppCommand(entry.command, deps),
       };
   }

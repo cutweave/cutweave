@@ -24,8 +24,16 @@ const panel = (page: Page, name: string): Locator =>
   page.getByRole("tabpanel", { name, exact: true });
 const closeButton = (page: Page, name: string): Locator =>
   page.getByRole("button", { name: `Close ${name} panel`, exact: true });
-/** The title bar's workspace menu: an icon until a workspace of the person's own is showing. */
-const workspaceMenu = (page: Page): Locator => page.getByRole("button", { name: "Workspaces" });
+/**
+ * The title bar's workspace menu: an icon button named "Workspaces" until a workspace of the
+ * person's own is showing, then a button named by that workspace (its visible name, with no
+ * `aria-label` over it). The layout-grid icon finds it under either name.
+ */
+const workspaceMenu = (page: Page): Locator =>
+  page
+    .locator(".cw-topbar__group--center")
+    .getByRole("button")
+    .filter({ has: page.locator('[data-icon="layout-grid"]') });
 
 /** View > `item`, with real clicks on the page's menu bar. */
 async function viewMenu(page: Page, item: string): Promise<void> {

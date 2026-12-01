@@ -78,8 +78,9 @@ async function saveLayoutAsThroughMenu(user: User, name: string) {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 }
 
-async function openWorkspaceMenu(user: User) {
-  const trigger = screen.getAllByRole("button", { name: "Workspaces" })[0];
+/** The trigger is named "Workspaces" on a built-in, and by the workspace's own name on a saved one. */
+async function openWorkspaceMenu(user: User, name = "Workspaces") {
+  const trigger = screen.getAllByRole("button", { name })[0];
   if (trigger === undefined) throw new Error("no workspace menu");
   await user.click(trigger);
 }
@@ -101,8 +102,11 @@ describe("saving a layout as a workspace", () => {
       // The workspace is showing, with the layout it was saved from: Inspector still closed.
       expect(viewStore.getState().workspaceId).toMatch(/^custom-/);
       expect(viewStore.getState().customWorkspaces.map((c) => c.name)).toEqual(["Review"]);
-      expect(await screen.findByRole("button", { name: "Workspaces" })).toBeTruthy();
-      expect(screen.getByText("Review")).toBeTruthy();
+      // Its accessible name is the visible one (WCAG 2.5.3, label in name), not "Workspaces".
+      const trigger = await screen.findByRole("button", { name: "Review" });
+      expect(trigger.getAttribute("aria-label")).toBeNull();
+      expect(trigger.textContent).toContain("Review");
+      expect(screen.queryByRole("button", { name: "Workspaces" })).toBeNull();
       expect(region("Inspector")).toBeNull();
 
       // Long-form is the built-in with every panel open.
@@ -201,7 +205,7 @@ describe("the workspace menu", () => {
       render(h(EditorShell));
       await allPanelsShown();
       await saveLayoutAsThroughMenu(user, "Review");
-      await openWorkspaceMenu(user);
+      await openWorkspaceMenu(user, "Review");
       await user.click(await screen.findByRole("menuitem", { name: "Rename “Review”…" }));
       const dialog = await screen.findByRole("dialog", { name: "Rename workspace" });
       const field = within(dialog).getByRole("textbox", { name: "Workspace name" });
@@ -222,7 +226,7 @@ describe("the workspace menu", () => {
       render(h(EditorShell));
       await allPanelsShown();
       await saveLayoutAsThroughMenu(user, "Review");
-      await openWorkspaceMenu(user);
+      await openWorkspaceMenu(user, "Review");
       await user.click(await screen.findByRole("menuitem", { name: "Delete “Review”…" }));
       const dialog = await screen.findByRole("dialog", { name: "Delete “Review”?" });
       // Nothing is gone until the person agrees.
@@ -238,15 +242,24 @@ describe("the workspace menu", () => {
   );
 
   it(
-    "offers no rename or delete while a built-in workspace shows",
+    "lists Rename and Delete off, with the reason a screen reader hears, while a built-in shows",
     async () => {
       const user = userEvent.setup();
       render(h(EditorShell));
       await allPanelsShown();
       await openWorkspaceMenu(user);
       expect(await screen.findByRole("menuitem", { name: "Save layout as…" })).toBeTruthy();
-      expect(screen.queryByRole("menuitem", { name: /^Rename/ })).toBeNull();
-      expect(screen.queryByRole("menuitem", { name: /^Delete/ })).toBeNull();
+      const reason = "Short-form and Long-form stay as they are. Save a layout of your own first.";
+      for (const name of ["Rename workspace…", "Delete workspace…"]) {
+        const row = screen.getByRole("menuitem", { name });
+        expect(row.getAttribute("aria-disabled")).toBe("true");
+        const id = row.querySelector("[aria-describedby]")?.getAttribute("aria-describedby") ?? "";
+        expect(document.getElementById(id)?.textContent, name).toBe(reason);
+      }
+      // The danger row is last, after a separator.
+      const rows = screen.getAllByRole("menuitem").map((r) => r.textContent ?? "");
+      expect(rows.at(-1)).toContain("Delete workspace…");
+      expect(screen.getAllByRole("separator").length).toBeGreaterThan(0);
     },
     SHELL_TEST_MS,
   );

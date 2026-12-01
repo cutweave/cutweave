@@ -67,7 +67,14 @@
     "newSequence": "New sequence",
     "sequenceSettings": "Sequence settings…",
     "nextSequence": "Next sequence",
-    "previousSequence": "Previous sequence"
+    "previousSequence": "Previous sequence",
+    "reason": {
+      "notReady": "Wait for the project to finish opening or saving",
+      "recovering": "Restore or discard the recovered changes first",
+      "emptyTimeline": "Add a clip to the timeline first",
+      "desktopOnly": "Only in the desktop app",
+      "unavailable": "Not available for the current selection"
+    }
   },
   "saveStatus": {
     "saved": "All changes saved",
