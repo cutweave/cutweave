@@ -1074,6 +1074,7 @@ MyVideo/                    ← project folder (user-chosen location)
 | 050 | A view patch names the project it is for: an optional `project` on `view.set`, refused when that project is not open, so the editor can send a view change at once (§5.1, §14) | **Accepted** (product owner, 2026-11-29) |
 | 051 | The engine reports ready before the GPU device is open and opens it in the background; a GPU that cannot open is reported from a running engine instead of failing the launch (§14) | **Accepted** (product owner, 2026-11-29) |
 | 052 | An `Invalid` error carries an optional reason code from a small closed list per family, on the wire as `"<family>.<code>"`, so clients stop matching English prose; the compound family comes first (§5.1, §14) | **Accepted** (product owner, 2026-11-30) |
+| 057 | An invariant break is an engine bug, not journal damage: replay restores such a record and every record after it instead of dropping the user's later work, reports it in the replay report, the log and an additive `project.recover` count, and `damaged` keeps meaning only that the journal could not be read (§7) | **Accepted** (product owner, 2026-12-01) |
 
 ## 24. Open questions (tracked; none block Phase 0)
 
