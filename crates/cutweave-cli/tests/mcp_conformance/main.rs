@@ -760,6 +760,45 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
             c.called.lock().unwrap().insert(tool.to_owned());
         }
     }
+
+    // `job.wait_all` (#353, ADR-0056) waits for every job of an import in one call. It is a
+    // catalog command on purpose, so it is not in the tool list and is reached through
+    // cutweave_query; this engine queues no analysis job, so what every transport and revision
+    // must agree on here is the description, the refusals and where they point.
+    let wait_all = c.output_schema("job.wait_all").await;
+    for field in ["jobs", "total", "pending", "all_done"] {
+        assert!(
+            wait_all["properties"][field].is_object(),
+            "job.wait_all's output schema has no `{field}`: {wait_all}"
+        );
+    }
+    let unknown_job = format!("job_{}", "0".repeat(32));
+    for (args, code, path) in [
+        (
+            json!({ "job_ids": [&unknown_job], "timeout_ms": 0 }),
+            "not_found",
+            None,
+        ),
+        (json!({ "job_ids": [] }), "invalid", Some("/args/job_ids")),
+        (
+            json!({ "job_ids": [&unknown_job, &unknown_job] }),
+            "invalid",
+            Some("/args/job_ids/1"),
+        ),
+    ] {
+        let error = session
+            .err(
+                "cutweave_query",
+                json!({ "name": "job.wait_all", "args": args }),
+            )
+            .await;
+        assert_eq!(error["error"]["code"], code, "job.wait_all: {error}");
+        if let Some(path) = path {
+            assert_eq!(error["error"]["path"], path, "job.wait_all: {error}");
+        }
+        c.called.lock().unwrap().insert("cutweave_query".into());
+    }
+
     let listed = c.tool("media_list", json!({})).await;
     assert!(listed.to_string().contains("clip1.mp4"), "{listed}");
 

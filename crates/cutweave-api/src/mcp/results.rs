@@ -106,6 +106,9 @@ pub const TRUSTED_FIELDS: &[(&str, &str)] = &[
     ("job.list", "/jobs/*/error_code"),
     ("job.status", "/error_code"),
     ("job.wait", "/error_code"),
+    // `job.wait_all` answers with a list, so its codes are per job, as `job.list`'s are. Its
+    // `error` and `progress/message` stay labelled: a stage's message carries media text.
+    ("job.wait_all", "/jobs/*/error_code"),
     ("media.delete_proxy", "/proxies/*/profile"),
     ("media.filmstrip", "/etag"),
     ("media.filmstrip", "/link"),

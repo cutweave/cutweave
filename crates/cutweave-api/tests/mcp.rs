@@ -2526,6 +2526,96 @@ async fn media_text_is_wrapped_as_untrusted() {
     client.close().await;
 }
 
+/// One `cutweave_query` waits for every job an import queued (#353, ADR-0056): `job.wait_all`
+/// is a catalog command on purpose, so it costs the tool list nothing and still answers in one
+/// call.
+#[tokio::test]
+async fn job_wait_all_waits_for_a_whole_import_in_one_call() {
+    let h = Harness::start(None);
+    let client = h.client(Profile::Standard, Revision::Stateless).await;
+    client
+        .ok(
+            "cutweave_execute",
+            json!({ "steps": [{ "cmd": "project.new", "args": { "name": "W" } }] }),
+        )
+        .await;
+    // Not a listed tool: an agent reaches it through cutweave_query, and the list is unchanged.
+    let tools = client.service.list_tools(None).await.unwrap().tools;
+    assert!(!names(&tools).contains(&"job_wait_all".to_owned()));
+    let described = client
+        .ok("cutweave_describe_command", json!({ "name": "job.wait_all" }))
+        .await;
+    assert_eq!(described["name"], "job.wait_all", "{described}");
+
+    // Two files, one analysis stage each (the harness's `notes` stage only applies to clip3).
+    let imported = client
+        .ok("media_import", json!({ "paths": [h.clip(1), h.clip(2)] }))
+        .await;
+    let jobs = imported["job_ids"].as_array().unwrap().clone();
+    assert_eq!(jobs.len(), 2, "{imported}");
+    let all = client
+        .ok(
+            "cutweave_query",
+            json!({
+                "name": "job.wait_all",
+                "args": { "job_ids": jobs, "timeout_ms": 10_000 }
+            }),
+        )
+        .await;
+    assert_eq!(all["total"], 2, "{all}");
+    assert_eq!(all["succeeded"], 2, "{all}");
+    assert_eq!(all["pending"], 0, "{all}");
+    assert_eq!(all["all_done"], true, "{all}");
+    assert_eq!(all["jobs"], json!([]), "concise: nothing to report");
+
+    // clip3 fails its `notes` stage: the wait still finishes, and names the failure.
+    let third = client
+        .ok("media_import", json!({ "paths": [h.clip(3)] }))
+        .await;
+    let jobs = third["job_ids"].as_array().unwrap().clone();
+    assert_eq!(jobs.len(), 2, "index + notes");
+    let all = client
+        .ok(
+            "cutweave_query",
+            json!({
+                "name": "job.wait_all",
+                "args": { "job_ids": jobs, "timeout_ms": 10_000 }
+            }),
+        )
+        .await;
+    assert_eq!(all["all_done"], true, "{all}");
+    assert_eq!(all["succeeded"], 1, "{all}");
+    assert_eq!(all["failed"], 1, "{all}");
+    assert_eq!(all["jobs"].as_array().unwrap().len(), 1, "concise: {all}");
+    let failed = &all["jobs"][0];
+    assert_eq!(failed["label"], "notes", "{all}");
+    // The text comes from the "media file". Which form it arrives in is the result-labelling
+    // rule's business, not this command's: a plain string while the untrusted table names the
+    // fields, the `untrusted` wrapper once every free-form string is labelled by default.
+    let error = &failed["error"];
+    assert!(
+        error.as_str() == Some(INJECTION) || error["text"] == INJECTION,
+        "{all}"
+    );
+
+    // An id the engine never minted is `not_found`, before anything is waited for.
+    let unknown = format!("job_{}", "0".repeat(32));
+    let e = client
+        .err(
+            "cutweave_query",
+            json!({ "name": "job.wait_all", "args": { "job_ids": [unknown], "timeout_ms": 0 } }),
+        )
+        .await;
+    assert_eq!(e["error"]["code"], "not_found", "{e}");
+    // A bad request points into `args`, like every other query.
+    let e = client
+        .err(
+            "cutweave_query",
+            json!({ "name": "job.wait_all", "args": { "job_ids": [] } }),
+        )
+        .await;
+    assert_eq!(e["error"]["code"], "invalid", "{e}");
+    assert_eq!(e["error"]["path"], "/args/job_ids", "{e}");
 // ----- untrusted text: the labelling gate (#347) --------------------------------------------
 
 /// Commands whose rows in `TRUSTED_FIELDS` this test cannot check, because only the full
