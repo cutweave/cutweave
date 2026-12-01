@@ -1752,7 +1752,7 @@ kind: ResourceKind;
 id: string; 
 /**  Human message. */
 message: string } | 
-/**  The target is locked (a locked track or item, or another connection's transaction). */
+/**  The target is locked (a locked track, or another connection's open transaction). */
 { code: "locked"; 
 /**  What kind of thing is locked. */
 kind: ResourceKind; 

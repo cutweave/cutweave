@@ -94,7 +94,7 @@ A failed call answers `{"jsonrpc":"2.0","id":…,"error":{"code":…,"message":�
 | -32602 | `invalid` | A param or `_meta` field failed validation; `path` is a JSON Pointer into the params (`/_meta/request_id` for a missing key). A semantic refusal may also carry a `reason` (`"<family>.<code>"`, ADR-0052; today the `compound` family: `compound.cycle`, `compound.too_deep` with its `limit`, ...). **A client treats a `reason` it does not know as no reason and reads the `message`**, as it does for a `conflict` reason | `path`, `msg`, `reason?`, `limit?` |
 | -32603 | `internal` | A bug or panic in the engine | `msg` |
 | -32001 | `not_found` | An ID does not exist | `kind`, `id` |
-| -32002 | `locked` | A locked track or item, or another connection's transaction | `kind`, `id`, `by?`, `tx?` |
+| -32002 | `locked` | A locked track, or another connection's open transaction | `kind`, `id`, `by?`, `tx?` |
 | -32003 | `conflict` | `stale_rev` (with `current_rev`), `request_id_reused`, `history_target_modified`, `item_in_gesture` (with `holder` and `retry_after_ms`; see below), `unsaved_changes` (an open or close that would drop unsaved work, ADR-0029), `wrong_project` (a `view.set` for a project that is not open, ADR-0050), `recording` (a transport command such as `view.step` or `view.play_from_start` while a voiceover is being recorded; stop the take with `audio.record_stop` first, WP-2E.04) | `reason`, `current_rev?`, `retry_after_ms?`, `holder?`, `detail` |
 | -32004 | `forbidden` | The credential lacks the scope (UI-only commands from an agent token) | `scope`, `msg` |
 | -32005 | `unsupported` | A valid request this engine cannot do (a missing subsystem, the engine shutting down) | `msg` |

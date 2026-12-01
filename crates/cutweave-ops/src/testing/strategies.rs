@@ -786,6 +786,7 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "job.status" | "job.cancel" => (1, job_ref("id")),
         "job.list" => (1, job_list(p)),
         "job.wait" => (1, job_wait()),
+        "job.wait_all" => (1, job_wait_all()),
         "export.start" | "export.enqueue" => (1, export_start(p)),
         "export.describe_options" => (1, describe_options()),
         "export.cancel" | "export.retry" | "export.remove" => (2, export_job_ref()),
@@ -5171,6 +5172,25 @@ fn job_wait() -> BoxedStrategy<Value> {
         job_id().prop_map(|id| json!({"job_id": id, "timeout_ms": -1})),
         job_id().prop_map(|id| json!({"job_id": id, "timeout_ms": 1, "unexpected": true})),
         Just(json!({"id": "job_1", "timeout_ms": 0})),
+    ]
+    .boxed();
+    prop_oneof![16 => valid, 4 => invalid].boxed()
+}
+
+/// `job.wait_all` (#353, ADR-0056) with a timeout of at most 5 ms. Not `mix`ed, for the same
+/// reason as `job_wait`: a malformed variant that dropped `timeout_ms` would wait the 30 s
+/// default, and here it would do so for every id named. An empty `job_ids` is one of the invalid
+/// arms because the command refuses it rather than treating it as "wait for nothing".
+fn job_wait_all() -> BoxedStrategy<Value> {
+    let valid = (prop::collection::vec(job_id(), 1..=3), 0..=5_u32)
+        .prop_map(|(ids, ms)| json!({"job_ids": ids, "timeout_ms": ms}))
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"job_ids": [], "timeout_ms": 0})),
+        Just(json!({"job_ids": ["job_1"], "timeout_ms": 0})),
+        job_id().prop_map(|id| json!({"job_ids": [id], "timeout_ms": -1})),
+        job_id().prop_map(|id| json!({"job_ids": [id], "timeout_ms": 1, "unexpected": true})),
+        job_id().prop_map(|id| json!({"job_id": id, "timeout_ms": 0})),
     ]
     .boxed();
     prop_oneof![16 => valid, 4 => invalid].boxed()

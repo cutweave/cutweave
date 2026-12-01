@@ -498,7 +498,7 @@ pub enum CmdError {
         /// The missing ID or name.
         id: String,
     },
-    /// The target is locked: a locked track or item (arch §4.2), or an open transaction owned
+    /// The target is locked: a locked track (arch §4.2), or an open transaction owned
     /// by another connection (WP-1B.09; then `by` and `tx` are set). An item soft-locked by
     /// another actor's open gesture or proposal is a `Conflict{reason: item_in_gesture}`
     /// instead (arch §5.1).
@@ -516,7 +516,8 @@ pub enum CmdError {
         tx: Option<String>,
     },
     /// The request conflicts with the current state (stale revision, reused `request_id`,
-    /// undo target modified, item in another actor's gesture).
+    /// undo target modified, item in another actor's gesture, unsaved changes, a view patch for a
+    /// project that is not open, or a transport command while a voiceover is being recorded).
     #[error("conflict ({reason}): {detail}{}", at_rev(*current_rev))]
     Conflict {
         /// Machine reason.
@@ -910,7 +911,7 @@ mod wire {
             /// Human message.
             message: String,
         },
-        /// The target is locked (a locked track or item, or another connection's transaction).
+        /// The target is locked (a locked track, or another connection's open transaction).
         Locked {
             /// What kind of thing is locked.
             kind: ResourceKind,

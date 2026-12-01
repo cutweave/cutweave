@@ -306,7 +306,7 @@ impl Command for SplitItem {
 - **`view` namespace** covers playhead, zoom, selection, panel state and preview quality. It is **not undoable and not journaled**; it persists separately in `.cutweave/ui-state.json`. A `view.set` patch may name the project it is for (`project`, the document path `project.status` reports): one that names a project which is not open is refused whole with `Conflict{reason: wrong_project}`, distinct from a value error and from `on_missing`'s `NotFound`, so a client can tell "too late" from "wrong" ([ADR-0050](adr/0050-a-view-patch-names-the-project-it-is-for.md)). The editor names it in every patch and mirrors a view change at once rather than on a trailing debounce.
 - **Deterministic test mode:** `--deterministic-ids <seed>` replaces UUIDv7 generation with a seeded sequence. Parity tests (CLI = MCP = RPC) and golden tests can then byte-compare saved project documents.
 - **Error semantics (decided in WP-1B.01):**
-  - `Locked{kind,id,by,tx}` means the target is *user-locked* (locked track or item).
+  - `Locked{kind,id,by,tx}` means the target is *user-locked* (a locked track; only tracks carry a lock).
   - Contention with another actor's open gesture is `Conflict{reason:"item_in_gesture", holder, retry_after_ms}` (§5.2).
   - Patch ops follow RFC 6902 (`replace` carries `value`). `move` into a path's own descendant is rejected so every op stays invertible.
 - **Registration is explicit:** each crate that defines commands exposes `register(&mut Registry)`, and the engine composition root calls them all. No link-time registration magic, so this works identically on native and wasm32 and nothing is silently dropped by the linker. *(Decided after Spike S5.)*
