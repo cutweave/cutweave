@@ -1,13 +1,12 @@
 # ADR-0053: Which of six catalog commands become listed MCP tools
 
-- **Status:** Proposed
-- **Date:** 2026-12-01
+- **Status:** Accepted (product owner, 2026-12-01)
+- **Date:** 2026-12-01 (accepted; drafted the same day)
 - **Deciders:** Product owner
-- **Supersedes:** none. It reopens [ADR-0044](0044-listing-render-contact-sheet.md), which left `render_contact_sheet` unlisted "until the standard budget is next decided", and it is the "decided again" that [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) points 3 and 4 and [ADR-0040](0040-mcp-at-scale.md) questions 3 and 4 leave open
+- **Supersedes:** [ADR-0044](0044-listing-render-contact-sheet.md) for `render_contact_sheet` only (it is now listed). **Amends** the 8,000 and 16,000 token figures of [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) and [ADR-0040](0040-mcp-at-scale.md) (now 8,600 and 17,000); the 36-tool cap and everything else in them stand. It answers what ADR-0044 left `render_contact_sheet` unlisted "until the standard budget is next decided", and it is the "decided again" that [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) points 3 and 4 and [ADR-0040](0040-mcp-at-scale.md) questions 3 and 4 leave open
 - **Architecture refs:** `docs/01-architecture.md` §14 (tool strategy, tool-list budget, seeing without screenshots)
 
-> Process: [docs/06-dev-process.md](../06-dev-process.md) §9. The orchestrator drafted this ADR; only the product owner accepts it.
-> Decided by: the product owner, one answer per tool (see Decision). The measurements named under Pass criteria confirm the figures after acceptance.
+> Process: [docs/06-dev-process.md](../06-dev-process.md) §9. The orchestrator drafted this ADR; the product owner accepted it on 2026-12-01. The measurements named under Pass criteria confirm the figures when the work package builds it.
 
 ## Context
 
@@ -100,24 +99,28 @@ Any subset works the same way: one tool costs its row of the first table, for ex
 
 ## Decision
 
-Not decided here. **Decided by:** the product owner, with one answer per line.
+Accepted by the product owner on 2026-12-01, as recommended. Confirmed choices: **list `project_new` and `render_contact_sheet`; keep `audio_normalize`, `audio_get_levels`, `item_get` and `keyframe_eval` in the catalog for now; pay for it with option A, raising the standard budget from 8,000 to 8,600 tokens and the described budget from 16,000 to 17,000; the 36-tool cap stays (34 of 36 used).**
 
-| Q | Question | Cost, standard list | Recommendation |
+| Q | Question | Cost, standard list | Answer |
 |---|---|---|---|
-| 1 | List `project_new`? | about 350 tokens | Yes |
-| 2 | List `render_contact_sheet`? | 297 tokens | Yes |
+| 1 | List `project_new`? | about 350 tokens | **Yes** |
+| 2 | List `render_contact_sheet`? | 297 tokens | **Yes** |
 | 3 | List `audio_normalize`? | about 300 tokens | Not now |
 | 4 | List `audio_get_levels`? | about 170 tokens | Not now |
 | 5 | List `keyframe_eval`? | about 300 tokens | Not now |
 | 6 | List `item_get`? | about 110 tokens | Not now |
-| 7 | How are the accepted ones paid for? | | Option A |
+| 7 | How are the accepted ones paid for? | | **Option A**: standard 8,600, described 17,000, cap stays 36 |
 
-The recommendation, with its reasons:
+1. `project.new` and `render.contact_sheet` become core tools (`mcp = "core"`, a `[[tool]]` entry each in `crates/cutweave-api/mcp_core.toml`); `render_contact_sheet` leaves `[[pending]]`.
+2. `STANDARD_BUDGET`, the standard and `full` figures of `[profiles]` (and `[budget]`) carry **8,600** tokens; the described figure and `DESCRIBED_BUDGET` carry **17,000**. The minimal profile and the 36-tool cap are unchanged.
+3. The other four commands stay catalog commands reached through `cutweave_execute` and `cutweave_query`. They are promoted only by a later decision, with the measurements of WP-2I.09.
+4. Fix #349 (the stray default sequence of `project.new`) before or with the listing, so the first thing a new agent does is not a trap.
 
-- **Accept Q1 and Q2.** They are the two the scripted agent could not find from the list, and Q2's refusal in ADR-0044 was for 169 tokens and was explicitly provisional. Together they cost about 650 tokens, 8% of the standard list, 34 of 36 tools.
-- **Fund them with option A, a standard budget of 8,600 tokens** (and 17,000 for the described list). Option B takes away what the in-app agent uses to look at the user's screen, which three earlier ADRs declined to do; 8,600 is a rise of 600 tokens, paid only by clients that load everything, which ADR-0040 already named as the audience the budget is for. If the owner wants the budget held at 8,000, option B is the way, and then the two tools cost nothing more.
-- **Leave Q3 to Q6 in the catalog for now.** They were reachable and worked. Adding the four would put the list at about 9,450 tokens and 38 tools, past the cap, and would take the room the P3 to P5 core tools (`text_add` is already waiting on "the next standard-budget change") need. ADR-0040 asked for the first evaluation with a model in the loop before more tokens are spent; if it shows agents stumbling on `audio_normalize` or the loudness pair, Q3 and Q4 are the first to promote, together, since a normalize is verified with a levels query.
-- **Do the sibling bug on `project.new`'s stray sequence first or together with Q1,** so the tool that is listed does not make the first thing an agent does a trap.
+The reasons, as put to the owner:
+
+- Q1 and Q2 are the two the scripted agent could not find from the list, and ADR-0044's refusal of Q2 was for 169 tokens and explicitly provisional. Together they cost about 650 tokens, 8% of the standard list, 34 of 36 tools.
+- Option A over B: B takes away what the in-app agent uses to look at the user's screen, which three earlier ADRs declined to do; 8,600 is a rise of 600 tokens, paid only by clients that load everything, the audience ADR-0040 names for the budget.
+- Q3 to Q6 were reachable and worked; the four would put the list at about 9,450 tokens and 38 tools, past the cap.
 
 ## Consequences
 
@@ -133,9 +136,11 @@ The recommendation, with its reasons:
 - The standard budget is raised (option A) or `view_get` and `view_set` stop being listed (option B). Either changes what ADR-0039 and ADR-0044 left standing.
 - Four of the tools stay one step from an agent if only Q1 and Q2 are accepted, and the 36-tool cap is not enough for the plan in any case; the cap is decided again when the P3 tools arrive (ADR-0039 point 4).
 
+**What comes next.** ADR-0039 itself states: "Later phases add to this: the plan names `text_add`, `caption_generate`, `effect_add`, `transition_add`, `composition_create` and `ai_*` as core tools for P3 to P5. With them the list passes 36 tools as well as any token figure discussed here." The tool cap and the budgets are therefore revisited when the P3 tools arrive (ADR-0039 point 4, ADR-0040 question 3); this decision leaves 2 of 36 tool slots to start from. This is context for that decision, not a judgement on this one.
+
 **Follow-ups**
 
-- If Q1 or Q2 is accepted: for each tool, its command's attribute becomes `mcp = "core"`, a `[[tool]]` entry with description and example goes into `crates/cutweave-api/mcp_core.toml`, `[[pending]]` loses `render_contact_sheet`, `[profiles]` carries the new figures, and the snapshots and `docs/reference/mcp-core-tools.md` are regenerated (`cargo xtask gen`). ADR-0044 is marked superseded for `render_contact_sheet`, and arch §14 and §23 are updated by the integrator.
+- Implementation: the work package filed for this decision (WP-2I.06c). For each tool, its command's attribute becomes `mcp = "core"`, a `[[tool]]` entry with description and example goes into `crates/cutweave-api/mcp_core.toml`, `[[pending]]` loses `render_contact_sheet`, `[profiles]` carries the new figures, and the snapshots and `docs/reference/mcp-core-tools.md` are regenerated (`cargo xtask gen`). ADR-0044 is marked superseded for `render_contact_sheet`, and arch §14 and §23 are updated by the integrator.
 - Measure the real size of each of the six listings when the list is next built, and replace the estimates in this ADR's table.
 - WP-2I.06b (the deferred three-OS and nightly runs) and WP-2I.09 (the evaluation with a model in the loop) are where the call savings would first be measured.
 
