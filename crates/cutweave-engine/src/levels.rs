@@ -84,9 +84,9 @@ fn reading(levels: &Levels) -> LevelReading {
     );
     LevelReading {
         peak_db: level_db(max(levels.peak)),
-        true_peak_db: level_db(max(levels.true_peak)),
+        true_peak_dbtp: level_db(max(levels.true_peak)),
         rms_db: level_db(mean_square.sqrt()).map(|db| db + AES17_DB),
-        lufs_integrated: finite(levels.integrated),
+        integrated_lufs: finite(levels.integrated),
         lufs_momentary_max: levels.max_momentary.and_then(finite),
         lufs_short_term_max: levels.max_short_term.and_then(finite),
         loudness_range_lu: levels.range.and_then(finite),
@@ -328,8 +328,8 @@ mod tests {
             self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(LevelsMeasured {
                 master: LevelReading {
-                    lufs_integrated: Some(-20.0),
-                    true_peak_db: Some(-12.0),
+                    integrated_lufs: Some(-20.0),
+                    true_peak_dbtp: Some(-12.0),
                     ..LevelReading::default()
                 },
                 tracks: Vec::new(),

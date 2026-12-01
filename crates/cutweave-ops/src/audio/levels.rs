@@ -37,14 +37,14 @@ pub struct LevelReading {
     pub peak_db: Option<f64>,
     /// True peak in dBTP (4× oversampled; the louder channel); null when silent.
     #[serde(default)]
-    pub true_peak_db: Option<f64>,
+    pub true_peak_dbtp: Option<f64>,
     /// RMS in dBFS on the AES17 scale (a sine reads its peak level), over both channels; null
     /// when silent.
     #[serde(default)]
     pub rms_db: Option<f64>,
     /// Integrated loudness in LUFS; null when everything is below the −70 LUFS gate.
     #[serde(default)]
-    pub lufs_integrated: Option<f64>,
+    pub integrated_lufs: Option<f64>,
     /// The loudest momentary loudness (400 ms), sampled every 100 ms, in LUFS (master only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lufs_momentary_max: Option<f64>,

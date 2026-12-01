@@ -289,11 +289,11 @@ impl AudioNormalize {
         let mut steps = Vec::new();
         for (id, reading) in ids.iter().zip(&readings) {
             let levels = reading.levels;
-            let Some(measured) = levels.lufs_integrated else {
+            let Some(measured) = levels.integrated_lufs else {
                 items.push(NormalizedClip {
                     item: *id,
                     measured_lufs: None,
-                    true_peak_dbtp: levels.true_peak_db,
+                    true_peak_dbtp: levels.true_peak_dbtp,
                     gain_db: None,
                     resulting_lufs: None,
                     limited: false,
@@ -303,7 +303,7 @@ impl AudioNormalize {
             };
             let plan = plan_gain(
                 measured,
-                levels.true_peak_db,
+                levels.true_peak_dbtp,
                 target,
                 ceiling,
                 (MIN_VOLUME_DB, clip_gain_max()),
@@ -324,7 +324,7 @@ impl AudioNormalize {
             items.push(NormalizedClip {
                 item: *id,
                 measured_lufs: Some(measured),
-                true_peak_dbtp: levels.true_peak_db,
+                true_peak_dbtp: levels.true_peak_dbtp,
                 gain_db: Some(plan.gain_db),
                 resulting_lufs: Some(measured + plan.gain_db),
                 limited: plan.limited,
@@ -358,10 +358,10 @@ impl AudioNormalize {
         .request(&ctx.snapshot.doc)?;
         let reading = measure(ctx, &[Subject::Mix(request)], None)?.remove(0);
         let levels = reading.levels;
-        let master = if let Some(measured) = levels.lufs_integrated {
+        let master = if let Some(measured) = levels.integrated_lufs {
             let plan = plan_gain(
                 measured,
-                levels.true_peak_db,
+                levels.true_peak_dbtp,
                 target,
                 ceiling,
                 (MIN_MASTER_GAIN_DB, MAX_MASTER_GAIN_DB),
@@ -377,7 +377,7 @@ impl AudioNormalize {
             NormalizedMaster {
                 sequence: request.sequence,
                 measured_lufs: Some(measured),
-                true_peak_dbtp: levels.true_peak_db,
+                true_peak_dbtp: levels.true_peak_dbtp,
                 gain_db: Some(plan.gain_db),
                 resulting_lufs: Some(measured + plan.gain_db),
                 limited: plan.limited,
@@ -387,7 +387,7 @@ impl AudioNormalize {
             NormalizedMaster {
                 sequence: request.sequence,
                 measured_lufs: None,
-                true_peak_dbtp: levels.true_peak_db,
+                true_peak_dbtp: levels.true_peak_dbtp,
                 gain_db: None,
                 resulting_lufs: None,
                 limited: false,

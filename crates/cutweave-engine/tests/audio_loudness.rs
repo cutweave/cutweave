@@ -193,7 +193,7 @@ fn a_quiet_clip_is_normalized_to_the_target_and_undo_restores_it() {
     let t = TempDir::new("loudness-normalize");
     let (engine, conn, _, video, sound) = start(&t, AMPLITUDE);
     let before = mixed(&conn);
-    let before_lufs = num(&before["lufs_integrated"]);
+    let before_lufs = num(&before["integrated_lufs"]);
     assert!((before_lufs - expected_lufs(f64::from(AMPLITUDE))).abs() < 0.1);
 
     let out = call(
@@ -214,12 +214,12 @@ fn a_quiet_clip_is_normalized_to_the_target_and_undo_restores_it() {
 
     // Measured again on the mixed timeline, which now applies the clip's gain: -14 LUFS.
     let after = mixed(&conn);
-    let after_lufs = num(&after["lufs_integrated"]);
+    let after_lufs = num(&after["integrated_lufs"]);
     assert!(
         (after_lufs + 14.0).abs() <= 0.5,
         "after normalizing the mix reads {after_lufs} LUFS, want -14 +- 0.5"
     );
-    assert!(num(&after["true_peak_db"]) <= -1.0, "{after}");
+    assert!(num(&after["true_peak_dbtp"]) <= -1.0, "{after}");
 
     // Normalizing again changes nothing: the measurement is of the clip at unity.
     let twice = call(
@@ -237,7 +237,7 @@ fn a_quiet_clip_is_normalized_to_the_target_and_undo_restores_it() {
     call(&conn, "edit.undo", json!({})).unwrap();
     let undone = mixed(&conn);
     assert!(
-        (num(&undone["lufs_integrated"]) - before_lufs).abs() < 0.01,
+        (num(&undone["integrated_lufs"]) - before_lufs).abs() < 0.01,
         "{undone}"
     );
     drop(conn);
@@ -260,14 +260,14 @@ fn the_true_peak_ceiling_holds_a_loud_target_back() {
     assert_eq!(out["limited"], json!(true), "{out}");
     assert_eq!(out["items"][0]["limited"], json!(true));
     let after = mixed(&conn);
-    let peak = num(&after["true_peak_db"]);
+    let peak = num(&after["true_peak_dbtp"]);
     assert!(peak <= -1.0, "true peak {peak} passes the -1 dBTP ceiling");
     assert!(
         peak > -1.1,
         "the gain goes right up to the ceiling, not short of it: {peak}"
     );
     assert!(
-        num(&after["lufs_integrated"]) < -1.0 - 0.2,
+        num(&after["integrated_lufs"]) < -1.0 - 0.2,
         "the loudness stops short of the target: {after}"
     );
     drop(conn);
@@ -290,7 +290,7 @@ fn master_gain_moves_the_whole_mix_to_the_target() {
     assert_eq!(master["limited"], json!(false), "{out}");
     // The sequence's master gain now holds it, and an export-style measurement agrees.
     let levels = call(&conn, "audio.get_levels", json!({})).unwrap();
-    let lufs = num(&levels["master"]["lufs_integrated"]);
+    let lufs = num(&levels["master"]["integrated_lufs"]);
     assert!(
         (lufs + 23.0).abs() <= 0.5,
         "the mix reads {lufs} LUFS, want -23 +- 0.5"
@@ -331,7 +331,7 @@ fn after_a_master_normalize_get_levels_reports_the_target_and_analysis_reads_bef
 
     // The export-side reading: the target.
     let levels = call(&conn, "audio.get_levels", json!({})).unwrap();
-    let as_exported = num(&levels["master"]["lufs_integrated"]);
+    let as_exported = num(&levels["master"]["integrated_lufs"]);
     assert!(
         (as_exported + 14.0).abs() <= 0.5,
         "audio.get_levels reads {as_exported} LUFS after the normalize, want -14 +- 0.5"

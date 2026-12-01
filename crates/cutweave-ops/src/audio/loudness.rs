@@ -674,8 +674,8 @@ fn clip_loudness(clip: &Clip, reading: Reading) -> ClipLoudness {
     ClipLoudness {
         item: clip.id,
         media: clip.media,
-        integrated_lufs: reading.levels.lufs_integrated,
-        true_peak_dbtp: reading.levels.true_peak_db,
+        integrated_lufs: reading.levels.integrated_lufs,
+        true_peak_dbtp: reading.levels.true_peak_dbtp,
         loudness_range_lu: reading.levels.loudness_range_lu,
         cached: reading.cached,
     }
@@ -723,8 +723,8 @@ impl EngineCommand for AnalyzeLoudness {
                 sequence: request.sequence,
                 start: request.start,
                 end: request.end,
-                integrated_lufs: reading.levels.lufs_integrated,
-                true_peak_dbtp: reading.levels.true_peak_db,
+                integrated_lufs: reading.levels.integrated_lufs,
+                true_peak_dbtp: reading.levels.true_peak_dbtp,
                 loudness_range_lu: reading.levels.loudness_range_lu,
             }),
         })
