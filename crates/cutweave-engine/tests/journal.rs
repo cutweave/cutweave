@@ -282,7 +282,10 @@ fn a_commit_that_breaks_an_invariant_is_accepted_live_but_stops_replay() {
         stop.reason
     );
     assert_eq!(stop.offset, offset);
-    assert_eq!(s.recovered.report.applied, 1, "the two later commits are lost");
+    assert_eq!(
+        s.recovered.report.applied, 1,
+        "the two later commits are lost"
+    );
     assert_eq!(s.handle.committed_snapshot().doc, before);
 }
 
