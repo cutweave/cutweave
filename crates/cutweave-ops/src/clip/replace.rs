@@ -177,6 +177,7 @@ fn plan_replace(
         let name = |k| if is_picture(k) { "picture" } else { "sound" };
         return Err(CmdError::invalid(
             "/media",
+            // error-text: allow `name(kind)` is a media kind's own word
             format!(
                 "a {} clip cannot be replaced by {} media",
                 name(old.kind),
@@ -314,9 +315,9 @@ fn plan_replace(
         } else if delta > 0 {
             for m in &group {
                 if let Some(other) = e.blocker(m.track, end, end + delta, Some(m.item.id())) {
-                    let name = e.track_name(m.track);
+                    let on = m.track;
                     e.defer(e.invalid(format!(
-                        "clip `{}` would run into item `{other}` on track `{name}`; use \
+                        "clip `{}` would run into item `{other}` on track `{on}`; use \
                          `keep_duration` or make room first",
                         m.item.id()
                     )));

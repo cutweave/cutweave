@@ -28,7 +28,7 @@
 
 use std::path::{Path, PathBuf};
 
-use cutweave_commands::{CmdError, wire};
+use cutweave_commands::{CmdError, QuotedText, wire};
 use cutweave_model::FLICKS_PER_SECOND;
 
 use super::presets::PlanRate;
@@ -129,15 +129,18 @@ impl Template {
                 CmdError::invalid(
                     "/path",
                     format!(
-                        "`{path}` must be an existing folder or a .{ext} file name template \
-                         such as `{{seq}}_{{marker_label}}_{{n}}.{ext}`"
+                        "must be an existing folder or a .{ext} file name template such as \
+                         `{{seq}}_{{marker_label}}_{{n}}.{ext}`"
                     ),
                 )
+                .quoting(QuotedText::path(path))
             })?;
         let folder = p
             .parent()
             .filter(|f| !f.as_os_str().is_empty())
-            .ok_or_else(|| CmdError::invalid("/path", format!("`{path}` has no folder")))?;
+            .ok_or_else(|| {
+                CmdError::invalid("/path", "the path has no folder").quoting(QuotedText::path(path))
+            })?;
         if folder.to_string_lossy().contains('{') {
             return Err(CmdError::invalid(
                 "/path",
@@ -169,12 +172,10 @@ impl Template {
         if expanded.contains('{') || expanded.contains('}') {
             return Err(CmdError::invalid(
                 "/path",
-                format!(
-                    "`{}` has a token this export does not know; the tokens are {{seq}}, \
-                     {{marker_label}} and {{n}}",
-                    self.name
-                ),
-            ));
+                "the file name template has a token this export does not know; the tokens \
+                 are {seq}, {marker_label} and {n}",
+            )
+            .quoting(QuotedText::path(&self.name)));
         }
         Ok(self.folder.join(expanded))
     }
@@ -366,9 +367,8 @@ pub fn check_disk(plans: &[ExportPlan], starter: &dyn ExportStarter) -> Result<(
             return Err(CmdError::invalid(
                 "/path",
                 format!(
-                    "not enough disk space in `{}`: the export needs about {} and {} is free; \
-                     free some space or choose another drive",
-                    folder.display(),
+                    "not enough disk space in its folder: the export needs about {} and {} \
+                     is free; free some space or choose another drive",
                     human_bytes(need),
                     human_bytes(free)
                 ),

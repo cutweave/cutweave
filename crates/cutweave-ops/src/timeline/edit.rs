@@ -531,13 +531,14 @@ fn plan_delete_gap(
         expected = expected.max(e);
     }
     let Some((from, to)) = gap else {
+        // Tracks are named by id in a message: a track name is text a person typed (#347).
         let why = if track.magnetic {
             format!(
-                "`{}` is the magnetic main track: it has no gaps",
-                track.name
+                "track `{}` is the magnetic main track: it has no gaps",
+                track.id
             )
         } else {
-            format!("there is no gap at that time on track `{}`", track.name)
+            format!("there is no gap at that time on track `{}`", track.id)
         };
         return Err(CmdError::invalid("/at", why));
     };

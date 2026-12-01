@@ -377,6 +377,7 @@ impl CutweaveMcp {
         if !entry.meta.annotations.read_only {
             let e = CmdError::invalid(
                 "/name",
+                // error-text: allow a registry command name
                 format!(
                     "`{}` changes state; run it with {}",
                     entry.meta.name,
@@ -485,6 +486,7 @@ impl CutweaveMcp {
     fn unknown_tool(&self, name: &str) -> String {
         let rest = "cutweave_search_commands finds every command";
         if let Some(entry) = self.catalog.reachable(name) {
+            // error-text: allow a tool and command name of the registry
             return format!(
                 "unknown tool `{name}`; it is the command `{}`, not listed as a tool here: {}; \
                  {rest}",
@@ -493,7 +495,9 @@ impl CutweaveMcp {
             );
         }
         match search::nearest(&self.catalog, name).as_slice() {
+            // error-text: allow a tool name the caller sent back to it
             [] => format!("unknown tool `{name}`; {rest}"),
+            // error-text: allow a tool name and the registry's nearest command names
             near => format!(
                 "unknown tool `{name}`; the closest commands are {}; {rest}",
                 near.join(", ")

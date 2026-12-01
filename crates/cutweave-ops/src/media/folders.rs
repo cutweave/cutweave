@@ -18,7 +18,8 @@ use std::{
 };
 
 use cutweave_commands::{
-    CmdError, Command, DocPath, Query, QueryCtx, Registry, RegistryError, Tx, command, query, wire,
+    CmdError, Command, DocPath, Query, QueryCtx, QuotedText, Registry, RegistryError, Tx, command,
+    query, wire,
 };
 use cutweave_model::{
     EntityKind, FolderId, MAX_FOLDER_DEPTH, MAX_FOLDER_NAME_CHARS, MediaFolder, MediaId, Project,
@@ -109,6 +110,7 @@ pub fn unique_folder_name<S: BuildHasher>(base: &str, taken: &HashSet<String, S>
         let suffix = format!(" {n}");
         let room = MAX_FOLDER_NAME_CHARS.saturating_sub(suffix.chars().count());
         let stem: String = base.chars().take(room).collect();
+        // error-text: allow builds a folder name, not a message
         let candidate = format!("{}{suffix}", stem.trim_end());
         if !taken.contains(&folder_name_key(&candidate)) {
             return candidate;
@@ -126,14 +128,12 @@ fn sibling_keys(doc: &Project, parent: Option<FolderId>, except: &[FolderId]) ->
         .collect()
 }
 
-/// "folder `B-roll/Drone`" or "the top level", for messages.
-fn place(doc: &Project, folder: Option<FolderId>) -> String {
+/// "folder `fld_…`" or "the top level", for messages.
+fn place(folder: Option<FolderId>) -> String {
     match folder {
         None => "the top level".to_owned(),
-        Some(f) => format!(
-            "folder `{}`",
-            doc.folder_path(f).unwrap_or_else(|| f.to_string())
-        ),
+        // By id: a folder's path is the names people typed, which a message never quotes (#347).
+        Some(f) => format!("folder `{f}`"),
     }
 }
 
@@ -145,7 +145,6 @@ pub(super) fn depth_of(doc: &Project, folder: Option<FolderId>) -> usize {
 /// Picks the name of a folder arriving in a place whose names are `taken`.
 fn arriving_name(
     pointer: &str,
-    doc: &Project,
     name: &str,
     to: Option<FolderId>,
     taken: &HashSet<String>,
@@ -159,11 +158,12 @@ fn arriving_name(
         OnConflict::Fail => Err(CmdError::invalid(
             pointer,
             format!(
-                "{} already has a folder named `{name}` (names ignore case); pick another name or \
-                 pass `on_conflict: \"rename\"`",
-                place(doc, to)
+                "{} already has a folder with that name (names ignore case); pick another name \
+                 or pass `on_conflict: \"rename\"`",
+                place(to)
             ),
-        )),
+        )
+        .quoting(QuotedText::name(name))),
     }
 }
 
@@ -210,7 +210,7 @@ impl MediaCreateFolder {
                     format!(
                         "{} is {MAX_FOLDER_DEPTH} levels deep; folders nest at most \
                          {MAX_FOLDER_DEPTH} levels",
-                        place(doc, Some(parent))
+                        place(Some(parent))
                     ),
                 ));
             }
@@ -222,7 +222,6 @@ impl MediaCreateFolder {
                 let name = check_folder_name("/name", name)?;
                 arriving_name(
                     "/name",
-                    doc,
                     &name,
                     self.parent,
                     &taken,
@@ -284,7 +283,7 @@ impl MediaRenameFolder {
         let folder = find_folder(doc, self.folder)?;
         let name = check_folder_name("/name", &self.name)?;
         let taken = sibling_keys(doc, folder.parent, &[folder.id]);
-        arriving_name("/name", doc, &name, folder.parent, &taken, OnConflict::Fail)
+        arriving_name("/name", &name, folder.parent, &taken, OnConflict::Fail)
     }
 }
 
@@ -458,7 +457,7 @@ impl MediaMove {
                     format!("/folders/{i}"),
                     format!(
                         "folder `{}` cannot move into itself or one of its subfolders",
-                        folder.name
+                        folder.id
                     ),
                 ));
             }
@@ -476,7 +475,7 @@ impl MediaMove {
                 continue;
             }
             let pointer = format!("/folders/{i}");
-            let name = arriving_name(&pointer, doc, &folder.name, self.to, &taken, on_conflict)?;
+            let name = arriving_name(&pointer, &folder.name, self.to, &taken, on_conflict)?;
             taken.insert(folder_name_key(&name));
             let new_name = (name != folder.name).then(|| name.clone());
             if let Some(to) = &new_name {
@@ -511,8 +510,8 @@ impl MediaMove {
                 format!(
                     "moving folder `{}` to {} would nest folders {depth} levels deep; at most \
                      {MAX_FOLDER_DEPTH} are allowed",
-                    doc.folders.get(&folders[i]).map_or("", |f| f.name.as_str()),
-                    place(doc, self.to)
+                    folders[i],
+                    place(self.to)
                 ),
             ));
         }

@@ -86,8 +86,8 @@ pub use doc::{
     NoMetrics, Outcome, Pending, RecvError, RequestSample, SystemClock, TryRecvError,
 };
 pub use error::{
-    ChangedSince, CmdError, CompoundReason, ConflictReason, InvalidReason, ResourceKind, Rev,
-    StaleRev,
+    ChangedSince, CmdError, CompoundReason, ConflictReason, InvalidReason, QuotedKind, QuotedText,
+    ResourceKind, Rev, StaleRev,
 };
 pub use json::json_eq;
 pub use meta::{

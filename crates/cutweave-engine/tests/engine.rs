@@ -326,8 +326,9 @@ fn an_open_or_close_refuses_to_drop_an_untitled_documents_work_unless_asked() {
             ),
             "{err}"
         );
+        // The project's name is not in the message any more (#347).
         assert!(
-            err.to_string().contains("\"Mine\" has unsaved changes"),
+            err.to_string().contains("the project has unsaved changes"),
             "{err}"
         );
         assert!(err.to_string().contains("discard_unsaved: true"), "{err}");
@@ -429,7 +430,7 @@ fn an_open_saves_a_projects_changes_with_autosave_on_and_refuses_with_it_off() {
             .call(Call::new("project.open", json!({ "path": path_str(&a) })))
             .unwrap_err();
         assert!(
-            err.to_string().contains("\"B edited\" has unsaved changes"),
+            err.to_string().contains("the project has unsaved changes"),
             "{err}"
         );
         assert!(err.to_string().contains("project.save"), "{err}");

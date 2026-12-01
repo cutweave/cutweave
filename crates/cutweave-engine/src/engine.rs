@@ -546,6 +546,7 @@ impl Core {
         };
         match self.deps.subsystems.invoke(call) {
             Some(result) => result.map(|output| self.reply(output)),
+            // error-text: allow a registry command name
             None => Err(CmdError::unsupported(format!(
                 "`{name}` needs a subsystem this engine does not run"
             ))),
@@ -611,10 +612,11 @@ impl Core {
             Some(roots) if !roots.allows(path) => Err(CmdError::invalid(
                 pointer,
                 format!(
-                    "`{path}` is outside the folders you may use (the open project's folder and \
-                     the folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                    "outside the folders you may use (the open project's folder and the \
+                     folders the user allowed); {OUTSIDE_ROOTS_HINT}"
                 ),
-            )),
+            )
+            .quoting(QuotedText::path(path))),
             _ => Ok(()),
         }
     }

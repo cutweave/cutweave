@@ -28,7 +28,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use cutweave_commands::{
-    CmdError, Command, Query, QueryCtx, Registry, RegistryError, Tx, command, query, wire,
+    CmdError, Command, Query, QueryCtx, QuotedText, Registry, RegistryError, Tx, command, query,
+    wire,
 };
 use cutweave_model::{
     FONT_HASH_LEN, FontAsset, FontEmbedding, FontStyleKind, ItemId, MAX_FONT_ASSETS, Project,
@@ -768,22 +769,32 @@ impl FontImport {
                 "a font file ends in .ttf, .otf, .ttc or .otc",
             ));
         }
-        let meta = fs::metadata(path)
-            .map_err(|e| CmdError::invalid("/path", format!("cannot read `{}`: {e}", self.path)))?;
-        if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_FONT_FILE_BYTES {
-            return Err(CmdError::invalid(
+        // The font file's path goes in `quoted`, never in the message (#347).
+        let quote = |e: CmdError| e.quoting(QuotedText::path(&self.path));
+        let meta = fs::metadata(path).map_err(|e| {
+            quote(CmdError::invalid(
                 "/path",
-                format!(
-                    "`{}` is not a font file of up to {} MB",
-                    self.path,
-                    MAX_FONT_FILE_BYTES >> 20
-                ),
-            ));
+                format!("cannot read the file: {e}"),
+            ))
+        })?;
+        if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_FONT_FILE_BYTES {
+            return Err(quote(CmdError::invalid(
+                "/path",
+                format!("not a font file of up to {} MB", MAX_FONT_FILE_BYTES >> 20),
+            )));
         }
-        let bytes = fs::read(path)
-            .map_err(|e| CmdError::invalid("/path", format!("cannot read `{}`: {e}", self.path)))?;
-        let font = parse_meta(&bytes)
-            .map_err(|e| CmdError::invalid("/path", format!("`{}`: {e}", self.path)))?;
+        let bytes = fs::read(path).map_err(|e| {
+            quote(CmdError::invalid(
+                "/path",
+                format!("cannot read the file: {e}"),
+            ))
+        })?;
+        let font = parse_meta(&bytes).map_err(|e| {
+            quote(CmdError::invalid(
+                "/path",
+                format!("not a usable font: {e}"),
+            ))
+        })?;
         if font.face.family.trim().is_empty() {
             return Err(CmdError::invalid("/path", "the font has no family name"));
         }

@@ -2667,9 +2667,21 @@ fn names_labels_paths_and_metadata_are_labelled_in_every_result() {
         ("edit.list_checkpoints", "/checkpoints/*/name"),
         ("edit.history", "/entries/*/label"),
         ("edit.undo", "/label"),
+        // A job's `label` is not a closed vocabulary. The analysis kind is `[a-z0-9_]+`
+        // (`AnalysisStages::add`), but an imported frame's job is labelled "<sequence name>
+        // <timecode>" (`frame_label`) and an extracted sound's "<media name> audio"
+        // (`sound_label`), so a label carries a person's or a file's words. Settled here for
+        // every command that returns a `JobInfo`, including ones added later (#353 asked).
         ("job.wait", "/label"),
         ("job.wait", "/error"),
         ("job.wait", "/progress/message"),
+        ("job.status", "/label"),
+        ("job.status", "/error"),
+        ("job.status", "/progress/message"),
+        ("job.cancel", "/label"),
+        ("job.list", "/jobs/*/label"),
+        ("job.list", "/jobs/*/error"),
+        ("job.list", "/jobs/*/progress/message"),
         ("export.queue", "/jobs/*/path"),
         ("export.queue", "/jobs/*/error"),
         ("audio.list_devices", "/devices/*/name"),

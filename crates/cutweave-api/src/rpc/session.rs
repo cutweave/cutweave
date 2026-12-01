@@ -261,6 +261,7 @@ impl Conn {
                 if !meta.view && request.meta.request_id.is_none() {
                     return Route::Now(Err(CmdError::invalid(
                         "/_meta/request_id",
+                        // error-text: allow a registry command name
                         format!(
                             "`{name}` changes the project: send a client-generated UUIDv7 as \
                              `_meta.request_id` so a resend is applied only once"

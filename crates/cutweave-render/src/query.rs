@@ -297,6 +297,7 @@ fn with_current<R>(
     f: impl FnOnce(&mut dyn FrameBackend) -> Result<R, CmdError>,
 ) -> Result<R, CmdError> {
     let backend = SCOPE.with(|s| s.borrow().last().cloned()).ok_or_else(|| {
+        // error-text: allow a registry command name
         CmdError::unsupported(format!(
             "`{name}` needs the engine's renderer; call it through the engine (MCP, RPC or CLI)"
         ))

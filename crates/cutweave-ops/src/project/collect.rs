@@ -39,7 +39,7 @@ use std::{
 
 use cutweave_commands::{
     Annotations, CmdError, CommandSpec, Described, EngineCommand, EntryKind, McpExposure,
-    Registrable, Registry, RegistryError, Scope, command, wire,
+    QuotedText, Registrable, Registry, RegistryError, Scope, command, wire,
 };
 use cutweave_jobs::{JobCtx, JobError, JobId, JobKind, JobManager, JobSpec};
 use cutweave_model::{CollectionKind, ImageSequence, MediaAsset, MediaId, MediaKind, Project};
@@ -139,7 +139,9 @@ fn parent_name(path: &str) -> String {
 /// `name (n).ext` for the n-th file wanting `name.ext`.
 fn numbered(name: &str, n: u32) -> String {
     match name.rsplit_once('.') {
+        // error-text: allow builds a file name, not a message
         Some((stem, ext)) if !stem.is_empty() => format!("{stem} ({n}).{ext}"),
+        // error-text: allow builds a file name, not a message
         _ => format!("{name} ({n})"),
     }
 }
@@ -198,6 +200,7 @@ fn numbered_folder(name: &str, n: u32) -> String {
     if n <= 1 {
         name.to_owned()
     } else {
+        // error-text: allow builds a folder name, not a message
         format!("{name} ({n})")
     }
 }
@@ -873,10 +876,11 @@ pub(super) fn check_dest(dest: &str, ctx: &CollectCtx) -> Result<(), CmdError> {
         return Err(CmdError::invalid(
             "/dest",
             format!(
-                "`{dest}` is outside the folders you may write to (the folders the user \
-                 allowed); {OUTSIDE_ROOTS_HINT}"
+                "outside the folders you may write to (the folders the user allowed); \
+                 {OUTSIDE_ROOTS_HINT}"
             ),
-        ));
+        )
+        .quoting(QuotedText::path(dest)));
     }
     if let Some(root) = &ctx.project_root
         && (inside(root, dest).is_some()

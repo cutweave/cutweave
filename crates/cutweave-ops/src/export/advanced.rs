@@ -40,7 +40,7 @@
 use cutweave_commands::__private::schemars::{Schema, SchemaGenerator, json_schema};
 use cutweave_commands::{
     Annotations, CmdError, CommandSpec, Described, EngineCommand, EntryKind, McpExposure,
-    Registrable, Registry, RegistryError, Scope, wire,
+    QuotedText, Registrable, Registry, RegistryError, Scope, wire,
 };
 use cutweave_model::{
     ColorPrimaries, ColorRange, ColorTags, Duration, FrameRate, MatrixCoefficients,
@@ -840,11 +840,13 @@ pub fn apply(
             Target::Hardware(name, _) => {
                 return Err(bad(
                     pointer,
+                    // error-text: allow a hardware encoder name, `[a-z0-9_]+` by `check_force`
                     format!(
-                        "`{label}` is not available on the hardware encoder `{name}`; use hw: \
-                         \"off\" (software) or leave it out"
+                        "not available on the hardware encoder `{name}`; use hw: \"off\" \
+                         (software) or leave it out"
                     ),
-                ));
+                )
+                .quoting(QuotedText::name(label)));
             }
         }
     }
@@ -1608,11 +1610,12 @@ impl EngineCommand for DescribeOptions {
                         return Err(bad(
                             "/encoder",
                             format!(
-                                "`{name}` is not an encoder of this codec; list them with \
+                                "not an encoder of this codec; list them with \
                                  export.list_encoders (software: {})",
                                 software_encoder(self.codec)
                             ),
-                        ));
+                        )
+                        .quoting(QuotedText::name(name)));
                     }
                 }
             }

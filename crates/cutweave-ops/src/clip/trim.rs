@@ -447,18 +447,10 @@ fn neighbours(track: &Track, id: ItemId) -> (Option<&Item>, Option<&Item>) {
     (None, None)
 }
 
-fn track_name(seq: &Sequence, track: TrackId) -> String {
-    seq.track(&track)
-        .map_or_else(|| track.to_string(), |t| t.name.clone())
-}
-
-/// The neighbour that stops an edge: `item` on `track` is in the way.
-fn in_the_way(seq: &Sequence, track: TrackId, item: &Item) -> String {
-    format!(
-        "item `{}` on track `{}` is in the way",
-        item.id(),
-        track_name(seq, track)
-    )
+/// The neighbour that stops an edge: `item` on `track` is in the way. The track is named by
+/// its id, never by its name, which is text a person typed (#347).
+fn in_the_way(track: TrackId, item: &Item) -> String {
+    format!("item `{}` on track `{track}` is in the way", item.id())
 }
 
 /// Length and media constraints of a start edge moving by `δ` (the end stays, or moves along
@@ -494,7 +486,7 @@ fn before_limit(limits: &mut Limits, seq: &Sequence, m: &Member, moving_ends: &B
         Some(prev) if moving_ends.contains(&prev.id()) => {}
         Some(prev) => {
             let end = span(prev).1;
-            limits.at_least(end - m.span.start, || in_the_way(seq, m.track, prev));
+            limits.at_least(end - m.span.start, || in_the_way(m.track, prev));
         }
         None => limits.at_least(-m.span.start, || "time 0 is there".to_owned()),
     }
@@ -510,7 +502,7 @@ fn after_limit(limits: &mut Limits, seq: &Sequence, m: &Member, moving_starts: &
         && !moving_starts.contains(&next.id())
     {
         limits.at_most(next.start().flicks() - m.span.end(), || {
-            in_the_way(seq, m.track, next)
+            in_the_way(m.track, next)
         });
     }
 }
@@ -547,7 +539,7 @@ fn check_fine_plan(plan: &Plan) -> Result<(), CmdError> {
                 "/fine",
                 format!(
                     "a fine edit changes only audio clips; this one would change track `{}`",
-                    t.name
+                    t.id
                 ),
             ));
         }
@@ -880,12 +872,12 @@ fn ripple_limits(
                 format!(
                     "the ripple would push into item `{}` on track `{}`",
                     item.id(),
-                    track.name
+                    track.id
                 ),
             ),
             None => (
                 -first,
-                format!("the ripple would move track `{}` before time 0", track.name),
+                format!("the ripple would move track `{}` before time 0", track.id),
             ),
         };
         match edge {

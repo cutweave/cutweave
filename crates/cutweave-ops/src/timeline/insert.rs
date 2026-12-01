@@ -319,11 +319,11 @@ fn plan(cmd: &TimelineInsert, doc: &Project, ids: &mut dyn Ids) -> Result<Planne
         None => Slot::Existing(track.id),
         Some(_) if mode == PlacementMode::NewTrack => Slot::New { above: track.id },
         Some(other) => {
-            let name = e.track_name(track.id);
+            let on = track.id;
             e.defer(CmdError::invalid(
                 "/at",
                 format!(
-                    "the clip would overlap item `{other}` on track `{name}`; choose a free \
+                    "the clip would overlap item `{other}` on track `{on}`; choose a free \
                      time or use mode \"new_track\""
                 ),
             ));
@@ -375,10 +375,9 @@ fn audio_slot(
 ) -> Option<Slot> {
     if let Some(a) = audio_track {
         if let Some(other) = e.blocker(a, at, end, None) {
-            let name = e.track_name(a);
             e.defer(CmdError::invalid(
                 "/audio_track",
-                format!("the sound would overlap item `{other}` on track `{name}`"),
+                format!("the sound would overlap item `{other}` on track `{a}`"),
             ));
         }
         return Some(Slot::Existing(a));

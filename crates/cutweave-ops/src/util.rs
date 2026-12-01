@@ -2,7 +2,7 @@
 //! Small validation helpers shared by the command modules. Every helper returns
 //! `CmdError::Invalid` with a JSON Pointer into the request params (arch §5.1).
 
-use cutweave_commands::CmdError;
+use cutweave_commands::{CmdError, QuotedText};
 use cutweave_model::{Duration, FrameRate, Rounding, Time, TimeInput};
 
 /// Longest accepted name of a project, sequence or track, in characters.
@@ -50,10 +50,10 @@ pub(crate) fn check_abs_path(pointer: &str, path: &str) -> Result<(), CmdError> 
         ));
     }
     if !is_absolute_path(path) {
-        return Err(CmdError::invalid(
-            pointer,
-            format!("`{path}` is not an absolute path"),
-        ));
+        // The path itself is in `quoted`, never in the message (#347).
+        return Err(
+            CmdError::invalid(pointer, "the path must be absolute").quoting(QuotedText::path(path))
+        );
     }
     Ok(())
 }

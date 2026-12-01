@@ -26,7 +26,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use cutweave_commands::{
-    CmdError, DocSnapshot, EngineCommand, Registry, RegistryError, Rev, command, wire,
+    CmdError, DocSnapshot, EngineCommand, QuotedText, Registry, RegistryError, Rev, command, wire,
 };
 use cutweave_jobs::JobId;
 use cutweave_model::{
@@ -156,10 +156,11 @@ impl ExportHw {
             return Err(CmdError::invalid(
                 "/hw/force",
                 format!(
-                    "`{name}` is not an encoder name (1..={MAX_ENCODER_NAME_CHARS} lowercase \
-                     letters, digits and `_`, e.g. `hevc_nvenc`)"
+                    "not an encoder name (1..={MAX_ENCODER_NAME_CHARS} lowercase letters, \
+                     digits and `_`, e.g. `hevc_nvenc`)"
                 ),
-            ));
+            )
+            .quoting(QuotedText::name(name)));
         }
         Ok(())
     }
@@ -659,16 +660,15 @@ fn check_target(
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case(ext));
     if !has_ext || out.file_stem().is_none_or(std::ffi::OsStr::is_empty) {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("`{path}` must name an .{ext} file"),
-        ));
+        return Err(
+            CmdError::invalid("/path", format!("must name an .{ext} file"))
+                .quoting(QuotedText::path(path)),
+        );
     }
     if out.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("`{path}` must not contain `..`"),
-        ));
+        return Err(
+            CmdError::invalid("/path", "must not contain `..`").quoting(QuotedText::path(path))
+        );
     }
     if let Some(roots) = roots
         && !roots.allows(path)
@@ -676,10 +676,11 @@ fn check_target(
         return Err(CmdError::invalid(
             "/path",
             format!(
-                "`{path}` is outside the folders you may write to (the project folder and \
-                 the folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                "outside the folders you may write to (the project folder and the folders \
+                 the user allowed); {OUTSIDE_ROOTS_HINT}"
             ),
-        ));
+        )
+        .quoting(QuotedText::path(path)));
     }
     for media in doc.media.values() {
         if let Some(source) = &media.path_abs
@@ -688,33 +689,32 @@ fn check_target(
             return Err(CmdError::invalid(
                 "/path",
                 format!(
-                    "`{path}` is the source file of media `{}`; export to another file",
+                    "it is the source file of media `{}`; export to another file",
                     media.id
                 ),
-            ));
+            )
+            .quoting(QuotedText::path(path)));
         }
     }
     let folder = out
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
-        .ok_or_else(|| CmdError::invalid("/path", format!("`{path}` has no folder")))?;
+        .ok_or_else(|| {
+            CmdError::invalid("/path", "the path has no folder").quoting(QuotedText::path(path))
+        })?;
     if !folder.is_dir() {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("the folder `{}` does not exist", folder.display()),
-        ));
+        return Err(CmdError::invalid("/path", "its folder does not exist")
+            .quoting(QuotedText::path(folder.display().to_string())));
     }
     if out.is_dir() {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("`{path}` is a folder; name an .{ext} file"),
-        ));
+        return Err(
+            CmdError::invalid("/path", format!("that is a folder; name an .{ext} file"))
+                .quoting(QuotedText::path(path)),
+        );
     }
     check_writable(folder).map_err(|e| {
-        CmdError::invalid(
-            "/path",
-            format!("cannot write into `{}`: {e}", folder.display()),
-        )
+        CmdError::invalid("/path", format!("cannot write into its folder: {e}"))
+            .quoting(QuotedText::path(folder.display().to_string()))
     })?;
     Ok(out)
 }
