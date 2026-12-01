@@ -822,7 +822,7 @@ impl ServerHandler for CutweaveMcp {
             listed.extend(
                 resources::sequences(&info.output)
                     .iter()
-                    .map(|(id, name)| resources::timeline_resource(id, name)),
+                    .map(|id| resources::timeline_resource(id)),
             );
         }
         Ok(ListResourcesResult::with_all_items(listed))

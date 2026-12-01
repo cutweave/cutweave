@@ -462,6 +462,13 @@ async fn resources_list_and_read() {
         assert!(uris.contains(&"cutweave://catalog/commands"));
         let timeline = format!("cutweave://sequence/{seq}/timeline");
         assert!(uris.contains(&timeline.as_str()), "{uris:?}");
+        // #347: the protocol name and title carry the id, not the sequence's own name.
+        let row = listed.iter().find(|r| r.uri == timeline).unwrap();
+        assert_eq!(row.name, format!("timeline {seq}"));
+        assert_eq!(
+            row.title.as_deref(),
+            Some(&*format!("Timeline of sequence {seq}"))
+        );
         let templates = agent
             .service
             .list_resource_templates(None)
