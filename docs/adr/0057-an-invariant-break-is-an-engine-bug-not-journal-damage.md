@@ -121,8 +121,12 @@ are already known and should be recorded before anyone gathers a figure:
   `"link": false` and attaches nothing, so it has zero linked groups and zero attachments — exactly
   the structures the invariant is about. A fixture variant with attached, linked pairs is needed,
   and the honest answer is **two numbers**, not one.
-- **The cost objection is already half-conceded by the design.** `check_rebased` pays `violations()`
-  twice per rebased commit, and `check_still_valid` twice per undo and redo, in release, today.
+- **The cost objection is already partly conceded by the design, and the cost is one call, not two.**
+  `check_rebased` and `check_still_valid` each run `violations()` once and **return early when it is
+  empty**; the second call happens only for a document that is *already* invalid. So a rebased
+  commit, an undo and a redo each pay one full validation in release today, and dropping the
+  `if t.rebased` guard would make a plain commit pay the same one. The measured figure is therefore
+  the figure, with no doubling.
 
 When the figures exist, this ADR gains an appended section: Accepted with the numbers in it, or the
 numbers brought back to the owner if the cost is unacceptable.
