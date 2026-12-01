@@ -1398,6 +1398,17 @@ textarea,
 .cw-timeline__ghost[data-mode="insert"] {
   border-left-width: calc(var(--border-thick) * 2);
 }
+/* Where a dragged track header lands: a marigold line across the headers and lanes. */
+.cw-timeline__drop-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: var(--z-overlay);
+  height: var(--border-thick);
+  margin-top: calc(var(--border-thick) / -2);
+  background: var(--marigold);
+  pointer-events: none;
+}
 .cw-timeline__ghost--replace {
   border-style: dashed;
 }

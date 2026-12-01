@@ -3,7 +3,7 @@
 // design-system buttons with tooltips (lock, mute, hide; the header's menu has the rest), the
 // "Add track" button in the corner above the headers, and the drop ghost of a bin card (where it
 // lands and how: insert, overwrite or a new track; marigold, the "here" colour) or the clip an
-// Alt-drop replaces.
+// Alt-drop replaces, and the drop line of a track header dragged to reorder the tracks.
 import type { DropPreview } from "@cutweave/timeline";
 import { IconButton, Menu, type MenuEntry, Tooltip } from "@cutweave/ui";
 import {
@@ -23,6 +23,7 @@ import { selectTimelineModel } from "../state/selectors.ts";
 import { useViewStore } from "../state/viewStore.ts";
 import type { TimelineHost } from "./host.ts";
 import { lanesLaidStore } from "./keyframes.ts";
+import { trackDropStore } from "./trackDrag.ts";
 
 /** The header toggles in the order the canvas draws them (`HEADER_TOGGLES`). */
 const TOGGLES = [
@@ -273,3 +274,17 @@ function Ghost({
     </div>
   );
 }
+
+/** Where a dragged track header lands: a marigold line across the headers and lanes. */
+export const TrackDropLine = memo(function TrackDropLine(): ReactElement | null {
+  const line = useStore(trackDropStore);
+  if (line === null) return null;
+  return (
+    <div
+      className="cw-timeline__drop-line"
+      data-track={line.trackId}
+      data-y={Math.round(line.y)}
+      style={{ top: line.y }}
+    />
+  );
+});
