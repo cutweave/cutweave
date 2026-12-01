@@ -134,21 +134,46 @@ the engine's render dispatch before the exception is treated as settled.**
   from an M1 run and is deliberately not rewritten. The next conformance run regenerates it with
   `exported_rev`.
 
-### Follow-ups this ADR does not decide
+### Also renamed, on the owner's reading of "everywhere"
 
-Three further spellings of the same quantities were found and left alone, because they were not in
-the accepted decision. They are the same class of trap and should be settled rather than forgotten:
+Two further places spelled the same quantities the old way. The product owner's "correct names
+everywhere" was read as covering them, so they are renamed in the same change — one spelling in the
+tree, rather than three:
 
-- **`audio.waveform` → `audio_levels.lufs_integrated`** still uses the old word order, so after
-  this change `audio.get_levels` says `integrated_lufs` and `audio.waveform` says
-  `lufs_integrated`. This is precisely the "learns one spelling, writes the other" trap #348 was
-  filed for, and it reads against the owner's "correct names everywhere". Four sites in
-  `crates/cutweave-ops/src/visual.rs` plus three tests. **Recommended.**
-- **`playback.meters` → `master{true_peak_db, lufs_integrated}`** (`MasterMeters`) uses both old
-  names. This is the 30 Hz RPC notification the editor's mixer consumes, not an agent-facing
-  result, so it is a wider change for less agent benefit: two definitions and two constructions in
-  `crates/cutweave-engine/src/full/audio.rs`, a payload doc string, two hand-written doc tables,
-  and five editor files.
+- **`audio.waveform` → `audio_levels.integrated_lufs`** (was `lufs_integrated`). Without this,
+  `audio.get_levels` would say `integrated_lufs` while `audio.waveform` said `lufs_integrated`,
+  which is precisely the "learns one spelling, writes the other" trap #348 was filed for.
+- **`playback.meters` → `master{integrated_lufs, true_peak_dbtp}`** (`MasterMeters`). This is the
+  30 Hz RPC notification the editor's mixer consumes rather than an agent-facing result, so it
+  carries no agent benefit; it is renamed so that no third spelling survives.
+
+### A gap this exposed, which is worth more than the rename
+
+The editor reads the meters payload through an **index-signature cast**, not a generated type:
+`feed.ts` subscribes with `rpc.onUntyped("playback.meters", …)`, so the payload arrives as
+`unknown`, and `meters.ts` casts it to `Record<string, unknown>` and reads each key by name,
+turning anything that is not a finite number into `null`. So a renamed or missing key **compiles
+cleanly, throws nothing, and reads as silence** — the master's integrated loudness and true peak
+would simply show empty in the mixer while the peak meters kept working.
+
+Nothing would have caught a half-finished rename. The editor's own tests and stories **fabricate
+the payload themselves** in snake_case, so they pass whichever spelling both sides happen to use.
+The root cause is that **`playback.meters` is not in the generated event map**: it is absent from
+`packages/protocol/src/generated/events.ts`, and `MasterMeters` and `BusMeters` are absent from
+`generated/types.ts`, so neither specta nor the schema hash covers this payload. Every other
+RPC payload is pinned by generation; this one is not.
+
+Filed as a follow-up: add `playback.meters` to the generated `EventMap` so the payload type is
+generated and `meters.ts` can read a typed object. Until then the only thing that reveals a
+mismatch on this boundary is a real engine — the desktop end-to-end run, or looking at the mixer.
+
+### Follow-up this ADR does not decide
+
+- Inside `LevelReading` and `MasterMeters`, the siblings `lufs_momentary`, `lufs_short_term`,
+  `lufs_momentary_max`, `lufs_short_term_max` and `AudioLevels.lufs_short_term` still read in the
+  opposite word order from `integrated_lufs`. They are different quantities and were not in the
+  accepted decision, so the structs read mixed for now; `momentary_max_lufs` and
+  `short_term_max_lufs` would finish the job.
 - Inside `LevelReading`, the siblings `lufs_momentary_max` and `lufs_short_term_max` now read in
   the opposite word order from `integrated_lufs`. They are different quantities and were out of
   scope; `momentary_max_lufs` / `short_term_max_lufs` would make the struct internally consistent.
