@@ -34,6 +34,27 @@ describe("viewStore", () => {
     expect(s.layouts).toEqual({});
   });
 
+  it("remembers the clip last clicked while it is selected, and forgets it when it leaves", () => {
+    const store = createViewStore();
+    const ref = (id: string) => ({ kind: "item" as const, id: id as never });
+    store.getState().setSelection([ref("a"), ref("b")]);
+    store.getState().setLastClicked("b" as never);
+    // Select all again, or add a clip: it is still selected, so still the one last clicked.
+    store.getState().setSelection([ref("a"), ref("b"), ref("c")]);
+    expect(store.getState().lastClicked).toBe("b");
+    store.getState().setSelection([ref("b")]);
+    expect(store.getState().lastClicked).toBe("b");
+    // It left the selection: forgotten, and selecting it again does not bring it back.
+    store.getState().setSelection([ref("a")]);
+    expect(store.getState().lastClicked).toBeNull();
+    store.getState().setSelection([ref("a"), ref("b")]);
+    expect(store.getState().lastClicked).toBeNull();
+    // Another sequence empties the selection.
+    store.getState().setLastClicked("a" as never);
+    store.getState().setActiveSequence("seq_2" as never);
+    expect(store.getState().lastClicked).toBeNull();
+  });
+
   it("defines exactly the two saved workspaces with distinct proportions", () => {
     expect([...BUILTIN_WORKSPACES]).toEqual(["short-form", "long-form"]);
     expect(WORKSPACE_DEFS["short-form"].defaultAspect).toBe("9:16");

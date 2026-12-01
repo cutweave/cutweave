@@ -296,6 +296,8 @@ export function fmt(i: MachineIntent): string {
       return `command ${fmtCommand(i.command)}`;
     case "set_selection":
       return `select [${i.ids.join(",")}]`;
+    case "clicked_item":
+      return `clicked ${i.id}`;
     case "set_cursor":
       return `cursor ${i.cursor}`;
     case "set_tool":
