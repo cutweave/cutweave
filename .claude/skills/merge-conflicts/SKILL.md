@@ -64,6 +64,18 @@ the branch that caused it. Assembling nine branches and compiling once at the en
 reached its gate with **ten errors across five crates**, all from two changes — a new field on
 `CmdError::Invalid` and a new parameter on a shared helper — and each had to be traced back by hand.
 
+**One cargo job per worktree at a time.** Two `cargo` commands against the same target directory do
+not run in parallel: the second waits on the build lock. Three at once on batch C left a test run
+sitting idle for minutes while it looked like it was working. Queue them.
+
+**Get the whole lint list in one run:**
+```bash
+cargo clippy --workspace --all-targets --keep-going -- -D warnings
+```
+Without `--keep-going`, cargo stops at the first failing crate and `just check` shows you exactly
+one error however many there are — batch C yielded five, found one gate round at a time. Crates
+depending on a failing one are still skipped, so expect one short second round.
+
 **Merge the branch that changes a shared type first**, then compile each later branch against it.
 
 Two more things that batch found:
