@@ -72,7 +72,8 @@ function resolveRow(
       : (ui?.label ?? info?.label)
   ) as TKey;
   const icon = override?.icon ?? ui?.icon ?? info?.icon;
-  const danger = ui?.danger === true || info?.destructive === true;
+  // The danger colour is the menu's own flag; the catalog's MCP `destructiveHint` is another question (#395).
+  const danger = ui?.danger === true || info?.danger === true;
 
   // Enabled: the row's own clause and check first (their reason is the most specific), then the
   // rules every document-changing command shares.
