@@ -32,7 +32,9 @@ Families: Inter, Roboto, Montserrat, Poppins, Oswald, Bebas Neue, Anton, Playfai
 3. The best candidate minimises, in order: italic mismatch (oblique counts as italic); distance of the requested weight from the face's weight range (a variable font covers its whole `wght` axis, so distance 0); distance of its width from normal; source priority; then the face's place in the total order (a tie in weight goes to the lighter face).
 4. No candidate: the **fallback**. Inter answers (with the requested weight and slant), else Noto Sans, else the first face in the total order. `font.get` says `fallback: true`; `font.list` lists text that names a missing family under `warnings` (`font_fallback`). With no fonts at all there is no answer.
 
-`FontId`s are positions in the total order (source, family, slant, weight, width, PostScript name, path, index): the same on every machine for the same set of fonts, and not stable when fonts are added.
+`FontId`s are positions in the total order (source, family, slant, weight, width, PostScript name, path, index): the same on every machine for the same set of fonts, and not stable when fonts are added. Because the order starts with the source, a face only moves when a face is added that sorts before it — one of a higher-priority source, or an earlier one of the same source. Adding **system** fonts, which the background scan does, therefore moves no project, bundled or pack id; adding a **project** font moves every other id.
+
+A `FontId` never leaves the process: no command, project file or cache key carries one. `FaceKey` is the same face's identity without the position (the fields of the total order, which the database already holds, so making one reads no file and hashes nothing); `FontDb::face_key` and `FontDb::id_of_key` are how a cache keyed by `FontId` — the glyph atlas — is carried across a change of the font set instead of being thrown away.
 
 ## Fallback chains per script
 

@@ -29,8 +29,18 @@
 //!    ([`Resolution::fallback`]) so callers can warn ("font X is missing, using Y"). An empty
 //!    database resolves to `None`.
 //!
-//! [`FontId`]s are positions in the database's total order: stable for one database state, and
-//! the same on every machine for the same set of fonts, but they change when fonts are added.
+//! # Identity
+//!
+//! A [`FontId`] is a **position** in the database's total order: stable for one database state,
+//! and the same on every machine for the same set of fonts, but it moves when a face is added
+//! that sorts before it. Because [`FaceKey`] (the total order) begins with the source, that is a
+//! face of a higher-priority source or an earlier face of the same source: adding **system**
+//! fonts never moves a project, bundled or pack id, while adding a project font moves every
+//! other id by one. A test checks both halves of that.
+//!
+//! [`FaceKey`] is the same face's identity *without* the position: what a cache keyed by
+//! [`FontId`] is remapped through when the font set changes
+//! ([`Atlas::set_fonts`](crate::msdf::Atlas::set_fonts)).
 
 mod meta;
 #[cfg(feature = "system")]
@@ -47,9 +57,42 @@ pub use meta::{
     parse_meta, spdx_of,
 };
 
-/// A face of one [`FontDb`] state.
+/// A face of one [`FontDb`] state. See [Identity](self#identity): it is a position, so it is
+/// meaningful only together with the database that gave it. [`FaceKey`] is the same face's
+/// position-free identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct FontId(pub u32);
+
+/// A face's identity, independent of any [`FontDb`] state: the fields the total order is built
+/// from, in that order. The same face has the same key in every database that holds it, so a
+/// cache keyed by [`FontId`] can be **remapped** across a change of the font set instead of
+/// cleared ([`FontDb::face_key`], [`FontDb::id_of_key`]).
+///
+/// Making one reads no file and hashes nothing: every field is already in the record the
+/// database holds. The key names the face, not its bytes — two entries for the same file and
+/// face index share a key, as do two faces added from identical bytes under the same source,
+/// and they are interchangeable because the glyphs are the same. A file replaced on disk at the
+/// same path keeps its key; that is the one case where a remapped glyph could be stale, and the
+/// scan notices the change (size and modification time) before the face is used again.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FaceKey {
+    /// Where the face comes from (the first component of the total order).
+    pub source: FontSource,
+    /// The family name, lower case, as the total order compares it.
+    pub family: String,
+    /// Slant.
+    pub style: FontStyle,
+    /// Weight of the default instance.
+    pub weight: u16,
+    /// Width class.
+    pub stretch: u16,
+    /// PostScript name.
+    pub post_script_name: String,
+    /// The file the face is in, with `/` separators; empty for a face held in memory.
+    pub path: String,
+    /// The face's index in that file.
+    pub index: u32,
+}
 
 impl std::fmt::Display for FontId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -298,17 +341,19 @@ struct Entry {
 }
 
 impl Entry {
-    fn sort_key(&self) -> impl Ord + '_ {
-        (
-            self.source,
-            self.record.family.to_lowercase(),
-            self.record.style,
-            self.record.weight,
-            self.record.stretch,
-            self.record.post_script_name.as_str(),
-            self.path_key(),
-            self.record.index,
-        )
+    /// The face's identity, which is also its place in the total order: the one definition of
+    /// both, so the two cannot drift apart.
+    fn key(&self) -> FaceKey {
+        FaceKey {
+            source: self.source,
+            family: self.record.family.to_lowercase(),
+            style: self.record.style,
+            weight: self.record.weight,
+            stretch: self.record.stretch,
+            post_script_name: self.record.post_script_name.clone(),
+            path: self.path_key(),
+            index: self.record.index,
+        }
     }
 
     fn path_key(&self) -> String {
@@ -468,7 +513,7 @@ impl FontDb {
 
     /// Puts the faces in their total order and rebuilds the `fontdb` view.
     fn sort(&mut self) {
-        self.entries.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
+        self.entries.sort_by_key(Entry::key);
         self.db = fontdb::Database::new();
         self.ids.clear();
         for e in &self.entries {
@@ -535,6 +580,23 @@ impl FontDb {
                 Location::Memory(_) => None,
             },
         })
+    }
+
+    /// The identity of face `id`: what the face is, rather than where it sits. See [`FaceKey`].
+    #[must_use]
+    pub fn face_key(&self, id: FontId) -> Option<FaceKey> {
+        self.entries.get(id.0 as usize).map(Entry::key)
+    }
+
+    /// The face with this identity, when this database holds it. `O(log n)`: the entries are in
+    /// [`FaceKey`] order, which is the total order.
+    #[must_use]
+    pub fn id_of_key(&self, key: &FaceKey) -> Option<FontId> {
+        self.entries
+            .binary_search_by(|e| e.key().cmp(key))
+            .ok()
+            .and_then(|p| u32::try_from(p).ok())
+            .map(FontId)
     }
 
     /// Every face, in the total order.

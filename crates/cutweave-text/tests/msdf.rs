@@ -28,8 +28,8 @@ use std::time::{Duration, Instant};
 use cutweave_text::fonts::{FontDb, FontId, FontSource};
 use cutweave_text::msdf::reference::{coverage, px_range, sample};
 use cutweave_text::msdf::{
-    Atlas, AtlasConfig, DirStore, FallbackReason, Generated, GlyphKey, GlyphKind, Mode, Outline,
-    Params, Readiness, Segment, V, generate,
+    Atlas, AtlasConfig, DirStore, FallbackReason, Generated, GlyphEntry, GlyphKey, GlyphKind, Mode,
+    Outline, Params, Readiness, Segment, V, generate,
 };
 
 const BEBAS: &[u8] = include_bytes!("fonts/BebasNeue-Regular.ttf");
@@ -38,6 +38,21 @@ fn bebas_db() -> (FontDb, FontId) {
     let mut db = FontDb::new();
     db.add_data(BEBAS.to_vec(), FontSource::Bundled).unwrap();
     let id = db.faces().next().unwrap().id;
+    (db, id)
+}
+
+/// The same bundled face, in a set that also carries a project font. A project face sorts before
+/// every bundled one, so the bundled face is no longer `FontId(0)`: the font set changing under
+/// a resident atlas, which is what the system-font scan finishing does (#323).
+fn bebas_db_behind_a_project_font() -> (FontDb, FontId) {
+    let mut db = FontDb::new();
+    db.add_data(BEBAS.to_vec(), FontSource::Project).unwrap();
+    db.add_data(BEBAS.to_vec(), FontSource::Bundled).unwrap();
+    let id = db
+        .faces()
+        .find(|f| f.source == FontSource::Bundled)
+        .unwrap()
+        .id;
     (db, id)
 }
 
@@ -529,6 +544,76 @@ fn same_atlas_bytes_twice() {
     assert_eq!(one, run(1), "1 thread and 4 threads differ");
     assert_eq!(one, run(0), "inline and threaded differ");
     assert!(one.iter().any(|b| *b != 0));
+}
+
+/// #323: a font id is a position, so a new font set used to mean a new atlas and every glyph
+/// generated again. `set_fonts` remaps instead: the cells, the pixels and the texture stand.
+#[test]
+fn a_new_font_set_remaps_resident_glyphs_instead_of_regenerating_them() {
+    let ids: Vec<u16> = all_glyph_ids().into_iter().take(40).collect();
+    let (db, font) = bebas_db();
+    let mut a = Atlas::new(db, export_cfg());
+    a.begin_frame();
+    let keys: Vec<GlyphKey> = ids.iter().map(|g| GlyphKey::new(font, *g)).collect();
+    assert_eq!(a.ensure(&keys), Readiness::Ready);
+    let before = a.stats();
+    let pixels = atlas_bytes(&a);
+    let desc = a.texture_desc();
+    let cells: Vec<GlyphEntry> = keys.iter().map(|k| a.lookup(*k)).collect();
+    assert!(before.generated >= 1);
+
+    let (next, moved_font) = bebas_db_behind_a_project_font();
+    assert_ne!(moved_font, font, "the bundled face should have moved");
+    a.set_fonts(next);
+
+    let moved: Vec<GlyphKey> = ids.iter().map(|g| GlyphKey::new(moved_font, *g)).collect();
+    a.begin_frame();
+    assert_eq!(
+        a.ensure(&moved),
+        Readiness::Ready,
+        "every glyph should still be resident, under its new id"
+    );
+    let after = a.stats();
+    assert_eq!(
+        after.generated, before.generated,
+        "no glyph should be generated a second time"
+    );
+    assert_eq!(after.resident, before.resident);
+    assert_eq!(after.pages, before.pages);
+    assert_eq!(a.texture_desc(), desc, "the page texture must stay valid");
+    assert_eq!(atlas_bytes(&a), pixels, "no cell should move");
+    for (k, cell) in moved.iter().zip(&cells) {
+        assert_eq!(&a.lookup(*k), cell, "the cell of {k:?} changed");
+    }
+    assert_eq!(
+        a.lookup(keys[0]).kind,
+        GlyphKind::Placeholder,
+        "the old id now names the project face, which has nothing resident"
+    );
+}
+
+#[test]
+fn a_font_set_without_the_face_forgets_its_glyphs() {
+    let ids: Vec<u16> = all_glyph_ids().into_iter().take(20).collect();
+    let (db, font) = bebas_db();
+    let mut a = Atlas::new(db, export_cfg());
+    a.begin_frame();
+    let keys: Vec<GlyphKey> = ids.iter().map(|g| GlyphKey::new(font, *g)).collect();
+    assert_eq!(a.ensure(&keys), Readiness::Ready);
+    assert_eq!(a.stats().resident, ids.len());
+
+    a.set_fonts(FontDb::new());
+    assert_eq!(
+        a.stats().resident,
+        0,
+        "a face the new set does not hold takes its glyphs with it"
+    );
+    assert_eq!(a.lookup(keys[0]).kind, GlyphKind::Placeholder);
+
+    // And the atlas still answers: an unknown face is empty, not a panic or a hang.
+    a.begin_frame();
+    assert_eq!(a.ensure(&keys), Readiness::Ready);
+    assert!(keys.iter().all(|k| a.lookup(*k).kind == GlyphKind::Empty));
 }
 
 #[test]

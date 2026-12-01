@@ -2,10 +2,11 @@
 //! The fonts text is laid out and drawn with (WP-3A.05): the process's catalog plus the fonts a
 //! project imported.
 //!
-//! The glyph atlas forgets everything when its font set changes, so the same [`Arc`] must come
-//! back for as long as nothing changed: [`DocFonts`] keeps the last set and rebuilds it only
-//! when the catalog published a new snapshot (the background system scan finished) or the
-//! project's font files changed.
+//! A font id is a position in one font set, so the renderer has to be told when the set changes
+//! (it then remaps the glyph atlas onto the new ids rather than forgetting it; #323). The same
+//! [`Arc`] must therefore come back for as long as nothing changed, so that it is not told
+//! needlessly: [`DocFonts`] keeps the last set and rebuilds it only when the catalog published a
+//! new snapshot (the background system scan finished) or the project's font files changed.
 
 use std::sync::{Arc, Mutex, PoisonError};
 

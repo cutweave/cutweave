@@ -116,6 +116,75 @@ fn the_test_font_reports_its_names_licence_and_flags() {
     assert!(parse_meta(b"not a font").is_err());
 }
 
+// ----- identity ------------------------------------------------------------------------------
+
+/// The module asserts that a `FontId` is a position and that a `FaceKey` is not. Both halves,
+/// because a cache that is remapped across a font-set change (#323) rests on them.
+#[test]
+fn a_face_key_names_a_face_that_a_font_id_only_locates() {
+    let mut db = db_with(&[
+        ("Inter", 400, false, FontSource::Bundled),
+        ("Lora", 700, true, FontSource::Bundled),
+        ("Zzz", 400, false, FontSource::System),
+    ]);
+    // Every face answers to its own key.
+    let before: Vec<(FontId, _)> = db
+        .faces()
+        .map(|f| (f.id, db.face_key(f.id).expect("a key")))
+        .collect();
+    assert_eq!(before.len(), 3);
+    for (id, key) in &before {
+        assert_eq!(db.id_of_key(key), Some(*id));
+    }
+    // A key of a face this database does not hold answers nothing, and so does an id past the end.
+    let other = db_with(&[("Bangers", 400, false, FontSource::Bundled)]);
+    assert_eq!(db.id_of_key(&other.face_key(FontId(0)).expect("a key")), None);
+    assert_eq!(db.face_key(FontId(99)), None);
+
+    // A project font sorts before every other source, so it moves every id; no key moves.
+    db.add_data(variant("Aaa", 400, false), FontSource::Project)
+        .expect("a font");
+    for (old, key) in &before {
+        let now = db.id_of_key(key).expect("the same face, one place later");
+        assert_eq!(now, FontId(old.0 + 1), "the id of {key:?} should have moved");
+        assert_eq!(db.face_key(now).as_ref(), Some(key));
+    }
+}
+
+/// The case the issue names: the background system scan finishing appends, because `System` is
+/// the last source in the total order, so it moves no id at all.
+#[test]
+fn a_finished_system_scan_moves_no_project_bundled_or_pack_id() {
+    let mut db = db_with(&[
+        ("Inter", 400, false, FontSource::Project),
+        ("Lora", 400, false, FontSource::Bundled),
+        ("Zzz", 400, false, FontSource::Pack),
+    ]);
+    let before: Vec<(FontId, String, FontSource)> = db
+        .faces()
+        .map(|f| (f.id, f.record.family.clone(), f.source))
+        .collect();
+    assert_eq!(
+        before.iter().map(|f| f.2).collect::<Vec<_>>(),
+        [FontSource::Project, FontSource::Bundled, FontSource::Pack],
+        "the total order starts with the source"
+    );
+    // What the scan does: a batch of system faces, under families that sort first and last.
+    for family in ["Aaa", "Mmm", "Zzz"] {
+        db.add_data(variant(family, 400, false), FontSource::System)
+            .expect("a font");
+    }
+    assert_eq!(db.len(), 6);
+    for (id, family, source) in before {
+        let face = db.face(id).expect("the same id");
+        assert_eq!(
+            (face.record.family.as_str(), face.source),
+            (family.as_str(), source),
+            "{id} moved when the system scan finished"
+        );
+    }
+}
+
 // ----- resolution ----------------------------------------------------------------------------
 
 #[test]
