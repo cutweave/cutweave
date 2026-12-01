@@ -70,10 +70,10 @@ const frame = (peak: number | null, lufs: number | null = -14) => ({
   master: {
     peak_db: [peak, peak],
     rms_db: [null, null],
-    true_peak_db: peak,
+    true_peak_dbtp: peak,
     lufs_momentary: lufs,
     lufs_short_term: lufs,
-    lufs_integrated: lufs,
+    integrated_lufs: lufs,
     gr_db: 0,
   },
   buses: [{ track: "trk_a", peak_db: [peak, peak], rms_db: [null, null] }],

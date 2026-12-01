@@ -650,7 +650,7 @@ pub struct AudioLevels {
     pub silences: Vec<TimeSpan>,
     /// Integrated loudness in LUFS (with `loudness`; null below the gate).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lufs_integrated: Option<f64>,
+    pub integrated_lufs: Option<f64>,
     /// Short-term loudness (3 s window) over the range (with `loudness`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lufs_short_term: Vec<LoudnessPoint>,
@@ -961,7 +961,7 @@ pub fn audio_levels(made: &WaveMade, request: &WaveRequest) -> AudioLevels {
             made.sample_rate,
             (request.from, request.to),
         ),
-        lufs_integrated: made.loudness.as_ref().and_then(|l| finite(l.integrated)),
+        integrated_lufs: made.loudness.as_ref().and_then(|l| finite(l.integrated)),
         lufs_short_term: made.loudness.as_ref().map_or_else(Vec::new, |l| {
             l.short_term
                 .iter()
@@ -1333,7 +1333,7 @@ mod tests {
         assert!(levels.peaks_db[33..].iter().all(Option::is_none));
         assert_eq!(levels.silences.len(), 1);
         assert_eq!(levels.silences[0].to, secs(4.0));
-        assert_eq!(levels.lufs_integrated, Some(-9.0));
+        assert_eq!(levels.integrated_lufs, Some(-9.0));
         assert_eq!(levels.lufs_short_term.len(), 2);
         assert_eq!(levels.lufs_short_term[0].lufs, None);
         assert_eq!(levels.lufs_short_term[1].lufs, Some(-9.5));
@@ -1344,7 +1344,7 @@ mod tests {
             ..made
         };
         let json = serde_json::to_value(audio_levels(&made, &request)).unwrap();
-        assert!(json.get("lufs_integrated").is_none() && json.get("lufs_short_term").is_none());
+        assert!(json.get("integrated_lufs").is_none() && json.get("lufs_short_term").is_none());
         assert_eq!(json["peak_db"], serde_json::Value::Null);
         assert_eq!(json["peaks_db"].as_array().unwrap().len(), 1);
     }

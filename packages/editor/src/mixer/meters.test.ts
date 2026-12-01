@@ -7,10 +7,10 @@ const PAYLOAD = {
   master: {
     peak_db: [-6, null],
     rms_db: [-12, -13],
-    true_peak_db: -5.5,
+    true_peak_dbtp: -5.5,
     lufs_momentary: -14.2,
     lufs_short_term: null,
-    lufs_integrated: -15,
+    integrated_lufs: -15,
     gr_db: 1.5,
   },
   buses: [{ track: "trk_a", peak_db: [-3, -4], rms_db: [null, null], gr_db: 4.5 }, { nope: true }],

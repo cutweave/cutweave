@@ -65,10 +65,10 @@ const LEVELS = {
   master: {
     peak_db: [-2.4, -2.9],
     rms_db: [-15.1, -15.6],
-    true_peak_db: -1,
+    true_peak_dbtp: -1,
     lufs_momentary: -13.6,
     lufs_short_term: -14.2,
-    lufs_integrated: -14.9,
+    integrated_lufs: -14.9,
     gr_db: 1.8,
   },
   buses: [
@@ -84,10 +84,10 @@ const MASTER_ONLY = {
   master: {
     peak_db: [-6.2, -7.4],
     rms_db: [-18.2, -18.6],
-    true_peak_db: -5.8,
+    true_peak_dbtp: -5.8,
     lufs_momentary: -16.1,
     lufs_short_term: -16.4,
-    lufs_integrated: -16.9,
+    integrated_lufs: -16.9,
     gr_db: 0,
   },
   buses: [],

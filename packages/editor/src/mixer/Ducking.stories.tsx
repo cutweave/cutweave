@@ -55,10 +55,10 @@ const SPEAKING = {
   master: {
     peak_db: [-4.1, -4.6],
     rms_db: [-16.2, -16.9],
-    true_peak_db: -3.8,
+    true_peak_dbtp: -3.8,
     lufs_momentary: -14.4,
     lufs_short_term: -14.8,
-    lufs_integrated: -15.2,
+    integrated_lufs: -15.2,
     gr_db: 0,
   },
   buses: [

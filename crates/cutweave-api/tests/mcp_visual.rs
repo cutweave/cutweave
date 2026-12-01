@@ -380,7 +380,7 @@ async fn the_three_pictures_are_image_blocks_on_both_transports_and_revisions() 
         .await;
         assert_eq!(image(&result).0, "image/png", "{what}");
         let levels = &result.structured_content.as_ref().unwrap()["audio_levels"];
-        assert!(levels["lufs_integrated"].is_number(), "{what}: {levels}");
+        assert!(levels["integrated_lufs"].is_number(), "{what}: {levels}");
         assert_eq!(levels["lufs_short_term"].as_array().unwrap().len(), 40);
 
         // By tool name too, and errors point into `args`.

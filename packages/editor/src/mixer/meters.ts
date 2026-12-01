@@ -57,10 +57,10 @@ export function parseMeters(payload: unknown): MeterFrame | null {
     master: {
       peak: pair(master.peak_db),
       rms: pair(master.rms_db),
-      truePeak: level(master.true_peak_db),
+      truePeak: level(master.true_peak_dbtp),
       lufsMomentary: level(master.lufs_momentary),
       lufsShortTerm: level(master.lufs_short_term),
-      lufsIntegrated: level(master.lufs_integrated),
+      lufsIntegrated: level(master.integrated_lufs),
       reduction: level(master.gr_db) ?? 0,
     },
     buses: buses.flatMap((b) => {
