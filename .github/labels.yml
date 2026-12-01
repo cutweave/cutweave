@@ -121,8 +121,9 @@
 - { name: "exec:human", color: "fbca04", description: "Decisions, legal, hardware-bound measurement" }
 
 # --- Type ---
-- { name: "type:bug", color: "d73a4a", description: "Something is broken" }
-- { name: "type:feature", color: "a2eeef", description: "New capability or improvement" }
+- { name: "bug", color: "d73a4a", description: "Something is broken (the board uses GitHub's default name)" }
+- { name: "enhancement", color: "a2eeef", description: "New capability or improvement, not a planned work package (GitHub's default name)" }
+- { name: "question", color: "d876e3", description: "A decision or question for the maintainers" }
 - { name: "type:work-package", color: "0e8a16", description: "Planned WBS work package" }
 - { name: "type:docs", color: "0075ca", description: "Documentation only" }
 - { name: "type:security", color: "b60205", description: "Security-relevant (non-sensitive details only)" }
