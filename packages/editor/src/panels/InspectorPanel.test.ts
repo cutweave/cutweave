@@ -313,9 +313,9 @@ describe("InspectorPanel", () => {
     renderPanel();
     const panel = screen.getByTestId("media-inspector");
     expect(within(panel).getByText("beach.mp4")).toBeTruthy();
-    expect(within(panel).getByText("1920 × 1080")).toBeTruthy();
-    expect(within(panel).getByText("30 fps")).toBeTruthy();
-    expect(within(panel).getByText("48000 Hz, 2 ch")).toBeTruthy();
+    expect(within(panel).getByText("1920\u202f×\u202f1080", { normalizer: (s) => s })).toBeTruthy();
+    expect(within(panel).getByText("30\u202ffps", { normalizer: (s) => s })).toBeTruthy();
+    expect(within(panel).getByText("48000\u202fHz, 2\u202fch", { normalizer: (s) => s })).toBeTruthy();
     expect(within(panel).getByText("00:00:10:00")).toBeTruthy();
     expect(within(panel).getByText(/Placeholder data/)).toBeTruthy();
   });

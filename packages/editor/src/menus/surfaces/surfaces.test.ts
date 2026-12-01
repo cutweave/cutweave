@@ -405,10 +405,10 @@ describe("the clip menu", () => {
     viewStore.getState().setSelection([{ kind: "item", id: C1 } as never]);
     await menuFor("timeline.clip", { ids: [C1] }).choose("Extract audio");
     expect(call).toHaveBeenCalledWith("audio.extract", { item: C1 });
-    await menuFor("timeline.clip", { ids: [C1] }).choose("Podcast (−16 LUFS)");
+    await menuFor("timeline.clip", { ids: [C1] }).choose("Podcast (−16\u202fLUFS)");
     expect(call).toHaveBeenCalledWith("audio.normalize", { items: [C1], preset: "podcast" });
     // The row of Settings > Audio's loudness target (WP-2E.08): the person's number, not a preset.
-    await menuFor("timeline.clip", { ids: [C1] }).choose("My target (−14 LUFS)");
+    await menuFor("timeline.clip", { ids: [C1] }).choose("My target (−14\u202fLUFS)");
     expect(call).toHaveBeenCalledWith("audio.normalize", { items: [C1], target: -14 });
     // Once its sound is linked on an audio track there is nothing to extract.
     const linked = withSound;
@@ -1820,7 +1820,7 @@ describe("layouts (WP-2C.08)", () => {
     const names = m.items.map((i) => i.label);
     expect(names).toContain("Side by side");
     expect(names).toContain("Picture in picture, top right");
-    expect(names).not.toContain("2 × 2 grid");
+    expect(names).not.toContain("2\u202f×\u202f2 grid");
     await m.choose("Side by side");
     expect(engineCall).toHaveBeenCalledWith("item.apply_layout", {
       items: [C1, C2],
@@ -2162,8 +2162,8 @@ describe("the audio menus (WP-2E.05)", () => {
   it("resets the volume, adds a point where the pointer is and deletes the point it is on", async () => {
     docStore.setState({ project: withSound({ gain: -6, pan: 0 }) } as never);
     const line = menuFor("audio.volume", { ids: [CA], data: { t: 2 * F, key: null } });
-    expect(line.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Add point here"]);
-    await line.choose("Reset to 0 dB");
+    expect(line.items.map((i) => i.label)).toEqual(["Reset to 0\u202fdB", "Add point here"]);
+    await line.choose("Reset to 0\u202fdB");
     expect(call).toHaveBeenCalledWith("audio.set_gain", { item: CA, db: 0 });
     await line.choose("Add point here");
     const added = call.mock.calls.find(([name]) => name === "keyframe.set")?.[1] as {
@@ -2175,7 +2175,7 @@ describe("the audio menus (WP-2E.05)", () => {
     expect(schemaProblems("keyframe.set", added)).toEqual([]);
 
     const key = menuFor("audio.volume", { ids: [CA], data: { t: null, key: 2 * F } });
-    expect(key.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Delete point"]);
+    expect(key.items.map((i) => i.label)).toEqual(["Reset to 0\u202fdB", "Delete point"]);
     await key.choose("Delete point");
     expect(call).toHaveBeenCalledWith("keyframe.delete", {
       item: CA,
@@ -2186,20 +2186,20 @@ describe("the audio menus (WP-2E.05)", () => {
   it("leaves a locked track's volume alone, with the reason", () => {
     docStore.setState({ project: withSound({ gain: -6, pan: 0 }) } as never);
     const m = menuFor("audio.volume", { ids: [CLA], data: { t: F, key: null } });
-    expect(m.item("Reset to 0 dB").disabled).toBeTruthy();
+    expect(m.item("Reset to 0\u202fdB").disabled).toBeTruthy();
     expect(m.item("Add point here").disabled).toBeTruthy();
   });
 
   it("gives a track's fader Reset, Mute and Solo, and the master's only Reset", async () => {
     const m = menuFor("mixer.fader", { ids: [A1], data: { master: false } });
-    expect(m.items.map((i) => i.label)).toEqual(["Reset to 0 dB", "Mute", "Solo"]);
-    await m.choose("Reset to 0 dB");
+    expect(m.items.map((i) => i.label)).toEqual(["Reset to 0\u202fdB", "Mute", "Solo"]);
+    await m.choose("Reset to 0\u202fdB");
     expect(call).toHaveBeenCalledWith("track.set_gain", { track: A1, db: 0 });
     await m.choose("Solo");
     expect(call).toHaveBeenCalledWith("track.set", { track: A1, solo: true });
     const master = menuFor("mixer.fader", { ids: [SEQ], data: { master: true } });
-    expect(master.items.map((i) => i.label)).toEqual(["Reset to 0 dB"]);
-    await master.choose("Reset to 0 dB");
+    expect(master.items.map((i) => i.label)).toEqual(["Reset to 0\u202fdB"]);
+    await master.choose("Reset to 0\u202fdB");
     expect(call).toHaveBeenCalledWith("audio.set_master", { sequence: SEQ, gain: 0 });
   });
 });

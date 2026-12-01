@@ -17,6 +17,7 @@ import {
   StatusChip,
   Tooltip,
   useOwnerWindow,
+  withSize,
 } from "@cutweave/ui";
 import {
   type DragEvent,
@@ -329,7 +330,7 @@ function CardView({
   const range = card.duration === null ? null : markedRange(marks, card.duration);
   const length = card.duration ?? 0;
 
-  const size = card.width !== null && card.height !== null ? `${card.width}×${card.height}` : null;
+  const size = card.width !== null && card.height !== null ? withSize(card.width, card.height) : null;
   const meta = [size, card.fps === null ? null : t("mediaBin.card.fps", { fps: String(card.fps) })]
     .filter((part) => part !== null)
     .join(" · ");

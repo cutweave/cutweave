@@ -207,7 +207,7 @@ describe("ExportDialog", () => {
     expect(presetShown(dialog, "Instagram Reels")).toBeTruthy();
     const summary = within(dialog).getByTestId("export-summary");
     await waitFor(() =>
-      expect(summary.textContent).toContain("1080 × 1920 · 30 fps · H.264 + AAC · MP4"),
+      expect(summary.textContent).toContain("1080\u202f×\u202f1920 · 30\u202ffps · H.264 + AAC · MP4"),
     );
     expect(summary.textContent).toContain("Length 00:03:20:00");
     expect(summary.textContent).toContain("about");
@@ -515,7 +515,7 @@ describe("ExportDialog", () => {
     );
     const progress = await screen.findByRole("dialog", { name: "Exporting Film.mp4" });
     expect(within(progress).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("40");
-    expect(within(progress).getByText("20.5 fps · about 0:03 left")).toBeTruthy();
+    expect(within(progress).getByText("20.5\u202ffps · about 0:03 left", { normalizer: (s) => s })).toBeTruthy();
     expect(screen.getByTestId("export-chip").textContent).toBe("Exporting 40%");
     await user.click(within(progress).getByRole("button", { name: "Hide" }));
     expect(screen.queryByRole("dialog")).toBeNull();

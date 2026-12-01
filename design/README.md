@@ -14,7 +14,7 @@ Cutweave is an open-source video editor for creators and the AI agents that work
 
 **Casing and form.** Sentence case everywhere: buttons, menus, titles, tabs. Buttons start with a verb and name the result ("Export video", "Generate clip", "Remove 14 silences"). No exclamation marks, no emoji, no "Oops".
 
-**Numbers.** Timecode is always `HH:MM:SS:FF` in `timecode` or `timecode-lg`. Units follow values with a narrow no-break space (U+202F), so a value never wraps away from its unit: `-12.5 dB`, `1920 × 1080`, `23.976 fps`, `5 s`. Costs are estimates with a tilde and the model: "~$0.40 · Kling 3.0 via fal".
+**Numbers.** Timecode is always `HH:MM:SS:FF` in `timecode` or `timecode-lg`. A value and its unit are joined one way. A unit word or symbol (dB, fps, s, ms, min, hr, Hz, ch, LUFS, px, MB) follows the value after a narrow no-break space (U+202F), so a value never wraps away from its unit: `-12.5 dB`, `23.976 fps`, `5 s`. `%` and `°` attach with nothing between, no space of any kind: `100%`, `90°`. `×` between dimensions has U+202F on both sides, so a size never wraps: `1920 × 1080`. In code, `withUnit` and `withSize` from `@cutweave/ui` apply the rule; templates in `en.json` follow it, and tests assert the exact string with the character written as `\u202f`, because Testing Library's default text matching treats U+202F as an ordinary space. Costs are estimates with a tilde and the model: "~$0.40 · Kling 3.0 via fal".
 
 **AI and agents.** Say what will happen, what it costs and who does it before it happens. After it happens, say what changed.
 

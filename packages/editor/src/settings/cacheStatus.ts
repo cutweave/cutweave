@@ -9,11 +9,11 @@ import type {
   MediaCacheStatusOutput,
   MediaCapabilitiesOutput,
 } from "@cutweave/protocol";
+import { withUnit } from "@cutweave/ui";
 import { useEffect } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { engineStore } from "../engine/engineStore.ts";
-import { UNIT_SPACE } from "../i18n/units.ts";
 
 interface MachineState {
   readonly status: MediaCacheStatusOutput | null;
@@ -94,8 +94,8 @@ export function formatBytes(bytes: number): string {
   const GB = MB * 1024;
   if (bytes >= GB) {
     const gb = bytes / GB;
-    return `${gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10}${UNIT_SPACE}GB`;
+    return withUnit(gb >= 10 ? Math.round(gb) : Math.round(gb * 10) / 10, "GB");
   }
-  if (bytes >= MB) return `${Math.round(bytes / MB)}${UNIT_SPACE}MB`;
-  return `${Math.max(1, Math.round(bytes / KB))}${UNIT_SPACE}KB`;
+  if (bytes >= MB) return withUnit(Math.round(bytes / MB), "MB");
+  return withUnit(Math.max(1, Math.round(bytes / KB)), "KB");
 }

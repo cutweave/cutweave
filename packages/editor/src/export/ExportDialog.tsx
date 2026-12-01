@@ -4,7 +4,7 @@
 // in the engine, `jobStore` keeps its progress and the top bar's chip shows it.
 
 import type { JobInfo } from "@cutweave/protocol";
-import { Button, Dialog, DialogNote, ProgressBar } from "@cutweave/ui";
+import { Button, Dialog, DialogNote, ProgressBar, withUnit } from "@cutweave/ui";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useDocStore } from "../state/docStore.ts";
@@ -92,7 +92,7 @@ function ProgressView() {
       <div className="cw-export__progress" data-testid="export-progress">
         <ProgressBar value={pct} label={t("export.progress.label")} />
         <div className="cw-export__stats">
-          <span className="cw-mono numeric body-strong">{`${pct}%`}</span>
+          <span className="cw-mono numeric body-strong">{withUnit(pct, "%")}</span>
           <span className="caption cw-export__speed">
             {speed.length === 0 ? t("export.progress.starting") : speed.join(" · ")}
           </span>

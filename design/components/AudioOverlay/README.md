@@ -41,13 +41,13 @@ The line's height follows the fader's law (`mixer/taper.ts`): 0 dB sits three qu
 - No motion: the overlay follows the canvas and never animates.
 
 **Keyboard & accessibility**
-- Every stretch of the line is a `slider` named "Volume of interview_A.wav", -60 to 12, with the level as text ("-6.0 dB"). Up and Down nudge it by a fiftieth of the band (Shift: five times that). A flat line stays flat; a keyed stretch moves both of its points. Double-click adds a point there.
+- Every stretch of the line is a `slider` named "Volume of interview_A.wav", -60 to 12, with the level as text ("-6.0 dB"). Up and Down nudge it by a fiftieth of the band (Shift: five times that). A flat line stays flat; a keyed stretch moves both of its points. Double-click adds a point there.
 - Every point is a `slider` named "Volume point 2 of 4, interview_A.wav". Up and Down change the level, Left and Right move it a frame (Shift: ten frames), and Delete or Backspace removes it.
-- Every fade handle is a `slider` named "Fade in of interview_A.wav", in frames, with the length as text ("0.40 s"). Right lengthens a fade in and shortens a fade out, so the handle goes where the key points (Shift: ten frames). Home, Delete, Backspace or a double-click removes the fade. A fade never runs into the other one.
+- Every fade handle is a `slider` named "Fade in of interview_A.wav", in frames, with the length as text ("0.40 s"). Right lengthens a fade in and shortens a fade out, so the handle goes where the key points (Shift: ten frames). Home, Delete, Backspace or a double-click removes the fade. A fade never runs into the other one.
 - Each line stretch, point and fade handle is a context-menu surface (Shift+F10 or the Menu key):
   - Fade handle: Linear, Logarithmic, Equal power and S-curve as a choice, then Remove fade.
-  - Volume line: Reset to 0 dB and Add point here.
-  - Point: Reset to 0 dB and Delete point.
+  - Volume line: Reset to 0 dB and Add point here.
+  - Point: Reset to 0 dB and Delete point.
 - The badges are icon plus word, never colour alone, and are not focusable.
 
 **Command mapping**
@@ -57,7 +57,7 @@ The line's height follows the fader's law (`mixer/taper.ts`): 0 dB sits three qu
 - Delete a point: `keyframe.delete {item, keys: [{prop: "audio_gain", t}]}` ("Delete volume point").
 - Drag a fade handle, step it with keys, or remove the fade: `audio.set_fade {item, in | out}` ("Change fade in" / "Change fade out").
 - A curve from the menu: `audio.set_fade {item, in | out, curve}`.
-- Reset to 0 dB: `audio.set_gain {item, db: 0}`.
+- Reset to 0 dB: `audio.set_gain {item, db: 0}`.
 
 **Do**
 - Keep the line, points and fades in neutral ink; the focus ring says what will act.

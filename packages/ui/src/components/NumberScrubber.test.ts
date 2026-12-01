@@ -40,11 +40,20 @@ describe("NumberScrubber: semantics", () => {
     expect(el.getAttribute("aria-valuenow")).toBe("25");
     expect(el.getAttribute("aria-valuemin")).toBe("0");
     expect(el.getAttribute("aria-valuemax")).toBe("400");
-    // U+202F between a value and its unit, as the brand book sets them. Written as an escape so
-    // a reader of this file can see which character it is and not mistake it for a space.
-    expect(el.getAttribute("aria-valuetext")).toBe("25\u202f%");
+    // `%` attaches to its value, as the brand book sets it (design/README.md, Numbers).
+    expect(el.getAttribute("aria-valuetext")).toBe("25%");
     expect(el.textContent).toContain("%");
     expect(el.tabIndex).toBe(0);
+  });
+
+  it("joins a unit word to its value with U+202F and a degree sign with nothing", () => {
+    // Written as escapes so a reader of this file can see which character it is and not mistake it for a space.
+    render(h(Harness, { initial: -6, min: -60, max: 12, unit: "dB" }));
+    expect(spin().getAttribute("aria-valuetext")).toBe("-6\u202fdB");
+    expect(spin().getAttribute("aria-valuetext")).not.toBe("-6 dB");
+    cleanup();
+    render(h(Harness, { initial: 90, min: 0, max: 360, unit: "\u00b0" }));
+    expect(spin().getAttribute("aria-valuetext")).toBe("90\u00b0");
   });
 
   it("shows an em dash and announces mixed, without a numeric value", () => {

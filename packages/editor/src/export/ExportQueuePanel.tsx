@@ -15,6 +15,7 @@ import {
   StatusChip,
   type StatusTone,
   Tooltip,
+  withUnit,
 } from "@cutweave/ui";
 import { type DragEvent, memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -136,7 +137,7 @@ const QueueRow = memo(function QueueRow({ job, canUp, canDown, canReveal, canOpe
             {name}
           </span>
           {state === "running" ? (
-            <span className="cw-queue__pct cw-mono numeric caption">{`${pct}%`}</span>
+            <span className="cw-queue__pct cw-mono numeric caption">{withUnit(pct, "%")}</span>
           ) : (
             <StatusChip tone={STATE_TONE[state]}>{t(STATE_LABEL[state])}</StatusChip>
           )}

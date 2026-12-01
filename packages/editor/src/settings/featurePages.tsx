@@ -14,8 +14,8 @@ import {
   PROXY_SIZES,
   STILL_DURATION_MAX,
 } from "@cutweave/preferences";
+import { withUnit } from "@cutweave/ui";
 import { DefaultPresetControl, FileNameControl } from "../export/ExportSettingRows.tsx";
-import { withUnit } from "../i18n/units.ts";
 import { formatWords, parseFormatPreference } from "../project/newSequenceFormat.ts";
 import { type ChoiceOption, registerSettingsPage, type SettingsPageDef } from "./registry.ts";
 import { registerShortcutsPage } from "./shortcuts.tsx";

@@ -16,6 +16,7 @@ import { Select } from "../components/Select.tsx";
 import { Slider } from "../components/Slider.tsx";
 import { Switch } from "../components/Switch.tsx";
 import { TextField } from "../components/TextField.tsx";
+import { withUnit } from "../units.ts";
 import type { FieldNode } from "./compile.ts";
 import type { AssetOption, FormOption, FormRenderers, FormStrings } from "./types.ts";
 
@@ -100,7 +101,7 @@ export function SliderControl({ node, label, value, mixed, disabled, live, commi
   const format = (d: number) => {
     if (mixed) return "—";
     const text = formatNumber(d, node.precision);
-    return unit ? (unit === "%" || unit === "°" ? `${text}${unit}` : `${text} ${unit}`) : text;
+    return unit ? withUnit(text, unit) : text;
   };
   return (
     <Slider
@@ -558,7 +559,7 @@ function AngleDial({
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
-      aria-valuetext={`${value}°`}
+      aria-valuetext={withUnit(value, "°")}
       aria-disabled={disabled ? "true" : undefined}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {

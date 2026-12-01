@@ -89,7 +89,7 @@ describe("Toast", () => {
       h(Harness, {
         tone: "job",
         title: "Exporting Shorts_final.mp4",
-        message: "64% · about 20 s left",
+        message: "64% · about 20\u202fs left",
         progress: 64,
         onCancel,
         cancelLabel: "Cancel export",

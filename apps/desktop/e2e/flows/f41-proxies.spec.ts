@@ -109,7 +109,7 @@ test.describe("F41 proxies for 4K media", () => {
       await pickFiles(app, files);
       await page.getByRole("button", { name: "Import", exact: true }).click();
       await expect(mediaCards(page)).toHaveCount(1);
-      await expect(mediaCard(page, CLIP)).toContainText("3840×2160");
+      await expect(mediaCard(page, CLIP)).toContainText("3840\u202f×\u202f2160");
 
       // The engine makes its proxy in the background: a proxy job, then a ready proxy.
       const media = await editorCall<{ media: { id: string }[] }>(page, "media.list");

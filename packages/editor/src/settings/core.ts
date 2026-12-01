@@ -10,6 +10,7 @@ import {
   INTERFACE_SCALES,
   RECENT_COUNT_MAX,
 } from "@cutweave/preferences";
+import { withUnit } from "@cutweave/ui";
 import { sessionUiStore } from "../session/sessionUiStore.ts";
 // The "This computer" pages register themselves (WP-1D.08).
 // The Audio page (WP-2E.08).
@@ -205,7 +206,7 @@ const general: SettingsPageDef = {
 /** "Interface scale" choices: `125%`. */
 const scaleOptions: readonly ChoiceOption[] = INTERFACE_SCALES.map((scale) => ({
   value: scale,
-  text: `${scale}%`,
+  text: withUnit(scale, "%"),
 }));
 
 const appearance: SettingsPageDef = {

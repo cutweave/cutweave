@@ -37,6 +37,7 @@ import {
   yOf,
   zoomAbout,
 } from "./geometry.ts";
+import { withUnit } from "../units.ts";
 import { type GraphTheme, readGraphTheme } from "./theme.ts";
 
 /** One value-over-time curve: a property, or one component of a two-dimensional one. */
@@ -706,7 +707,7 @@ export class GraphView {
       ctx.lineTo(w, y);
       ctx.stroke();
       ctx.fillStyle = th.text;
-      const shown = this.#normalized ? `${Math.round(v * 100)}%` : o.formatValue(v);
+      const shown = this.#normalized ? withUnit(Math.round(v * 100), "%") : o.formatValue(v);
       ctx.fillText(shown, plot.left - th.pad * 2, y);
     }
   }

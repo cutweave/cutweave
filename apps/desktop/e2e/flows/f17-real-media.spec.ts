@@ -188,7 +188,7 @@ test.describe("F17 real media", () => {
       await pickFiles(app, files);
       await page.getByRole("button", { name: "Import", exact: true }).click();
       await expect(mediaCards(page)).toHaveCount(3);
-      await expect(mediaCard(page, H264)).toContainText("1920×1080");
+      await expect(mediaCard(page, H264)).toContainText("1920\u202f×\u202f1080");
       await expect(mediaCard(page, H264)).toContainText("60 fps");
       await expect(mediaCard(page, H264)).toContainText("H264");
       await expect(mediaCard(page, H264)).toContainText("0:08");

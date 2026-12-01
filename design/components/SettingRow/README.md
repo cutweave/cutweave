@@ -21,7 +21,7 @@ None for most rows: a preference is written by main's store (`prefs:set`), not b
 
 **Do**
 - Say what the setting does in one line, in the person's words: "Dark, light, or follow your system".
-- Put the unit next to the control ("30 s", "projects"), not in the label.
+- Put the unit next to the control ("30 s", "projects"), not in the label.
 - Say the condition in the note when the control cannot act now.
 
 **Don't**

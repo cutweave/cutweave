@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { MediaAsset, MediaId, ProxyStatus } from "@cutweave/protocol";
 import { formatTimecode } from "@cutweave/timeline";
-import { Button, InspectorRow, NumberScrubber, Slider, TextField } from "@cutweave/ui";
+import {
+  Button,
+  InspectorRow,
+  NumberScrubber,
+  Slider,
+  TextField,
+  withSize,
+  withUnit,
+} from "@cutweave/ui";
 import { Fragment, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { engineStore } from "../engine/engineStore.ts";
 import type { TKey } from "../i18n/index.ts";
-import { withUnit } from "../i18n/units.ts";
 import { AudioSection } from "../inspector/AudioSection.tsx";
 import { selectInspectedClips, selectSelectedMedia } from "../inspector/clips.ts";
 import { InspectorEditor } from "../inspector/editor.ts";
@@ -254,7 +261,7 @@ function NumberRow({ field, clips, editor, disabled }: RowProps<NumberField>) {
         max={field.max}
         step={field.step}
         disabled={disabled}
-        format={(v) => (mixed ? t("inspector.mixed") : `${v} ${field.unit ?? ""}`.trim())}
+        format={(v) => (mixed ? t("inspector.mixed") : field.unit === undefined ? `${v}` : withUnit(v, field.unit))}
         onChange={onChange}
         onCommit={onCommit}
       />
@@ -290,8 +297,9 @@ function rowText(field: FieldDef, clips: readonly SelectedClip[]): string {
   }
   const current = readField(clips, field.read as (item: SelectedClip["item"]) => string | number);
   if (current.mixed) return "";
-  const unit = "unit" in field && field.unit !== undefined ? ` ${field.unit}` : "";
-  return `${current.value}${unit}`;
+  return "unit" in field && field.unit !== undefined
+    ? withUnit(current.value, field.unit)
+    : `${current.value}`;
 }
 
 function FieldRow({ field, ...rest }: RowProps<FieldDef>) {
@@ -492,7 +500,7 @@ function MediaInfo({ media }: { readonly media: MediaAsset }) {
           )}
           {video?.width == null || video.height == null ? null : (
             <InspectorRow label={t("inspector.media.resolution")}>
-              <span className="numeric">{`${video.width} × ${video.height}`}</span>
+              <span className="numeric">{withSize(video.width, video.height)}</span>
             </InspectorRow>
           )}
           {rate === null ? null : (
