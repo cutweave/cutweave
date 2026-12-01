@@ -46,9 +46,16 @@
 # - `described` (`/mcp/described`): the standard tools in the same order with full parameter
 #   descriptions, for clients that defer tool definitions (Claude Code, Copilot CLI) and so do
 #   not pay for the list at the start (ADR-0040, question 2).
+#
+# ADR-0053 (WP-2I.06c) raised the standard figure from 8,000 to 8,600 and the described one from
+# 16,000 to 17,000, and spent the room on `render_contact_sheet`. `project_new` was measured at
+# 665 tokens (its `settings` patch is most of it) and stays a catalog command, reached with
+# `cutweave_execute project.new`; the server instructions say so. The 36-tool cap is unchanged
+# (33 used) and the minimal profile is untouched; ADR-0039's and ADR-0040's 8,000 and 16,000 are
+# amended by it.
 minimal = { max_tools = 12, max_tokens = 3000 }
-standard = { max_tools = 36, max_tokens = 8000 }
-described = { max_tools = 36, max_tokens = 16000 }
+standard = { max_tools = 36, max_tokens = 8600 }
+described = { max_tools = 36, max_tokens = 17000 }
 
 [[tool]]
 name = "audio_set"
@@ -166,6 +173,12 @@ description = "Open a project folder or .cutweave file; the current project clos
 example = '{"path":"C:/projects/trip"}'
 
 [[tool]]
+name = "render_contact_sheet"
+command = "render.contact_sheet"
+description = "See a stretch of the edit as a grid of frames in one image, with the time and the items each cell shows; `count`, `every` or `at` picks the frames. Not usable inside cutweave_execute."
+example = '{"columns":4,"count":12}'
+
+[[tool]]
 name = "render_frame"
 command = "render.frame"
 description = "See the frame at a time: returns an image (JPEG, 768 px by default) and the items on screen. Not usable inside cutweave_execute."
@@ -222,22 +235,16 @@ example = '{"patch":{"playhead":"12s","selection":[{"kind":"item","id":"itm_…"
 
 # ----- not listed yet ------------------------------------------------------------------------
 
-# The visual tools of WP-2I.02 exist as commands and are reached through `cutweave_query`
-# (`render.contact_sheet`, `media.filmstrip`, `audio.waveform`). ADR-0039 keeps the last two in
-# the catalog for good and lists `render_contact_sheet` only if the standard list still fits
-# 8,000 tokens with it. It does not: the listing is 1,186 bytes (about 297 tokens) and 511
-# bytes (about 127 tokens) are free, so it waits here.
-
-[[pending]]
-name = "render_contact_sheet"
-arrives = "room in the standard list (ADR-0039); the command exists: cutweave_query render.contact_sheet"
+# The other visual tools of WP-2I.02 (`media.filmstrip`, `audio.waveform`) stay in the catalog
+# for good (ADR-0039) and are reached through `cutweave_query`; `render_contact_sheet` left this
+# list with ADR-0053 and is listed above.
 
 # Text, caption, effect, transition, composition and AI tools arrive in P3-P5 with their
 # commands (WBS WP-2I.01); the names are the plan's, not a contract yet.
 
 [[pending]]
 name = "text_add"
-arrives = "the standard list is at 7,873 of 8,000 tokens; decided at the next standard-budget change (ADR-0040/0041/0044). The command exists (R37): cutweave_execute text.add"
+arrives = "room in the standard list, which ADR-0053 spent on render_contact_sheet; decided at the next standard-budget change (ADR-0040/0041/0044/0053). The command exists (R37): cutweave_execute text.add"
 
 [[pending]]
 name = "caption_generate"

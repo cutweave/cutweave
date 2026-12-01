@@ -547,15 +547,20 @@ async fn a_large_contact_sheet_is_a_media_link_over_http_and_inline_over_stdio()
     }
 }
 
-/// None of the three is listed; search finds them in a user's words; describe gives the result
-/// schema as MCP returns it; none runs inside a `cutweave_execute` batch.
+/// `render_contact_sheet` is a listed tool since ADR-0053; `media_filmstrip` and
+/// `audio_waveform` stay in the catalog. Search finds all three in a user's words; describe
+/// gives the result schema as MCP returns it; none runs inside a `cutweave_execute` batch.
 #[tokio::test]
 async fn the_visual_commands_are_found_described_and_kept_out_of_the_list() {
     let h = Full::start();
     let client = h.http(Revision::Stateful).await;
     let tools = client.service.list_tools(None).await.unwrap().tools;
-    assert_eq!(tools.len(), 32, "the standard list is as it was");
-    for tool in ["render_contact_sheet", "media_filmstrip", "audio_waveform"] {
+    assert_eq!(tools.len(), 33, "the standard list is as it was");
+    assert!(
+        tools.iter().any(|t| t.name == "render_contact_sheet"),
+        "render_contact_sheet is listed (ADR-0053)"
+    );
+    for tool in ["media_filmstrip", "audio_waveform"] {
         assert!(tools.iter().all(|t| t.name != tool), "{tool} is listed");
     }
     for (phrase, command) in [
@@ -586,10 +591,14 @@ async fn the_visual_commands_are_found_described_and_kept_out_of_the_list() {
             .iter()
             .find(|m| m["name"] == command)
             .unwrap();
-        assert!(
-            hit["call"].as_str().unwrap().contains("cutweave_query"),
-            "{hit}"
-        );
+        let call = hit["call"].as_str().unwrap();
+        let route = if command == "render.contact_sheet" {
+            // A listed tool is called by its own name (ADR-0053).
+            "tool render_contact_sheet"
+        } else {
+            "cutweave_query"
+        };
+        assert!(call.contains(route), "{hit}");
     }
     let described = client
         .ok(
@@ -653,6 +662,26 @@ async fn the_visual_commands_are_found_described_and_kept_out_of_the_list() {
         );
     }
 
+    // ADR-0053: `render_contact_sheet` is a tool of its own, and it is only its command: the
+    // same result as through `cutweave_query`, on both transports.
+    let args = json!({ "count": 4 });
+    let through_query = query(&client, "render.contact_sheet", args.clone()).await;
+    let as_tool = client.call("render_contact_sheet", args.clone()).await;
+    assert_ne!(as_tool.is_error, Some(true), "{as_tool:?}");
+    assert_eq!(
+        as_tool.structured_content,
+        through_query.structured_content
+    );
+    assert_eq!(image(&as_tool), image(&through_query));
+    let stdio = h.stdio(Revision::Stateful).await;
+    let over_stdio = stdio.call("render_contact_sheet", args).await;
+    assert_ne!(over_stdio.is_error, Some(true), "{over_stdio:?}");
+    assert_eq!(
+        over_stdio.structured_content,
+        through_query.structured_content
+    );
+    stdio.close().await;
+
     // Pictures show the committed document: not inside a batch.
     let refused = client
         .execute(json!([
@@ -665,18 +694,15 @@ async fn the_visual_commands_are_found_described_and_kept_out_of_the_list() {
         .execute(json!([{ "cmd": "render.contact_sheet", "args": {} }]))
         .await;
     assert_eq!(refused.is_error, Some(true));
-    // The hint names the route of the command that was refused (#256), not `render_frame`.
+    // The hint names the tool that was refused (#256), not `render_frame`.
     let e = refused.structured_content.clone().unwrap();
     assert_eq!(e["error"]["code"], "unsupported");
     let hint = e["error"]["hint"].as_str().unwrap();
     assert!(
-        hint.starts_with("render.contact_sheet shows the committed document"),
+        hint.starts_with("render_contact_sheet shows the committed document"),
         "{hint}"
     );
-    assert!(
-        hint.contains("then call cutweave_query with render.contact_sheet"),
-        "{hint}"
-    );
+    assert!(hint.contains("then call render_contact_sheet"), "{hint}");
     assert!(!hint.contains("render_frame"), "{hint}");
     let refused = client
         .execute(json!([{ "cmd": "render.frame", "args": { "t": 0 } }]))

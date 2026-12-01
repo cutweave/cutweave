@@ -1,6 +1,7 @@
 # ADR-0039: The standard MCP tool list: parameter docs, the three visual tools and the 8k token budget
 
-- **Status:** Accepted (product owner, 2026-11-27): option 1; built in WP-2I.01 (#239). **The 8,000-token figure is amended by [ADR-0053](0053-listing-six-more-mcp-tools.md) (8,600 from 2026-12-01); the rest stands**
+- **Status:** Accepted (product owner, 2026-11-27): option 1; built in WP-2I.01 (#239)
+- **Amended by:** [ADR-0053](0053-listing-six-more-mcp-tools.md) (accepted 2026-12-01), which raises the 8,000-token standard budget to 8,600 to list `render_contact_sheet` (WP-2I.06c). Everything else here stands: validation-only listed schemas, one example per tool, the 36-tool cap
 - **Date:** 2026-11-27
 - **Deciders:** Product owner
 - **Supersedes:** none

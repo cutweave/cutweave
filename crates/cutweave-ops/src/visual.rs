@@ -716,27 +716,10 @@ impl Registrable for AudioWaveform {
     }
 }
 
-/// The sequence named by `id`, or the project's only one.
+/// The sequence named by `id`, or the project's only one
+/// ([`cutweave_commands::one_sequence`], #349).
 fn resolve_sequence(doc: &Project, id: Option<SequenceId>) -> Result<&Sequence, CmdError> {
-    let path = "/target/sequence";
-    if let Some(id) = id {
-        return doc
-            .sequences
-            .get(&id)
-            .ok_or_else(|| CmdError::not_found(EntityKind::Sequence, id));
-    }
-    let mut all = doc.sequences.values();
-    match (all.next(), all.next()) {
-        (Some(s), None) => Ok(s),
-        (None, _) => Err(CmdError::invalid(path, "the project has no sequence")),
-        (Some(_), Some(_)) => Err(CmdError::invalid(
-            path,
-            format!(
-                "the project has {} sequences; name one",
-                doc.sequences.len()
-            ),
-        )),
-    }
+    cutweave_commands::one_sequence(doc, id, "/target/sequence", "draw").map(|(_, seq)| seq)
 }
 
 impl AudioWaveform {
