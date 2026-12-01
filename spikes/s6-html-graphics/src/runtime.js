@@ -168,6 +168,24 @@
       );
       // Animations that exist at load (CSS animations, element.animate at load) start at 0.
       for (const a of document.getAnimations()) born.set(a, 0);
+      // Priming (opt-in, cfg.primeTimelines): GSAP initialises a tween the first time the
+      // playhead reaches it, reading the DOM and calling function-based values (Math.random)
+      // then. Without priming that happens at whichever frame is rendered first, so a seek or
+      // a shuffled render initialises it differently. Priming plays every timeline to its end
+      // and back once at load, under a fixed seed, so every tween is initialised in time order.
+      // GSAP promotes animated elements to compositor layers with 3D transforms (force3D: "auto");
+      // such a layer keeps the raster scale it was first drawn at, which depends on earlier frames.
+      if (cfg.flatGsap && window.gsap && typeof window.gsap.config === "function") window.gsap.config({ force3D: false });
+      if (cfg.primeTimelines) {
+        rngState = hash32(cfg.seed >>> 0, 0xfffffffe);
+        for (const tl of Object.values(window.__timelines || {})) {
+          if (tl && typeof tl.seek === "function" && typeof tl.duration === "function") {
+            tl.pause();
+            tl.seek(tl.duration(), true);
+            tl.seek(0, true);
+          }
+        }
+      }
       const r = root();
       resolve({
         id: r?.dataset.compositionId ?? null,

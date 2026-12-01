@@ -1,0 +1,57 @@
+{
+  "renderer": "electron-cdp",
+  "version": "electron-45.4.1",
+  "fastPng": false,
+  "primeTimelines": true,
+  "mode": "screenshot",
+  "scale": 1,
+  "fps": 30,
+  "comp": "sandbox-mem-js",
+  "gpu": false,
+  "product": "Chrome/156.0.8078.100",
+  "info": {
+    "id": "sandbox-mem-js",
+    "width": 1920,
+    "height": 1080,
+    "duration": 1,
+    "timelines": [],
+    "animations": 0,
+    "elements": 7
+  },
+  "coldStartMs": {
+    "browser": 319.9,
+    "ready": 551.9
+  },
+  "rendererGone": {
+    "reason": "crashed",
+    "at": 1228.3
+  },
+  "memory": {
+    "peak_ws_mb": 838.9,
+    "peak_private_mb": 666.5,
+    "peak_processes": 4,
+    "samples": 10,
+    "killed": null
+  },
+  "exit": {
+    "code": 1,
+    "sig": null,
+    "at": 1638
+  },
+  "killed": {
+    "reason": "error",
+    "at": 1229
+  },
+  "failure": "Error: renderer crashed\n    at file:///E:/projects/Vidai/.claude/worktrees/agent-a8c175184f0577630/spikes/s6-html-graphics/src/render-chrome.mjs:201:16\n    at Cdp.<anonymous> (file:///E:/projects/Vidai/.claude/worktrees/agent-a8c175184f0577630/spikes/s6-html-graphics/src/cdp.mjs:67:70)\n    at Cdp.emit (node:events:509:28)\n    at #onData (file:///E:/projects/Vidai/.claude/worktrees/agent-a8c175184f0577630/spikes/s6-html-graphics/src/cdp.mjs:48:14)\n    at Socket.<anonymous> (file:///E:/projects/Vidai/.claude/worktrees/agent-a8c175184f0577630/spikes/s6-html-graphics/src/cdp.mjs:14:48)\n    at Sock",
+  "log": {
+    "blocked": [],
+    "dialogs": [],
+    "targets": [],
+    "console": [],
+    "exceptions": [],
+    "csp": [],
+    "downloads": [],
+    "served": 1
+  },
+  "stderrTail": ""
+}

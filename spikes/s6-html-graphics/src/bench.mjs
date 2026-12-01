@@ -7,6 +7,7 @@
 //   shuffle a third process, frames in a seeded random order (determinism under seeking)
 //   e2e     spawn to a finished ProRes 4444 file, frames piped into FFmpeg
 //   xr      every 15th frame written as PNG (cross-renderer pixel comparison)
+// The heavy scene at 4K renders frames 0-59 only (except xr).
 //
 //   node src/bench.mjs [--set software|gpu|all] [--only substring] [--force] [--list]
 import { spawn } from "node:child_process";
@@ -82,6 +83,8 @@ function run(j) {
   if (j.kind === "shuffle") args.push("--order", "shuffle");
   if (j.kind === "e2e") args.push("--encode", "prores", "--out", join(OUT, "e2e"));
   if (j.kind === "xr") args.push("--frames", "0,15,30,45,60,75,90,105,120,135", "--out", join(OUT, "xr", name(j).replace(/-xr$/, "")));
+  // The heavy scene at 4K runs at well under 1 fps in software: two seconds of it is enough.
+  else if (j.comp === "heavy" && j.scale === 2) args.push("--frames", "0-59");
   if (j.r === "electron") args.push("--overall-timeout-ms", "1800000");
   return new Promise((resolve) => {
     const t0 = performance.now();

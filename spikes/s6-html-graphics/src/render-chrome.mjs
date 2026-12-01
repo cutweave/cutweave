@@ -25,7 +25,7 @@ const dir = compDir(a.comp ?? "lower-third", COMPS);
 const frameTimeout = Number(a["frame-timeout-ms"] ?? 5000);
 const t0 = performance.now();
 const ms = () => +(performance.now() - t0).toFixed(1);
-const log = { blocked: [], dialogs: [], targets: [], console: [], exceptions: [], csp: [], served: 0 };
+const log = { blocked: [], dialogs: [], targets: [], console: [], exceptions: [], csp: [], downloads: [], served: 0 };
 
 const tmpRoot = join(SPIKE, ".tmp");
 mkdirSync(tmpRoot, { recursive: true });
@@ -65,6 +65,9 @@ if (!a["no-netblock"]) {
   );
 }
 if (!a.gpu) args.push("--disable-gpu");
+// Whole-tile raster: with partial raster Chrome repaints only the damaged part of a tile and keeps
+// the rest from earlier frames, so anti-aliased edges can depend on which frames came before.
+if (a["whole-tile"]) args.push("--disable-partial-raster");
 // BeginFrame screenshots ignore an emulated device scale factor (measured: a 2x emulation still
 // gave 1920x1080 frames), so in that mode the scale is a launch flag instead.
 if (mode === "beginframe" && scale !== 1) args.push(`--force-device-scale-factor=${scale}`);
@@ -109,7 +112,7 @@ function killTree(reason) {
 let goneReject;
 const gone = new Promise((_, rej) => (goneReject = rej));
 gone.catch(() => {});
-const result = { renderer: isElectron ? "electron-cdp" : "chrome-headless-shell", version: browser.buildId, mode, scale, fps, comp: a.comp, gpu: !!a.gpu };
+const result = { renderer: isElectron ? "electron-cdp" : "chrome-headless-shell", version: browser.buildId, fastPng: !!a["fast-png"], primeTimelines: !a["no-prime"], mode, scale, fps, comp: a.comp, gpu: !!a.gpu };
 const extra = {};
 if (a.underlay) extra["/__underlay.png"] = readFileSync(a.underlay);
 
@@ -140,6 +143,9 @@ async function main() {
   const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
   const s = cdp.session(sessionId);
   await cdp.send("Target.setDiscoverTargets", { discover: true });
+  // Downloads: refused and reported, never written.
+  await cdp.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true }).catch(() => {});
+  cdp.on("Browser.downloadWillBegin", (p) => log.downloads.push({ url: String(p.url).slice(0, 200), at: ms() }));
   cdp.on("Target.targetCreated", ({ targetInfo }) => {
     if (targetInfo.targetId !== targetId && targetInfo.type !== "browser") {
       log.targets.push({ type: targetInfo.type, url: targetInfo.url, at: ms() });
@@ -187,7 +193,7 @@ async function main() {
     s.send("Page.setInterceptFileChooserDialog", { enabled: true }),
     isElectron ? Promise.resolve() : s.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: mode === "beginframe" ? 0 : scale, mobile: false }),
     s.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } }),
-    s.send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"] }), runImmediately: true }),
+    s.send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"], primeTimelines: !a["no-prime"], flatGsap: !!a["flat-gsap"] }), runImmediately: true }),
     s.send("Inspector.enable"),
   ]);
   s.on("Inspector.targetCrashed", () => {
@@ -207,7 +213,7 @@ async function main() {
       frameTimeTicks: (tick += interval),
       interval,
       noDisplayUpdates: !screenshot,
-      ...(screenshot ? { screenshot: { format: "png", optimizeForSpeed: false } } : {}),
+      ...(screenshot ? { screenshot: { format: "png", optimizeForSpeed: !!a["fast-png"] } } : {}),
     });
 
   const loaded = new Promise((r) => s.on("Page.loadEventFired", r));
@@ -276,7 +282,7 @@ async function main() {
       png = bf.screenshotData ? Buffer.from(bf.screenshotData, "base64") : last;
     } else {
       const shot = await withTimeout(
-        s.send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: false }),
+        s.send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: !!a["fast-png"] }),
         frameTimeout,
         `captureScreenshot(${n})`,
       );

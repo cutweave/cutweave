@@ -27,7 +27,7 @@ const log = { blocked: [], dialogs: [], targets: [], console: [], exceptions: []
 let goneReject;
 const gone = new Promise((_, rej) => (goneReject = rej));
 gone.catch(() => {});
-const result = { renderer: "electron-offscreen", version: process.versions.electron, chrome: process.versions.chrome, mode, scale, fps, comp: a.comp, gpu: !!a.gpu };
+const result = { renderer: "electron-offscreen", version: process.versions.electron, chrome: process.versions.chrome, primeTimelines: !a["no-prime"], mode, scale, fps, comp: a.comp, gpu: !!a.gpu };
 
 app.commandLine.appendSwitch("force-color-profile", "srgb");
 if (!a["no-netblock"]) {
@@ -40,6 +40,7 @@ if (!a["no-netblock"]) {
 app.commandLine.appendSwitch("js-flags", `--max-old-space-size=${Number(a["js-heap-mb"] ?? 512)}`);
 app.commandLine.appendSwitch("disable-features", "Translate,MediaRouter,OptimizationHints,DialMediaRouteProvider");
 if (!a.gpu) app.disableHardwareAcceleration();
+if (a["whole-tile"]) app.commandLine.appendSwitch("disable-partial-raster");
 app.on("window-all-closed", () => {});
 
 const timeout = (p, msLimit, what) => {
@@ -161,7 +162,7 @@ async function main() {
     send("Page.enable"),
     send("Runtime.enable"),
     send("Log.enable"),
-    send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"] }), runImmediately: true }),
+    send("Page.addScriptToEvaluateOnNewDocument", { source: runtimeSource(fps, seed, { probePrint: !!a["probe-print"], noWebRTC: !a["allow-webrtc"], primeTimelines: !a["no-prime"], flatGsap: !!a["flat-gsap"] }), runImmediately: true }),
   ]);
   if (a.underlay) {
     await send("Page.addScriptToEvaluateOnNewDocument", {

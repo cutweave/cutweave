@@ -70,7 +70,11 @@ def pixel_diff(dir_a, dir_b):
         if not fb.exists():
             continue
         a = np.asarray(Image.open(fa).convert("RGBA")).astype(np.int16)
-        b = np.asarray(Image.open(fb).convert("RGBA")).astype(np.int16)
+        try:
+            b = np.asarray(Image.open(fb).convert("RGBA")).astype(np.int16)
+        except Exception:  # noqa: BLE001 - an empty or broken frame is a result, not a crash
+            rows.append((fa.name, None, None))
+            continue
         if a.shape != b.shape:
             rows.append((fa.name, None, None))
             continue
@@ -79,9 +83,10 @@ def pixel_diff(dir_a, dir_b):
     if not rows:
         return None
     same = sum(1 for _, m, _ in rows if m == 0)
+    broken = sum(1 for _, m, _ in rows if m is None)
     worst = max((m for _, m, _ in rows if m is not None), default=None)
     px = max((n for _, _, n in rows if n is not None), default=None)
-    return {"frames": len(rows), "identical": same, "max_channel_diff": worst, "max_pixels_differing": px}
+    return {"frames": len(rows), "identical": same, "unreadable_or_wrong_size": broken, "max_channel_diff": worst, "max_pixels_differing": px}
 
 
 def main():
@@ -145,7 +150,8 @@ def main():
     for x in out["cross"]:
         v = x["vs_chrome_screenshot_sw"]
         if v:
-            print(f"| {name(x)} | {x['comp']} | {x['size']} | {v['identical']} / {v['frames']} | {v['max_channel_diff']} | {v['max_pixels_differing']} |")
+            bad = f" ({v['unreadable_or_wrong_size']} unreadable or wrong size)" if v["unreadable_or_wrong_size"] else ""
+            print(f"| {name(x)} | {x['comp']} | {x['size']} | {v['identical']} / {v['frames']}{bad} | {v['max_channel_diff']} | {v['max_pixels_differing']} |")
     return 0
 
 

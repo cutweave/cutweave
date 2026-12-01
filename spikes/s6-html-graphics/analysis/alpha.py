@@ -3,8 +3,8 @@
 
     python -I analysis/alpha.py [--render] [--gpu]
 
---render renders what it needs first (run it through scripts/gpu-lock.py; --gpu adds the GPU
-variants): the static calibration page (compositions/alpha-test) with every renderer, the
+--render renders what it needs first in software; --render --gpu renders only the GPU variants
+of the calibration page (run that through scripts/gpu-lock.py): the static calibration page (compositions/alpha-test) with every renderer, the
 sample compositions as transparent frames and as the browser's own composite over a video
 frame (--underlay), and the video frame itself (Sintel trailer from the test corpus, scaled to
 the output size with the repo's FFmpeg). Then it measures and writes results/alpha.json plus a
@@ -39,6 +39,8 @@ def corpus(name):
 RENDERERS = {
     "chrome-screenshot": ("render-chrome.mjs", "screenshot", []),
     "chrome-beginframe": ("render-chrome.mjs", "beginframe", []),
+    "chrome-screenshot-fastpng": ("render-chrome.mjs", "screenshot", ["--fast-png"]),
+    "chrome-beginframe-fastpng": ("render-chrome.mjs", "beginframe", ["--fast-png"]),
     "electroncdp-screenshot": ("render-chrome.mjs", "screenshot", ["--binary", "electron"]),
     "electron-capture": ("render-electron.mjs", "capture", []),
     "electron-paint": ("render-electron.mjs", "paint", []),
@@ -73,11 +75,15 @@ def underlay(scale):
 
 
 def do_render(gpu):
+    """Software renders (no GPU lock needed), or with gpu=True only the GPU variants."""
+    if gpu:
+        for cfg in RENDERERS:
+            render(cfg, "alpha-test", 0, 1, True, raw=cfg.startswith("electron-"))
+        return
     for s in (1, 2):
         underlay(s)
     for cfg in RENDERERS:
-        for g in ([False, True] if gpu else [False]):
-            render(cfg, "alpha-test", 0, 1, g, raw=cfg.startswith("electron"))
+        render(cfg, "alpha-test", 0, 1, False, raw=cfg.startswith("electron-"))
     for cfg in ("chrome-screenshot", "electron-capture"):
         render(cfg, "alpha-test", 0, 2)
         for comp, f in SAMPLES.items():
@@ -173,15 +179,18 @@ def lin_to_srgb(c):
 def composites(over_png, under_png, tag):
     ff = ffmpeg()
     res = {}
-    for mode in ("straight", "premultiplied"):
-        dst = OUT / f"{tag}-ffmpeg-{mode}.png"
-        subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y", "-i", str(under_png), "-i", str(over_png),
-                        "-filter_complex", f"[0:v][1:v]overlay=format=gbrp:alpha={mode},format=rgb24", "-frames:v", "1", str(dst)], check=True)
-        res[f"ffmpeg-overlay-{mode}"] = np.asarray(Image.open(dst).convert("RGB")).astype(np.float64)
+    dst = OUT / f"{tag}-ffmpeg-straight.png"
+    subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y", "-i", str(under_png), "-i", str(over_png),
+                    "-filter_complex", "[0:v][1:v]overlay=format=gbrp:alpha=straight,format=rgb24", "-frames:v", "1", str(dst)], check=True)
+    res["ffmpeg-overlay-straight"] = np.asarray(Image.open(dst).convert("RGB")).astype(np.float64)
     o = rgba(over_png)
     u = np.asarray(Image.open(under_png).convert("RGB")).astype(np.float64)
     a = o[..., 3:4] / 255
     res["numpy-srgb-straight"] = np.round(o[..., :3] * a + u * (1 - a))
+    # The two classic mistakes: straight data read as premultiplied (edges too bright), and
+    # premultiplied data (what Electron's toBitmap holds) read as straight (dark fringes).
+    res["straight-read-as-premultiplied"] = np.round(np.clip(o[..., :3] + u * (1 - a), 0, 255))
+    res["premultiplied-read-as-straight"] = np.round((o[..., :3] * a) * a + u * (1 - a))
     res["numpy-linear-light"] = np.round(lin_to_srgb(srgb_to_lin(o[..., :3]) * a + srgb_to_lin(u) * (1 - a)))
     return res
 
@@ -222,7 +231,11 @@ def analyse():
         raw = d / "f0000.bgra"
         if raw.exists():
             res["in_memory"][d.name] = premul_check(raw, scale)
-    for cfg in ("chrome-screenshot", "electron-capture"):
+    # The browser's own composite is taken from chrome-headless-shell only: in the Electron
+    # harness the underlay (a CSS background on <html>) did not cover the whole window, so its
+    # "browser composite" is not a valid reference. Electron's transparent frames are compared
+    # with Chrome's pixel by pixel in the benchmark's cross-renderer table instead.
+    for cfg in ("chrome-screenshot",):
         for comp in SAMPLES:
             for s in (1, 2):
                 f = SAMPLES[comp]
@@ -234,9 +247,9 @@ def analyse():
                 comps = composites(over, underlay(s), f"{cfg}-{comp}-{s}x")
                 res["composites"][f"{cfg}-{comp}-{s}x"] = {k: compare(v, ref) for k, v in comps.items()}
                 if cfg == "chrome-screenshot" and s == 1 and comp in ("lower-third", "alpha-test"):
-                    box = (160, 840, 400, 940) if comp == "lower-third" else (100, 560, 420, 660)
-                    crop_pair([ref, comps["ffmpeg-overlay-straight"], comps["ffmpeg-overlay-premultiplied"], comps["numpy-linear-light"]],
-                              box, f"composite-{comp}.png")
+                    box = (150, 860, 390, 925) if comp == "lower-third" else (100, 700, 340, 745)
+                    crop_pair([ref, comps["ffmpeg-overlay-straight"], comps["premultiplied-read-as-straight"], comps["numpy-linear-light"]],
+                              box, f"composite-{comp}.png", zoom=2)
     (SPIKE / "results" / "alpha.json").write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("| Renderer (alpha-test) | Alpha in PNG | Alpha max err | Colour err (all / alpha>=32) | Err after compositing | 28px text edge: min RGB, share <250 |")
     print("|---|---|---|---|---|---|")

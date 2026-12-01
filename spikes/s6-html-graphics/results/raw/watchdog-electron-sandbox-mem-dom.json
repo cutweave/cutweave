@@ -1,0 +1,31 @@
+{
+  "renderer": "electron-offscreen",
+  "failure": "no result (killed or crashed)",
+  "memory": {
+    "peak_ws_mb": 2246.5,
+    "peak_private_mb": 2057,
+    "peak_processes": 4,
+    "samples": 19,
+    "killed": {
+      "at_ms": 2258,
+      "private_mb": 2057
+    }
+  },
+  "exit": {
+    "code": 1,
+    "sig": null,
+    "at": 3091.1
+  },
+  "killed": {
+    "reason": "memory",
+    "at": 3024.4
+  },
+  "watchdog": {
+    "kind": "memory",
+    "watchdog": "memory",
+    "at_ms": 2258,
+    "private_mb": 2057
+  },
+  "endToEndMs": 3091.1,
+  "stderrTail": ""
+}
