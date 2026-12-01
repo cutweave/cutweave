@@ -104,7 +104,17 @@ const REGRESSIONS: &str = concat!(
 /// `edit.set_history_limit` together, and to 200 with `sequence.set_background` (WP-2B.02), and
 /// to 208 with `text.layout` (WP-3A.03), and to 260 with the four ducking commands (WP-2E.06:
 /// `audio.auto_duck` needs a second audio track with the voice role to succeed).
-const COVERAGE_CASES: u32 = 260;
+///
+/// Raised to 520 for issue #313. The count had been tuned to the one fixed seed: with 177
+/// entries the 95% line is 169, and at 260 sequences only 4 of 9 seeds (the fixed one and 8
+/// others of this author's choosing, `[n; 32]` for n in 1..=8, NOT the seeds 1-8 tabulated in the
+/// issue, so the two tables cannot be compared row by row) cleared it (171, 171, 168, 168, 168, 168, 168, 170, 169 covered), so the check
+/// passed because of the seed, not the strategies. At 520 all 9 clear it (173, 172, 170, 169,
+/// 171, 169, 173, 172, 174); at 1040 two seeds measured 172 and 175. The line stays at 95%.
+/// Cost: about 90 s at 260 sequences, about 125 s at 520 (measured under load). The margin on
+/// the weakest seeds is zero, so the next command without a strategy that reaches it needs
+/// its own strategy, not another bump. Do not tune the strategy weights to a seed.
+const COVERAGE_CASES: u32 = 520;
 
 static REGISTRY: LazyLock<Arc<Registry>> = LazyLock::new(|| Arc::new(testing::registry()));
 
