@@ -105,15 +105,24 @@ const REGRESSIONS: &str = concat!(
 /// to 208 with `text.layout` (WP-3A.03), and to 260 with the four ducking commands (WP-2E.06:
 /// `audio.auto_duck` needs a second audio track with the voice role to succeed).
 ///
-/// Raised to 520 for issue #313. The count had been tuned to the one fixed seed: with 177
-/// entries the 95% line is 169, and at 260 sequences only 4 of 9 seeds (the fixed one and 8
-/// others of this author's choosing, `[n; 32]` for n in 1..=8, NOT the seeds 1-8 tabulated in the
-/// issue, so the two tables cannot be compared row by row) cleared it (171, 171, 168, 168, 168, 168, 168, 170, 169 covered), so the check
-/// passed because of the seed, not the strategies. At 520 all 9 clear it (173, 172, 170, 169,
-/// 171, 169, 173, 172, 174); at 1040 two seeds measured 172 and 175. The line stays at 95%.
-/// Cost: about 90 s at 260 sequences, about 125 s at 520 (measured under load). The margin on
-/// the weakest seeds is zero, so the next command without a strategy that reaches it needs
-/// its own strategy, not another bump. Do not tune the strategy weights to a seed.
+/// Raised to 520 for issue #313. The count had been tuned to the one fixed seed: the registry
+/// has 177 entries (the issue counted 173), so the 95% line is 169 (the issue says 165), and at
+/// 260 sequences only 4 of 9 seeds cleared it (the fixed one and 8 others of this author's
+/// choosing, `[n; 32]` for n in 1..=8, NOT the seeds 1-8 tabulated in the issue, so the two
+/// tables cannot be compared row by row): 171, 171, 168, 168, 168, 168, 168, 170, 169 covered.
+/// At 520 all 9 cleared it, but two seeds sat exactly on 169.
+///
+/// More cases only buy time: the entries that were missed stayed missed because the strategies
+/// rarely met their precondition (a compound clip to break apart, a clip with sound to extract,
+/// keys to move, a saved preset to delete, a text item to restyle), or because the harness had
+/// no engine behind them (`export.list_encoders`, `media.extract_audio`: `QueueInLine::encoders`
+/// and `FakeSounds`). Those now have strategies that draw from items meeting the precondition
+/// nine times in ten (`prefer`), and with them 520 sequences covered 175 to 177 of 177 on 8 of
+/// the 9 seeds (margin 6 or more); the ninth, `[6; 32]`, now reaches a real defect: `audio.extract`
+/// with `link: keep` on a clip attached to a parent leaves its new linked sound outside that
+/// parent, which `Project::validate` rejects. Cost: about 2 minutes (measured under load). When a new
+/// command lands below the line, write it a strategy; do not raise this count or tune a
+/// strategy weight until one seed passes.
 const COVERAGE_CASES: u32 = 520;
 
 static REGISTRY: LazyLock<Arc<Registry>> = LazyLock::new(|| Arc::new(testing::registry()));
@@ -718,7 +727,10 @@ impl<'s> Harness<'s> {
                 Arc::clone(&self.takes) as Arc<dyn cutweave_ops::audio::Recorder>
             ))
             .with_analysis(analyzer(&self.jobs))
-            .with_frames(frames);
+            .with_frames(frames)
+            .with_sounds(Arc::new(testing::FakeSounds::new(
+                self.lock().doc().clone(),
+            )));
         self.registry
             .invoke_engine_json(name, params.clone(), &mut ctx_any, ctx.access())
     }

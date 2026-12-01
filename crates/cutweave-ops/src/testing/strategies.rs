@@ -160,6 +160,86 @@ impl crate::media::FrameGrabber for FakeFrames {
             .push(frame.path.clone());
     }
 }
+/// How many files [`FakeSounds`] has.
+const SOUND_SLOTS: u128 = 3;
+
+/// The id and the file of slot `n` of [`FakeSounds`]; [`fake_probe`] knows the files as audio.
+fn sound_slot(n: u128) -> (MediaId, String) {
+    let id = MediaId::from_u128(0xF4A3_D000 + n);
+    (id, format!("/project/generated/audio/{id}.wav"))
+}
+
+/// The sound store a harness gives `media.extract_audio` (its engine has no decoders and no
+/// disk): it resolves the asset against `doc` the way the engine does, refuses one without
+/// sound, "writes" the next unused of a few fixed files and records what was discarded.
+#[derive(Debug)]
+pub struct FakeSounds {
+    doc: Project,
+    discarded: std::sync::Mutex<Vec<String>>,
+}
+
+impl FakeSounds {
+    /// A store for the document `doc`.
+    #[must_use]
+    pub fn new(doc: Project) -> FakeSounds {
+        FakeSounds {
+            doc,
+            discarded: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+
+    /// The files that were discarded so far.
+    #[must_use]
+    pub fn discarded(&self) -> Vec<String> {
+        self.discarded
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl crate::media::SoundWriter for FakeSounds {
+    fn write(
+        &self,
+        media: MediaId,
+        format: crate::media::SoundFormat,
+    ) -> Result<crate::media::WrittenSound, cutweave_commands::CmdError> {
+        use cutweave_commands::CmdError;
+        if format == crate::media::SoundFormat::Aac {
+            return Err(CmdError::unsupported("the harness has no AAC encoder"));
+        }
+        let asset = self
+            .doc
+            .media
+            .get(&media)
+            .ok_or_else(|| CmdError::not_found(cutweave_model::EntityKind::Media, media))?;
+        if !asset.has_audio() {
+            return Err(CmdError::invalid(
+                "/media",
+                format!("media {media} has no sound to extract"),
+            ));
+        }
+        let slot = (0..SOUND_SLOTS)
+            .map(sound_slot)
+            .find(|(id, _)| !self.doc.media.contains_key(id))
+            .unwrap_or_else(|| sound_slot(SOUND_SLOTS - 1));
+        Ok(crate::media::WrittenSound {
+            media_id: slot.0,
+            path: slot.1,
+            duration: cutweave_model::Duration::from_secs(3)
+                .unwrap_or(cutweave_model::Duration::ZERO),
+            label: crate::media::sound_label(asset),
+        })
+    }
+
+    fn discard(&self, sound: &crate::media::WrittenSound) {
+        self.discarded
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(sound.path.clone());
+    }
+}
+
 /// The pictures of the numbered run [`fake_probe`] serves to `media.import_sequence`
 /// (`shot_0004.png` is missing: a gap).
 pub const SEQUENCE_PATHS: [&str; 5] = [
@@ -200,6 +280,7 @@ pub fn fake_probe() -> FakeProbe {
     let [interview, broll, music, logo, take, voice] = IMPORT_PATHS;
     let frames: Vec<String> = (0..FRAME_SLOTS).map(|n| frame_slot(n).1).collect();
     let takes: Vec<String> = (0..TAKE_SLOTS).map(|n| take_slot(n).1).collect();
+    let sounds: Vec<String> = (0..SOUND_SLOTS).map(|n| sound_slot(n).1).collect();
     SEQUENCE_PATHS
         .iter()
         .fold(FakeProbe::new(), |probe, picture| {
@@ -228,6 +309,9 @@ pub fn fake_probe() -> FakeProbe {
         .with(&frames[0], FakeProbe::image(&frames[0]))
         .with(&frames[1], FakeProbe::image(&frames[1]))
         .with(&frames[2], FakeProbe::image(&frames[2]))
+        .with(&sounds[0], FakeProbe::audio(&sounds[0], 3))
+        .with(&sounds[1], FakeProbe::audio(&sounds[1], 3))
+        .with(&sounds[2], FakeProbe::audio(&sounds[2], 3))
 }
 
 /// A job manager for a harness (the `job.*` commands' engine context): IDs from
@@ -338,6 +422,13 @@ struct Itm {
     keys: Vec<(&'static str, i64)>,
     /// The media it plays, if it is a clip.
     media: Option<MediaId>,
+    /// A clip of a sequence (a compound clip), which `compound.break_apart` takes apart.
+    compound: bool,
+    /// A clip `audio.extract` can take the sound of: video with sound, on a picture track, not
+    /// frozen and not already linked to its sound.
+    extractable: bool,
+    /// The characters of a text item's content (0 for a clip).
+    text_len: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -347,6 +438,8 @@ struct Med {
     /// Playable length, for media whose clips are bounded by it.
     flicks: Option<i64>,
     used: bool,
+    /// Has sound `media.extract_audio` can take.
+    sound: bool,
 }
 
 /// What the strategies can refer to in a document.
@@ -403,6 +496,19 @@ impl Pools {
                         seq_end,
                         keys: item_keys(i),
                         media: i.media(),
+                        compound: i.media().is_some_and(|m| doc.compound_target(m).is_some()),
+                        extractable: i.as_clip().is_some_and(|c| {
+                            t.kind != TrackKind::Audio
+                                && c.freeze.is_none()
+                                && c.linked_group.is_none()
+                                && doc
+                                    .media
+                                    .get(&c.media)
+                                    .is_some_and(crate::media::has_audio_stream)
+                        }),
+                        text_len: i
+                            .as_text()
+                            .map_or(0, |x| u32::try_from(x.content.char_count()).unwrap_or(0)),
                     });
                     used.extend(i.media());
                     pools.markers.extend(i.markers().keys().copied());
@@ -421,6 +527,7 @@ impl Pools {
                     .filter(|_| m.kind != MediaKind::Image)
                     .map(cutweave_model::Duration::flicks),
                 used: used.contains(&m.id),
+                sound: m.has_audio(),
             })
             .collect();
         pools.folders = doc.folders.keys().copied().collect();
@@ -672,8 +779,8 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "export.pause_queue" => (1, pause_queue()),
         "export.reorder" => (1, export_reorder()),
         "export.resolve_preset" => (1, preset_ref("preset")),
-        "export.save_preset" => (1, preset_save()),
-        "export.delete_preset" => (1, preset_ref("id")),
+        "export.save_preset" => (3, preset_save()),
+        "export.delete_preset" => (2, preset_delete()),
         _ => return None,
     })
 }
@@ -691,6 +798,16 @@ fn preset_ref(key: &'static str) -> BoxedStrategy<Value> {
         "Bad Id",
     ])
     .prop_map(move |id| json!({ key: id }))
+    .boxed()
+}
+
+/// `export.delete_preset`: mostly the ids a save may have made (only those can go), sometimes a
+/// built-in or an unknown one.
+fn preset_delete() -> BoxedStrategy<Value> {
+    prop_oneof![
+        4 => select(vec!["mine-a", "mine-b"]).prop_map(|id| json!({"id": id})),
+        1 => preset_ref("id"),
+    ]
     .boxed()
 }
 
@@ -1982,8 +2099,20 @@ fn compound_create(p: &Pools) -> BoxedStrategy<Value> {
     mix(valid, invalid)
 }
 
+/// The ids of the items that satisfy `keep`, mostly: the command's precondition is rare among
+/// all items, so it draws from them nine times in ten (when there are any).
+fn prefer(p: &Pools, keep: impl Fn(&Itm) -> bool) -> BoxedStrategy<Value> {
+    let all = p.item_ids();
+    let chosen: Vec<ItemId> = p.items.iter().filter(|i| keep(i)).map(|i| i.id).collect();
+    if chosen.is_empty() {
+        one_of(all)
+    } else {
+        prop_oneof![9 => one_of(chosen), 1 => one_of(all)].boxed()
+    }
+}
+
 fn compound_break_apart(p: &Pools) -> BoxedStrategy<Value> {
-    let valid = one_of(p.item_ids())
+    let valid = prefer(p, |i| i.compound)
         .prop_map(|item| json!({"item": item}))
         .boxed();
     let invalid = fresh::<ItemId>()
@@ -2639,7 +2768,7 @@ fn audio_normalize(p: &Pools) -> BoxedStrategy<Value> {
 /// `audio.extract` (WP-2E.03): a clip, linked or not, muting the original or not.
 fn audio_extract(p: &Pools) -> BoxedStrategy<Value> {
     let valid = (
-        one_of(p.item_ids()),
+        prefer(p, |i| i.extractable),
         option::of(select(vec!["keep", "unlink"])),
         option::of(any::<bool>()),
     )
@@ -2834,10 +2963,13 @@ fn audio_record_start(p: &Pools) -> BoxedStrategy<Value> {
 /// `media.extract_audio` (WP-2E.03): an asset and a format; sometimes an asset that does not
 /// exist. The harness has no decoders, so a valid request ends `Unsupported`.
 fn media_extract_audio(p: &Pools) -> BoxedStrategy<Value> {
-    let valid = (
-        one_of(p.proxy_ids()),
-        option::of(select(vec!["wav", "aac"])),
-    )
+    let sound: Vec<MediaId> = p.media.iter().filter(|m| m.sound).map(|m| m.id).collect();
+    let target = if sound.is_empty() {
+        one_of(p.proxy_ids())
+    } else {
+        prop_oneof![9 => one_of(sound), 1 => one_of(p.proxy_ids())].boxed()
+    };
+    let valid = (target, option::of(select(vec!["wav", "aac"])))
         .prop_map(|(media, format)| json!({"media": media, "format": format}))
         .boxed();
     let invalid = fresh::<MediaId>()
@@ -4123,14 +4255,20 @@ fn text_set_run_style(p: &Pools) -> BoxedStrategy<Value> {
         p,
         |it| {
             let id = it.id;
-            (0..30_u32, 1..30_u32, prop_oneof![
-                3 => (1.0..=200.0_f64).prop_map(|s| json!({"size": s})),
-                1 => Just(json!({"fill": {"kind": "solid", "color": "#ff0000"}})),
-                1 => Just(json!({"size": null})),
-                1 => Just(json!({"size": -1.0})),
-            ])
-                .prop_map(move |(start, len, patch)| {
-                    json!({"item": id, "start": start, "end": start + len, "patch": patch})
+            let len = it.text_len.max(1);
+            (
+                0..len,
+                1..=len,
+                prop_oneof![
+                    3 => (1.0..=200.0_f64).prop_map(|s| json!({"size": s})),
+                    1 => Just(json!({"fill": {"kind": "solid", "color": "#ff0000"}})),
+                    1 => Just(json!({"size": null})),
+                    1 => Just(json!({"size": -1.0})),
+                ],
+            )
+                .prop_map(move |(start, end, patch)| {
+                    // An empty or too long range is the odd one out, not the rule.
+                    json!({"item": id, "start": start.min(end - 1), "end": end, "patch": patch})
                 })
                 .boxed()
         },
@@ -4181,7 +4319,7 @@ fn text_get(p: &Pools) -> BoxedStrategy<Value> {
     let any = if ids.is_empty() {
         fresh::<ItemId>()
     } else {
-        one_of(ids)
+        prefer(p, |i| i.kind == TrackKind::Text)
     };
     let valid = any.prop_map(|i| json!({"item": i})).boxed();
     mix(valid, Just(json!({})).boxed())
@@ -4447,7 +4585,18 @@ fn with_keys(
         return mix(unknown_item("at"), unknown_item("at"));
     }
     let f = Arc::new(f);
-    let valid = select(p.items.clone())
+    let keyed: Vec<Itm> = p
+        .items
+        .iter()
+        .filter(|i| !i.keys.is_empty())
+        .cloned()
+        .collect();
+    let from = if keyed.is_empty() {
+        select(p.items.clone()).boxed()
+    } else {
+        prop_oneof![9 => select(keyed), 1 => select(p.items.clone())].boxed()
+    };
+    let valid = from
         .prop_flat_map(move |it| {
             let keys = key_refs(&it);
             let f = Arc::clone(&f);
@@ -5416,6 +5565,24 @@ impl ExportStarter for QueueInLine {
         &mut self,
     ) -> Result<cutweave_jobs::ExportQueue<ExportPlan>, cutweave_commands::CmdError> {
         Ok(self.0.clone())
+    }
+
+    fn encoders(
+        &mut self,
+    ) -> Result<Vec<crate::export::encoders::EncoderEntry>, cutweave_commands::CmdError> {
+        use crate::export::encoders::EncoderEntry;
+        let entry = |codec: &str, implementation: &str, device: Option<&str>| EncoderEntry {
+            codec: codec.to_owned(),
+            implementation: implementation.to_owned(),
+            hardware: device.is_some(),
+            device: device.map(str::to_owned),
+        };
+        Ok(vec![
+            entry("h264", "libx264", None),
+            entry("hevc", "libx265", None),
+            entry("hevc", "hevc_nvenc", Some("cuda")),
+            entry("prores", "prores_ks", None),
+        ])
     }
 }
 
