@@ -382,6 +382,49 @@ fn a_resent_checkpoint_request_after_a_restart_returns_the_original() {
 
 // ----- restore and other connections ----------------------------------------------------------
 
+/// #347: the conflict names the transactions it would revert, never their authors. An
+/// `Actor::Agent`'s label is free text of up to 64 characters chosen by whoever minted the token
+/// (`identity::check_agent_label`), so a label here would put a stranger's words inside a command
+/// error, where the MCP layer cannot label them. The ids are the engine's own, and `edit.history`
+/// answers who made them.
+#[test]
+fn a_restore_conflict_names_the_transactions_not_their_authors() {
+    let (doc, tracks, _) = project(1);
+    let (mut s, _journal) = journaled(doc);
+    let item = append(&mut s, &ui(), tracks[0], 10);
+    ok(&mut s, &ui(), "edit.checkpoint", json!({"name": "before"}));
+
+    // A label that would be alarming to read in an error message.
+    let noisy = ActorCtx::agent(ConnId::new(7), "ZZ-label").unwrap();
+    rename(&mut s, &noisy, item, "theirs");
+
+    // A different actor cannot restore past that change without `force`.
+    let err = run(
+        &mut s,
+        &ui(),
+        "edit.restore",
+        json!({"checkpoint": "before"}),
+    )
+    .unwrap_err();
+    let CmdError::Conflict { reason, detail, .. } = &err else {
+        panic!("a conflict was expected: {err}")
+    };
+    assert_eq!(*reason, ConflictReason::HistoryTargetModified);
+    assert!(
+        !detail.contains("ZZ-label"),
+        "the agent's label reached the message: {detail}"
+    );
+    assert!(
+        !detail.contains("agent:"),
+        "an actor is named in the message: {detail}"
+    );
+    assert!(detail.contains("other actors"), "{detail}");
+    assert!(
+        detail.contains("tx_"),
+        "the transaction ids are missing, so a caller cannot act on it: {detail}"
+    );
+}
+
 #[test]
 fn restore_keeps_other_connections_open_transactions_and_respects_their_locks() {
     let (doc, tracks, _) = project(2);
