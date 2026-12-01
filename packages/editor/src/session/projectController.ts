@@ -525,7 +525,9 @@ export class ProjectController {
         toasts.getState().push({
           tone: "success",
           title: t("projectUi.recovered.title"),
-          message: t("projectUi.recovered.body", { count: String(out.applied) }),
+          // A number, not a string: the message picks its plural form from it (ICU `plural`
+          // selects on the value, as `export.range.makes` is given one).
+          message: t("projectUi.recovered.body", { count: out.applied }),
         });
         return true;
       } catch (error) {

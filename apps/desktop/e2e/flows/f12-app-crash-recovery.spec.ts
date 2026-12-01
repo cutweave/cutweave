@@ -11,6 +11,12 @@
 // time you open this project"). A crash cannot show that, because a killed engine runs no close
 // at all; and the recovery after a close reached by a *command* is F10's. What was never shown in
 // the app is a close reached by an engine's own shutdown, which is what #343 leaves work to.
+//
+// The limit of that test, stated so nobody reads more into it: it shows that work already in the
+// journal is offered back. Whether an edit committed in the *instant* a quit stops the engine
+// reaches the journal before `journal.close()` syncs is not shown here, and is unproven — #343's
+// residual rests on it. What is proved is the half after it: if it is in the journal, the person
+// is offered it.
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -132,8 +138,10 @@ test.describe("F12 app crash and recovery", () => {
       await snapshot(second.page, info, "recovery offered");
       await recovery.restore.click();
       await expect(recovery.dialog).toBeHidden();
+      // The notice's plural form, in full; its singular is the last test's (the message is one
+      // ICU `plural`, so both forms want pinning and n=1 is where a wrong one shows).
       await expect(toast(second.page, "Changes restored")).toContainText(
-        "3 unsaved edits are back.",
+        "3 unsaved edits are back. They are not saved to the project file yet.",
       );
       // Back as they were, ids included, and still unsaved.
       expect(await sequence(second.page)).toEqual(edited);
@@ -270,11 +278,9 @@ test.describe("F12 app crash and recovery", () => {
         await snapshot(second.page, info, "recovery offered after an engine exited without saving");
         await recovery.restore.click();
         await expect(recovery.dialog).toBeHidden();
-        // The exact wording of the notice today; `projectUi.recovered` has no singular form, so
-        // one edit reads as "1 unsaved edits". Asserted as it is, so fixing the plural shows up
-        // here rather than passing unnoticed.
+        // The notice's singular form, in full; its plural is the first test's.
         await expect(toast(second.page, "Changes restored")).toContainText(
-          "1 unsaved edits are back.",
+          "1 unsaved edit is back. It is not saved to the project file yet.",
         );
 
         // What the person gets: the edit, as unsaved work they can now keep or drop.

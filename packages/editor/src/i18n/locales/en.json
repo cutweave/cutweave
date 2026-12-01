@@ -1942,7 +1942,7 @@
     },
     "recovered": {
       "title": "Changes restored",
-      "body": "{count} unsaved edits are back. They are not saved to the project file yet."
+      "body": "{count, plural, one {# unsaved edit is back. It is not saved to the project file yet.} other {# unsaved edits are back. They are not saved to the project file yet.}}"
     },
     "migratedTitle": "Project updated",
     "migrated": "{name} was converted from format {from}. Saving writes the new format.",
