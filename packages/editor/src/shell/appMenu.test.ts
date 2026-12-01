@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
 import { i18n } from "../i18n/index.ts";
+import { COMMAND_INFO } from "../menus/builtins.ts";
+import { SURFACE_COMMAND_INFO } from "../menus/surfaces/index.ts";
 import { translator } from "../timeline/errors.ts";
 import {
   type AppMenu,
@@ -8,6 +10,7 @@ import {
   buildAppMenu,
   chordLabel,
   commandForKey,
+  DANGER_COMMANDS,
   isEnabled,
   menuPlatform,
   type ShortcutEvent,
@@ -229,11 +232,30 @@ describe("the application menu (WP-1M.09)", () => {
     expect(reason({}, "Save")).toBeUndefined();
   });
 
-  it("draws a destructive catalog command in the danger style, and only that one", () => {
+  it("draws a row that removes the person's work in the danger style, and only that one (#395)", () => {
     const entries = buildAppMenu(state(), t).flatMap((m) => m.items);
     const registry = entries.filter((e) => e.kind === "registry");
     expect(registry.find((e) => e.id === "item.delete")).toMatchObject({ danger: true });
     expect(registry.find((e) => e.id === "clip.split")?.danger).toBeUndefined();
+    // Compound clip and Export carry MCP's destructive hint but destroy nothing.
+    for (const id of ["compound.create", "compound.break_apart"]) {
+      const row = registry.find((e) => e.id === id);
+      expect(row, `${id} is in the menu bar`).toBeDefined();
+      expect(row?.danger, `${id} is not red`).toBeUndefined();
+    }
+    const red = registry.filter((e) => e.danger === true).map((e) => e.id);
+    expect(red).toEqual(["item.delete"]);
+    expect(entries.some((e) => e.kind === "command" && "danger" in e)).toBe(false);
+  });
+
+  it("flags the same commands red as the context menus do", () => {
+    const infos = new Map([...COMMAND_INFO, ...SURFACE_COMMAND_INFO].map((c) => [c.name, c]));
+    const entries = buildAppMenu(state(), t).flatMap((m) => m.items);
+    for (const e of entries) {
+      if (e.kind !== "registry" || !infos.has(e.id)) continue;
+      expect(e.danger === true, `${e.id}`).toBe(infos.get(e.id)?.danger === true);
+    }
+    expect(DANGER_COMMANDS.has("item.delete")).toBe(true);
   });
 
   it("labels chords with Ctrl, and Cmd on macOS", () => {
