@@ -5,7 +5,7 @@
 // that lists something is deleted. Each sends one `media.*` command when the person agrees;
 // deleting never removes media, and the dialog says so.
 import type { CollectionId, MediaId } from "@cutweave/protocol";
-import { Button, Dialog, DialogNote, Icon, TextField } from "@cutweave/ui";
+import { Button, Dialog, DialogNote, Icon, Radio, RadioGroup, TextField } from "@cutweave/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TKey } from "../i18n/index.ts";
@@ -168,30 +168,25 @@ export function AddToCollectionDialog({ media }: { readonly media: readonly stri
       {options.length === 0 ? (
         <p className="body">{t("mediaBin.collections.addNone")}</p>
       ) : (
-        <div
-          role="radiogroup"
+        <RadioGroup
           aria-label={t("mediaBin.collections.addListLabel")}
           className="cw-movelist"
+          value={target}
+          onValueChange={setTarget}
         >
           {options.map((option) => (
-            <label
+            <Radio
               key={option.id}
+              value={option.id}
               className="cw-movelist__row cw-movelist__row--flat"
-              data-disabled={option.ok ? undefined : "true"}
+              disabled={!option.ok}
               title={option.ok ? undefined : t("mediaBin.collections.reasonAlreadyIn")}
             >
-              <input
-                type="radio"
-                name="collection-target"
-                disabled={!option.ok}
-                checked={target === option.id}
-                onChange={() => setTarget(option.id)}
-              />
               <Icon name="layers" size="md" />
               <span className="body">{option.name}</span>
-            </label>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       )}
     </Dialog>
   );

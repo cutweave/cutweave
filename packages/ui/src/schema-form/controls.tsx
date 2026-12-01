@@ -12,6 +12,7 @@ import { IconButton } from "../components/IconButton.tsx";
 import { NumberScrubber } from "../components/NumberScrubber.tsx";
 import { clamp, decimalsOf, formatNumber, roundTo } from "../components/numberMath.ts";
 import { SegmentedControl } from "../components/SegmentedControl.tsx";
+import { Select } from "../components/Select.tsx";
 import { Slider } from "../components/Slider.tsx";
 import { Switch } from "../components/Switch.tsx";
 import { TextField } from "../components/TextField.tsx";
@@ -196,35 +197,28 @@ export function SelectField({
   allowNone: boolean;
   strings: FormStrings;
   onPick: (value: string | number | null) => void;
-  ariaLabel?: string | undefined;
+  ariaLabel: string;
 }) {
   const index = options.findIndex((o) => o.value === value);
   const current = mixed ? MIXED : index >= 0 ? String(index) : allowNone ? NONE : MIXED;
   return (
-    <select
+    <Select
       id={id}
-      className="cw-sf-select body"
+      size="sm"
       aria-label={ariaLabel}
       value={current}
+      // A mixed selection, or a value the list does not have: no option is ticked.
+      placeholder={mixed ? strings.mixed : "—"}
       disabled={disabled}
-      onChange={(event) => {
-        const next = event.target.value;
+      options={[
+        ...(allowNone ? [{ value: NONE, label: strings.none }] : []),
+        ...options.map((o, i) => ({ value: String(i), label: o.label })),
+      ]}
+      onValueChange={(next) => {
         if (next === NONE) onPick(null);
         else if (next !== MIXED) onPick(options[Number(next)]?.value ?? null);
       }}
-    >
-      {current === MIXED ? (
-        <option value={MIXED} disabled>
-          {mixed ? strings.mixed : "—"}
-        </option>
-      ) : null}
-      {allowNone ? <option value={NONE}>{strings.none}</option> : null}
-      {options.map((o, i) => (
-        <option key={String(o.value)} value={String(i)}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 
@@ -276,6 +270,7 @@ export function CurveControl(props: ControlProps & { renderers: FormRenderers })
 export function AssetControl({
   node,
   id,
+  label,
   value,
   mixed,
   disabled,
@@ -294,6 +289,7 @@ export function AssetControl({
   return (
     <SelectField
       id={id}
+      ariaLabel={label}
       options={options}
       value={value}
       mixed={mixed}

@@ -42,6 +42,7 @@ import {
   workspace,
   xAt,
 } from "./helpers.ts";
+import { chooseOption, expectSelected } from "./select.ts";
 
 const desktopDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -215,8 +216,7 @@ test.describe("F68 keyframe lanes and the curve editor", () => {
       const size = await dialog.boundingBox();
       expect(size?.height ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(0.6 * viewport + 1);
       expect(await violations(page, '[role="dialog"]')).toEqual([]);
-      const preset = dialog.getByLabel("Preset");
-      await expect(preset).toHaveValue("ease_in_out");
+      await expectSelected(dialog, "Preset", "Ease in-out");
       const handle = dialog.getByRole("slider", { name: "Start handle" });
       await handle.focus();
       await page.keyboard.press("ArrowRight");
@@ -224,9 +224,10 @@ test.describe("F68 keyframe lanes and the curve editor", () => {
         .poll(async () => (await opacityKeys(page, id))[1]?.interp)
         .toMatchObject({ kind: "bezier", x1: 0.43, y1: 0 });
       await expect(handle).toHaveAttribute("aria-valuetext", "time 0.43, value 0.00");
-      await expect(preset).toHaveValue("");
+      // Numbers no preset has: the picker says Custom.
+      await expectSelected(dialog, "Preset", "Custom");
       await snapshot(page, info, "curve editor");
-      await preset.selectOption("back_out");
+      await chooseOption(dialog, "Preset", "Back out");
       await expect
         .poll(async () => (await opacityKeys(page, id))[1]?.interp.preset)
         .toBe("back_out");

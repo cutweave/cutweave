@@ -25,6 +25,7 @@ import {
   toolbar,
   workspace,
 } from "./helpers.ts";
+import { chooseOption } from "./select.ts";
 
 /** The wgpu backend of another platform: no backend here, hence no adapter and no driver load. */
 const NO_BACKEND_HERE = process.platform === "darwin" ? "dx12" : "metal";
@@ -66,7 +67,7 @@ test.describe("F73 engine without a usable GPU", () => {
       await createProject(app, page, "NoGpu", work.dir);
       const panel = page.getByTestId("sequence-inspector");
       await expect(panel).toBeVisible({ timeout: 30_000 });
-      await panel.getByLabel("Frame rate").selectOption({ label: "24 fps" });
+      await chooseOption(panel, "Frame rate", "24 fps");
       await expect
         .poll(async () => (await sequenceFormat(page)).frame_rate, { timeout: 30_000 })
         .toEqual({ num: 24, den: 1 });

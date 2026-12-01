@@ -92,7 +92,12 @@ const gainOf = async (page: Page, id: string) =>
 const soundTrack = async (page: Page) => {
   const info = await editorCall<{ sequences: { id: string }[] }>(page, "project.info");
   const listed = await editorCall<{
-    tracks: { name: string; gain: number | { keyframes: unknown[] }; muted: boolean }[];
+    tracks: {
+      name: string;
+      gain: number | { keyframes: unknown[] };
+      muted: boolean;
+      pan: number;
+    }[];
   }>(page, "track.list", { sequence: info.sequences[0]?.id });
   return listed.tracks.find((t) => t.name === "A1");
 };
@@ -249,6 +254,35 @@ test.describe("F75 audio controls", () => {
       await editorCaughtUp(page);
       await undo();
       await expect.poll(async () => (await soundTrack(page))?.muted, BOUND).toBe(false);
+
+      // The pan knob: dragged up with the pointer it turns right, in one undo step; a
+      // double-click puts it back in the centre.
+      const knob = strip.getByRole("slider", { name: "A1 pan" });
+      await expect(knob).toHaveAttribute("aria-valuetext", "Centre");
+      const box = await knob.boundingBox();
+      if (box === null) throw new Error("the pan knob has no box");
+      const panDepth = await undoDepth(page);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(async () => (await soundTrack(page))?.pan ?? 0, BOUND).toBeGreaterThan(0);
+      await expect(knob).toHaveAttribute("aria-valuetext", / R$/);
+      await editorCaughtUp(page);
+      expect(await undoDepth(page)).toBe(panDepth + 1);
+      await knob.dblclick();
+      await expect.poll(async () => (await soundTrack(page))?.pan, BOUND).toBe(0);
+      await expect(knob).toHaveAttribute("aria-valuetext", "Centre");
+
+      // R arms the track for the next voiceover take, and a second click disarms it. Arming is a
+      // choice for the take, not an edit: the undo history does not grow.
+      const arm = strip.getByRole("button", { name: "Record voiceover on A1" });
+      const armDepth = await undoDepth(page);
+      await arm.click();
+      await expect(arm).toHaveAttribute("aria-pressed", "true");
+      await arm.click();
+      await expect(arm).toHaveAttribute("aria-pressed", "false");
+      expect(await undoDepth(page)).toBe(armDepth);
       await snapshot(page, info, "mixer");
     } finally {
       await close();

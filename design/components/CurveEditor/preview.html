@@ -1,0 +1,57 @@
+<!-- @dsCard group="Inputs" height=390 -->
+<div class="cw-demo" style="align-items:flex-start;gap:var(--space-6)">
+  <div class="cw-curve cw-w-sm" data-kind="bezier">
+    <div class="cw-curve__bar">
+      <div class="cw-seg" role="radiogroup" aria-label="Interpolation">
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="false" aria-label="Hold"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h12V6h4"/></svg></button>
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="false" aria-label="Linear"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 20 6"/></svg></button>
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="true" aria-label="Bezier"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c8 0 8-12 16-12"/></svg></button>
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="false" aria-label="Spring"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c3 0 3-15 7-15s2 6 4 6 2-3 5-3"/></svg></button>
+      </div>
+      <label class="cw-curve__preset caption" for="ce-preset-1">Preset</label>
+      <select id="ce-preset-1" class="cw-curve__select body"><option>Ease in</option><option>Ease out</option><option selected>Ease in-out</option><option>Back out</option></select>
+    </div>
+    <div class="cw-curve__plot">
+      <span class="cw-curve__axis cw-curve__axis--value caption">Value</span>
+      <svg class="cw-curve__graph" viewBox="0 0 240 200" role="group" aria-label="Easing curve">
+        <rect class="cw-curve__unit" x="14" y="65.6" width="212" height="68.8"/>
+        <line class="cw-curve__grid" x1="67" y1="186" x2="67" y2="14"/><line class="cw-curve__grid" x1="120" y1="186" x2="120" y2="14"/><line class="cw-curve__grid" x1="173" y1="186" x2="173" y2="14"/>
+        <line class="cw-curve__grid" x1="14" y1="134.4" x2="226" y2="134.4"/><line class="cw-curve__grid" x1="14" y1="100" x2="226" y2="100"/><line class="cw-curve__grid" x1="14" y1="65.6" x2="226" y2="65.6"/>
+        <path class="cw-curve__line" d="M14 134.4C103.04 134.4 136.96 65.6 226 65.6"/>
+        <line class="cw-curve__arm" x1="14" y1="134.4" x2="103.04" y2="134.4"/>
+        <g class="cw-curve__handle" role="slider" tabindex="0" aria-label="Start handle" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.42" aria-valuetext="time 0.42, value 0.00"><circle class="cw-curve__hit" cx="103.04" cy="134.4" r="12"/><circle class="cw-curve__knob" cx="103.04" cy="134.4" r="5"/></g>
+        <line class="cw-curve__arm" x1="226" y1="65.6" x2="136.96" y2="65.6"/>
+        <g class="cw-curve__handle" role="slider" tabindex="0" aria-label="End handle" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.58" aria-valuetext="time 0.58, value 1.00"><circle class="cw-curve__hit" cx="136.96" cy="65.6" r="12"/><circle class="cw-curve__knob" cx="136.96" cy="65.6" r="5"/></g>
+      </svg>
+      <span class="cw-curve__axis cw-curve__axis--time caption">Time</span>
+    </div>
+  </div>
+  <div class="cw-curve cw-w-sm" data-kind="spring">
+    <div class="cw-curve__bar">
+      <div class="cw-seg" role="radiogroup" aria-label="Interpolation">
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="false" aria-label="Hold"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h12V6h4"/></svg></button>
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="false" aria-label="Linear"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 20 6"/></svg></button>
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="false" aria-label="Bezier"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c8 0 8-12 16-12"/></svg></button>
+        <button type="button" class="cw-seg__item cw-seg__item--icon label" role="radio" aria-checked="true" aria-label="Spring"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18c3 0 3-15 7-15s2 6 4 6 2-3 5-3"/></svg></button>
+      </div>
+      <label class="cw-curve__preset caption" for="ce-preset-2">Preset</label>
+      <select id="ce-preset-2" class="cw-curve__select body"><option>Spring</option><option selected>Spring, wobbly</option></select>
+    </div>
+    <div class="cw-curve__plot">
+      <span class="cw-curve__axis cw-curve__axis--value caption">Value</span>
+      <svg class="cw-curve__graph" viewBox="0 0 240 200" role="group" aria-label="Easing curve">
+        <rect class="cw-curve__unit" x="14" y="65.6" width="212" height="68.8"/>
+        <line class="cw-curve__grid" x1="67" y1="186" x2="67" y2="14"/><line class="cw-curve__grid" x1="120" y1="186" x2="120" y2="14"/><line class="cw-curve__grid" x1="173" y1="186" x2="173" y2="14"/>
+        <line class="cw-curve__grid" x1="14" y1="134.4" x2="226" y2="134.4"/><line class="cw-curve__grid" x1="14" y1="100" x2="226" y2="100"/><line class="cw-curve__grid" x1="14" y1="65.6" x2="226" y2="65.6"/>
+        <path class="cw-curve__line" d="M14.00 134.40L17.37 132.94L20.73 128.96L24.10 123.07L27.46 115.83L30.83 107.79L34.19 99.40L37.56 91.08L40.92 83.15L44.29 75.87L47.65 69.44L51.02 63.96L54.38 59.50L57.75 56.07L61.11 53.62L64.48 52.09L67.84 51.38L71.21 51.38L74.57 51.96L77.94 53.01L81.30 54.39L84.67 55.99L88.03 57.71L91.40 59.46L94.76 61.15L98.13 62.74L101.49 64.17L104.86 65.40L108.22 66.44L111.59 67.26L114.95 67.86L118.32 68.27L121.68 68.50L125.05 68.57L128.41 68.51L131.78 68.34L135.14 68.08L138.51 67.77L141.87 67.42L145.24 67.06L148.60 66.70L151.97 66.35L155.33 66.04L158.70 65.76L162.06 65.53L165.43 65.33L168.79 65.19L172.16 65.08L175.52 65.02L178.89 64.99L182.25 64.99L185.62 65.01L188.98 65.06L192.35 65.12L195.71 65.19L199.08 65.26L202.44 65.34L205.81 65.41L209.17 65.48L212.54 65.54L215.90 65.59L219.27 65.64L222.63 65.67L226.00 65.70"/>
+      </svg>
+      <span class="cw-curve__axis cw-curve__axis--time caption">Time</span>
+    </div>
+    <div class="cw-curve__spring">
+      <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Stiffness" aria-valuenow="180"><span class="cw-num__label label">Stiffness</span><span class="cw-num__value numeric">180</span></div>
+      <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Damping" aria-valuenow="12"><span class="cw-num__label label">Damping</span><span class="cw-num__value numeric">12</span></div>
+      <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Mass" aria-valuenow="1"><span class="cw-num__label label">Mass</span><span class="cw-num__value numeric">1</span></div>
+      <span class="cw-curve__bounce label">Bounce<button type="button" class="cw-switch" role="switch" aria-checked="false" aria-label="Bounce"><span class="cw-switch__thumb"></span></button></span>
+    </div>
+  </div>
+</div>
