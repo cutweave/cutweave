@@ -322,12 +322,19 @@ fn probe_failure(error: &ProbeError) -> CmdError {
 /// command's own.
 fn sink_failure(error: CmdError) -> CmdError {
     match error {
-        CmdError::Invalid { path, msg } => CmdError::Invalid {
+        CmdError::Invalid {
+            path,
+            msg,
+            reason,
+            limit,
+        } => CmdError::Invalid {
             path: match path.strip_prefix("/paths/0") {
                 Some("/folder") => "/folder".to_owned(),
                 _ => "/path".to_owned(),
             },
             msg,
+            reason,
+            limit,
         },
         other => other,
     }

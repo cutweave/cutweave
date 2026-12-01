@@ -87,10 +87,10 @@ describe("createCompound", () => {
   it("says in words why a clip sitting inside the span stops it, not the engine's sentence", async () => {
     const s = setup();
     s.transport.handle("compound.create", () => {
-      throw new RpcError(
-        "invalid",
-        "item `itm_x` on track `V1` sits inside the selection's span but is not selected; add it, or move it out of the way first",
-      );
+      throw new RpcError("invalid", "a reworded sentence", "/items", {
+        code: "invalid",
+        reason: "compound.selection_gap",
+      });
     });
     expect(await createCompound(["itm_v"], s.deps)).toBe(false);
     expect(s.toasts.getState().notices.at(-1)).toMatchObject({
@@ -154,10 +154,10 @@ describe("breakApart", () => {
   it("puts the engine's own refusal into words when the document had changed under it", async () => {
     const s = setup();
     s.transport.handle("compound.break_apart", () => {
-      throw new RpcError(
-        "invalid",
-        "this compound clip cannot be broken apart because it plays backwards; reset its trim, speed, direction and freeze first, or enter the sequence and edit it there",
-      );
+      throw new RpcError("invalid", "a reworded sentence", "/item", {
+        code: "invalid",
+        reason: "compound.reversed",
+      });
     });
     expect(await breakApart("itm_c", s.deps)).toBe(false);
     expect(s.toasts.getState().notices.at(-1)?.message).toBe("compoundClip.reason.reversed");

@@ -735,7 +735,7 @@ fn an_animated_property_is_keyed_at_the_playhead() {
         "item.set_props",
         json!({"item": v, "props": {"opacity": 0.3}}),
     ) {
-        Err(cutweave_commands::CmdError::Invalid { path, msg }) => {
+        Err(cutweave_commands::CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/at");
             assert!(msg.contains("keyframe_clear"), "{msg}");
         }

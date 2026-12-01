@@ -375,10 +375,7 @@ fn unknown_and_malformed_requests_fail_cleanly() {
     let err = submit(&h, &ui(), "project.rename", json!({"name": 3})).unwrap_err();
     assert_eq!(
         err,
-        CmdError::Invalid {
-            path: "/name".into(),
-            msg: "invalid type: integer `3`, expected a string".into()
-        }
+        CmdError::invalid("/name", "invalid type: integer `3`, expected a string")
     );
     let err = submit(
         &h,

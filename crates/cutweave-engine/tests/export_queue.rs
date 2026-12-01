@@ -437,7 +437,7 @@ fn a_shared_output_path_is_refused_while_an_export_writes_it() {
     let out = dir.file("same.mp4");
     must(&conn, "export.enqueue", small(&out));
     match conn.call(cutweave_engine::Call::new("export.enqueue", small(&out))) {
-        Err(cutweave_commands::CmdError::Invalid { path, msg }) => {
+        Err(cutweave_commands::CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/path");
             assert!(msg.contains("already writing"), "{msg}");
         }

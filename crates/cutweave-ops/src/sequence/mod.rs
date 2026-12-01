@@ -26,6 +26,7 @@ pub mod regrid;
 
 use std::collections::BTreeMap;
 
+use cutweave_commands::CompoundReason;
 use cutweave_commands::{
     CmdError, Command, Query, QueryCtx, Registry, RegistryError, Tx, command, query, wire,
 };
@@ -554,7 +555,8 @@ impl Command for SequenceDelete {
                     "compound clips use this sequence (media {}); remove them first",
                     users.join(", ")
                 ),
-            ));
+            )
+            .with_reason(CompoundReason::SequenceInUse));
         }
         Ok(())
     }

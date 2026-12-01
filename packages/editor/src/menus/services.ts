@@ -75,7 +75,7 @@ export function createMenuServices(overrides: Partial<MenuServices> = {}): MenuS
         // A refused compound clip says why in words (WP-2B.05); anything else says what it said.
         message:
           (error instanceof RpcError
-            ? describeCompoundRefusal(error.message, translator(i18n.t.bind(i18n)))
+            ? describeCompoundRefusal(error, translator(i18n.t.bind(i18n)))
             : null) ?? (error instanceof Error ? error.message : String(error)),
       });
     },

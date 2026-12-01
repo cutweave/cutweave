@@ -50,7 +50,7 @@ export function compoundDeps(): CompoundDeps {
 /** Says why a compound command did not happen, as a toast: the reason in plain words. */
 function refused(deps: CompoundDeps, title: Parameters<Translate>[0], error: unknown): void {
   const text = error instanceof Error ? error.message : String(error);
-  const known = error instanceof RpcError ? describeCompoundRefusal(text, deps.t) : null;
+  const known = error instanceof RpcError ? describeCompoundRefusal(error, deps.t) : null;
   const locked = error instanceof RpcError && error.code === "locked";
   deps.toasts.getState().push({
     tone: "warning",

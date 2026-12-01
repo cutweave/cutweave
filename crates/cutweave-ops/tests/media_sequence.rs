@@ -174,7 +174,7 @@ fn what_is_not_a_run_is_invalid_and_changes_nothing() {
         (json!({"path": "r/shot_0001.png"}), "not an absolute path"),
     ] {
         match import(&h, run_of(12, &[]), params.clone()) {
-            Err(CmdError::Invalid { path, msg }) => {
+            Err(CmdError::Invalid { path, msg, .. }) => {
                 assert_eq!(path, "/path", "{params}");
                 assert!(msg.contains(needle), "{params}: {msg}");
             }
@@ -219,7 +219,7 @@ fn agents_import_only_from_allowed_folders() {
         Access::STANDARD,
     );
     match refused {
-        Err(CmdError::Invalid { path, msg }) => {
+        Err(CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/path");
             assert!(msg.contains("outside the folders"), "{msg}");
         }

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Why compound clips are refused, in the person's words (WP-2B.05). The engine's refusals of
-// `compound.create`, `compound.break_apart` and a placement that would put a sequence inside
-// itself are `Invalid` with a message meant for an agent; the design system asks for what
-// happened and the next step (design/README.md "Errors"). The messages carry no code of their
-// own yet (WBS 2B.04 "As built": `Invalid` has no `code`), so they are told apart by their
-// wording; a change to a message there breaks a test here, not a person's toast.
+// `compound.create`, `compound.break_apart`, `sequence.delete` and a placement that would put a
+// sequence inside itself are `Invalid` with a message meant for an agent; the design system asks
+// for what happened and the next step (design/README.md "Errors"). Each carries a reason code,
+// `compound.<code>` (ADR-0052), and that is what is read here: the message is free to change. A
+// refusal with no reason, or one this build does not know, is not recognized, and the caller
+// says what it always said.
 import type { TKey } from "../i18n/index.ts";
 import type { BreakApartReason, FitReason } from "./model.ts";
 
@@ -29,41 +30,46 @@ export const FIT_REASON: Readonly<Record<FitReason, TKey>> = {
   ripple: "compoundClip.fit.ripple",
 };
 
-interface Pattern {
-  readonly test: RegExp;
-  readonly key: TKey;
-  /** The first number the engine's message names, for the limits. */
-  readonly number?: "limit";
+/** What the engine says about a refusal: `RpcError.data` of an `invalid`, or nothing. */
+export interface CompoundRefusal {
+  readonly data?: Readonly<Record<string, unknown>> | undefined;
 }
 
-/** What the engine says (`crates/cutweave-ops/src/compound`, `cutweave-model/src/compound.rs`). */
-const PATTERNS: readonly Pattern[] = [
-  { test: /cannot play itself/i, key: "compoundClip.reason.cycle" },
-  { test: /compound clips use this sequence/i, key: "compoundClip.reason.inUse" },
-  { test: /may nest (\d+) sequences deep/i, key: "compoundClip.reason.tooDeep", number: "limit" },
-  { test: /at most (\d+) nested sequences/i, key: "compoundClip.reason.tooWide" },
-  { test: /sits inside the selection's span/i, key: "compoundClip.reason.gap" },
-  { test: /no length to play/i, key: "compoundClip.reason.noLength" },
-  { test: /cannot hold a compound clip/i, key: "compoundClip.reason.noTrack" },
-  { test: /is empty, so there is nothing to play/i, key: "compoundClip.reason.empty" },
-  { test: /because it starts part-way/i, key: BREAK_APART_REASON.trimmedStart },
-  { test: /because it is not as long as/i, key: BREAK_APART_REASON.trimmedEnd },
-  { test: /because its speed is not normal/i, key: BREAK_APART_REASON.speed },
-  { test: /because it plays backwards/i, key: BREAK_APART_REASON.reversed },
-  { test: /because it is a freeze frame/i, key: BREAK_APART_REASON.frozen },
-  { test: /no \w+ track to put the inner items back on/i, key: "compoundClip.reason.noRoom" },
-];
+/** The text of each compound reason code (`crates/cutweave-commands/src/error.rs`). */
+const REASON_KEYS: Readonly<Record<string, TKey>> = {
+  "compound.cycle": "compoundClip.reason.cycle",
+  "compound.sequence_in_use": "compoundClip.reason.inUse",
+  "compound.too_deep": "compoundClip.reason.tooDeep",
+  "compound.too_wide": "compoundClip.reason.tooWide",
+  "compound.selection_gap": "compoundClip.reason.gap",
+  "compound.no_length": "compoundClip.reason.noLength",
+  "compound.no_track": "compoundClip.reason.noTrack",
+  "compound.empty_sequence": "compoundClip.reason.empty",
+  "compound.trimmed_start": BREAK_APART_REASON.trimmedStart,
+  "compound.trimmed_end": BREAK_APART_REASON.trimmedEnd,
+  "compound.speed": BREAK_APART_REASON.speed,
+  "compound.reversed": BREAK_APART_REASON.reversed,
+  "compound.frozen": BREAK_APART_REASON.frozen,
+  "compound.no_room": "compoundClip.reason.noRoom",
+};
 
 export type CompoundTranslate = (key: TKey, vars?: Readonly<Record<string, string>>) => string;
 
 /**
- * The person's words for an engine message about compound clips, or `null` when the message is
- * about something else (the caller then says what it always said).
+ * The person's words for an engine refusal about compound clips, or `null` when it carries no
+ * compound reason, or one this build does not know (the caller then says what it always said).
+ * The nesting limit of `too_deep` is the engine's own number (`data.limit`), not read out of its
+ * message; without it the refusal is not worded, because a limit left blank would read wrongly.
  */
-export function describeCompoundRefusal(message: string, t: CompoundTranslate): string | null {
-  for (const { test, key, number } of PATTERNS) {
-    const found = test.exec(message);
-    if (found !== null) return number === undefined ? t(key) : t(key, { limit: found[1] ?? "" });
-  }
-  return null;
+export function describeCompoundRefusal(
+  error: CompoundRefusal,
+  t: CompoundTranslate,
+): string | null {
+  const reason = error.data?.reason;
+  if (typeof reason !== "string" || !Object.hasOwn(REASON_KEYS, reason)) return null;
+  const key = REASON_KEYS[reason];
+  if (key === undefined) return null;
+  if (key !== "compoundClip.reason.tooDeep") return t(key);
+  const limit = error.data?.limit;
+  return typeof limit === "number" ? t(key, { limit: String(limit) }) : null;
 }

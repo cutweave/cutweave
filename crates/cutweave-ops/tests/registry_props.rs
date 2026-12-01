@@ -311,7 +311,7 @@ impl MediaSink for ImportSink {
                 Err(e) => {
                     s.cancel_tx(&self.ctx, tx).unwrap();
                     return Err(match e {
-                        CmdError::Invalid { path, msg } => {
+                        CmdError::Invalid { path, msg, .. } => {
                             CmdError::invalid(format!("/paths/{i}{path}"), msg)
                         }
                         other => other,

@@ -14,6 +14,7 @@
 //! range, searched from the compound clip's own track downwards; when none is, a track is
 //! created above it. The inner sequence is removed with the clip when nothing else plays it.
 
+use cutweave_commands::CompoundReason;
 use cutweave_commands::{CmdError, Command, QueryCtx, Tx, command, wire};
 use cutweave_model::{
     EntityKind, GroupId, ItemId, MediaId, Project, Sequence, SequenceId, Speed, Time, TrackId,
@@ -96,26 +97,33 @@ fn plan(cmd: &CompoundBreakApart, doc: &Project) -> Result<Plan, CmdError> {
         .get(&inner)
         .map_or(cutweave_model::Duration::ZERO, Sequence::duration);
     let problem = if clip.source_in != Time::ZERO {
-        Some("it starts part-way into the sequence")
+        Some((
+            "it starts part-way into the sequence",
+            CompoundReason::TrimmedStart,
+        ))
     } else if clip.duration != whole {
-        Some("it is not as long as the sequence it plays")
+        Some((
+            "it is not as long as the sequence it plays",
+            CompoundReason::TrimmedEnd,
+        ))
     } else if clip.speed != Speed::ONE {
-        Some("its speed is not normal")
+        Some(("its speed is not normal", CompoundReason::Speed))
     } else if clip.reverse {
-        Some("it plays backwards")
+        Some(("it plays backwards", CompoundReason::Reversed))
     } else if clip.freeze.is_some() {
-        Some("it is a freeze frame")
+        Some(("it is a freeze frame", CompoundReason::Frozen))
     } else {
         None
     };
-    if let Some(problem) = problem {
+    if let Some((problem, reason)) = problem {
         return Err(CmdError::invalid(
             "/item",
             format!(
                 "this compound clip cannot be broken apart because {problem}; reset its trim, \
                  speed, direction and freeze first, or enter the sequence and edit it there"
             ),
-        ));
+        )
+        .with_reason(reason));
     }
     // The linked partners that play the same sequence are the other half of the pair
     // `compound.create` made; anything else linked to it keeps its own life.
@@ -195,6 +203,7 @@ fn unpack(
                         source.kind
                     ),
                 )
+                .with_reason(CompoundReason::NoRoom)
             })?;
             let id = e.new_track_above(ids, anchor);
             created.push(id);
