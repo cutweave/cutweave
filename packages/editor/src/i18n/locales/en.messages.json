@@ -10592,10 +10592,6 @@
     "message": "Solo",
     "args": []
   },
-  "contextMenu.item.unsoloTrack": {
-    "message": "Unsolo",
-    "args": []
-  },
   "contextMenu.item.hideTrack": {
     "message": "Hide",
     "args": []
