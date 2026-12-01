@@ -784,6 +784,37 @@ fn an_animated_property_is_keyed_at_the_playhead() {
     }
 }
 
+/// #355: an item's end is exclusive, so keying "the end of the clip" is refused. The rule
+/// stands; the message must say why and name the last frame a key may land on, in the form
+/// `at` takes, so the agent can act on it without guessing.
+#[test]
+fn an_at_at_the_items_end_says_the_end_is_exclusive_and_names_the_last_frame() {
+    let (mut h, _, _, v, _) = setup();
+    // `at` only matters once the property is animated.
+    set(&mut h, v, "opacity", json!([{"at": "3s", "value": 0.0}]));
+    // The clip runs 2 s .. 12 s at 30 fps, so 12 s is the first instant it no longer shows.
+    match h.run(
+        "item.set_props",
+        json!({"item": v, "props": {"opacity": 1.0}, "at": "12s"}),
+    ) {
+        Err(cutweave_commands::CmdError::Invalid { path, msg, .. }) => {
+            assert_eq!(path, "/at");
+            assert!(msg.starts_with("the playhead is outside the item"), "{msg}");
+            assert!(msg.contains("2.000s to 12.000s"), "{msg}");
+            assert!(msg.contains("item end is exclusive"), "{msg}");
+            assert!(msg.contains("\"f:359\""), "{msg}");
+            assert!(msg.contains("11.967s"), "{msg}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // What the message tells the agent to write instead is accepted.
+    let out = h.ok(
+        "item.set_props",
+        json!({"item": v, "props": {"opacity": 1.0}, "at": "f:359"}),
+    );
+    assert_eq!(out["keyed"][0]["at"], 359 * FRAME30);
+}
+
 #[test]
 fn reset_props_restores_defaults_by_group_by_property_or_all() {
     let (mut h, _, _, v, _) = setup();

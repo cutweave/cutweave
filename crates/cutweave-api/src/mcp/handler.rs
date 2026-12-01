@@ -189,6 +189,9 @@ impl CutweaveMcp {
             return error_result(tool, &CmdError::internal("tool without a command"), None);
         };
         let read_only = entry.meta.annotations.read_only;
+        // What the summary line may point at: only an undoable change is reverted by
+        // `edit_undo` (#350).
+        let undoable = entry.meta.undoable;
         if name == frame::COMMAND {
             return self.render_frame(conn, tool, args, meta).await;
         }
@@ -218,11 +221,8 @@ impl CutweaveMcp {
                 self.label_untrusted(name, &mut output);
                 let revs = (reply.rev, reply.committed_rev);
                 let Some(size_param) = visual::size_param(name) else {
-                    return results::success(
-                        results::summary(name, read_only, reply.rev),
-                        output,
-                        Some(revs),
-                    );
+                    let summary = results::summary(name, read_only, undoable, reply.rev, &output);
+                    return results::success(summary, output, Some(revs));
                 };
                 visual::result(tool, name, output, &args, revs, origin).unwrap_or_else(|size| {
                     let e = CmdError::invalid(

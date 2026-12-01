@@ -750,6 +750,34 @@ pub(crate) fn outside(target: &impl Spanned, t: Time) -> bool {
     t.flicks() < 0 || t.flicks() >= target.span().duration
 }
 
+/// Why a sequence time outside the item's `[start, end)` is refused, and what to write
+/// instead: the item's span, that its end is exclusive, and the last frame the item shows, as
+/// a frame number `at` takes (keyframes §3.2, §9.3). "fade out at the end of a 5 s clip" reads
+/// as the item's end, which is the first instant the item no longer shows, so the message
+/// names the frame before it (#355).
+///
+/// The message keeps the opening the spec quotes ("the playhead is outside the item").
+pub(crate) fn outside_at_message(target: &impl Spanned) -> String {
+    const PLAIN: &str = "the playhead is outside the item: key it inside the item's range";
+    let span = target.span();
+    let start = span.start;
+    let Ok(end) = Time::from_flicks(start.flicks().saturating_add(span.duration)) else {
+        return PLAIN.to_owned();
+    };
+    // The end is exclusive, so the last instant the item shows is one flick before it; the
+    // frame holding that flick is the last one a key may land on.
+    let Ok(before_end) = Time::from_flicks(end.flicks().saturating_sub(1)) else {
+        return PLAIN.to_owned();
+    };
+    let frame = span.rate.time_to_frame(before_end, Rounding::Floor);
+    let last = span.rate.frame_to_time(frame).unwrap_or(before_end);
+    format!(
+        "the playhead is outside the item: it runs {start:.3} to {end:.3} and item end is \
+         exclusive, so the last frame it shows is \"f:{frame}\" ({last:.3}); key it inside the \
+         item's range"
+    )
+}
+
 // ----- interpolation inputs --------------------------------------------------------------------
 
 /// The interpolation a command asks for: `interp` (stored form) or `easing` (a preset name),

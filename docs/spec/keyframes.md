@@ -376,7 +376,7 @@ item.set_props {
 | The property is | `auto_key` | Result |
 |---|---|---|
 | static | any | The static value is set (P1 behaviour), and `at` is ignored. |
-| animated | `true` | The value is keyed at `at`, exactly as `keyframe.set` with one key: snapping, replacing at an occupied time, inheriting the interp. `at` must lie in `[start, end)` of the item, otherwise `Invalid` ("the playhead is outside the item"). With no `at` it is `Invalid`: "`opacity` is animated: give `at` to key it, or call `keyframe_clear` first". |
+| animated | `true` | The value is keyed at `at`, exactly as `keyframe.set` with one key: snapping, replacing at an occupied time, inheriting the interp. `at` must lie in `[start, end)` of the item, otherwise `Invalid` ("the playhead is outside the item"), and because the end is exclusive the message names the item's span and the last frame it shows, as a frame number `at` takes (#355). With no `at` it is `Invalid`: "`opacity` is animated: give `at` to key it, or call `keyframe_clear` first". |
 | animated | `false` | `Invalid`. Callers that only mean to change static values set it, so they can never key by accident. |
 
 - **The UI** always passes the playhead as `at` (Inspector edits, WP-2H.06's handle drags, WP-2C.08's layouts). Under a gesture, the first update creates the key and later updates replace its value at the same `t`.

@@ -119,8 +119,8 @@ example = '{"item":"itm_…","start":"6s"}'
 [[tool]]
 name = "item_set_props"
 command = "item.set_props"
-description = "Set some of an item's properties: name, enabled, opacity, audio gain and pan, transform, crop, flip, blend mode. The rest stay."
-example = '{"item":"itm_…","props":{"opacity":0.5,"transform":{"scale":{"x":1.2,"y":1.2}}}}'
+description = "Set some of an item's properties: name, enabled, opacity, audio gain and pan, transform, crop, flip, blend mode. The rest stay. transform.position: canvas units, 1.0 = one canvas width."
+example = '{"item":"itm_…","props":{"opacity":0.5,"transform":{"position":{"x":0.25,"y":0}}}}'
 
 [[tool]]
 name = "job_status"
@@ -137,7 +137,7 @@ example = '{"job_id":"job_…","timeout_ms":30000}'
 [[tool]]
 name = "keyframe_set"
 command = "keyframe.set"
-description = "Animate one property of an item: add or replace keys at sequence times (`at`) or item times (`t`), with an easing to the next key."
+description = "Animate one property of an item: add or replace keys at sequence times (`at`) or item times (`t`), with an easing to the next key. Item end is exclusive: last frame is `f:N-1`."
 example = '{"item":"itm_…","prop":"opacity","keys":[{"at":"6s","value":0,"easing":"ease_out"},{"at":"8s","value":1}]}'
 
 [[tool]]
