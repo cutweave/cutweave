@@ -138,7 +138,10 @@ fn a_face_key_names_a_face_that_a_font_id_only_locates() {
     }
     // A key of a face this database does not hold answers nothing, and so does an id past the end.
     let other = db_with(&[("Bangers", 400, false, FontSource::Bundled)]);
-    assert_eq!(db.id_of_key(&other.face_key(FontId(0)).expect("a key")), None);
+    assert_eq!(
+        db.id_of_key(&other.face_key(FontId(0)).expect("a key")),
+        None
+    );
     assert_eq!(db.face_key(FontId(99)), None);
 
     // A project font sorts before every other source, so it moves every id; no key moves.
@@ -146,7 +149,11 @@ fn a_face_key_names_a_face_that_a_font_id_only_locates() {
         .expect("a font");
     for (old, key) in &before {
         let now = db.id_of_key(key).expect("the same face, one place later");
-        assert_eq!(now, FontId(old.0 + 1), "the id of {key:?} should have moved");
+        assert_eq!(
+            now,
+            FontId(old.0 + 1),
+            "the id of {key:?} should have moved"
+        );
         assert_eq!(db.face_key(now).as_ref(), Some(key));
     }
 }
