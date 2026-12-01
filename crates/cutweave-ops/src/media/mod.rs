@@ -694,6 +694,7 @@ fn request_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        quoted,
     } = error
     else {
         return error;
@@ -708,6 +709,9 @@ fn request_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        // Only the pointer moves: the quoted texts (#347) belong to the same refusal and say
+        // nothing about where in the request it is, so they are carried through untouched.
+        quoted,
     }
 }
 

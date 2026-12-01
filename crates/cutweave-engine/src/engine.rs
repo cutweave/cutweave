@@ -37,7 +37,7 @@ use cutweave_api::{
 };
 use cutweave_commands::{
     Access, Actor, ActorCtx, Clock, CmdError, ConnId, DocHandle, DocSnapshot, ManualClock,
-    Registry, RegistryError, Rev, SystemClock, WallTime,
+    QuotedText, Registry, RegistryError, Rev, SystemClock, WallTime,
 };
 use cutweave_jobs::queue::Attach;
 use cutweave_jobs::{JobKind, JobManager};

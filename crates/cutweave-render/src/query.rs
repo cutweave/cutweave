@@ -369,11 +369,11 @@ impl FrameBackend for ReferenceBackend {
 
 /// The sequence named by `id`, or the project's only sequence. `verb` is what the caller does
 /// with it, for the messages ([`cutweave_commands::one_sequence`], #349).
-fn resolve_sequence(
-    doc: &Project,
+fn resolve_sequence<'a>(
+    doc: &'a Project,
     id: Option<SequenceId>,
     verb: &str,
-) -> Result<(SequenceId, &Sequence), CmdError> {
+) -> Result<(SequenceId, &'a Sequence), CmdError> {
     cutweave_commands::one_sequence(doc, id, "/sequence", verb)
 }
 

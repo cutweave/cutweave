@@ -846,7 +846,7 @@ pub fn apply(
                          (software) or leave it out"
                     ),
                 )
-                .quoting(QuotedText::name(label)));
+                .quoting(QuotedText::name(*label)));
             }
         }
     }

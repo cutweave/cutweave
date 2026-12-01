@@ -542,6 +542,7 @@ fn files_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        quoted,
     } = error
     else {
         return error;
@@ -556,6 +557,8 @@ fn files_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        // Only the pointer moves; the quoted texts (#347) are about the refusal, not its place.
+        quoted,
     }
 }
 

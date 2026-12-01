@@ -337,6 +337,7 @@ fn sink_failure(error: CmdError) -> CmdError {
             msg,
             reason,
             limit,
+            quoted,
         } => CmdError::Invalid {
             path: match path.strip_prefix("/paths/0") {
                 Some("/folder") => "/folder".to_owned(),
@@ -345,6 +346,9 @@ fn sink_failure(error: CmdError) -> CmdError {
             msg,
             reason,
             limit,
+            // Only the pointer moves; the quoted texts (#347) are about the refusal, not its
+            // place in the request.
+            quoted,
         },
         other => other,
     }

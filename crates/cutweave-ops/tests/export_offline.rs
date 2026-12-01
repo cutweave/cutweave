@@ -172,7 +172,7 @@ fn every_missing_file_is_named_and_the_path_is_the_first_by_id() {
         json!({ "path": dir.file("out.mp4") }),
         &["/media/a.mp4", "/media/b.mp4"],
     );
-    let (path, msg) = invalid(run.out);
+    let (path, msg, quoted) = invalid(run.out);
     let first = f.a.min(f.b);
     assert_eq!(path, format!("/media/{first}"));
     let (x, y) = if first == f.a {
@@ -180,8 +180,13 @@ fn every_missing_file_is_named_and_the_path_is_the_first_by_id() {
     } else {
         ("b.mp4", "a.mp4")
     };
-    assert!(
-        msg.starts_with(&format!("2 media files are missing: `{x}`, `{y}`; ")),
+    // The names are `quoted` text, not part of the message (#347), as the sibling test above
+    // and the unit tests in `export/offline.rs` have it. The count stays in the message.
+    assert!(msg.starts_with("2 media files are missing; "), "{msg}");
+    assert!(!msg.contains(x), "{msg}");
+    assert_eq!(
+        quoted,
+        vec![QuotedText::name(x), QuotedText::name(y)],
         "{msg}"
     );
 }
