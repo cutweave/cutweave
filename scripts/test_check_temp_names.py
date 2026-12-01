@@ -1,7 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests for scripts/check-temp-names.py: python -m unittest discover -s scripts -p "test_check_temp*"."""
+"""Tests for scripts/check-temp-names.py: python -m unittest discover -s scripts -p "test_check_temp*".
+
+The samples live in `scripts/check-temp-names/fixtures/`, not in this file: `scripts/` is in the
+scanned tree, so a fixed temp name written here is reported like any other (it was, until they
+moved out). Each planted violation carries a trailing `expect:` marker naming the leaf that must be
+reported on that line; a fixture with no marker must come back clean.
+"""
 
 import importlib.util
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,146 +19,95 @@ _spec = importlib.util.spec_from_file_location(
 ctn = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ctn)
 
+EXPECT_RX = re.compile(r"expect:\s*(\S+)\s*$")
+FIXTURE_NAMES = (
+    "fixed.rs",
+    "unique.rs",
+    "allowed.rs",
+    "fixed.ts",
+    "unique.ts",
+    "fixed.tsx",
+    "fixed.py",
+    "unique.py",
+)
 
-class ScanTest(unittest.TestCase):
-    def rs(self, body: str) -> list[tuple[int, str]]:
-        return ctn.scan_text(body, ".rs")
 
-    def ts(self, body: str) -> list[tuple[int, str]]:
-        return ctn.scan_text(body, ".ts")
+def planted(path: Path) -> list[tuple[int, str]]:
+    """The (line, leaf) pairs the fixture says must be reported, from its `expect:` markers."""
+    out = []
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        m = EXPECT_RX.search(line)
+        if m:
+            out.append((lineno, m.group(1)))
+    return out
 
-    def py(self, body: str) -> list[tuple[int, str]]:
-        return ctn.scan_text(body, ".py")
 
-    # ---- Rust -------------------------------------------------------------------------------
+class FixtureTest(unittest.TestCase):
+    """Every fixture scans to exactly what its `expect:` markers claim."""
 
-    def test_fixed_rust_leaf_is_reported_with_line_and_name(self):
-        src = "fn f() {\n    let p = std::env::temp_dir().join(\"cw-fixed.mp4\");\n}\n"
-        self.assertEqual(self.rs(src), [(2, "cw-fixed.mp4")])
+    def check(self, name: str) -> None:
+        path = ctn.FIXTURES / name
+        self.assertTrue(path.is_file(), f"missing fixture {path}")
+        found = ctn.scan_text(path.read_text(encoding="utf-8"), path.suffix)
+        self.assertEqual(found, planted(path))
 
-    def test_process_id_in_the_same_format_passes(self):
-        src = 'let d = std::env::temp_dir().join(format!("cw-{}", std::process::id()));\n'
-        self.assertEqual(self.rs(src), [])
+    def test_fixed_rust_names_are_reported(self):
+        # Direct, through a bare `let dir = temp_dir();`, and a bare `{}` that is not a process id.
+        self.check("fixed.rs")
 
-    def test_process_id_two_lines_below_passes(self):
-        src = (
-            "let d = std::env::temp_dir().join(format!(\n"
-            '    "cw-{tag}-{}-{}",\n'
-            "    std::process::id(),\n"
-            "    N.fetch_add(1, Ordering::Relaxed)\n"
-            "));\n"
-        )
-        self.assertEqual(self.rs(src), [])
+    def test_unique_rust_names_are_not(self):
+        # Per-process names and the constant leaves under them, a TempDir handle, a shadowing
+        # binding, a bare temp dir with nothing joined, and repo-local scratch.
+        self.check("unique.rs")
 
-    def test_fixed_leaf_under_a_per_process_dir_is_not_a_finding(self):
-        src = (
-            'let dir = std::env::temp_dir().join(format!("cw-{}", std::process::id()));\n'
-            'let file = dir.join("tone.wav");\n'
-            'let meta = dir.join(".cutweave").join("journal");\n'
-        )
-        self.assertEqual(self.rs(src), [])
+    def test_allowed_and_commented_rust_names_are_not(self):
+        self.check("allowed.rs")
 
-    def test_fixed_leaf_under_a_temp_dir_handle_is_not_a_finding(self):
-        src = 'let dir = TempDir::new().unwrap();\nlet f = dir.path().join("a.mp4");\n'
-        self.assertEqual(self.rs(src), [])
+    def test_fixed_ts_names_are_reported(self):
+        self.check("fixed.ts")
 
-    def test_bare_binding_is_followed(self):
-        src = (
-            "fn fixture() {\n"
-            "    let dir = std::env::temp_dir();\n"
-            '    let a = dir.join("cw-alloc-a.mp4");\n'
-            "}\n"
-        )
-        self.assertEqual(self.rs(src), [(3, "cw-alloc-a.mp4")])
+    def test_unique_ts_names_are_not(self):
+        self.check("unique.ts")
 
-    def test_bare_binding_with_a_process_id_leaf_passes(self):
-        src = (
-            "let dir = std::env::temp_dir();\n"
-            "let pid = std::process::id();\n"
-            'let a = dir.join(format!("cw-alloc-{pid}-a.mp4"));\n'
-        )
-        self.assertEqual(self.rs(src), [])
+    def test_tsx_is_scanned_with_the_ts_rules(self):
+        self.check("fixed.tsx")
 
-    def test_a_later_binding_takes_the_name_back(self):
-        """`let dir = …` of anything else ends the temp root: its constant leaves are correct."""
-        src = (
-            "fn a() {\n"
-            "    let dir = std::env::temp_dir();\n"
-            "}\n"
-            "fn b() {\n"
-            '    let dir = std::env::temp_dir().join(format!("cw-{}", std::process::id()));\n'
-            '    let f = dir.join("tone.wav");\n'
-            "}\n"
-        )
-        self.assertEqual(self.rs(src), [])
+    def test_fixed_python_names_are_reported(self):
+        self.check("fixed.py")
 
-    def test_bare_temp_dir_without_a_join_is_not_a_finding(self):
-        src = (
-            "let free = free_space(&std::env::temp_dir()).expect(\"ok\");\n"
-            "let e = sounds(Some(std::env::temp_dir())).write(id).unwrap_err();\n"
-        )
-        self.assertEqual(self.rs(src), [])
+    def test_unique_python_names_are_not(self):
+        self.check("unique.py")
 
-    def test_allow_marker_on_the_line_and_on_the_line_above(self):
-        same = 'let p = std::env::temp_dir().join("cw-gone.mp4"); // temp-names: allow — never made\n'
-        above = (
-            "// temp-names: allow — never made\n"
-            'let p = std::env::temp_dir().join("cw-gone.mp4");\n'
-        )
-        self.assertEqual(self.rs(same), [])
-        self.assertEqual(self.rs(above), [])
+    def test_the_fixtures_plant_real_findings(self):
+        """Guards the fixtures against going inert: a `fixed.*` with no finding proves nothing."""
+        for name in ("fixed.rs", "fixed.ts", "fixed.tsx", "fixed.py"):
+            self.assertTrue(planted(ctn.FIXTURES / name), f"{name} plants nothing")
 
-    def test_comments_are_not_scanned(self):
-        src = (
-            '//! let dir = std::env::temp_dir().join("demo");\n'
-            '/* std::env::temp_dir().join("also-demo") */\n'
-        )
-        self.assertEqual(self.rs(src), [])
+    def test_every_fixture_is_read_by_a_case(self):
+        """A fixture nobody reads proves nothing either, so a new one must come with its case."""
+        present = {p.name for p in ctn.FIXTURES.iterdir() if p.suffix in ctn.EXTS}
+        self.assertEqual(present, set(FIXTURE_NAMES))
 
-    def test_repo_local_scratch_is_out_of_scope(self):
-        src = 'let d = workspace_root().join("target").join("tmp").join("bench-scratch");\n'
-        self.assertEqual(self.rs(src), [])
 
-    # ---- TypeScript -------------------------------------------------------------------------
+class RepositoryTest(unittest.TestCase):
+    def test_the_repository_is_clean(self):
+        """The scan `just lint-temp-names` runs must pass on this tree.
 
-    def test_fixed_ts_leaf_is_reported(self):
-        src = 'const picked = path.join(tmpdir(), "picked.mp4");\n'
-        self.assertEqual(self.ts(src), [(1, "picked.mp4")])
+        Unit tests over planted samples cannot see the lint reporting the repository it ships in --
+        its own fixtures did, while 22 of them passed. This case is that scan, so it fails here
+        instead of a whole gate run later.
+        """
+        files = ctn.repo_files()
+        self.assertGreater(len(files), 100, "the walk found almost nothing; check ROOTS")
+        self.assertEqual(ctn.check_files(files), [])
 
-    def test_mkdtemp_passes(self):
-        src = 'const dir = mkdtempSync(path.join(tmpdir(), "cutweave-export-"));\n'
-        self.assertEqual(self.ts(src), [])
-
-    def test_process_pid_in_a_template_passes(self):
-        src = "const picked = path.join(tmpdir(), `picked-${process.pid}.mp4`);\n"
-        self.assertEqual(self.ts(src), [])
-
-    def test_tsx_is_scanned_as_ts(self):
-        src = 'const p = path.join(os.tmpdir(), "fixed.json");\n'
-        self.assertEqual(ctn.scan_text(src, ".tsx"), [(1, "fixed.json")])
-
-    # ---- Python -----------------------------------------------------------------------------
-
-    def test_fixed_python_leaf_is_reported(self):
-        src = 'LOCK = os.path.join(tempfile.gettempdir(), "cutweave-gate.lock")\n'
-        self.assertEqual(self.py(src), [(1, "cutweave-gate.lock")])
-
-    def test_python_pathlib_division_is_reported(self):
-        src = 'p = Path(gettempdir()) / "fixed.json"\n'
-        self.assertEqual(self.py(src), [(1, "fixed.json")])
-
-    def test_python_allow_marker_and_getpid_pass(self):
-        allowed = (
-            "# temp-names: allow — one machine-wide lock\n"
-            'LOCK = os.path.join(tempfile.gettempdir(), "cutweave-gate.lock")\n'
-        )
-        unique = 'p = os.path.join(tempfile.gettempdir(), f"cw-{os.getpid()}.json")\n'
-        self.assertEqual(self.py(allowed), [])
-        self.assertEqual(self.py(unique), [])
-
-    def test_python_comments_are_not_scanned(self):
-        src = '# os.path.join(tempfile.gettempdir(), "demo.lock")\n'
-        self.assertEqual(self.py(src), [])
+    def test_the_walk_skips_this_lints_own_fixtures(self):
+        """When this stops holding, the fixtures are being scanned and the tree goes red."""
+        walked = set(ctn.repo_files())
+        self.assertTrue(ctn.FIXTURES.is_dir())
+        for p in ctn.FIXTURES.iterdir():
+            if p.suffix in ctn.EXTS:
+                self.assertNotIn(p, walked, f"{p.name} is in the scanned tree")
 
 
 class CheckFilesTest(unittest.TestCase):
@@ -169,13 +125,20 @@ class CheckFilesTest(unittest.TestCase):
     def test_message_names_the_file_line_and_remedy(self):
         p = self.write(
             "crates/x/tests/a.rs",
-            'fn f() {\n    let p = std::env::temp_dir().join("cw-fixed.mp4");\n}\n',
+            'fn f() {\n    let p = std::env::temp_dir().join("cw-planted.mp4");\n}\n',
         )
         out = ctn.check_files([p], self.root)
         self.assertEqual(len(out), 1)
         self.assertIn("crates/x/tests/a.rs:2:", out[0])
-        self.assertIn("`cw-fixed.mp4`", out[0])
+        self.assertIn("`cw-planted.mp4`", out[0])
         self.assertIn("per-process component", out[0])
+
+    def test_main_exits_one_on_a_finding_and_zero_when_clean(self):
+        """A check that reports and exits 0 is a dead gate step (#290)."""
+        bad = self.write("a.rs", 'let p = std::env::temp_dir().join("cw-planted.mp4");\n')
+        good = self.write("b.rs", 'let p = tmp.path().join("a.mp4");\n')
+        self.assertEqual(ctn.main([str(bad)]), 1)
+        self.assertEqual(ctn.main([str(good)]), 0)
 
     def test_repo_files_skips_vendor_and_build_trees(self):
         self.write("packages/ui/node_modules/dep/a.ts", 'path.join(tmpdir(), "x.mp4");\n')

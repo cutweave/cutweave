@@ -40,20 +40,40 @@ function returning a path) is invisible: the lint follows one `let` binding, not
 whether the file is ever written: a fixed name no process creates is reported all the same, so say
 why with `temp-names: allow` on the line or the line above it.
 
+The samples that prove all of the above live in `scripts/check-temp-names/fixtures/`, which the
+walk skips, because `scripts/` is itself scanned: a fixed name written in this folder would be
+reported like any other. `scripts/test_check_temp_names.py` reads them, and also runs the scan
+over the whole repository and asserts it is clean -- the one check that catches a lint which
+passes its unit tests while failing `just check`.
+
 Usage:
   python scripts/check-temp-names.py          # scan the repository
   python scripts/check-temp-names.py PATH...  # scan specific files (same rules)
 Exit 0 clean, 1 on any fixed name.
 """
 import importlib.util
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# This lint's planted material, in its own folder beside it the way `check-no-literals`'s is.
+# `scripts/` IS scanned (a script can create a temp file too), so the samples must live where the
+# walk skips them -- the folder name is in `SKIP_DIRS` -- or the lint reports its own fixtures.
+FIXTURES = Path(__file__).resolve().parent / "check-temp-names" / "fixtures"
 ROOTS = ("crates", "xtask", "spikes", "apps", "packages", "scripts")
 EXTS = {".rs", ".ts", ".tsx", ".py"}
-SKIP_DIRS = {"node_modules", "target", "dist", "build", ".git", ".tmp", "storybook-static"}
+SKIP_DIRS = {
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    ".git",
+    ".tmp",
+    "storybook-static",
+    "check-temp-names",  # this lint's own planted fixtures (see FIXTURES)
+}
 ALLOW_MARKER = "temp-names: allow"
 WINDOW = 4  # the matched line and the three after it: a multi-line `format!(…)` fits
 
@@ -162,13 +182,18 @@ def scan_text(text: str, ext: str) -> list[tuple[int, str]]:
 
 
 def repo_files(root: Path = ROOT) -> list[Path]:
+    """The scanned files. Skipped folders are pruned, not walked: `node_modules` and a spike's
+    own `target/` hold far more files than the repository itself."""
     files = []
     for top in ROOTS:
         base = root / top
-        if base.is_dir():
-            for p in sorted(base.rglob("*")):
-                if p.suffix in EXTS and p.is_file() and not SKIP_DIRS & set(p.parts):
-                    files.append(p)
+        if not base.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+            files += [
+                Path(dirpath) / name for name in sorted(filenames) if Path(name).suffix in EXTS
+            ]
     return files
 
 
