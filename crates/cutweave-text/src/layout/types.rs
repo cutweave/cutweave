@@ -9,9 +9,24 @@ use serde::Serialize;
 
 use crate::fonts::FontId;
 
-/// The reference canvas height: a size of 1 reference pixel is 1 pixel on a canvas this high
-/// (WP-3A.01). `scale` is `canvas_height / REFERENCE_HEIGHT`.
-pub const REFERENCE_HEIGHT: f64 = 1080.0;
+/// The reference canvas's shorter side: a size of 1 reference pixel is 1 pixel on a canvas whose
+/// shorter side is this long (WP-3A.01, issue #327). `scale` is
+/// `min(canvas_width, canvas_height) / REFERENCE_SHORT_SIDE` ([`reference_scale`]), so a 16:9
+/// canvas scales by its height and a 9:16 one by its width, and a style takes the same share of
+/// the frame's shorter side in both.
+pub const REFERENCE_SHORT_SIDE: f64 = 1080.0;
+
+/// The scale from reference pixels to output pixels for a canvas of `canvas` pixels: its shorter
+/// side over [`REFERENCE_SHORT_SIDE`]. `1.0` for a canvas with an empty side.
+#[must_use]
+pub fn reference_scale(canvas: (f64, f64)) -> f64 {
+    let short = canvas.0.min(canvas.1);
+    if short > 0.0 {
+        short / REFERENCE_SHORT_SIDE
+    } else {
+        1.0
+    }
+}
 
 /// Everything [`layout`](super::layout) reads from a [`TextStyle`], with the animatable numbers
 /// already resolved to one value. The fields the layout does not use (fill, strokes, shadows,
@@ -99,15 +114,15 @@ impl LayoutBox {
     }
 
     /// The model's box (canvas units) in reference pixels, for a canvas of `canvas` device
-    /// pixels. The reference canvas is [`REFERENCE_HEIGHT`] high and as wide as `canvas`'s
-    /// aspect ratio makes it, so a box of 0.5 canvas widths is half the reference width.
+    /// pixels. The reference canvas is `canvas` divided by [`reference_scale`] (its shorter side
+    /// is [`REFERENCE_SHORT_SIDE`] long), so a box of 0.5 canvas widths is half the reference
+    /// width and, once scaled, half the canvas in output pixels at every aspect.
     #[must_use]
     pub fn from_model(text_box: &TextBox, canvas: (f64, f64)) -> LayoutBox {
-        let height = if canvas.1 > 0.0 { canvas.1 } else { 1.0 };
-        let reference_width = REFERENCE_HEIGHT * canvas.0 / height;
+        let scale = reference_scale(canvas);
         LayoutBox {
-            width: text_box.width.map(|w| w * reference_width),
-            height: text_box.height.map(|h| h * REFERENCE_HEIGHT),
+            width: text_box.width.map(|w| w * canvas.0 / scale),
+            height: text_box.height.map(|h| h * canvas.1 / scale),
         }
     }
 }

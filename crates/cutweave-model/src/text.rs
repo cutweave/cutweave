@@ -10,8 +10,9 @@
 //! * [`TextBox`]: the layout rectangle the text wraps and aligns in.
 //!
 //! **Units.** Sizes, widths, offsets, blur and padding are *reference pixels*: pixels of a
-//! canvas 1080 lines high, scaled by `sequence height / 1080` at render time, so a style looks
-//! the same in a 4K and a 720p sequence. `letter_spacing` is in em, `line_height` a multiple
+//! canvas whose shorter side is 1080 pixels, scaled by `shorter side / 1080` at render time, so a
+//! style looks the same in a 4K and a 720p sequence, and a title takes the same share of the
+//! width in 16:9 and 9:16 (issue #327). `letter_spacing` is in em, `line_height` a multiple
 //! of the font size. Box sizes are canvas units like `transform.position` (1.0 = the canvas
 //! width horizontally, the canvas height vertically). Text positions come from the item's
 //! `visual.transform`.

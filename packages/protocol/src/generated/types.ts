@@ -8834,7 +8834,7 @@ export type TagCount = {
  *  and change any style field with `style`, a merge patch (e.g. `{"size": 48, "fill":
  *  {"kind":"solid","color":"#ffd400"}}`). `position` is the item's centre offset from the
  *  canvas centre in canvas units (`{x:0, y:0.35}` is low on the screen), `box` makes the text
- *  wrap at a width. Size values are reference pixels of a 1080-line canvas. `Locked` on a locked
+ *  wrap at a width. Size values are reference pixels of a canvas whose shorter side is 1080. `Locked` on a locked
  *  `track`.
  */
 export type TextAdd = {
