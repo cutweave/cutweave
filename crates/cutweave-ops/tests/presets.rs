@@ -544,10 +544,7 @@ fn user_presets_save_list_replace_delete_and_persist() {
 /// path is taken, so a stray file at a fixed name would change what these tests see.
 fn out_path_ext(ext: &str) -> String {
     std::env::temp_dir()
-        .join(format!(
-            "cutweave-presets-test-{}.{ext}",
-            std::process::id()
-        ))
+        .join(format!("cutweave-presets-test-{}.{ext}", std::process::id()))
         .to_string_lossy()
         .into_owned()
 }

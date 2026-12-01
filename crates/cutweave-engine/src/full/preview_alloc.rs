@@ -410,10 +410,7 @@ fn reverse_playback_frames_come_from_the_read_back_without_heap_allocation() {
 /// an image asset, no duration), and the backend that decodes it.
 fn still_fixture() -> (Project, FakeBackend) {
     let path = std::env::temp_dir()
-        .join(format!(
-            "cutweave-preview-alloc-{}-photo.png",
-            std::process::id()
-        ))
+        .join(format!("cutweave-preview-alloc-{}-photo.png", std::process::id()))
         .to_string_lossy()
         .into_owned();
     let backend = FakeBackend::new().with_media(
