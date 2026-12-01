@@ -28,3 +28,9 @@ retries = 2
 [[profile.default.overrides]]
 filter = 'test(/round_trip_p95|reverse_p95|takes_under_/) | binary_id(cutweave-engine::launch)'
 threads-required = "num-test-threads"
+
+# Write a JUnit report of every run to `target/nextest/default/junit.xml`. A gate's nextest output
+# is long, so the failing test names are routinely lost to whatever truncates the log, and the only
+# way back to them has been a full rerun. The report keeps them whatever happens to stdout.
+[profile.default.junit]
+path = "junit.xml"
