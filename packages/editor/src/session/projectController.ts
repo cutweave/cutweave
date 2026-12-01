@@ -13,7 +13,9 @@
 //
 // The window-close handshake is fail-safe (issue #367): `requestClose` always answers main, with
 // `confirmClose` or with an explicit cancel carrying a reason code, so a close main holds can
-// never end in silence and leave a window that cannot be closed at all.
+// never end in silence and leave a window that cannot be closed at all. When no engine can save
+// or discard anything, the person is shown "The engine stopped" instead of Save / Discard /
+// Cancel and the window closes on their word, the unsaved edits left to the recovery journal.
 
 import { type ProjectStatus, RpcError } from "@cutweave/protocol";
 import type { StoreApi } from "zustand/vanilla";
@@ -35,6 +37,7 @@ import { asRpcError, describeProjectError, isUnsavedChanges } from "./errors.ts"
 import { stepName } from "./historyLabels.ts";
 import { hasUnsavedWork, type SessionStore } from "./sessionStore.ts";
 import {
+  type EngineStoppedChoice,
   joinProjectPath,
   type ProjectTarget,
   type SessionUiStore,
@@ -203,12 +206,32 @@ export class ProjectController {
     return this.#send(name, input);
   }
 
-  #send(name: string, input: object): Promise<unknown> {
+  /**
+   * Why a command cannot be sent, or `null` when it can. The close handshake asks this too, so
+   * what it believes about the engine cannot drift from what `#send` does.
+   */
+  #engineUnavailable(): RpcError | null {
     const { rpc, blocked } = this.#deps.engine.getState();
-    if (rpc === null) return Promise.reject(new RpcError("unsupported", "no engine is connected"));
-    if (blocked !== null) {
-      return Promise.reject(new RpcError("unsupported", "the engine is not available"));
-    }
+    if (rpc === null) return new RpcError("unsupported", "no engine is connected");
+    if (blocked !== null) return new RpcError("unsupported", "the engine is not available");
+    return null;
+  }
+
+  /**
+   * Whether no engine can answer at all: none is connected, or the supervisor reported `failed`
+   * (`engine-failed`). Narrower than `#engineUnavailable` on purpose — an engine blocked by a
+   * `schema-mismatch` is running and may be fixed by an update, so it is not "stopped" and keeps
+   * the ordinary Save / Discard / Cancel prompt.
+   */
+  #engineGone(): boolean {
+    const { rpc, blocked } = this.#deps.engine.getState();
+    return rpc === null || blocked?.kind === "engine-failed";
+  }
+
+  #send(name: string, input: object): Promise<unknown> {
+    const unavailable = this.#engineUnavailable();
+    if (unavailable !== null) return Promise.reject(unavailable);
+    const { rpc } = this.#deps.engine.getState();
     return (rpc as unknown as { call(name: string, input: unknown): Promise<unknown> }).call(
       name,
       input,
@@ -282,6 +305,23 @@ export class ProjectController {
 
   // ---- unsaved changes ----------------------------------------------------------------------
 
+  /**
+   * Asks the "The engine stopped" notice (issue #367): Close window or Restart engine, or
+   * dismissed. Shown in place of Save / Discard / Cancel when neither of those can be honoured.
+   */
+  #askEngineStopped(): Promise<EngineStoppedChoice> {
+    const { ui } = this.#deps;
+    return new Promise<EngineStoppedChoice>((resolve) => {
+      ui.getState().setEngineStopped({
+        project: this.projectName(),
+        resolve: (answer) => {
+          ui.getState().setEngineStopped(null);
+          resolve(answer);
+        },
+      });
+    });
+  }
+
   /** Asks Save / Discard / Cancel ("Save changes to <name>?"). */
   #askUnsaved(): Promise<UnsavedChoice> {
     const { ui } = this.#deps;
@@ -319,9 +359,28 @@ export class ProjectController {
   }
 
   /**
-   * `settleUnsaved` with the reason it did not settle, for the close handshake (issue #367):
-   * every "stay" names which of the three choices was taken and what came of it, so main gets a
-   * code instead of silence. The flows that only need "go on or not" use `settleUnsaved`.
+   * Settling unsaved changes for a window close. When an engine can answer this is `#settle`,
+   * the ordinary Save / Discard / Cancel prompt. When none can — the supervisor reported
+   * `failed`, or there is no connection — neither Save nor Discard could be honoured (both are
+   * engine commands), so the person gets the notice instead: **tell them, then close**, the
+   * product owner's answer for issue #367. Close ends in `confirmClose` without sending
+   * `project.close`, which there is nothing to send: the edits stay in the journal and the
+   * recovery dialog offers them the next time the project opens.
+   */
+  async #settleForClose(): Promise<SettleResult> {
+    if (!this.hasUnsavedWork()) return { ok: true };
+    if (!this.#engineGone()) return this.#settle();
+    const choice = await this.#askEngineStopped();
+    if (choice === "restart") return { ok: false, reason: "engine_restart" };
+    if (choice === "cancel") return { ok: false, reason: "cancelled" };
+    return { ok: true };
+  }
+
+  /**
+   * The Save / Discard / Cancel prompt, with the reason it did not settle for the close handshake
+   * (issue #367): every "stay" names which of the three choices was taken and what came of it,
+   * so main gets a code instead of silence. The flows that only need "go on or not" go through
+   * `settleUnsaved`; a window close goes through `#settleForClose`.
    */
   async #settle(): Promise<SettleResult> {
     if (!this.hasUnsavedWork()) return { ok: true };
@@ -340,7 +399,8 @@ export class ProjectController {
       return { ok: true };
     } catch (error) {
       // Discard was what was asked for, so the refusal is about discarding, not about saving.
-      // With no engine to answer `project.close` this is the state issue #367 describes.
+      // A close with no engine at all never reaches here (`#settleForClose` asks the notice
+      // instead); this is a running engine saying no.
       this.#fail("projectUi.failed.discard", error);
       return { ok: false, reason: "not_discarded", detail: asRpcError(error).code };
     }
@@ -357,16 +417,11 @@ export class ProjectController {
    * `cancelClose` with the reason the window stays open. It used to return without answering when
    * settling failed — for instance when a dead or blocked engine refused `project.close` — and
    * main's close guard then held the window open for good, with nothing to retry and nothing said.
-   *
-   * What a refusal should *become* is not decided here. Whether a dirty project with no engine
-   * ought to be closed and left to the recovery journal, or kept open with Save shown as
-   * impossible, is a product decision (issue #367, options 1 and 2); both reach main through this
-   * same answer, which is why this is fixed on its own.
    */
   async requestClose(): Promise<void> {
     let result: SettleResult;
     try {
-      result = await this.#settle();
+      result = await this.#settleForClose();
     } catch (error) {
       // A defect in the settle flow must not become an unclosable window: it is an answer too.
       this.#reportCloseDefect(error);

@@ -7,6 +7,11 @@
 // So the property under test is not one failure mode but the absence of silence: every path out
 // of `requestClose` sends main exactly one answer, `confirmClose` or `cancelClose` with a reason
 // code. The table below is the enumeration; a new way to fail that forgets to answer fails here.
+//
+// The reported state — unsaved edits, no engine — no longer ends in a refusal: the person
+// is shown "The engine stopped" and closes on their word (the product owner's "tell me, then
+// close"), so that path ends in `confirmClose` with no command sent. The invariant is unchanged
+// by it: still exactly one answer, whichever way the notice is answered.
 import { type ProjectStatus, type RpcClient, RpcError } from "@cutweave/protocol";
 import { describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -17,7 +22,12 @@ import type { Translate } from "../timeline/errors.ts";
 import { CLOSE_CANCEL_REASONS, type CloseCancelReason, type DesktopBridge } from "./desktop.ts";
 import { ProjectController } from "./projectController.ts";
 import { createSessionStore } from "./sessionStore.ts";
-import { createSessionUiStore, type ProjectTarget, type UnsavedChoice } from "./sessionUiStore.ts";
+import {
+  createSessionUiStore,
+  type EngineStoppedChoice,
+  type ProjectTarget,
+  type UnsavedChoice,
+} from "./sessionUiStore.ts";
 
 /** What main was told. No entry at all is the defect this file exists for: an unanswered close. */
 type Answer =
@@ -35,8 +45,13 @@ interface Setup {
   readonly choice?: UnsavedChoice;
   /** What they chose in "Save project as"; `null` is backing out of it. */
   readonly target?: ProjectTarget | null;
-  /** `none`: no engine is connected at all. `blocked`: one is there but refuses commands. */
-  readonly engine?: "ready" | "none" | "blocked";
+  /**
+   * `none`: no engine is connected at all. `failed`: the supervisor gave up on it, so nothing can
+   * answer. `mismatch`: one is running but speaks another command schema — blocked, not gone.
+   */
+  readonly engine?: "ready" | "none" | "failed" | "mismatch";
+  /** What the person chose in the "The engine stopped" notice. */
+  readonly stopped?: EngineStoppedChoice;
   /** Commands the engine refuses, by name. */
   readonly refuse?: Readonly<Record<string, RpcError>>;
   /** The editor's own settle flow is broken (a defect, not a refusal). */
@@ -57,6 +72,8 @@ function harness(setup: Setup) {
   const answers: Answer[] = [];
   const toasted: Omit<Notice, "id">[] = [];
   const calls: { name: string; input: unknown }[] = [];
+  /** Which question the person was asked, in order ("unsaved" or "engineStopped"). */
+  const asked: string[] = [];
 
   const engine = createEngineStore();
   const rpc = {
@@ -72,9 +89,15 @@ function harness(setup: Setup) {
     engine.setState({
       connection: "ready",
       rpc: rpc as unknown as RpcClient,
-      // The supervisor reported `failed`, so edits (and `project.close`) are refused outright.
+      // `failed`: the supervisor gave up, so no command can be answered and the editor treats
+      // the engine as gone. `mismatch`: it is there and may be fixed by an update, so commands
+      // are refused but the ordinary prompt still applies.
       blocked:
-        connected === "blocked" ? { kind: "engine-failed", message: "the engine stopped" } : null,
+        connected === "failed"
+          ? { kind: "engine-failed", message: "the engine stopped" }
+          : connected === "mismatch"
+            ? { kind: "schema-mismatch", engineVersion: "0.9.2" }
+            : null,
     });
   }
 
@@ -93,10 +116,17 @@ function harness(setup: Setup) {
   ui.setState({
     setUnsaved: (prompt) => {
       if (setup.broken === true) throw new Error("the unsaved dialog is broken");
-      if (prompt !== null) setTimeout(() => prompt.resolve(setup.choice ?? "cancel"), 0);
+      if (prompt === null) return;
+      asked.push("unsaved");
+      setTimeout(() => prompt.resolve(setup.choice ?? "cancel"), 0);
     },
     setNaming: (prompt) => {
       if (prompt !== null) setTimeout(() => prompt.resolve(setup.target ?? null), 0);
+    },
+    setEngineStopped: (prompt) => {
+      if (prompt === null) return;
+      asked.push("engineStopped");
+      setTimeout(() => prompt.resolve(setup.stopped ?? "cancel"), 0);
     },
   });
 
@@ -145,7 +175,7 @@ function harness(setup: Setup) {
       },
     } as unknown as DesktopBridge,
   });
-  return { controller, answers, toasted, calls };
+  return { controller, answers, toasted, calls, asked };
 }
 
 /** One row per way out of `requestClose`, with the single answer main must get. */
@@ -192,26 +222,49 @@ const PATHS: readonly (Setup & { readonly what: string; readonly answer: Answer 
     answer: { kind: "confirm" },
   },
   {
-    // The reported case: the supervisor reports `failed`, so there is no engine to write anything.
-    what: "Discard cannot run because no engine is connected",
-    dirty: true,
-    choice: "discard",
-    engine: "none",
-    answer: { kind: "cancel", reason: "not_discarded", detail: "unsupported" },
-  },
-  {
-    what: "Discard cannot run because the engine is blocked",
-    dirty: true,
-    choice: "discard",
-    engine: "blocked",
-    answer: { kind: "cancel", reason: "not_discarded", detail: "unsupported" },
-  },
-  {
     what: "Discard was refused by a live engine",
     dirty: true,
     choice: "discard",
     refuse: { "project.close": new RpcError("conflict", "a transaction is open") },
     answer: { kind: "cancel", reason: "not_discarded", detail: "conflict" },
+  },
+  {
+    // The engine is there and may be fixed by an update, so it is blocked rather than gone: the
+    // ordinary prompt still applies, and Discard ends in an honest refusal.
+    what: "Discard was refused because the engine speaks another schema",
+    dirty: true,
+    choice: "discard",
+    engine: "mismatch",
+    answer: { kind: "cancel", reason: "not_discarded", detail: "unsupported" },
+  },
+  // The reported state, with the product owner's answer: tell the person, then close.
+  {
+    what: "the engine failed and the person chose Close window",
+    dirty: true,
+    engine: "failed",
+    stopped: "close",
+    answer: { kind: "confirm" },
+  },
+  {
+    what: "no engine is connected and the person chose Close window",
+    dirty: true,
+    engine: "none",
+    stopped: "close",
+    answer: { kind: "confirm" },
+  },
+  {
+    what: "the engine failed and the person chose Restart engine",
+    dirty: true,
+    engine: "failed",
+    stopped: "restart",
+    answer: { kind: "cancel", reason: "engine_restart" },
+  },
+  {
+    what: "the engine failed and the notice was dismissed",
+    dirty: true,
+    engine: "failed",
+    stopped: "cancel",
+    answer: { kind: "cancel", reason: "cancelled" },
   },
   {
     what: "the editor's own settle flow threw",
@@ -243,7 +296,7 @@ describe("the window-close handshake always answers main (issue #367)", () => {
     const { controller, toasted } = harness({
       dirty: true,
       choice: "discard",
-      engine: "none",
+      refuse: { "project.close": new RpcError("conflict", "a transaction is open") },
     });
     await controller.requestClose();
     // The existing project-failure toast, titled for discarding rather than for saving: Discard
@@ -271,6 +324,27 @@ describe("the window-close handshake always answers main (issue #367)", () => {
     const broken = harness({ dirty: true, choice: "cancel", bridge: "rejects" });
     await expect(broken.controller.requestClose()).resolves.toBeUndefined();
     expect(broken.answers).toEqual([{ kind: "cancel", reason: "cancelled" }]);
+  });
+
+  it("asks the engine-stopped notice, not Save / Discard, when nothing can answer", async () => {
+    const { controller, asked, calls, toasted } = harness({
+      dirty: true,
+      engine: "failed",
+      stopped: "close",
+    });
+    await controller.requestClose();
+    expect(asked).toEqual(["engineStopped"]);
+    // Nothing is sent: there is no engine, and Save and Discard were never offered. The edits
+    // stay in the journal, which is what the notice promises.
+    expect(calls).toEqual([]);
+    // The notice itself is the telling, so no failure toast is raised on the way out.
+    expect(toasted).toEqual([]);
+  });
+
+  it("keeps the ordinary prompt for an engine that is blocked but not gone", async () => {
+    const { controller, asked } = harness({ dirty: true, engine: "mismatch", choice: "cancel" });
+    await controller.requestClose();
+    expect(asked).toEqual(["unsaved"]);
   });
 
   it("still sends `project.close` with save: false when Discard can run", async () => {

@@ -552,12 +552,16 @@ if (!app.requestSingleInstanceLock()) {
         // The editor refused the held close and said why (issue #367). The window stays open — a
         // refusal means "stay" — but the handshake is over and the reason is in the quit log,
         // where a stuck close used to leave nothing at all. What the person is told is the
-        // editor's own toast; main renders none of this. Whether a dirty project with no engine
-        // to save it should instead be closed and left to recovery is a product decision this
-        // deliberately does not take: either answer reaches main through this same channel.
+        // editor's own notice or toast; main renders none of this.
+        //
+        // `engine_restart` is the one reason main acts on: the editor's "The engine stopped"
+        // notice was answered with Restart engine, and only main holds the supervisor. The window
+        // stays open while the engine comes back, and the dirty flag is untouched, so a later
+        // close asks again — by then with an engine that can save.
         cancelWindowClose: ({ reason, detail }) => {
           const why = detail === undefined ? reason : `${reason} (${detail})`;
           logQuit(`close refused by the editor: ${why}`);
+          if (reason === "engine_restart") void supervisor?.restart();
         },
         chooseMediaFiles: async () => {
           const result = await dialog.showOpenDialog({

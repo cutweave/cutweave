@@ -1911,6 +1911,13 @@
       "discard": "Discard changes",
       "cancel": "Cancel"
     },
+    "engineStopped": {
+      "title": "The engine stopped",
+      "body": "Cutweave cannot save {name}: the engine that writes the project is not running.",
+      "kept": "Your unsaved edits are kept and will be offered the next time you open this project.",
+      "restart": "Restart engine",
+      "close": "Close window"
+    },
     "recovery": {
       "title": "Restore unsaved changes?",
       "body": "Cutweave closed before {name} was saved. {count} edits from {time} can be restored.",

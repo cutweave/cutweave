@@ -63,7 +63,13 @@ beforeEach(() => {
   engine = createFakeEngine();
   engine.install();
   sessionStore.setState({ ...initialSessionState, known: true, name: "Film" });
-  sessionUiStore.setState({ unsaved: null, naming: null, recent: [], busy: false });
+  sessionUiStore.setState({
+    unsaved: null,
+    engineStopped: null,
+    naming: null,
+    recent: [],
+    busy: false,
+  });
   docStore.setState({ status: "empty", rev: 0, committedRev: 0, project: null });
   toastStore.getState().clear();
   resetProjectController();
@@ -159,6 +165,37 @@ describe("unsaved changes dialog", () => {
     const resolve = ask();
     render(wrap(h(ProjectDialogs)));
     await screen.findByRole("dialog");
+    await userEvent.setup().keyboard("{Escape}");
+    expect(resolve).toHaveBeenCalledWith("cancel");
+  });
+});
+
+describe("the engine stopped notice (issue #367)", () => {
+  function ask() {
+    const resolve = vi.fn();
+    sessionUiStore.getState().setEngineStopped({ project: "Film", resolve });
+    return resolve;
+  }
+
+  it("says what happened and where the edits are; offers Close window or Restart", async () => {
+    const resolve = ask();
+    render(wrap(h(ProjectDialogs)));
+    const dialog = await screen.findByRole("dialog", { name: "The engine stopped" });
+    expect(within(dialog).getByText(/Cutweave cannot save Film/)).toBeTruthy();
+    expect(within(dialog).getByText(/offered the next time you open this project/)).toBeTruthy();
+    // Save and Discard are not offered: neither could be honoured without an engine.
+    expect(within(dialog).queryByRole("button", { name: "Save" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Discard changes" })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole("button", { name: "Restart engine" }));
+    await user.click(within(dialog).getByRole("button", { name: "Close window" }));
+    expect(resolve.mock.calls.map((c) => c[0])).toEqual(["restart", "close"]);
+  });
+
+  it("Escape keeps the window open and the engine as it is", async () => {
+    const resolve = ask();
+    render(wrap(h(ProjectDialogs)));
+    await screen.findByRole("dialog", { name: "The engine stopped" });
     await userEvent.setup().keyboard("{Escape}");
     expect(resolve).toHaveBeenCalledWith("cancel");
   });

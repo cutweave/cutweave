@@ -7,8 +7,10 @@
 //
 // The editor always answers (issue #367): `window:cancelClose` carries the reason when it did not
 // settle them, so a close this guard holds cannot end in silence. A refusal means the window stays
-// open — the guard is unchanged by it, and the editor has told the person why. What a refusal
-// ought to become when no engine can ever save the project is a product decision (issue #367).
+// open — the guard is unchanged by it, and the editor has told the person why. With no engine to
+// save or discard anything the editor says so and closes on the person's word, so that state ends
+// in `window:confirmClose` like any other settled close and this guard needs to know nothing about
+// the engine.
 
 export class CloseGuard {
   #dirty = false;

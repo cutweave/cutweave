@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The dialogs of the project flows (WP-1M.07): crash recovery (Restore / Discard), "Save
-// changes?" before something that would lose them, the name and place of a new or copied
-// project, "Opening <name>…" while a project opens (ADR-0029), and the banner for a project from
-// a newer version (read-only).
+// changes?" before something that would lose them, "The engine stopped" when a close cannot save
+// or discard anything (issue #367), the name and place of a new or copied project, "Opening
+// <name>…" while a project opens (ADR-0029), and the banner for a project from a newer version
+// (read-only).
 
 import { Button, Dialog, DialogNote, InspectorRow, TextField } from "@cutweave/ui";
 import { useEffect, useId, useState } from "react";
@@ -110,6 +111,41 @@ function UnsavedDialog() {
       }
     >
       {null}
+    </Dialog>
+  );
+}
+
+/**
+ * The window is closing, the project has unsaved edits and no engine can save or close it
+ * (issue #367): say so, say where the edits are, and let the person close or bring the engine
+ * back. "Tell me, then close" is the product owner's answer; Save and Discard are not offered
+ * because neither could be honoured — both are engine commands. Dismissing it (Escape, a click
+ * outside) keeps the window open and the engine as it is, as cancelling any close does.
+ */
+function EngineStoppedDialog() {
+  const { t } = useTranslation();
+  const prompt = useSessionUiStore((s) => s.engineStopped);
+  if (prompt === null) return null;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) prompt.resolve("cancel");
+      }}
+      title={t("projectUi.engineStopped.title")}
+      footer={
+        <>
+          <Button variant="secondary" size="lg" onClick={() => prompt.resolve("restart")}>
+            {t("projectUi.engineStopped.restart")}
+          </Button>
+          <Button variant="primary" size="lg" onClick={() => prompt.resolve("close")}>
+            {t("projectUi.engineStopped.close")}
+          </Button>
+        </>
+      }
+    >
+      <p className="body">{t("projectUi.engineStopped.body", { name: prompt.project })}</p>
+      <DialogNote icon="info">{t("projectUi.engineStopped.kept")}</DialogNote>
     </Dialog>
   );
 }
@@ -271,6 +307,7 @@ export function ProjectDialogs() {
     <>
       <RecoveryDialog />
       <UnsavedDialog />
+      <EngineStoppedDialog />
       <NamingDialog />
       <OpeningDialog />
     </>

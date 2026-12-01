@@ -12,15 +12,18 @@ import type { PreferenceChanges, PreferenceMap, SkippedSetting } from "@cutweave
 /**
  * Why the editor did not confirm a held window close (issue #367; the same closed list as
  * `apps/desktop` `shared/api.ts`, which this file mirrors as it does {@link AGENT_CLIENTS}):
- * `cancelled` (the person chose Cancel), `not_saved` (Save was chosen and the project was not
- * saved), `not_discarded` (Discard was chosen and the engine refused to drop the changes) or
- * `internal_error` (the settle flow itself failed). Codes, not prose, so main decides on the
- * answer without matching English (the argument of ADR-0052).
+ * `cancelled` (the person chose Cancel, or dismissed the engine-stopped notice), `not_saved`
+ * (Save was chosen and the project was not saved), `not_discarded` (Discard was chosen and a
+ * running engine refused to drop the changes), `engine_restart` (the engine-stopped notice was
+ * answered with Restart engine, which only main can do) or `internal_error` (the settle flow
+ * itself failed). Codes, not prose, so main decides on the answer without matching English (the
+ * argument of ADR-0052).
  */
 export const CLOSE_CANCEL_REASONS = [
   "cancelled",
   "not_saved",
   "not_discarded",
+  "engine_restart",
   "internal_error",
 ] as const;
 export type CloseCancelReason = (typeof CLOSE_CANCEL_REASONS)[number];

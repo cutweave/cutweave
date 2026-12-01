@@ -251,15 +251,22 @@ export type AgentFolderResult =
  *   that is what they asked for; nothing is wrong.
  * - `not_saved`: they chose Save and the project was not saved — the engine refused it, the
  *   project is read-only, or they backed out of the "Save project as" dialog.
- * - `not_discarded`: they chose Discard and the engine refused to drop the changes. This is the
- *   state issue #367 describes: with no engine to answer, `project.close` cannot be honoured.
+ * - `not_discarded`: they chose Discard and a **running** engine refused to drop the changes.
+ * - `engine_restart`: no engine could save or close the project, so the editor showed its "The
+ *   engine stopped" notice and the person chose Restart engine. Main owns the supervisor, so this
+ *   code is the request as well as the reason: `cancelWindowClose` restarts the engine.
  * - `internal_error`: the editor's own settle flow failed. The window stays open, and the person
  *   is told, because closing it would lose work for a reason nobody understands yet.
+ *
+ * The state issue #367 reported — no engine, unsaved edits — no longer ends in a refusal at all:
+ * the editor tells the person and closes on their word (`window:confirmClose`), and the edits are
+ * offered again from the recovery journal the next time the project opens.
  */
 export const CLOSE_CANCEL_REASONS = [
   "cancelled",
   "not_saved",
   "not_discarded",
+  "engine_restart",
   "internal_error",
 ] as const;
 export type CloseCancelReason = (typeof CLOSE_CANCEL_REASONS)[number];
