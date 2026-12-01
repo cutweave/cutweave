@@ -222,6 +222,9 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         steps.append(("just lint-literals", "UI sources changed"))
     if md:
         steps.append(("python scripts/check-md-links.py", "Markdown changed"))
+    # Cheap and whole-tree (#322): a committed `.snap.new` or a pending-header `.snap` fails here,
+    # not only in `just check`.
+    steps.append(("just lint-snapshots", "no pending insta snapshots committed"))
     # The executable specs (WP-2A.01, WP-2C.01): their checkers run whenever a spec, its fixtures
     # or vectors change (`just check` runs them through the xtask tests and `just spec-check`).
     if any(f.startswith("docs/spec/") or f.startswith("xtask/src/fixtures") for f in files):
