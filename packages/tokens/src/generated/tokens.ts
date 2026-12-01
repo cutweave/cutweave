@@ -298,7 +298,7 @@ export type SizeTokenName =
 export const zIndex = {
   "z-playhead": "20",
   "z-overlay": "30",
-  "z-dropdown": "1000",
+  "z-dropdown": "1150",
   "z-dialog": "1100",
   "z-toast": "1200",
   "z-tooltip": "1300",

@@ -116,6 +116,12 @@
   box-sizing: border-box;
   width: var(--field-width);
 }
+/* A pair never gets narrower than its two fields: in a narrow dock the keyframe group and the reset
+   wrap under it (a stacked row wraps) instead of covering its second field, which a pointer could
+   then no longer drag. */
+.cw-sf-row > :is(.cw-sf-vec2, .cw-sf-tuple) {
+  min-width: min-content;
+}
 .cw-sf-angle > .cw-num,
 .cw-sf-color > .cw-field,
 .cw-sf-font > .cw-field {
