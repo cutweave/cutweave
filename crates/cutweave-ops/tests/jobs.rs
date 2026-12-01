@@ -17,10 +17,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use common::{H, TestAnalysisSink, assert_invalid, id};
+use common::{H, TestAnalysisSink, assert_code, assert_invalid, id};
 use cutweave_commands::{Access, CmdError};
 use cutweave_jobs::{JobConfig, JobCtx, JobError, JobId, JobManager};
-use cutweave_model::MediaId;
+use cutweave_model::{MediaId, MediaKind};
 use cutweave_ops::{
     job::{JobWait, MAX_WAIT_MS},
     media::{
@@ -86,6 +86,29 @@ impl AnalysisStage for Long {
         let _ = self.0.lock().unwrap().send(media.media_id);
         ctx.sleep(Duration::from_secs(30))?;
         Err(JobError::failed("never cancelled"))
+    }
+}
+
+/// A stage that runs for some media kinds only, like the engine's own (`index` and
+/// `thumbnails` for moving pictures, `waveform` for media with sound).
+struct Kinded {
+    name: &'static str,
+    requires: &'static [&'static str],
+    kinds: &'static [MediaKind],
+}
+
+impl AnalysisStage for Kinded {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+    fn requires(&self) -> &'static [&'static str] {
+        self.requires
+    }
+    fn applies_to(&self, media: &AnalysisInput) -> bool {
+        self.kinds.contains(&media.kind)
+    }
+    fn run(&self, _: &AnalysisInput, ctx: &JobCtx) -> Result<(), JobError> {
+        ctx.check()
     }
 }
 
@@ -206,6 +229,18 @@ fn job_ids(out: &Value) -> Vec<Value> {
     out["job_ids"].as_array().unwrap().clone()
 }
 
+fn kinded(
+    name: &'static str,
+    requires: &'static [&'static str],
+    kinds: &'static [MediaKind],
+) -> Arc<dyn AnalysisStage> {
+    Arc::new(Kinded {
+        name,
+        requires,
+        kinds,
+    })
+}
+
 // ----- media.import --------------------------------------------------------------------------
 
 #[test]
@@ -287,6 +322,68 @@ fn import_registers_three_files_synchronously_and_analysis_completes_through_job
         1,
         "one registration transaction; analysis never writes the document"
     );
+}
+
+/// Pins what an import tells a caller about the jobs it queued (#353). With the engine's own
+/// stage set each stage applies by media kind, so the number of ids is not one or two per file
+/// but one per applicable stage, and the ids alone say neither which stage nor which asset: the
+/// stage is the job's `label`, which costs one `job.status` or `job.wait` per id.
+#[test]
+fn import_queues_one_job_per_applicable_stage_and_only_the_job_itself_names_the_stage() {
+    let j = J::new(vec![
+        kinded("index", &[], &[MediaKind::Video]),
+        kinded("thumbnails", &["index"], &[MediaKind::Video]),
+        kinded("waveform", &[], &[MediaKind::Video, MediaKind::Audio]),
+    ]);
+    let out = j.import(three(), &["/m/a.mp4", "/m/b.wav", "/m/c.png"]);
+    let media = out["media_ids"].as_array().unwrap().clone();
+    assert_eq!(media.len(), 3, "{out}");
+
+    // The video with sound gets index, thumbnails and waveform, the audio file waveform, the
+    // still picture nothing: four jobs for three files, and the count is not in the request.
+    let jobs = job_ids(&out);
+    assert_eq!(jobs.len(), 4, "{out}");
+
+    // Waiting for the import's analysis is one `job.wait` per id, and only the job's own record
+    // says which stage of which asset it was.
+    let mut waited: Vec<(String, String)> = Vec::new();
+    for job in &jobs {
+        let done = j.wait(job, MAX_WAIT_MS);
+        assert_eq!(done["state"], "succeeded", "{done}");
+        assert_eq!(done["kind"], "analysis", "{done}");
+        waited.push((
+            done["media_id"].as_str().unwrap().to_owned(),
+            done["label"].as_str().unwrap().to_owned(),
+        ));
+    }
+    let stages_of = |asset: &Value| -> Vec<String> {
+        waited
+            .iter()
+            .filter(|(id, _)| Some(id.as_str()) == asset.as_str())
+            .map(|(_, label)| label.clone())
+            .collect()
+    };
+    assert_eq!(
+        stages_of(&media[0]),
+        ["index", "thumbnails", "waveform"],
+        "{waited:?}"
+    );
+    assert_eq!(stages_of(&media[1]), ["waveform"], "{waited:?}");
+    assert!(stages_of(&media[2]).is_empty(), "{waited:?}");
+
+    // `job.list` does name an asset's stages in one call, without waiting for any of them.
+    let listed = j.job("job.list", json!({ "media_id": media[0] })).unwrap();
+    let mut labels: Vec<&str> = listed["jobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|job| job["label"].as_str().unwrap())
+        .collect();
+    labels.sort_unstable();
+    assert_eq!(labels, ["index", "thumbnails", "waveform"], "{listed}");
+
+    // There is no wait-for-all: `job.wait` takes a single `job_id` and refuses a list.
+    assert_code(j.job("job.wait", json!({ "job_ids": jobs })), "invalid");
 }
 
 #[test]
