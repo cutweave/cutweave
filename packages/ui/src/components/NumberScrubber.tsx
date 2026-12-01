@@ -248,7 +248,7 @@ export function NumberScrubber({
         // them (design/README.md, Numbers) and as `@cutweave/editor`'s `units.ts` does in code.
         // The character is spelled out here because `packages/ui` cannot import from the editor;
         // see the note on that duplication in #341's follow-up.
-        "aria-valuetext": mixed ? "mixed" : unit ? `${shown} ${unit}` : undefined,
+        "aria-valuetext": mixed ? "mixed" : unit ? `${shown}\u202f${unit}` : undefined,
         "aria-valuemin": Number.isFinite(min) ? min : undefined,
         "aria-valuemax": Number.isFinite(max) ? max : undefined,
         "aria-disabled": disabled ? "true" : undefined,
