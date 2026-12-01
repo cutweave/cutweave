@@ -5,7 +5,14 @@
 
 # A gated metric fails the pull request when it is worse than the stored baseline by MORE than this
 # fraction (exactly 15% passes) and by at least the floor of its unit below.
+# (Keys above the first [table] header are top-level; below it they belong to that table.)
 tolerance = 0.15
+
+# A result file whose `suite` is listed here ran the engine on a GPU. On a reference machine such a
+# file is only judged when its `details.gpu` proves the adapter: pinned by CUTWEAVE_GPU, really
+# opened, the right device type, the machine's own adapter. The other suites (the engine suite and
+# the UI suite) do not open an adapter of their own and are not held to that.
+gpu_suites = ["playback", "scrub", "sync", "export"]
 
 # Absolute change, in the metric's unit, below which a relative regression is measurement noise.
 # Hosted runners wobble: 2 ms of a 3 ms metric is not a finding.
@@ -16,12 +23,6 @@ KB = 4.0
 MB = 16.0
 x = 0.05
 frames = 5.0
-
-# A result file whose `suite` is listed here ran the engine on a GPU. On a reference machine such a
-# file is only judged when its `details.gpu` proves the adapter: pinned by CUTWEAVE_GPU, really
-# opened, the right device type, the machine's own adapter. The other suites (the engine suite and
-# the UI suite) do not open an adapter of their own and are not held to that.
-gpu_suites = ["playback", "scrub", "sync", "export"]
 
 # Pull-request gate: software-only, on GitHub-hosted runners (CUTWEAVE_GPU=software). `match` is a
 # glob over the metric id. `better` is only needed for an id budgets.toml has no row for.

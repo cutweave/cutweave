@@ -78,12 +78,20 @@ def load_machines(path: Path) -> dict[str, dict]:
 
 
 def load_gate(path: Path) -> dict:
+    """`gate.toml`. Fails closed: a missing or mistyped key that would make a check look at
+    nothing (no GPU suites to prove, nothing to gate, nothing expected nightly) is an error, never
+    an empty default. (A TOML key written below a [table] header belongs to that table, which is
+    how `gpu_suites` once landed inside [floor] and silently disabled the machine proof.)"""
     gate = read_toml(path)
     gate.setdefault("tolerance", DEFAULT_TOLERANCE)
-    gate.setdefault("floor", {})
-    gate.setdefault("gpu_suites", [])
-    gate.setdefault("pr_metric", [])
-    gate.setdefault("nightly", {})
+    for key, kind in (("gpu_suites", list), ("pr_metric", list), ("floor", dict), ("nightly", dict)):
+        if not isinstance(gate.get(key), kind) or not gate[key]:
+            raise BenchError(f"{path}: `{key}` is missing or empty at the top level of the file: the gate would check nothing")
+    if not all(isinstance(x, str) for x in gate["gpu_suites"]):
+        raise BenchError(f"{path}: `gpu_suites` must be a list of suite names")
+    for key in ("gpu_suites", "pr_metric"):
+        if key in gate["floor"]:
+            raise BenchError(f"{path}: `{key}` is inside [floor]: move it above the first [table] header")
     return gate
 
 
@@ -334,7 +342,7 @@ def verify_machine(result: dict, machines: dict, gate: dict) -> list[str]:
     reg = machines.get(mid)
     if reg is None:
         return [f"machine `{mid}` is not in bench/machines.toml: not a reference machine, so no evidence for a budget"]
-    if result.get("suite") not in gate["gpu_suites"]:
+    if result.get("suite") not in gate["gpu_suites"]:  # load_gate guarantees the list is not empty
         return []
     g = gpu_details(result)
     if g is None:

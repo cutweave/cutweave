@@ -6,6 +6,7 @@ the sample JSON in fixtures/. Run: python -m unittest discover -s tools/bench-co
 import copy
 import json
 import math
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -278,6 +279,37 @@ class AbsoluteTest(unittest.TestCase):
 
 
 class ConfigTest(unittest.TestCase):
+    def gate_file(self, text: str) -> Path:
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        p = Path(d) / "gate.toml"
+        p.write_text(text, encoding="utf-8")
+        return p
+
+    def test_the_real_gate_names_its_gpu_suites_at_the_top_level(self):
+        self.assertEqual(GATE["gpu_suites"], ["playback", "scrub", "sync", "export"])
+        self.assertNotIn("gpu_suites", GATE["floor"])
+
+    def test_a_gate_without_gpu_suites_is_rejected_not_ignored(self):
+        text = (ROOT / "bench" / "gate.toml").read_text(encoding="utf-8")
+        without = "\n".join(line for line in text.splitlines() if not line.startswith("gpu_suites"))
+        with self.assertRaises(bc.BenchError):
+            bc.load_gate(self.gate_file(without))
+
+    def test_gpu_suites_written_under_a_table_header_is_rejected(self):
+        text = (ROOT / "bench" / "gate.toml").read_text(encoding="utf-8")
+        line = next(l for l in text.splitlines() if l.startswith("gpu_suites"))
+        misplaced = text.replace(line + "\n", "", 1).replace("[floor]\n", "[floor]\n" + line + "\n", 1)
+        with self.assertRaises(bc.BenchError):
+            bc.load_gate(self.gate_file(misplaced))
+
+    def test_every_key_that_could_check_nothing_is_required(self):
+        text = (ROOT / "bench" / "gate.toml").read_text(encoding="utf-8")
+        for needle in ("[[pr_metric]]", "[nightly."):
+            cut = text[: text.index(needle)]
+            with self.assertRaises(bc.BenchError, msg=needle):
+                bc.load_gate(self.gate_file(cut))
+
     def test_the_repository_configuration_is_consistent(self):
         self.assertEqual(bc.validate(BUDGETS, MACHINES, GATE, KNOWN), [])
 
