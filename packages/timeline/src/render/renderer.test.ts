@@ -15,7 +15,7 @@ const th = testTheme();
 const s = (sec: number): number => Math.round(sec * F);
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 /** Header column of a view built with the test theme: 4 x space-12. */
-const HEADER = 4 * th.space12;
+const HEADER = th.trackHeader;
 
 const track = (id: string, extra: Partial<TimelineTrack> = {}): TimelineTrack => ({
   id,

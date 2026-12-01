@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { useState } from "react";
+import { Select } from "./Select.tsx";
+
+export default {
+  title: "Inputs/Select",
+  component: Select,
+  tags: ["autodocs"],
+};
+
+const pad = {
+  padding: "var(--space-4)",
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--space-4)",
+  alignItems: "flex-start",
+} as const;
+const strip = { width: "calc(var(--space-12) * 2)" } as const;
+const row = { display: "flex", gap: "var(--space-4)", alignItems: "center" } as const;
+
+const ROLES = [
+  { value: "none", label: "No role" },
+  { value: "voice", label: "Voice" },
+  { value: "music", label: "Music" },
+  { value: "sfx", label: "Effects" },
+];
+const RATES = [
+  { value: "23.976", label: "23.976 fps" },
+  { value: "25", label: "25 fps" },
+  { value: "29.97", label: "29.97 fps" },
+  { value: "30", label: "30 fps" },
+  { value: "60", label: "60 fps", disabled: true },
+];
+
+function Sizes() {
+  const [role, setRole] = useState("music");
+  const [rate, setRate] = useState("25");
+  return (
+    <div style={pad}>
+      <div style={row}>
+        <div style={strip}>
+          <Select
+            aria-label="A1 role"
+            size="sm"
+            options={ROLES}
+            value={role}
+            onValueChange={setRole}
+            className="cw-select--fill"
+          />
+        </div>
+        <Select aria-label="Frame rate" options={RATES} value={rate} onValueChange={setRate} />
+        <Select
+          aria-label="Frame rate, locked"
+          options={RATES}
+          value="25"
+          onValueChange={() => {}}
+          disabled
+        />
+      </div>
+    </div>
+  );
+}
+
+export const AtRest = { render: () => <Sizes /> };
+
+/** Open on the current value: the list is at least as wide as the trigger, the value ticked. */
+export const Open = {
+  render: () => (
+    <div style={{ ...pad, minHeight: "calc(var(--space-12) * 4)" }}>
+      <div style={strip}>
+        <Select
+          aria-label="A2 role"
+          size="sm"
+          options={ROLES}
+          value="music"
+          onValueChange={() => {}}
+          defaultOpen
+        />
+      </div>
+    </div>
+  ),
+};

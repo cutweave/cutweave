@@ -1192,7 +1192,7 @@ body {
   top: 100%;
   left: 0;
   width: max-content;
-  max-width: calc(var(--space-12) * 4);
+  max-width: var(--track-header);
   padding: var(--space-1) var(--space-2);
   color: var(--text-primary);
   background: var(--surface-3);
@@ -1256,7 +1256,7 @@ body {
   inset: 0;
   z-index: var(--z-overlay);
   pointer-events: none;
-  clip-path: inset(var(--control-md) 0 0 calc(var(--space-12) * 4));
+  clip-path: inset(var(--control-md) 0 0 var(--track-header));
 }
 .cw-audio__clip {
   position: absolute;
@@ -1347,7 +1347,7 @@ body {
   top: var(--control-md);
   bottom: 0;
   left: 0;
-  width: calc(var(--space-12) * 4);
+  width: var(--track-header);
   overflow: hidden;
   pointer-events: none;
 }
@@ -1372,7 +1372,7 @@ body {
   align-items: center;
   justify-content: flex-end;
   box-sizing: border-box;
-  width: calc(var(--space-12) * 4);
+  width: var(--track-header);
   height: var(--control-md);
   padding: 0 var(--space-2);
 }
@@ -2401,7 +2401,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 640px;
+  max-width: var(--layer-width-lg);
   margin: 0 auto;
   padding: var(--space-12) var(--space-6);
   font-family: var(--font-ui);
@@ -2636,10 +2636,11 @@ body {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
+/* Pressed is the design system's pressed toggle (design/README.md, States): a marigold-subtle
+   fill with marigold-text, as on IconButton. */
 .cw-mixer__toggle[aria-pressed="true"] {
-  color: var(--surface-0);
-  background: var(--text-primary);
-  border-color: var(--text-primary);
+  color: var(--marigold-text);
+  background: var(--marigold-subtle);
 }
 .cw-mixer__toggle:focus-visible,
 .cw-fader:focus-visible,

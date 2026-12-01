@@ -814,6 +814,62 @@
   background: var(--surface-3);
 }
 
+/* ---------- Select (a choice of one, drawn by the design system) ---------- */
+.cw-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-1-5) 0 var(--space-2);
+  border: var(--border-thin) solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.cw-select--sm {
+  height: var(--control-sm);
+}
+/* Fills its column (a mixer strip, an inspector row). */
+.cw-select--fill {
+  width: 100%;
+}
+.cw-select:hover:not(:disabled),
+.cw-select[data-state="open"] {
+  background: var(--surface-3);
+}
+.cw-select:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.cw-select:disabled {
+  border-color: var(--border-subtle);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.cw-select__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-select svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+.cw-select:disabled svg {
+  color: var(--text-disabled);
+}
+/* The list is as wide as its trigger, and never narrower than half a menu. */
+.cw-select__menu {
+  min-width: max(var(--radix-dropdown-menu-trigger-width), calc(var(--layer-width-sm) / 2));
+}
+
 /* ---------- MenuBar (the in-app application menu of the title bar) ---------- */
 .cw-menubar {
   display: flex;

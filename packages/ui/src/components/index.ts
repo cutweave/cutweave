@@ -72,6 +72,7 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from "./SegmentedControl.tsx";
+export { Select, type SelectOption, type SelectProps } from "./Select.tsx";
 export { SettingRow, type SettingRowProps } from "./SettingRow.tsx";
 export {
   SettingsLayout,

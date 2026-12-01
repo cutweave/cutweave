@@ -194,7 +194,7 @@ export class TimelineView {
       scrollY: 0,
       width: 0,
       height: 0,
-      headerWidth: this.headerOverride ?? 4 * this.theme.space12,
+      headerWidth: this.headerOverride ?? this.theme.trackHeader,
       rulerHeight: this.theme.controlMd,
     };
     this.layout = this.buildLayout();
@@ -570,7 +570,7 @@ export class TimelineView {
       this.theme = this.fixedTheme;
     }
     this.vp.rulerHeight = this.theme.controlMd;
-    this.vp.headerWidth = this.headerOverride ?? 4 * this.theme.space12;
+    this.vp.headerWidth = this.headerOverride ?? this.theme.trackHeader;
     this.layout = this.buildLayout();
     this.renderer.resetMetrics();
     this.applyScroll();
