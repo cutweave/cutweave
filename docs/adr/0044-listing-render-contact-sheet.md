@@ -1,6 +1,6 @@
 # ADR-0044: Whether `render_contact_sheet` is a listed MCP tool
 
-- **Status:** Accepted (product owner, 2026-11-28)
+- **Status:** Accepted (product owner, 2026-11-28); superseded for `render_contact_sheet` by [ADR-0053](0053-listing-six-more-mcp-tools.md) (2026-12-01): it is now listed
 - **Date:** 2026-11-28
 - **Deciders:** Product owner
 - **Supersedes:** none. It applies point 3 of [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) and meets the same budget as [ADR-0041](0041-expected-rev-in-the-listed-tool-schemas.md)

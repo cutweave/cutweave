@@ -1,6 +1,6 @@
 # ADR-0040: MCP at scale: two kinds of client, tools shaped by intent, and measuring before the next budget change
 
-- **Status:** Accepted (product owner, 2026-11-27): options 2 and B, yes to all five questions
+- **Status:** Accepted (product owner, 2026-11-27): options 2 and B, yes to all five questions. The 16,000-token described budget is amended by [ADR-0053](0053-listing-six-more-mcp-tools.md) (17,000 from 2026-12-01); the rest stands
 - **Date:** 2026-11-27
 - **Deciders:** Product owner
 - **Supersedes:** none. It narrows [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) (see question 2) and builds on [ADR-0009](0009-mcp-server.md)
