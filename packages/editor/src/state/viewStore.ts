@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { MediaId, SelectionRef, SequenceId, SourceMarks, UiState } from "@cutweave/protocol";
+import type {
+  ItemId,
+  MediaId,
+  SelectionRef,
+  SequenceId,
+  SourceMarks,
+  UiState,
+} from "@cutweave/protocol";
 import type { SerializedDockview } from "dockview-react";
 import { useStore } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
@@ -216,6 +223,12 @@ export interface ViewState extends EngineViewState {
    * ID. View state, not project data: nothing here is saved or sent to the engine.
    */
   keyframeLanes: readonly string[];
+  /**
+   * Session only: the clip last clicked on the timeline (plain, Shift or Ctrl), which the
+   * preview's transform handles follow when several clips are selected. It is `null` once that
+   * clip leaves the selection. View state: nothing here is saved or sent to the engine.
+   */
+  lastClicked: ItemId | null;
   workspaceId: WorkspaceId;
   assetTab: AssetTabId;
   aspect: AspectId;
@@ -262,6 +275,7 @@ export interface ViewActions {
   setZoom: (pxPerSec: number | null) => void;
   setScroll: (x: number, y: number) => void;
   setSelection: (selection: SelectionRef[]) => void;
+  setLastClicked: (id: ItemId | null) => void;
   /**
    * Shows another sequence (WP-2B.03). The selection is of the sequence before, so it is
    * emptied; `viewSync` tells the engine at once, and playback follows. `trail` is the way in
@@ -303,6 +317,7 @@ export const initialViewState: ViewState = {
   muted: false,
   safeAreas: false,
   keyframeLanes: [],
+  lastClicked: null,
   workspaceId: "short-form",
   assetTab: "media",
   aspect: WORKSPACE_DEFS["short-form"].defaultAspect,
@@ -645,7 +660,17 @@ export function createViewStore(storage?: StateStorage) {
         setPlayhead: (playhead) => set(() => ({ playhead: Math.max(0, Math.round(playhead)) })),
         setZoom: (zoom) => set(() => ({ zoom })),
         setScroll: (x, y) => set(() => ({ scroll: { x: Math.max(0, x), y: Math.max(0, y) } })),
-        setSelection: (selection) => set(() => ({ selection })),
+        setSelection: (selection) =>
+          set((s) => ({
+            selection,
+            // The clip last clicked is forgotten once it is no longer selected.
+            lastClicked:
+              s.lastClicked !== null &&
+              selection.some((r) => r.kind === "item" && r.id === s.lastClicked)
+                ? s.lastClicked
+                : null,
+          })),
+        setLastClicked: (lastClicked) => set(() => ({ lastClicked })),
         setActiveSequence: (activeSequence, trail = NO_COMPOUND_TRAIL) =>
           set((s) =>
             s.activeSequence === activeSequence
@@ -656,6 +681,7 @@ export function createViewStore(storage?: StateStorage) {
                   activeSequence,
                   compoundTrail: trail,
                   selection: s.selection.length === 0 ? s.selection : [],
+                  lastClicked: null,
                 },
           ),
         setSequenceTabs: (sequenceTabs) => set(() => ({ sequenceTabs })),

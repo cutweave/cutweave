@@ -23,10 +23,23 @@ export interface SceneLayer {
   readonly locked: boolean;
 }
 
+/**
+ * A selected picture clip the playhead is not showing (outside its span, disabled or on a hidden
+ * track): no handles, but a scale or rotate drag still edits it, like the Inspector does.
+ */
+export interface UnseenLayer {
+  readonly id: string;
+  readonly item: Item;
+  readonly state: LayerState;
+  readonly locked: boolean;
+}
+
 export interface Scene {
   readonly canvas: Size;
   readonly playhead: number;
   readonly selected: readonly SceneLayer[];
+  /** The rest of the selection's picture clips (see `UnseenLayer`), in the selection's order. */
+  readonly unseen: readonly UnseenLayer[];
   /** Bounds (canvas px) of the other pictures on screen, for snapping. */
   readonly others: readonly (readonly [number, number, number, number])[];
 }
@@ -39,6 +52,7 @@ export function buildScene(
   project: Project | null,
   selection: readonly SelectionRef[],
   playhead: number,
+  lastClicked: string | null = null,
 ): Scene | null {
   if (project === null) return null;
   const seqId = selectActiveSequenceId(project);
@@ -49,28 +63,44 @@ export function buildScene(
   const canvas: Size = { w, h };
   const picked = new Set(selection.filter((s) => s.kind === "item").map((s) => s.id as string));
   const selected: SceneLayer[] = [];
+  const rank = new Map<string, number>();
+  const unseen: UnseenLayer[] = [];
   const others: [number, number, number, number][] = [];
   for (const track of Object.values(sequence.tracks)) {
-    if (track.kind !== "video" || track.hidden) continue;
+    if (track.kind !== "video") continue;
+    const trackRank = sequence.track_order.indexOf(track.id);
     for (const item of trackItems(track) as readonly Item[]) {
-      if (!onScreen(item, playhead)) continue;
       const media = project.media[item.media];
       if (media === undefined || media.kind === "audio") continue;
-      const display = pictureSize(media, canvas);
       const state = layerAt(item, playhead);
-      const geom = layerGeometry(state, display, canvas);
-      if (geom === null) continue;
+      const display = pictureSize(media, canvas);
+      const geom =
+        !track.hidden && onScreen(item, playhead) ? layerGeometry(state, display, canvas) : null;
+      if (geom === null) {
+        if (picked.has(item.id)) unseen.push({ id: item.id, item, state, locked: track.locked });
+        continue;
+      }
       if (picked.has(item.id)) {
         selected.push({ id: item.id, item, state, display, geom, locked: track.locked });
+        rank.set(item.id, trackRank);
       } else {
         others.push([...geom.bounds]);
       }
     }
   }
-  // The selection's order, so the first selected clip is the one a multi-drag follows.
+  // The first is the clip whose handles are drawn, the one a scale or rotate drag follows: the
+  // clip last clicked (`viewStore.lastClicked`) while it is one of those on screen; otherwise
+  // (nothing clicked yet, or it was deselected or is off screen) the topmost picture
+  // (`track_order` runs top to bottom), then the selection's order.
   const order = selection.filter((s) => s.kind === "item").map((s) => s.id as string);
-  selected.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  return { canvas, playhead, selected, others };
+  selected.sort(
+    (a, b) =>
+      Number(b.id === lastClicked) - Number(a.id === lastClicked) ||
+      (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) ||
+      order.indexOf(a.id) - order.indexOf(b.id),
+  );
+  unseen.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return { canvas, playhead, selected, unseen, others };
 }
 
 /** The axis-aligned bounds of several layers: `[x0, y0, x1, y1]`. */

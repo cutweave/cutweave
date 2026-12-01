@@ -80,6 +80,12 @@ function turn(v: Pt, deg: number): Pt {
   return { x: c * v.x - s * v.y, y: s * v.x + c * v.y };
 }
 
+/** `scale` multiplied by a drag's factor on each axis, never below the least scale. */
+export function scaledBy(scale: Pt, fx: number, fy: number): Pt {
+  const f = (v: number, by: number) => Math.max(MIN_SCALE, v * (Number.isFinite(by) ? by : 1));
+  return { x: f(scale.x, fx), y: f(scale.y, fy) };
+}
+
 /** Moves the clip by a canvas-pixel delta. */
 export function moveBy(start: LayerState, delta: Pt, canvas: Size): Pt {
   return { x: start.position.x + delta.x / canvas.w, y: start.position.y + delta.y / canvas.h };
@@ -136,6 +142,48 @@ export function scaleDrag(
     scale: { x: sx, y: sy },
     position: positionOf({ x: held.x - offset.x, y: held.y - offset.y }, canvas),
   };
+}
+
+/**
+ * The factor a handle drag asks for when the clip grows about its own anchor, which stays put (a
+ * selection of several clips scales this way, so none of them moves): the pointer's distance from
+ * the anchor over the grabbed handle's, in the clip's own axes. A corner keeps the shape unless
+ * `free`; an edge handle scales its own axis. An axis whose handle sits on the anchor keeps its scale.
+ */
+export function scaleFactorAboutAnchor(
+  start: LayerState,
+  geom: LayerGeom,
+  handle: ScaleHandle,
+  pointer: Pt,
+  free: boolean,
+): Pt {
+  const grabbed = handleCanvasPoint(geom, handle);
+  const g = turn(
+    { x: grabbed.x - geom.anchorAt.x, y: grabbed.y - geom.anchorAt.y },
+    -start.rotation,
+  );
+  const u = turn(
+    { x: pointer.x - geom.anchorAt.x, y: pointer.y - geom.anchorAt.y },
+    -start.rotation,
+  );
+  const small = 1e-6;
+  const hasX = Math.abs(g.x) > small;
+  const hasY = Math.abs(g.y) > small;
+  let fx = 1;
+  let fy = 1;
+  if (hasX && hasY) {
+    if (free) {
+      fx = u.x / g.x;
+      fy = u.y / g.y;
+    } else {
+      fx = fy = (u.x * g.x + u.y * g.y) / (g.x * g.x + g.y * g.y);
+    }
+  } else if (hasX) {
+    fx = u.x / g.x;
+  } else if (hasY) {
+    fy = u.y / g.y;
+  }
+  return { x: fx, y: fy };
 }
 
 const wrap = (deg: number): number => {

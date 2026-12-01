@@ -280,6 +280,11 @@ export type MachineIntent =
   | { readonly type: "command"; readonly command: MachineCommand }
   /** Replace the item selection (`viewStore`). */
   | { readonly type: "set_selection"; readonly ids: readonly string[] }
+  /**
+   * A press landed on this clip (plain, Shift or Ctrl; after its `set_selection`, if any): the
+   * host remembers it as the clip last clicked, which the preview's handles follow.
+   */
+  | { readonly type: "clicked_item"; readonly id: string }
   | { readonly type: "set_cursor"; readonly cursor: Cursor }
   | { readonly type: "set_tool"; readonly tool: Tool }
   | { readonly type: "set_snapping"; readonly on: boolean }

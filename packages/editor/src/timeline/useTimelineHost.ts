@@ -60,6 +60,7 @@ import {
 import { locksStore } from "./locks.ts";
 import { MarkerDrag, onRuler } from "./markerDrag.ts";
 import { machinePrefs, newTrackHeight } from "./prefs.ts";
+import { TrackDrag } from "./trackDrag.ts";
 
 export interface TimelineBinding {
   readonly host: TimelineHost;
@@ -187,6 +188,24 @@ export function useTimelineHost(): TimelineBinding {
     [host],
   );
 
+  // A track header dragged up or down reorders the tracks (issue #332): beside the machine's.
+  const trackDrag = useMemo(
+    () =>
+      new TrackDrag({
+        rpc: () => engineStore.getState().rpc,
+        tracks: () => selectTimelineModel(docStore.getState().project).tracks,
+        lane: (id) => host.trackNameRect(id),
+        refused: (error) =>
+          toastStore.getState().push({
+            tone: "warning",
+            title: translate.current("timeline.failed.track"),
+            message: withCode(describeRefusal(error, translate.current), error.code),
+          }),
+        busy: () => host.busy,
+      }),
+    [host],
+  );
+
   // Commands outside the panel (the palette's Split at playhead) reach it through this.
   useEffect(() => setActiveTimelineHost(host), [host]);
 
@@ -197,6 +216,7 @@ export function useTimelineHost(): TimelineBinding {
     host.start();
     const blur = (): void => {
       markerDrag.cancel();
+      trackDrag.cancel();
       host.cancel();
     };
     // A change in Settings reaches the machine at once.
@@ -211,9 +231,10 @@ export function useTimelineHost(): TimelineBinding {
       off();
       offPrefs();
       markerDrag.cancel();
+      trackDrag.cancel();
       host.stop();
     };
-  }, [host, markerDrag]);
+  }, [host, markerDrag, trackDrag]);
 
   // A card drag that ends without a drop here (Esc, dropped elsewhere) rolls its placement back.
   useEffect(
@@ -262,9 +283,11 @@ export function useTimelineHost(): TimelineBinding {
       }
       // A press on a marker's pin is the marker's: a click goes to it, a drag moves it.
       if (markerDrag.handle(e)) return;
+      // A header dragged past the click threshold reorders the tracks; a click is the host's.
+      if (trackDrag.handle(e)) return;
       host.handlePointer(e);
     },
-    [host, markerDrag],
+    [host, markerDrag, trackDrag],
   );
 
   const onView = useCallback(
@@ -394,6 +417,11 @@ export function useTimelineHost(): TimelineBinding {
           e.preventDefault();
           return;
         }
+        // Esc while a track header is dragged leaves the order as it was.
+        if (e.key === "Escape" && trackDrag.cancel()) {
+          e.preventDefault();
+          return;
+        }
         // Esc with nothing to cancel leaves an open compound clip (WP-2B.05): a gesture in
         // progress ends first, as it always did, and the next Esc goes up a level.
         if (e.key === "Escape" && !host.busy && leaveCompound()) {
@@ -440,7 +468,7 @@ export function useTimelineHost(): TimelineBinding {
         el.removeEventListener("paste", onPaste);
       };
     },
-    [host, markerDrag, t],
+    [host, markerDrag, trackDrag, t],
   );
 
   const drop = useMemo<TimelineBinding["drop"]>(() => {

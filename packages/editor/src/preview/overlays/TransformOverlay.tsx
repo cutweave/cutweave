@@ -33,7 +33,7 @@ import { translator } from "../../timeline/errors.ts";
 import { clientToCanvas, type LayerState, type Pt, type Size, viewScale } from "./geometry.ts";
 import { guideStore, useGuides } from "./guides.ts";
 import { OverlayEditor, type PropsPatch, setPropsStep } from "./overlayEditor.ts";
-import { buildScene, type Scene, type SceneLayer, unionBounds } from "./scene.ts";
+import { buildScene, type Scene, type SceneLayer, type UnseenLayer, unionBounds } from "./scene.ts";
 import {
   type Guide,
   guideSegment,
@@ -52,6 +52,8 @@ import {
   rotateDrag,
   type ScaleHandle,
   scaleDrag,
+  scaledBy,
+  scaleFactorAboutAnchor,
 } from "./transformOps.ts";
 
 const HANDLES: readonly ScaleHandle[] = ["tl", "t", "tr", "r", "br", "b", "bl", "l"];
@@ -78,6 +80,11 @@ type DragKind =
 interface ActiveDrag {
   readonly what: DragKind;
   readonly layers: readonly SceneLayer[];
+  /**
+   * The rest of the selection's picture clips, which no handle is drawn for. A scale or rotate
+   * drag takes them along, each about its own anchor; the other drags leave them be.
+   */
+  readonly unseen: readonly UnseenLayer[];
   readonly startPointer: Pt;
   /** Where on its handle the pointer took hold, so the handle does not jump to the pointer. */
   readonly grab: Pt;
@@ -131,11 +138,12 @@ export function TransformOverlay() {
   const { t } = useTranslation();
   const project = useDocStore((s) => s.project);
   const selection = useViewStore((s) => s.selection);
+  const lastClicked = useViewStore((s) => s.lastClicked);
   const playhead = useViewStore((s) => s.playhead);
   const cropMode = useGuides((s) => s.cropMode);
   const scene = useMemo(
-    () => buildScene(project, selection, playhead),
-    [project, selection, playhead],
+    () => buildScene(project, selection, playhead, lastClicked),
+    [project, selection, playhead, lastClicked],
   );
   const rootRef = useRef<HTMLDivElement>(null);
   const editor = useOverlayEditor();
@@ -194,6 +202,7 @@ export function TransformOverlay() {
     drag.current = {
       what,
       layers,
+      unseen: current.unseen.filter((l) => !l.locked),
       startPointer,
       grab: { x: startPointer.x - held.x, y: startPointer.y - held.y },
       targets: targetsWith(current.canvas, current.others),
@@ -221,7 +230,7 @@ export function TransformOverlay() {
     const first = d.layers[0];
     if (first === undefined) return;
     let found: readonly Guide[] = [];
-    let patches: { layer: SceneLayer; patch: PropsPatch }[] = [];
+    let patches: { layer: { readonly item: SceneLayer["item"] }; patch: PropsPatch }[] = [];
     const axisAligned = (l: LayerState) => Math.abs(l.rotation % 90) < 1e-9;
 
     switch (d.what.kind) {
@@ -257,15 +266,43 @@ export function TransformOverlay() {
           p = snap.point;
           found = snap.guides;
         }
-        const out = scaleDrag(first.state, first.geom, d.canvas, d.what.handle, p, e.shiftKey);
+        // One clip: the corner opposite the handle stays put. Several: every clip, the one under the
+        // handle too, grows about its own anchor by the same factor, so none of them moves.
+        const several = d.layers.length + d.unseen.length > 1;
+        if (!several) {
+          const out = scaleDrag(first.state, first.geom, d.canvas, d.what.handle, p, e.shiftKey);
+          patches = [
+            { layer: first, patch: { transform: { scale: out.scale, position: out.position } } },
+          ];
+          break;
+        }
+        const { x: fx, y: fy } = scaleFactorAboutAnchor(
+          first.state,
+          first.geom,
+          d.what.handle,
+          p,
+          e.shiftKey,
+        );
         patches = [
-          { layer: first, patch: { transform: { scale: out.scale, position: out.position } } },
+          { layer: first, patch: { transform: { scale: scaledBy(first.state.scale, fx, fy) } } },
         ];
+        for (const other of [...d.layers.slice(1), ...d.unseen])
+          patches.push({
+            layer: other,
+            patch: { transform: { scale: scaledBy(other.state.scale, fx, fy) } },
+          });
         break;
       }
       case "rotate": {
         const rotation = rotateDrag(first.state, first.geom, d.startPointer, pointer, e.shiftKey);
         patches = [{ layer: first, patch: { transform: { rotation } } }];
+        // Every other picture clip turns by the same angle about its own anchor.
+        const turned = rotation - first.state.rotation;
+        for (const other of [...d.layers.slice(1), ...d.unseen])
+          patches.push({
+            layer: other,
+            patch: { transform: { rotation: other.state.rotation + turned } },
+          });
         break;
       }
       case "anchor": {
@@ -382,6 +419,9 @@ export function TransformOverlay() {
   if (scene === null || scene.selected.length === 0) return null;
   const { canvas, selected } = scene;
   const single = selected.length === 1 ? selected[0] : undefined;
+  // The handles belong to the topmost selected picture; the box over several moves them together.
+  const lead = selected[0];
+  const cropping = cropMode && single !== undefined;
   const box = unionBounds(selected);
   const name = single?.item.name ?? "";
   const toLocal = (p: Pt): CSSProperties => ({
@@ -405,7 +445,7 @@ export function TransformOverlay() {
       }
       aria-describedby={hintId}
       onKeyDown={onKeyDown}
-      data-mode={cropMode && single !== undefined ? "crop" : "transform"}
+      data-mode={cropping ? "crop" : "transform"}
     >
       <span id={hintId} className="cw-xform__hint">
         {t("preview.overlay.boxHint")}
@@ -440,44 +480,46 @@ export function TransformOverlay() {
         {guides.map((g) => (
           <line key={`${g.axis}${g.at}`} className="cw-xform__guide" {...guideSegment(g, canvas)} />
         ))}
-        {single !== undefined && !cropMode ? <RotateStalk layer={single} zoom={zoom} /> : null}
+        {lead !== undefined && !cropping ? <RotateStalk layer={lead} zoom={zoom} /> : null}
       </svg>
-      {single === undefined || single.locked ? null : (
+      {lead === undefined || lead.locked ? null : (
         <>
           {HANDLES.map((h) => (
             <span
               key={h}
               className="cw-xform__handle"
               data-handle={h}
-              data-kind={cropMode ? "crop" : "scale"}
+              data-kind={cropping ? "crop" : "scale"}
               data-edge={h.length === 1 ? "" : undefined}
               aria-hidden="true"
               style={
                 {
-                  ...toLocal(handlePoint(single, h)),
-                  "--cw-xform-turn": `${single.state.rotation}deg`,
+                  ...toLocal(handlePoint(lead, h)),
+                  "--cw-xform-turn": `${lead.state.rotation}deg`,
                 } as CSSProperties
               }
-              {...dragProps(cropMode ? { kind: "crop", handle: h } : { kind: "scale", handle: h })}
+              {...dragProps(cropping ? { kind: "crop", handle: h } : { kind: "scale", handle: h })}
             />
           ))}
-          {cropMode ? null : (
+          {cropping ? null : (
             <>
               <span
                 className="cw-xform__handle"
                 data-handle="rotate"
                 data-kind="rotate"
                 aria-hidden="true"
-                style={toLocal(rotatePoint(single, zoom))}
+                style={toLocal(rotatePoint(lead, zoom))}
                 {...dragProps({ kind: "rotate" })}
               />
-              <span
-                className="cw-xform__anchor"
-                data-handle="anchor"
-                aria-hidden="true"
-                style={toLocal(single.geom.anchorAt)}
-                {...dragProps({ kind: "anchor" })}
-              />
+              {single === undefined ? null : (
+                <span
+                  className="cw-xform__anchor"
+                  data-handle="anchor"
+                  aria-hidden="true"
+                  style={toLocal(single.geom.anchorAt)}
+                  {...dragProps({ kind: "anchor" })}
+                />
+              )}
             </>
           )}
         </>

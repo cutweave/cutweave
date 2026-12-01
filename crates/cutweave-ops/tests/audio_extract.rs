@@ -156,3 +156,45 @@ fn a_locked_track_is_not_changed() {
     h.ok("track.set", json!({"track": p.video, "locked": true}));
     assert_code(h.run("audio.extract", json!({"item": video})), "locked");
 }
+
+/// A second video track holding a 10 s parent from 0 s, with the picture of `setup` attached.
+fn attach_to_parent(h: &mut H, p: P, video: ItemId, m: MediaId) -> ItemId {
+    let v2 = h.ok(
+        "track.add",
+        json!({"sequence": p.sequence, "kind": "video"}),
+    )["track"]
+        .clone();
+    let out = h.ok(
+        "timeline.insert",
+        json!({"sequence": p.sequence, "track": v2, "media": m, "at": "0s",
+               "duration": "10s", "link": false}),
+    );
+    let parent = item_id(&out["clips"][0]);
+    h.ok("item.attach", json!({"items": [video], "parent": parent}));
+    parent
+}
+
+#[test]
+fn the_sound_of_an_attached_clip_is_attached_to_the_same_parent() {
+    let (mut h, p, video, m) = setup();
+    let parent = attach_to_parent(&mut h, p, video, m);
+    // `H::run` runs `Project::validate` on the committed document; this asserts the cause too.
+    let out = h.ok(
+        "audio.extract",
+        json!({"item": video, "mute_original": false}),
+    );
+    let sound = clip_of(&h, item_id(&out["item"]));
+    assert_eq!(sound.attached_to, Some(parent));
+    assert_eq!(clip_of(&h, video).attached_to, Some(parent));
+    assert_eq!(sound.linked_group, clip_of(&h, video).linked_group);
+    h.doc().validate().expect("a valid document");
+}
+
+#[test]
+fn an_unlinked_sound_of_an_attached_clip_is_free() {
+    let (mut h, p, video, m) = setup();
+    attach_to_parent(&mut h, p, video, m);
+    let out = h.ok("audio.extract", json!({"item": video, "link": "unlink"}));
+    assert_eq!(clip_of(&h, item_id(&out["item"])).attached_to, None);
+    h.doc().validate().expect("a valid document");
+}

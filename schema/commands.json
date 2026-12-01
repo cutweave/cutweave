@@ -366,7 +366,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Puts the sound of a picture clip on an audio track as its own clip: `{item, link: \"keep\"}`.\nThe new clip has the picture's media, source range, speed, direction, gain, pan and fades\nand starts exactly where the picture does. `link` is `keep` (default: joined to the\npicture's linked group) or `unlink`. `mute_original` (default true) silences the picture's\nown sound. `audio_track` names the target; by default the first unlocked audio track that is\nfree there, else a new one. Fails if the clip is already on an audio track, has no sound or\nis a freeze frame, or already has its sound linked on an audio track. `Locked` if a track\nit would change is locked.",
+        "description": "Puts the sound of a picture clip on an audio track as its own clip: `{item, link: \"keep\"}`.\nThe new clip has the picture's media, source range, speed, direction, gain, pan and fades\nand starts exactly where the picture does. `link` is `keep` (default: joined to the\npicture's linked group) or `unlink`. `mute_original` (default true) silences the picture's\nown sound. `audio_track` names the target; by default the first unlocked audio track that is\nfree there, else a new one. A linked sound is attached to the picture's parent, if it has\none. Fails if the clip is already on an audio track, has no sound or is a freeze frame, or\nalready has its sound linked on an audio track. `Locked` if a track it would change is\nlocked.",
         "properties": {
           "audio_track": {
             "default": null,
@@ -34118,7 +34118,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Adds a text item (a title, subtitle or any words on the picture) to a text track. Only\n`text` is required: it starts at 0, lasts 5 s, is centred and uses the built-in `title`\nstyle, on the first free text track (one is created on top when there is none). Choose\nanother built-in with `style_name` (`title`, `subtitle`, `body`; see `text.list_styles`),\nand change any style field with `style`, a merge patch (e.g. `{\"size\": 48, \"fill\":\n{\"kind\":\"solid\",\"color\":\"#ffd400\"}}`). `position` is the item's centre offset from the\ncanvas centre in canvas units (`{x:0, y:0.35}` is low on the screen), `box` makes the text\nwrap at a width. Size values are reference pixels of a 1080-line canvas. `Locked` on a locked\n`track`.",
+        "description": "Adds a text item (a title, subtitle or any words on the picture) to a text track. Only\n`text` is required: it starts at 0, lasts 5 s, is centred and uses the built-in `title`\nstyle, on the first free text track (one is created on top when there is none). Choose\nanother built-in with `style_name` (`title`, `subtitle`, `body`; see `text.list_styles`),\nand change any style field with `style`, a merge patch (e.g. `{\"size\": 48, \"fill\":\n{\"kind\":\"solid\",\"color\":\"#ffd400\"}}`). `position` is the item's centre offset from the\ncanvas centre in canvas units (`{x:0, y:0.35}` is low on the screen), `box` makes the text\nwrap at a width. Size values are reference pixels of a canvas whose shorter side is 1080. `Locked` on a locked\n`track`.",
         "properties": {
           "at": {
             "anyOf": [

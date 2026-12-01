@@ -23,7 +23,7 @@ import { InUseMarks } from "../timeline/InUseMarks.tsx";
 import { lanesRelaid, lanesShapeOf } from "../timeline/keyframes.ts";
 import { LengthMarks } from "../timeline/LengthMarks.tsx";
 import { timelineDisplay } from "../timeline/prefs.ts";
-import { DropGhost, TrackHeaderControls } from "../timeline/TimelineOverlays.tsx";
+import { DropGhost, TrackDropLine, TrackHeaderControls } from "../timeline/TimelineOverlays.tsx";
 import { TimelineToolbar } from "../timeline/TimelineToolbar.tsx";
 import { TrackRenameInput } from "../timeline/TrackRenameInput.tsx";
 import { useKeyframeLanes } from "../timeline/useKeyframeLanes.ts";
@@ -128,6 +128,7 @@ const EngineTimeline = memo(function EngineTimeline({
       </div>
       <TrackHeaderControls host={intents.host} />
       <DropGhost host={intents.host} />
+      <TrackDropLine />
       <TrackRenameInput controller={intents.host} />
       <InUseMarks controller={intents.host} />
       <LengthMarks controller={intents.host} />

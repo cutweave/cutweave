@@ -39,8 +39,8 @@ mod types;
 
 pub use breaks::{NOT_AT_LINE_END, NOT_AT_LINE_START, line_breaks, words};
 pub use types::{
-    Fit, FontUse, GlyphPos, LayoutBox, LayoutLine, LayoutStyle, LayoutWord, REFERENCE_HEIGHT, Rect,
-    TextLayout,
+    Fit, FontUse, GlyphPos, LayoutBox, LayoutLine, LayoutStyle, LayoutWord, REFERENCE_SHORT_SIDE,
+    Rect, TextLayout, reference_scale,
 };
 
 use cutweave_model::text::{AutoFit, RichText, SIZE_RANGE};
@@ -58,7 +58,7 @@ pub const MAX_FIT_PASSES: u32 = 12;
 /// `style` is the style in effect with its animatable numbers already resolved
 /// ([`LayoutStyle::at`]); `text_box` is in reference pixels ([`LayoutBox::from_model`] converts
 /// the model's canvas units); `scale` turns reference pixels into output pixels (the canvas
-/// height over [`REFERENCE_HEIGHT`]). The result is in output pixels, x to the right, y down,
+/// shorter side over [`REFERENCE_SHORT_SIDE`], see [`reference_scale`]). The result is in output pixels, x to the right, y down,
 /// with the origin at the box's top left corner.
 ///
 /// Fonts come only from `fonts`: nothing here reads the operating system's fonts, so a

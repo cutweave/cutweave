@@ -111,6 +111,37 @@ describe("createTimelineMachine", () => {
     expect(frames.requested).toBe(asked);
   });
 
+  it("says which clip a press landed on, after the selection, and not for a Shift+click that deselects it", () => {
+    const { machine, intents, at } = rig();
+    machine.subscribe((batch) => {
+      for (const i of batch)
+        if (i.type === "set_selection") machine.send({ type: "env", env: { selection: i.ids } });
+    });
+    const z = at(clip("Z"));
+    machine.send({ type: "pointer.down", ...z, button: 0 });
+    machine.send({ type: "pointer.up", ...z, button: 0 });
+    expect(
+      intents.map((i) => i.type).filter((t) => t === "set_selection" || t === "clicked_item"),
+    ).toEqual(["set_selection", "clicked_item"]);
+    // A plain press on the already selected clip changes no selection but is still a click.
+    intents.length = 0;
+    machine.send({ type: "pointer.down", ...z, button: 0 });
+    machine.send({ type: "pointer.up", ...z, button: 0 });
+    expect(intents.filter((i) => i.type === "clicked_item")).toEqual([
+      { type: "clicked_item", id: "Z" },
+    ]);
+    // Shift+click on it takes it out of the selection: nothing was clicked on.
+    intents.length = 0;
+    machine.send({ type: "pointer.down", ...z, button: 0, shift: true });
+    machine.send({ type: "pointer.up", ...z, button: 0, shift: true });
+    expect(intents.filter((i) => i.type === "set_selection")).toHaveLength(1);
+    expect(intents.filter((i) => i.type === "clicked_item")).toHaveLength(0);
+    // Ctrl+click is a click like a plain one.
+    machine.send({ type: "pointer.down", ...z, button: 0, ctrl: true });
+    machine.send({ type: "pointer.up", ...z, button: 0, ctrl: true });
+    expect(intents.filter((i) => i.type === "clicked_item")).toHaveLength(1);
+  });
+
   it("runs events sent from a listener after the current one, in order", () => {
     const { machine, intents, at } = rig();
     const seen: string[] = [];

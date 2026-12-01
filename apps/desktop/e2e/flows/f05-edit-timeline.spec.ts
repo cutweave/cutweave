@@ -454,4 +454,137 @@ test.describe("F5 edit on the timeline", () => {
       work.remove();
     }
   });
+
+  test("drag a track header to reorder the tracks: a drop line, one undo step, groups kept, Esc cancels, buttons unchanged (issue #332)", async () => {
+    const info = test.info();
+    const work = workspace();
+    const { app, page, close } = await launchFlowApp(work);
+    try {
+      await freeMainTrack(app, page); // clips stay where they are dropped
+      await createProject(app, page, "Reorder", work.dir);
+      await importWithButton(app, page, [work.file("interview.mp4")]);
+      await dropCard(page, "interview.mp4", "V1", 1);
+      await expect.poll(async () => (await sequence(page)).tracks.length).toBe(2);
+      // A second video track, from the "Add track" button (all three lanes fit the window).
+      await page.getByRole("button", { name: "Add track", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Video track" }).click();
+      await expect.poll(async () => (await sequence(page)).tracks.length).toBe(3);
+      await editorCaughtUp(page);
+
+      const names = async () => (await sequence(page)).tracks.map((t) => t.name);
+      const kinds = async () => (await sequence(page)).tracks.map((t) => t.kind);
+      const undo = toolbar(page).getByRole("button", { name: /^Undo/ });
+      const dropLine = page.locator(".cw-timeline__drop-line");
+
+      // The tracks as they are: two video tracks above the audio track.
+      const start = await names();
+      expect(await kinds()).toEqual(["video", "video", "audio"]);
+      const [v0, v1, a0] = start as [string, string, string];
+      const undoBefore = (await undo.getAttribute("aria-label")) ?? "";
+
+      // A point on a track's icon in its header: left of the name and clear of its buttons.
+      const onHeader = async (trackName: string) => {
+        const g = await timelineGeometry(page);
+        const tokens = await page.evaluate(() => {
+          const cs = getComputedStyle(document.documentElement);
+          const px = (name: string) => Number.parseFloat(cs.getPropertyValue(name));
+          return { space2: px("--space-2"), iconSm: px("--icon-sm") };
+        });
+        const nameX = tokens.space2 + tokens.iconSm + tokens.space2;
+        return { g, x: g.box.x + nameX + 6, y: laneY(g, trackName) };
+      };
+      // The top edge of lane `i` in the canvas's own px (where the drop line sits).
+      const laneEdge = (g: Awaited<ReturnType<typeof timelineGeometry>>, i: number) =>
+        g.rulerHeight + i * g.laneHeight - g.scrollY;
+
+      // 1. Within a group: pull the lower video track up over the upper one. The line shows at
+      // the top of the upper lane, and the drop is one undo step.
+      {
+        const at = await onHeader(v1);
+        await page.mouse.move(at.x, at.y);
+        await page.mouse.down();
+        await page.mouse.move(at.x, at.y - 6, { steps: 3 });
+        await page.mouse.move(at.x, laneY(at.g, v0) - 4, { steps: 8 });
+        await expect(dropLine).toBeVisible();
+        expect(Number(await dropLine.getAttribute("data-y"))).toBeCloseTo(laneEdge(at.g, 0), 0);
+        await snapshot(page, info, "dragging the lower video track above the upper one");
+        await page.mouse.up();
+        await expect(dropLine).toBeHidden();
+        await expect.poll(names).toEqual([v1, v0, a0]);
+        await editorCaughtUp(page);
+        await expect(undo).toHaveAccessibleName("Undo Reorder tracks");
+        await shortcut(app, "Control+Z");
+        await expect.poll(names).toEqual([v0, v1, a0]);
+        await editorCaughtUp(page);
+        // One Ctrl+Z took the whole drag back: what is left to undo is what was before it.
+        await expect(undo).toHaveAttribute("aria-label", undoBefore);
+      }
+
+      // 2. Past the boundary: the top video track pulled down into the audio lanes lands at the
+      // bottom of the video tracks; the line is pinned there while the pointer is far below.
+      {
+        const at = await onHeader(v0);
+        await page.mouse.move(at.x, at.y);
+        await page.mouse.down();
+        await page.mouse.move(at.x, at.y + 6, { steps: 3 });
+        await page.mouse.move(at.x, laneY(at.g, a0) + 4, { steps: 12 });
+        await expect(dropLine).toBeVisible();
+        expect(Number(await dropLine.getAttribute("data-y"))).toBeCloseTo(laneEdge(at.g, 2), 0);
+        await snapshot(page, info, "top video track dragged into the audio lanes, line pinned");
+        await page.mouse.up();
+        await expect.poll(names).toEqual([v1, v0, a0]);
+        expect(await kinds()).toEqual(["video", "video", "audio"]);
+        await editorCaughtUp(page);
+        await shortcut(app, "Control+Z");
+        await expect.poll(names).toEqual([v0, v1, a0]);
+        await editorCaughtUp(page);
+      }
+
+      // 3. Esc in the middle of a drag leaves the order, and nothing is left to undo.
+      {
+        const at = await onHeader(v0);
+        await page.mouse.move(at.x, at.y);
+        await page.mouse.down();
+        await page.mouse.move(at.x, at.y + 6, { steps: 3 });
+        await page.mouse.move(at.x, laneY(at.g, v1) + 10, { steps: 8 });
+        await expect(dropLine).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(dropLine).toBeHidden();
+        await page.mouse.up();
+        await editorCaughtUp(page);
+        expect(await names()).toEqual([v0, v1, a0]);
+        await expect(undo).toHaveAttribute("aria-label", undoBefore);
+      }
+
+      // 4. A press on a header button is the button's, not a reorder: carried down the lanes
+      // and let go elsewhere it does nothing (as before); a click on it toggles it.
+      {
+        const unmute = page.getByRole("button", { name: new RegExp(`^Unmute.*${a0}`) });
+        const mute = page.getByRole("button", { name: new RegExp(`^Mute.*${a0}`) });
+        const box = await mute.boundingBox();
+        if (box === null) throw new Error("the mute button is not visible");
+        const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const laneHeight = (await timelineGeometry(page)).laneHeight;
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x, from.y + 6, { steps: 3 });
+        await page.mouse.move(from.x, from.y + 2 * laneHeight, { steps: 10 });
+        await expect(dropLine).toBeHidden();
+        await page.mouse.up();
+        await editorCaughtUp(page);
+        expect(await names()).toEqual([v0, v1, a0]);
+        await expect(undo).toHaveAttribute("aria-label", undoBefore);
+        await expect(unmute).toHaveCount(0);
+
+        // A plain click still does the button's job.
+        await mute.click();
+        await expect(unmute).toBeVisible();
+        expect(await names()).toEqual([v0, v1, a0]);
+        await snapshot(page, info, "audio track muted from its header button");
+      }
+    } finally {
+      await close();
+      work.remove();
+    }
+  });
 });

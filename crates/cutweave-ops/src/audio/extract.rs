@@ -45,9 +45,10 @@ pub enum ExtractLink {
 /// and starts exactly where the picture does. `link` is `keep` (default: joined to the
 /// picture's linked group) or `unlink`. `mute_original` (default true) silences the picture's
 /// own sound. `audio_track` names the target; by default the first unlocked audio track that is
-/// free there, else a new one. Fails if the clip is already on an audio track, has no sound or
-/// is a freeze frame, or already has its sound linked on an audio track. `Locked` if a track
-/// it would change is locked.
+/// free there, else a new one. A linked sound is attached to the picture's parent, if it has
+/// one. Fails if the clip is already on an audio track, has no sound or is a freeze frame, or
+/// already has its sound linked on an audio track. `Locked` if a track it would change is
+/// locked.
 #[command(
     name = "audio.extract",
     summary = "Put the sound of a picture clip on an audio track as its own clip",
@@ -221,6 +222,7 @@ fn plan(cmd: &AudioExtract, doc: &Project, ids: &mut dyn Ids) -> Result<Planned,
     sound.reverse = clip.reverse;
     sound.audio = clip.audio.clone();
     sound.linked_group = group;
+    sound.attached_to = group.and(clip.attached_to); // linked partners share a parent
     e.insert(track, Item::Clip(sound));
     if let Some(g) = group
         && clip.linked_group.is_none()

@@ -645,12 +645,16 @@ function pressItem(st: Step, e: PointerPoint, hit: HitResult): void {
   }
   if (keys.shift) {
     // Shift+click adds or removes the clip (its group); it never starts a drag.
-    st.select(toggled(env.selection, unit));
+    const next = toggled(env.selection, unit);
+    st.select(next);
+    // Shift+click that took the clip out of the selection did not click on it.
+    if (next.includes(id)) st.emit({ type: "clicked_item", id });
     return;
   }
   let collapse: readonly string[] | null = null;
   if (!env.selection.includes(id)) st.select(unit);
   else if (!sameIds(env.selection, unit)) collapse = unit;
+  st.emit({ type: "clicked_item", id });
   const target = pressTarget(st, hit);
   st.go(
     { name: "pressed", x: e.x, y: e.y, time: hit.time, target, collapse, dragged: false },

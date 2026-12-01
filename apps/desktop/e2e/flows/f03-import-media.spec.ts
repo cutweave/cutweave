@@ -32,6 +32,17 @@ test.describe("F3 import media", () => {
       const doc = await createProject(app, page, "Imports", work.dir);
       await expect(page.getByText("No media yet")).toBeVisible();
 
+      // Interface text is never selected (issue #330): a double-click on the empty bin (its
+      // picker is answered with Cancel) selects nothing; a label is checked
+      // below, in the inspector, and a text field still selects the word under a double-click.
+      await pickFiles(app, null);
+      const selected = () => page.evaluate(() => window.getSelection()?.toString() ?? "");
+      // Each step starts from an empty selection, so one cannot pass on another's leftovers.
+      const clearSelection = () => page.evaluate(() => window.getSelection()?.removeAllRanges());
+      await clearSelection();
+      await page.getByText("No media yet").dblclick();
+      expect(await selected()).toBe("");
+
       // Import: the OS picker returns four of the demo files.
       const asked = await pickFiles(app, [
         work.file("interview.mp4"),
@@ -77,6 +88,18 @@ test.describe("F3 import media", () => {
       await expect(interview).toHaveAttribute("aria-selected", "true");
       const media = page.getByTestId("media-inspector");
       await expect(media).toContainText("interview.mp4");
+
+      // A label in the inspector is not selected by a double-click either (issue #330).
+      await clearSelection();
+      await media.locator(".cw-row__label").first().dblclick();
+      expect(await selected()).toBe("");
+
+      // A text field is the opt-in: a double-click selects the word in it.
+      const search = page.getByRole("searchbox", { name: "Search media" });
+      await search.fill("interview");
+      await search.dblclick();
+      expect(await selected()).toBe("interview");
+      await search.fill("");
       await expect(media).toContainText("1920 × 1080");
       await expect(media).toContainText("Placeholder data.");
 

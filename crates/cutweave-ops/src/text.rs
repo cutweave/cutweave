@@ -115,7 +115,7 @@ pub struct TextAddOutput {
 /// and change any style field with `style`, a merge patch (e.g. `{"size": 48, "fill":
 /// {"kind":"solid","color":"#ffd400"}}`). `position` is the item's centre offset from the
 /// canvas centre in canvas units (`{x:0, y:0.35}` is low on the screen), `box` makes the text
-/// wrap at a width. Size values are reference pixels of a 1080-line canvas. `Locked` on a locked
+/// wrap at a width. Size values are reference pixels of a canvas whose shorter side is 1080. `Locked` on a locked
 /// `track`.
 #[command(
     name = "text.add",
@@ -1039,17 +1039,13 @@ pub fn run_layout(
     time: Time,
     fonts: &cutweave_text::fonts::FontDb,
 ) -> TextLayoutOutput {
-    use cutweave_text::layout::{LayoutBox, LayoutStyle, REFERENCE_HEIGHT};
+    use cutweave_text::layout::{LayoutBox, LayoutStyle, reference_scale};
 
     let canvas = (target.canvas.x, target.canvas.y);
     let style = text.resolved_style();
     let resolved = LayoutStyle::at(&style, time);
     let text_box = LayoutBox::from_model(&text.text_box, canvas);
-    let scale = if canvas.1 > 0.0 {
-        canvas.1 / REFERENCE_HEIGHT
-    } else {
-        1.0
-    };
+    let scale = reference_scale(canvas);
     let out = cutweave_text::layout::layout(fonts, &text.content, &resolved, text_box, scale);
     TextLayoutOutput {
         item: target.item,
