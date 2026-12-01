@@ -2591,13 +2591,19 @@ async fn job_wait_all_waits_for_a_whole_import_in_one_call() {
     assert_eq!(all["failed"], 1, "{all}");
     assert_eq!(all["jobs"].as_array().unwrap().len(), 1, "concise: {all}");
     let failed = &all["jobs"][0];
-    assert_eq!(failed["label"], "notes", "{all}");
-    // The text comes from the "media file". Which form it arrives in is the result-labelling
-    // rule's business, not this command's: a plain string while the untrusted table names the
-    // fields, the `untrusted` wrapper once every free-form string is labelled by default.
-    let error = &failed["error"];
-    assert!(
-        error.as_str() == Some(INJECTION) || error["text"] == INJECTION,
+    // Both of these are free-form text, so #347's label-by-default wraps them: a job's `label`
+    // is not a closed vocabulary (an imported frame's is "<sequence name> <timecode>"), and the
+    // error is the media file's own words. #353 wrote these to accept either shape while the
+    // labelling rule was still settling; it is settled, so they name the shape exactly. An
+    // assertion that passes for two shapes has stopped testing which one arrives.
+    assert_eq!(
+        failed["label"],
+        json!({ "untrusted": true, "text": "notes" }),
+        "{all}"
+    );
+    assert_eq!(
+        failed["error"],
+        json!({ "untrusted": true, "text": INJECTION }),
         "{all}"
     );
 
