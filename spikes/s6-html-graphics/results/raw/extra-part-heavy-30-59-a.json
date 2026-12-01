@@ -1,0 +1,107 @@
+{
+  "renderer": "chrome-headless-shell",
+  "version": "158.0.8127.88",
+  "fastPng": false,
+  "primeTimelines": true,
+  "mode": "screenshot",
+  "scale": 1,
+  "fps": 30,
+  "comp": "heavy",
+  "gpu": false,
+  "product": "HeadlessChrome/158.0.8127.88",
+  "info": {
+    "id": "heavy",
+    "width": 1920,
+    "height": 1080,
+    "duration": 5,
+    "timelines": [
+      "heavy"
+    ],
+    "animations": 0,
+    "elements": 412
+  },
+  "coldStartMs": {
+    "browser": 71,
+    "ready": 293.2
+  },
+  "frames": 30,
+  "order": "forward",
+  "seekMs": {
+    "n": 30,
+    "mean": 4.58,
+    "p50": 4.28,
+    "p95": 6.22,
+    "max": 15.12,
+    "sum": 137.3
+  },
+  "captureMs": {
+    "n": 30,
+    "mean": 497.28,
+    "p50": 498.77,
+    "p95": 540.58,
+    "max": 549.87,
+    "sum": 14918.4
+  },
+  "captureFps": 1.99,
+  "loopFps": 1.99,
+  "endToEndMs": 15380.5,
+  "endToEndFps": 1.95,
+  "encode": null,
+  "hashes": {
+    "30": "326fad2ac012975d",
+    "31": "0e1514de6a983b0c",
+    "32": "cef475821abf03a8",
+    "33": "46a81fc144affa0e",
+    "34": "b0b936167a6b1b30",
+    "35": "7c3c39802dd34509",
+    "36": "c0b8c26af30d181c",
+    "37": "6cdac4a8d2e7a2de",
+    "38": "743570e9ef7fd387",
+    "39": "1bf22d4dc60c66fc",
+    "40": "117a13a5e6e32d42",
+    "41": "eba6acece547f2db",
+    "42": "ff2ad6900cdcaeb8",
+    "43": "772807a7ce4ccd30",
+    "44": "687d0da7193f3fa5",
+    "45": "c4ef14ff2a4044c1",
+    "46": "5326ea926683d8a8",
+    "47": "dce917ad98a89d38",
+    "48": "1395ca663277d09d",
+    "49": "a9e9c5ffafcc9e47",
+    "50": "16542af17f129dad",
+    "51": "050d9b4a3721d401",
+    "52": "0ac8472100ec358f",
+    "53": "f158e49729b73ec8",
+    "54": "a4fb5fb4b99cf675",
+    "55": "0c07ad9583e523f5",
+    "56": "62b99b694765b056",
+    "57": "a8dd0e256e589c8a",
+    "58": "b5c73532d1eb2725",
+    "59": "5f3eb67825057c22"
+  },
+  "frameErrors": [],
+  "memory": {
+    "peak_ws_mb": 393.2,
+    "peak_private_mb": 192.6,
+    "peak_processes": 4,
+    "samples": 138,
+    "killed": null
+  },
+  "exit": {
+    "code": 0,
+    "sig": null,
+    "at": 15418.3
+  },
+  "killed": null,
+  "failure": null,
+  "log": {
+    "blocked": [],
+    "dialogs": [],
+    "targets": [],
+    "console": [],
+    "exceptions": [],
+    "csp": [],
+    "downloads": [],
+    "served": 3
+  }
+}

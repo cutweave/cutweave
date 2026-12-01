@@ -14,23 +14,26 @@ runtime.** Each of ADR-0012's four objections to a headless browser was measured
 
 | Objection (ADR-0012) | Measured here | Verdict |
 |---|---|---|
-| Heavy | 11-17 fps at 1080p and 4-5 fps at 4K for a lower third or a chart, 1.7-2.6 / 0.7-1.3 fps for a 450-element scene; 0.2-0.5 s to start; 240-840 MB (chrome-headless-shell) or 620-1,800 MB (Electron) per renderer; 128 MB download where Electron is not installed | Too slow for live playback, fine for rendering into a cache like a proxy |
-| Non-deterministic | With a virtual clock, seeded RNG and primed timelines: **byte-identical across processes** (0 of 150 frames differ); in a shuffled order most frames identical, the rest off by a few pixels after whole-tile raster | Deterministic enough; order-dependent pages are detectable |
+| Heavy | Capture 11-17 fps at 1080p and 4-5 fps at 4K for a lower third or a chart (19-44 and 10-15 fps with Chrome's fast PNG path), 1.7-2.6 / 0.7-1.3 fps for a 450-element scene; 0.2-0.5 s to start; 240-840 MB (chrome-headless-shell) or 620-1,800 MB (Electron) per renderer; a 128 MB download where Electron is not installed | Too slow for live playback, fine for rendering into a cache like a proxy |
+| Non-deterministic | With a virtual clock, seeded RNG and primed timelines: **byte-identical across processes** (0 of 150 frames differ). In a shuffled order the lower third and the chart are identical too with whole-tile raster; the heavy scene's intro is not (up to 46 of 150 frames), so the cache is rendered in fixed in-order parts, which are identical (0 of 30 frames differ) | Deterministic by construction; order-dependent pages are detectable |
 | No sandbox guarantees | 46 planted escapes: **nothing reached the canary** with all layers on; runaway pages ended at the watchdogs' limits (2 s per frame, 3 s to load) or at the memory limit; but WebRTC, WebSocket and preconnect each slipped past one layer | Holds with defence in depth plus OS limits (to be built) |
-| Unavailable in headless mode | chrome-headless-shell needs no display; the same CDP driver also drives Electron's Chromium, pixel-identical | Solved by one driver, two executables |
+| Unavailable in headless mode | chrome-headless-shell needs no display; the same CDP driver also drives Electron's Chromium, pixel-identical at 1080p | Solved by one driver, two executables |
 
 Headline numbers:
 
 - **Alpha:** every capture path gives **straight alpha with an exact alpha channel and no dark
   fringes**; FFmpeg's straight `overlay` reproduces the browser's own composite within 2 levels
-  (PSNR 57-63 dB). HyperFrames' claim that BeginFrame drops alpha did **not** reproduce here.
-  Pages that use `backdrop-filter` cannot be precomposed.
-- **Recommended renderer:** one CDP driver over a pipe, `Page.captureScreenshot`; Electron's
-  Chromium in desktop installs (no download, already licensed), chrome-headless-shell fetched on
-  first use elsewhere. Not Electron's own `capturePage` / `paint` (incomplete or opaque frames).
+  (PSNR 57-63 dB). HyperFrames' claims that BeginFrame drops alpha and that the fast PNG path
+  crushes it did **not** reproduce here. Pages that use `backdrop-filter` cannot be precomposed,
+  and blending in linear light instead of sRGB moves soft edges by up to 73 levels.
+- **Recommended renderer:** one CDP driver over a pipe, `Page.captureScreenshot` with the fast PNG
+  path and whole-tile software raster; Electron's Chromium in desktop installs (no download,
+  already shipped), chrome-headless-shell fetched on first use elsewhere. Not Electron's own
+  `capturePage` / `paint` (frames not reliably the one asked for, or opaque). BeginFrame is faster but only in
+  chrome-headless-shell and keeps more history.
 - **Recommended intermediate:** the PNG frames Chrome already produces (fast PNG path), stream-copied into
   intra-only MOV parts: lossless, no second encode, any frame decodable on its own, 0.14-3.5 GB per
-  minute at 1080p for these samples. ProRes 4444 (2.3-5.7× larger and lossy here) and VP9 alpha
+  minute at 1080p for these samples with the default PNG path (the fast path writes 12-62 % more). ProRes 4444 (2.3-5.7× larger and lossy here) and VP9 alpha
   (tiny but up to 49 levels off in alpha) are export formats, not the cache.
 
 
@@ -280,8 +283,9 @@ CSS / Web Animation. With that:
      fixes, by up to 255 levels over up to 82,000 pixels; removing `will-change` and GSAP's
      `force3D` did not help. A pulsing tag in the lower third differs once with BeginFrame.
 - **So the cache must not depend on render order:** render a graphic in fixed parts (say 60
-  frames), each part from its first frame in order in a fresh page, whoever renders it. That is
-  byte-identical by the across-processes result above; seeking inside a part is what is not.
+  frames), each part from its first frame in order in a fresh page, whoever renders it. Measured:
+  frames 30-59 of the heavy scene, rendered that way by two processes, 0 of 30 differ; seeking
+  inside a part is what is not.
   Validation flags pages like the heavy scene (forward vs a shuffled sample) so the preview does
   not jump to a frame inside a part out of order.
 - **Time-derived animation is seek-safe; state carried between frames is not** (the clock trial
@@ -328,6 +332,8 @@ shuffled render, against the default partial raster (the determinism table above
 | chrome-headless-shell, `captureScreenshot` | chart | 0 / 150 | 0 / 150 | 11.36 / 11.51 |
 | chrome-headless-shell, `captureScreenshot` | heavy | 46 / 150 | 45 / 150 | 1.66 / 2.04 |
 | chrome-headless-shell, BeginFrame | lower-third | 96 / 150 | 6 / 150 | 16.73 / 18.44 |
+| chrome-headless-shell, BeginFrame | chart | 71 / 150 | 71 / 150 | 17.21 / 18.73 |
+| chrome-headless-shell, BeginFrame | heavy | 47 / 150 | 46 / 150 | 2.4 / 2.87 |
 | Electron's Chromium, CDP `captureScreenshot` | lower-third | 91 / 150 | 0 / 150 | 16.05 / 4.76 |
 | Electron's Chromium, CDP `captureScreenshot` | chart | 0 / 150 | 0 / 150 | 15.5 / 11.28 |
 | Electron's Chromium, CDP `captureScreenshot` | heavy | 76 / 150 | 9 / 150 | 2.05 / 1.64 |
@@ -338,8 +344,9 @@ shuffled render, against the default partial raster (the determinism table above
 - **Whole-tile raster removes the partial-raster history** for the lower third and the chart in
   chrome-headless-shell and through the CDP driver on Electron (91 → 0 frames), at no cost in
   chrome-headless-shell. It cost 20-70 % capture speed in Electron (one run each, shared machine).
-- **What is left is the heavy scene's intro** (9-45 frames) and, for Electron's own `capturePage`,
-  everything (its frames are not reliably the frame asked for).
+- **What is left is the heavy scene's intro** (9-46 frames), BeginFrame's chart (71 frames either
+  way) and, for Electron's own `capturePage`, everything (its frames are not reliably the frame
+  asked for).
 
 **Time-derived vs stateful animation** ([`clock-stateless`](compositions/clock-stateless/index.html):
 positions from `Date.now()`, `performance.now()` and a per-frame `Math.random()` inside

@@ -271,6 +271,24 @@
       "fps_whole_tile": 18.44
     },
     {
+      "renderer": "chrome-headless-shell, BeginFrame",
+      "comp": "chart",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 71,
+      "shuffled_differ_whole_tile": 71,
+      "fps_partial": 17.21,
+      "fps_whole_tile": 18.73
+    },
+    {
+      "renderer": "chrome-headless-shell, BeginFrame",
+      "comp": "heavy",
+      "frames": 150,
+      "shuffled_differ_partial_raster": 47,
+      "shuffled_differ_whole_tile": 46,
+      "fps_partial": 2.4,
+      "fps_whole_tile": 2.87
+    },
+    {
       "renderer": "Electron's Chromium, CDP `captureScreenshot`",
       "comp": "lower-third",
       "frames": 150,

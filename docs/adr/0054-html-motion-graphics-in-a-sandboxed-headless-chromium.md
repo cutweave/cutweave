@@ -98,10 +98,11 @@ If accepted, we will:
    cache is rendered in fixed parts, each from its first frame in order in a fresh page, so its
    bytes do not depend on which worker rendered what. Validation renders a shuffled sample and
    flags pages whose pixels depend on frame order.
-4. **Cache, then composite.** Frames come out as straight-alpha 8-bit RGBA, are cached as the PNGs Chrome already
-   wrote, stream-copied into intra-only MOV parts (lossless, no second encode), keyed by content (snapshot hash, props and their keyframes, size, fps,
-   frame range, renderer build, runtime version), and `cutweave-render` draws them as a layer with
-   straight alpha. Preview and export read the same cache, so preview equals export.
+4. **Cache, then composite.** Frames come out as straight-alpha 8-bit RGBA PNGs. They are cached
+   as they are, stream-copied into intra-only MOV parts (lossless, no second encode), keyed by
+   content (snapshot hash, props and their keyframes, size, fps, frame range, renderer build,
+   runtime version), and `cutweave-render` draws them as a layer with straight alpha. Preview and
+   export read the same cache, so preview equals export.
 5. **Sandbox every graphic, whoever wrote it**, with all of S6's layers (request interception from
    a content-addressed snapshot, CSP, a closed network stack, WebRTC removed, popups, dialogs,
    permissions and downloads refused, a fresh profile per process) plus limits from the OS (memory
@@ -125,7 +126,8 @@ If accepted, we will:
 - **C. Blend space of HTML layers.** Recommended: sRGB, to match the page the author and the agent
   saw (and HyperFrames' and Remotion's output); linear light would keep one rule for the engine.
 - **D. The cache intermediate.** Recommended: Chrome's PNG frames in intra-only MOV parts
-  (lossless, no re-encode; 0.14-3.5 GB per minute at 1080p in S6). ProRes 4444 was 2.3-5.7×
+  (lossless, no re-encode; 0.14-3.5 GB per minute at 1080p in S6 with the default PNG path,
+  12-62 % more with the fast one). ProRes 4444 was 2.3-5.7×
   larger and lossy; VP9 alpha tiny but up to 49 levels off in alpha. Both stay export formats.
 - **E. GSAP.** Recommended: never bundled or required; the authoring kit teaches the Web
   Animations API, CSS and MIT libraries, and reads GSAP only when the author ships it.
@@ -183,9 +185,9 @@ the plugin registry's pins); ids are placeholders until the integrator places th
   `--remote-debugging-pipe` (no TCP port), the request resolver serving a content-addressed
   snapshot (path checks, CSP, refusals logged), the frame runtime (virtual clock, seeded RNG,
   timeline priming, WebRTC removed, clip visibility, GSAP/CSS/WAAPI seeking), capture through
-  `Page.captureScreenshot`, whole-tile raster, crash and hang handling. Acceptance: S6's
-  determinism (byte-identical across processes; shuffled order within S6's tolerance) and S6's
-  sandbox suite as tests.
+  `Page.captureScreenshot` with the fast PNG path, whole-tile raster, fixed in-order parts in a
+  fresh page, crash and hang handling. Acceptance: S6's determinism (byte-identical across
+  processes and for in-order parts) and S6's sandbox suite as tests.
 - **3J.02 Renderer provisioning** (M). The desktop app's host mode (`--graphics-host`, the Electron
   executable it already ships, skipping the single-instance lock, never showing a window) and the
   path handed to the engine at spawn; for installs without the app, chrome-headless-shell from
@@ -195,8 +197,8 @@ the plugin registry's pins); ids are placeholders until the integrator places th
   cap and kill-on-close on Windows, a cgroup on Linux, the equivalent on macOS), and no network for
   the renderer process where the OS allows it (Linux network namespace, macOS sandbox profile,
   Windows AppContainer or a firewall rule), measured with S6's probes per OS.
-- **3J.04 Graphics cache and compositing** (M). Parts of 60 frames in the chosen intermediate under
-  `<cache>/graphics/<key>/` (resumable, LRU, a `graphics` kind in `media.cache_status` and
+- **3J.04 Graphics cache and compositing** (M). Parts of 60 frames (PNG frames stream-copied into
+  MOV, or the intermediate the owner picks) under `<cache>/graphics/<key>/` (resumable, LRU, a `graphics` kind in `media.cache_status` and
   `media.clear_cache`); the decode path; a straight-alpha layer in `cutweave-render` with the
   blend space the owner chooses; preview-size rendering outward from the playhead, a "rendering"
   slate, export at full size; golden frames.
