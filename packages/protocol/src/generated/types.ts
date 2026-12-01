@@ -285,9 +285,10 @@ export type AudioCodec =
  *  and starts exactly where the picture does. `link` is `keep` (default: joined to the
  *  picture's linked group) or `unlink`. `mute_original` (default true) silences the picture's
  *  own sound. `audio_track` names the target; by default the first unlocked audio track that is
- *  free there, else a new one. Fails if the clip is already on an audio track, has no sound or
- *  is a freeze frame, or already has its sound linked on an audio track. `Locked` if a track
- *  it would change is locked.
+ *  free there, else a new one. A linked sound is attached to the picture's parent, if it has
+ *  one. Fails if the clip is already on an audio track, has no sound or is a freeze frame, or
+ *  already has its sound linked on an audio track. `Locked` if a track it would change is
+ *  locked.
  */
 export type AudioExtract = {
 	/**  The picture clip. */
