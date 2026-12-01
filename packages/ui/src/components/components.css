@@ -1165,9 +1165,8 @@
   flex: none;
   color: var(--text-muted);
 }
-.cw-field--unit[data-disabled="true"] .cw-field__unit {
-  color: var(--text-disabled);
-}
+/* A disabled field's unit stays readable (`text-muted`), as a disabled SettingRow keeps its words:
+   it is a word about the value, not the control, and must pass 4.5:1. */
 /* The browser's spin buttons would sit between the number and its unit. */
 .cw-field__input[type="number"] {
   appearance: textfield;

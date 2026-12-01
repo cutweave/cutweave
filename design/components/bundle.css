@@ -569,7 +569,6 @@ body{margin:0;background:var(--surface-1);color:var(--text-primary);font-family:
 .cw-field__input:disabled{color:var(--text-disabled);cursor:not-allowed}
 .cw-field--unit[data-readonly="true"] .cw-field__input{color:var(--text-secondary)}
 .cw-field__unit{flex:none;color:var(--text-muted)}
-.cw-field--unit[data-disabled="true"] .cw-field__unit{color:var(--text-disabled)}
 .cw-field__input[type="number"]{appearance:textfield}
 .cw-field__input[type="number"]::-webkit-inner-spin-button,.cw-field__input[type="number"]::-webkit-outer-spin-button{appearance:none;margin:0}
 :where(.cw-fields .cw-row,.cw-fields .cw-row__control,.cw-sf-row) > :where(.cw-select,.cw-field:not(.cw-field--multiline),.cw-num),:where(.cw-setting__control) :where(.cw-select,.cw-field:not(.cw-field--multiline),.cw-num){box-sizing:border-box;width:var(--field-width);min-width:0}
