@@ -1286,6 +1286,7 @@ impl Core {
             project: status,
             applied: u32::try_from(recovered.report.applied).unwrap_or(u32::MAX),
             damaged,
+            invalid: u32::try_from(recovered.report.invalid.len()).unwrap_or(u32::MAX),
         })
     }
 }

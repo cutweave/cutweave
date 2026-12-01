@@ -239,8 +239,8 @@ impl Command for RenameProject {
 /// Puts an item alone in a fresh linked group, which breaks INV-8 (every linked group has two
 /// or more members). No production command does this; it exists so a test can commit a
 /// transaction that leaves the document invalid. The commit path does not check the committed
-/// document against the model's invariants (#337), so this succeeds; the journal's replay does
-/// check, and stops at the record.
+/// document against the model's invariants (#337), so this succeeds, and replay restores it as
+/// the engine accepted it -- reporting it in `ReplayReport::invalid` rather than stopping.
 #[command(
     name = "item.link_alone",
     summary = "Put an item alone in a linked group (breaks an invariant)",

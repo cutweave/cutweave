@@ -235,8 +235,16 @@ pub struct ProjectRecoverOutput {
     pub project: ProjectStatus,
     /// Transactions restored from the journal (0 after a discard).
     pub applied: u32,
-    /// Replay stopped at a damaged record (everything before it was restored).
+    /// Replay stopped at a damaged record (everything before it was restored). A restored
+    /// transaction that broke a model invariant is not damage and does not set this: see
+    /// `invalid`.
     pub damaged: bool,
+    /// How many of the restored transactions left the project violating one of the model's
+    /// invariants (#337). Nothing was lost -- the project was already in this state when the
+    /// session died, and the engine should not have committed them. The violations are in the
+    /// log; a client can say the project needs looking over and offer the last checkpoint,
+    /// but must not call it damage.
+    pub invalid: u32,
 }
 
 /// Restores the unsaved work a crashed session left in the journal (`project.recovery_available`):

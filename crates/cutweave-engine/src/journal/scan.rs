@@ -185,6 +185,21 @@ pub struct ReplayStop {
     pub reason: StopReason,
 }
 
+/// A record that was replayed although it left the document violating a model invariant the
+/// document before it kept: the engine committed a transaction it should not have (#337), so
+/// the journal is sound and nothing is lost -- the document was already in this state when the
+/// session died, and refusing to reproduce it would throw away the work after it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReplayInvariant {
+    /// The segment.
+    pub segment: PathBuf,
+    /// The offset of the record.
+    pub offset: u64,
+    /// The first violation it introduced, as [`Invariant`](cutweave_model::Invariant) displays
+    /// it.
+    pub violation: String,
+}
+
 /// What a replay did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReplayReport {
@@ -195,6 +210,10 @@ pub struct ReplayReport {
     /// The first record not replayed: a torn tail after a crash (expected; never an
     /// acknowledged transaction), or corruption. Everything after it is ignored.
     pub stopped: Option<ReplayStop>,
+    /// Transactions that were replayed although they broke a model invariant, in commit order
+    /// (empty for every sound chain). Unlike [`stopped`](Self::stopped) this costs nothing:
+    /// the chain before and after them is replayed in full.
+    pub invalid: Vec<ReplayInvariant>,
 }
 
 /// Where appending continues after a replay.
@@ -286,14 +305,16 @@ pub(crate) fn replay(scan: &DirScan, base: &Project, apply: bool) -> Option<Repl
     }
     // Patches with matching preimages reproduce the committed documents exactly, so one check
     // of the end state almost always answers for the whole chain; only when something is off
-    // is a second pass needed to find the first record that introduced it.
+    // is a second pass needed, to attribute each violation to the record that introduced it.
     //
-    // This is the only invariant check on the recovery path, and the commit path has no
-    // matching one (#337): `DocState` validates a transaction's view only when it was rebased
-    // onto later commits, and an undo or a redo before applying it. A transaction that broke
-    // an invariant on its own is committed live without complaint, and then stops replay here
-    // -- recovery drops it and everything after it. Until the commit path checks too, this is
-    // a divergence, not a guarantee; `journal.rs` pins it.
+    // Replay tolerates exactly what the commit path tolerated (#337). The commit path checks
+    // a transaction's view only when it was rebased onto later commits, and an undo or a redo
+    // before applying it, so a transaction that breaks an invariant on its own is committed
+    // live without complaint. Replay then cannot refuse it: the document reached that state
+    // before the session died, and stopping here would drop it *and every later commit* --
+    // turning an engine bug into lost work. So the record is applied, reported in
+    // `ReplayReport::invalid` and logged, the chain continues, and `stopped` keeps its own
+    // meaning: a journal that could not be read. `journal.rs` pins both halves.
     let before = base.violations();
     if replayed
         .project
@@ -313,7 +334,10 @@ pub(crate) fn replay(scan: &DirScan, base: &Project, apply: bool) -> Option<Repl
 fn replay_inner(scan: &DirScan, base: &Project, apply: bool, check_each: bool) -> Option<Replayed> {
     let start = scan.chain_start?;
     let header = scan.segments[start].header.as_ref()?;
-    let before = if check_each {
+    // The violations the document carries going into the next record, so each one is reported
+    // against the record that introduced it and only once (a document already invalid when it
+    // was saved stays its own business, and a later record may fix one).
+    let mut seen = if check_each {
         base.violations()
     } else {
         Vec::new()
@@ -439,11 +463,25 @@ fn replay_inner(scan: &DirScan, base: &Project, apply: bool, check_each: bool) -
                             break 'segments;
                         }
                     };
-                    if check_each
-                        && let Some(v) = next.violations().into_iter().find(|v| !before.contains(v))
-                    {
-                        out.report.stopped = Some(stop(StopReason::Invariant(v.to_string())));
-                        break 'segments;
+                    if check_each {
+                        let found = next.violations();
+                        if let Some(v) = found.iter().find(|v| !seen.contains(v)) {
+                            tracing::warn!(
+                                segment = %segment.path.display(),
+                                offset = decoded.start,
+                                tx = %c.tx_id,
+                                violation = %v,
+                                "a recovered transaction breaks a model invariant: the engine \
+                                 committed it, so it is restored as it was and the rest of the \
+                                 journal with it; the document needs repair, not the journal"
+                            );
+                            out.report.invalid.push(ReplayInvariant {
+                                segment: segment.path.clone(),
+                                offset: decoded.start,
+                                violation: v.to_string(),
+                            });
+                        }
+                        seen = found;
                     }
                     out.project = next;
                     out.rev = c.rev;
