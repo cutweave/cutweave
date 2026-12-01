@@ -138,7 +138,8 @@ pub struct PastedKey {
     pub value: KeyValue,
     /// A new key (`false`: it replaced a key at that time).
     pub created: bool,
-    /// The key lies outside the item's `[0, duration)`.
+    /// The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at
+    /// the item's length is outside. It is kept, but never shown.
     pub outside: bool,
 }
 

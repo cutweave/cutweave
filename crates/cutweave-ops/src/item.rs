@@ -355,6 +355,11 @@ pub struct ItemSetPropsOutput {
 /// Absent fields keep their value; setting a value it already has is a no-op. Static properties
 /// are set as before and `at` is ignored. With `auto_key: false` an animated property is
 /// `Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.
+///
+/// `at` must lie in the item's `[start, end)`. Item end is exclusive, so the item's own end
+/// time is outside it: to key "the end" of an N-frame item, give its last frame (`"f:N-1"` in
+/// item time through `keyframe_set`, or the matching sequence time here). `at` outside the item
+/// is `Invalid`, and the message names the last frame.
 #[command(
     name = "item.set_props",
     summary = "Set an item's name, enabled, opacity, audio, transform, crop, flip or blend mode (partial)",
@@ -371,7 +376,8 @@ pub struct ItemSetProps {
     pub props: ItemProps,
     /// Key animated properties at `at` (default true).
     pub auto_key: Option<bool>,
-    /// Sequence time (the playhead) to key animated properties at.
+    /// Sequence time (the playhead) to key animated properties at: inside the item's
+    /// `[start, end)`. Item end is exclusive, so the item's own end time is outside it.
     pub at: Option<TimeInput>,
 }
 
@@ -585,7 +591,7 @@ impl ItemSetProps {
                 if keyframe::outside(target, t) {
                     return Err(CmdError::invalid(
                         "/at",
-                        "the playhead is outside the item: key it inside the item's range",
+                        keyframe::outside_at_message(target),
                     ));
                 }
                 let req = keyframe::KeyReq {
