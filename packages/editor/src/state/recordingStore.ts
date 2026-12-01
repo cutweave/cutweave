@@ -12,7 +12,7 @@
 // `audio.record_stop` places the take. The store only remembers what the last event said, and
 // forgets it when the take ends (`state: "stopped"`), so a reconnect or a take someone else
 // stopped leaves the button idle.
-import type { AudioRecording } from "@cutweave/protocol";
+import type { AudioRecording, TrackId } from "@cutweave/protocol";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 
@@ -21,6 +21,11 @@ export interface RecordingState {
   live: AudioRecording | null;
   /** An `audio.record_start` or `audio.record_stop` is in flight (the button waits for it). */
   busy: boolean;
+  /**
+   * The audio track the next take records onto, armed with the mixer strip's R button; `null`:
+   * the engine's choice (the first unlocked audio track). Session only, like the rest.
+   */
+  armed: TrackId | null;
 }
 
 export interface RecordingActions {
@@ -30,6 +35,8 @@ export interface RecordingActions {
   clear(): void;
   /** A start or stop is in flight. */
   setBusy(busy: boolean): void;
+  /** Arms `track` for the next take, or disarms with `null`. One track at a time. */
+  arm(track: TrackId | null): void;
 }
 
 export type RecordingStore = RecordingState & RecordingActions;
@@ -38,9 +45,11 @@ export function createRecordingStore() {
   return createStore<RecordingStore>()((set) => ({
     live: null,
     busy: false,
+    armed: null,
     apply: (event) => set({ live: event.state === "stopped" ? null : event }),
     clear: () => set({ live: null }),
     setBusy: (busy) => set({ busy }),
+    arm: (armed) => set({ armed }),
   }));
 }
 

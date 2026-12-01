@@ -16,6 +16,7 @@ import {
 import { cx } from "../components/cx.ts";
 import { NumberScrubber } from "../components/NumberScrubber.tsx";
 import { SegmentedControl, type SegmentedOption } from "../components/SegmentedControl.tsx";
+import { Select } from "../components/Select.tsx";
 import { Switch } from "../components/Switch.tsx";
 import {
   clampHandle,
@@ -333,29 +334,22 @@ export function CurveEditor({
         <label className="cw-curve__preset caption" htmlFor={presetId}>
           {labels.preset}
         </label>
-        <select
+        <Select
           id={presetId}
-          className="cw-curve__select body"
+          size="sm"
+          className="cw-curve__select"
+          aria-label={labels.preset}
           value={current?.id ?? ""}
+          placeholder={labels.custom}
           disabled={disabled}
-          onChange={(e) => {
-            const preset = presets.find((p) => p.id === e.target.value);
+          options={presets
+            .filter((p) => kinds.includes(p.value.kind))
+            .map((p) => ({ value: p.id, label: p.label }))}
+          onValueChange={(id) => {
+            const preset = presets.find((p) => p.id === id);
             if (preset !== undefined) commit(preset.value);
           }}
-        >
-          {current === null ? (
-            <option value="" disabled>
-              {labels.custom}
-            </option>
-          ) : null}
-          {presets
-            .filter((p) => kinds.includes(p.value.kind))
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-        </select>
+        />
       </div>
       <div className="cw-curve__plot">
         <span className="cw-curve__axis cw-curve__axis--value caption">{labels.value}</span>

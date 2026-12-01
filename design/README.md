@@ -52,6 +52,7 @@ Cutweave is an open-source video editor for creators and the AI agents that work
   - **Never color alone:** every clip also shows its type icon.
 - **Colour labels.** `label-red`, `label-orange`, `label-lime`, `label-green`, `label-teal`, `label-blue`, `label-purple` and `label-pink` are the colours a person can give a clip (its header strip) or a marker (its pin). They mean only what the person decides. Their values are saved in the project, so each is the same in both themes. Never use them for interface state, and never use marigold or agent blue as a label.
 - **Status.** `success`, `warning` and `danger` are text and icon colors on `surface-1` and `surface-2`. They always come with an icon and a word, never color alone. Destructive buttons fill with `danger` and use `on-danger` text.
+  - **Level meters** are the one place they run without a word: the bars rise through `success`, `warning` and `danger` zones, and the dB readout and the Clip button beside them say it in words.
 - **Over video.** Safe areas, grids and transform handles draw in `overlay-guide` with a 1px `overlay-guide-shadow` outline, so they read on any footage.
 - **Themes.** Dark is the default and the reference. Light is fully supported through the same tokens, and a high-contrast theme (7:1) will be added as a separate theme. Never write a literal color in a component; if a token is missing, add it here first.
 
@@ -80,7 +81,8 @@ Cutweave is an open-source video editor for creators and the AI agents that work
   - Inspector fields are `control-sm`, buttons `control-md`, dialog primary buttons `control-lg`.
   - The toolbar and transport bar are `toolbar` tall. Panel headers are `panel-header`.
   - Nothing clickable is smaller than `hit-min`; small icons get an invisible hit area.
-- **Tracks:** `track-sm` (collapsed), `track-md` (default), `track-lg` (keyframe lanes).
+- **Stacked fields:** in a column of labels and controls (Settings rows, Export > Advanced, a schema form in the inspector, a dialog form), every select, number field and text field is `field-width` wide, so their right edges line up. Units sit inside the field ("120 ms"), not after it. Only switches and checkboxes keep their own size. One or two deliberate exceptions are allowed (a file path that needs the whole row); never a column where each control is its own width. Use the design system's Select, Checkbox and RadioGroup, never the browser's controls.
+- **Tracks:** `track-sm` (collapsed), `track-md` (default), `track-lg` (keyframe lanes). The track-header column is `track-header` wide; anything laid over the timeline lines up with it through that token.
 - **Density:** Standard is the values above (`data-density="compact"` on the root). **Comfortable** (`data-density="comfortable"`, Settings > Appearance > Density) is a second set of the same tokens, listed under `density` in `tokens.json`:
   - Controls `control-sm` / `-md` / `-lg` are 28 / 32 / 36 (Standard 24 / 28 / 32) and `hit-min` is 28.
   - `toolbar` is 44 and `panel-header` 36 (Standard 40 and 32).
@@ -95,10 +97,11 @@ Cutweave is an open-source video editor for creators and the AI agents that work
 ## States
 
 - **Hover:** `surface-3`. Filled buttons use `marigold-hover`, `agent-hover` or `danger-hover` instead.
-- **Pressed toggle:** `marigold-subtle` fill with a `marigold-text` icon.
+- **Pressed toggle:** `marigold-subtle` fill with a `marigold-text` icon or label. This includes the mixer's mute, solo and duck toggles.
 - **Selected:** `marigold-subtle`, plus a 2px `marigold` outline on clips.
 - **Focus:** a 2px solid `focus-ring` with 1px offset on every interactive element, including timeline clips. Focus is never removed.
 - **Disabled:** `text-disabled`, no hover. Disabled clips and tracks dim to `opacity-disabled`.
+- **Selecting text:** interface text (labels, buttons, menus, headings, readouts) is not selectable, so a double-click or a drag never highlights the chrome. Content a person would copy opts in with `user-select: text`: fields, error messages and their details, file paths, codes and values shown as text.
 - **Borders:** `border-thin` for hairlines and outlines; `border-thick` for selection, focus and the active-tab underline.
 - **Proposed (agent):** dashed `agent` outline, `agent-subtle` fill, diagonal hatch.
 - **Offline media:** `warning` icon plus the word "Offline" on the clip.

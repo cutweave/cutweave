@@ -2,7 +2,8 @@
 // Storybook stories for the Canvas2D timeline (picked up by the packages/ui Storybook and its
 // visual harness, which renders every story in both themes). The canvas reads its colors from the
 // design tokens of the active theme, so these stories double as the theme check. WP-2A.09's six
-// visual states: Empty, MixedTracks, Selected, Locked, ZoomedOut and Markers (plus a deep zoom).
+// visual states: Empty, MixedTracks, Selected, Locked, ZoomedOut and Markers (plus a deep zoom),
+// and WP-2B.05's compound clips with their marks.
 import type { MediaLoaders, WaveformPeaks } from "./cache.ts";
 import {
   generateSmallTimeline,
@@ -297,6 +298,47 @@ export const Markers = {
         aria-label="Timeline"
         model={markersModel}
         viewState={{ ...baseView, playhead: 6 * F, range: { in: 2 * F, out: 8 * F } }}
+      />
+    </div>
+  ),
+};
+
+/** A linked video and its sound, then three compound clips (one of each inner length). */
+const compoundModel: TimelineModel = {
+  fps: { num: 24, den: 1 },
+  tracks: [
+    { id: "t_v", name: "Video V1", kind: "media", size: "lg", main: true },
+    { id: "t_a", name: "Audio A1", kind: "audio", size: "md" },
+  ],
+  items: [
+    item("v1", "t_v", "media", 0, 3, "interview_A.mov", {
+      linkedGroup: "lg1",
+      thumbnails: { mediaId: "med_1", sourceIn: 0 },
+    }),
+    item("a1", "t_a", "audio", 0, 3, "interview_A.mov", {
+      linkedGroup: "lg1",
+      waveform: { mediaId: "med_1", sourceIn: 0 },
+    }),
+    item("c1", "t_v", "media", 3.5, 3, "Interview cut", { compound: true }),
+    item("c2", "t_v", "media", 7, 2.5, "Lower third", { compound: true, innerLength: "shorter" }),
+    item("c3", "t_v", "media", 10, 3, "Montage", { compound: true, innerLength: "longer" }),
+  ],
+};
+
+/**
+ * WP-2B.05: the clip marks. The linked pair carries the link badge; a compound clip carries the
+ * layers badge, and the inner-length mark beside it when the sequence it plays ends before the
+ * clip does (`shorter`) or after it (`longer`).
+ */
+export const CompoundClips = {
+  loaders: [loadFonts, loadMedia],
+  render: (_args: unknown, { loaded }: Loaded) => (
+    <div style={frame(200)}>
+      <TimelineCanvas
+        aria-label="Timeline"
+        model={compoundModel}
+        {...(loaded.media && { loaders: loaded.media })}
+        viewState={{ ...baseView, playhead: 5 * F }}
       />
     </div>
   ),

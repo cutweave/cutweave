@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { createElement as h, Profiler, useState } from "react";
@@ -140,7 +140,8 @@ describe("controls report edits", () => {
     const calls: Call[] = [];
     render(h(Harness, { schema, initial, calls }));
     await userEvent.click(screen.getByRole("radio", { name: "Fill" }));
-    await userEvent.selectOptions(screen.getByLabelText("Blend"), "Screen");
+    await userEvent.click(screen.getByRole("button", { name: "Blend Normal" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Screen" }));
     expect(calls.map((c) => [c.path, c.value])).toEqual([
       ["fit", "fill"],
       ["blend", "screen"],
@@ -420,6 +421,47 @@ describe("reset, mixed, keyframes, visibility", () => {
   });
 });
 
+describe("stacked fields line up", () => {
+  const schema: JsonSchema = {
+    type: "object",
+    properties: {
+      x: { type: "number", default: 0, "x-ui": { keyframeable: true } },
+      y: { type: "number", default: 0 },
+      mode: { type: "string", enum: ["crf", "cbr", "vbr", "cq", "abr"], default: "crf" },
+    },
+  };
+
+  it("keeps the reset's place on a row that has none, so a change does not move its field", () => {
+    const { container } = render(h(Harness, { schema, initial: { x: 2, y: 0, mode: "crf" } }));
+    const row = (path: string) => container.querySelector(`[data-path="${path}"]`);
+    expect(row("x")?.lastElementChild?.getAttribute("aria-label")).toBe("Reset X");
+    for (const path of ["y", "mode"]) {
+      const last = row(path)?.lastElementChild;
+      expect(last?.classList.contains("cw-sf-slot--reset")).toBe(true);
+      expect(last?.getAttribute("aria-hidden")).toBe("true");
+    }
+  });
+
+  it("keeps the keyframe group's place on a row without one when the form has keyframes", () => {
+    const keyframes = { x: { state: "off" as const, onToggle: () => {} } };
+    const { container, rerender } = render(
+      h(SchemaForm, { schema, value: { x: 0, y: 0, mode: "crf" }, onChange: () => {}, keyframes }),
+    );
+    expect(container.querySelector('[data-path="x"] .cw-kfgroup')).not.toBeNull();
+    expect(container.querySelector('[data-path="y"] .cw-sf-slot--keyframes')).not.toBeNull();
+    rerender(h(SchemaForm, { schema, value: { x: 0, y: 0, mode: "crf" }, onChange: () => {} }));
+    expect(container.querySelector(".cw-sf-slot--keyframes")).toBeNull();
+  });
+
+  it("a select is the design system's, at the column's one width", () => {
+    const { container } = render(h(Harness, { schema, initial: { x: 0, y: 0, mode: "cbr" } }));
+    const trigger = screen.getByRole("button", { name: "Mode Cbr" });
+    expect(trigger.classList.contains("cw-select")).toBe(true);
+    expect(trigger.parentElement?.classList.contains("cw-sf-row")).toBe(true);
+    expect(container.querySelector("select")).toBeNull();
+  });
+});
+
 describe("compound widgets", () => {
   it("vec2 edits report the whole value, and linking keeps the ratio", async () => {
     const calls: Call[] = [];
@@ -584,12 +626,11 @@ describe("compound widgets", () => {
         ],
       }),
     );
-    const select = screen.getByLabelText("Lut");
-    const labels = within(select)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
+    // Nothing chosen yet: the optional asset is None.
+    await userEvent.click(screen.getByRole("button", { name: "Lut None" }));
+    const labels = screen.getAllByRole("menuitemradio").map((o) => o.textContent);
     expect(labels).toEqual(["None", "Warm.cube"]);
-    await userEvent.selectOptions(select, "Warm.cube");
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Warm.cube" }));
     expect(calls.at(-1)).toEqual({ path: "lut", value: "m1", meta: {} });
   });
 

@@ -1,0 +1,97 @@
+<!-- @dsCard group="Inputs" height=340 -->
+<div class="cw-demo" style="align-items:flex-start;gap:var(--space-6)">
+  <div class="cw-sf" role="group" aria-label="Properties" style="width:calc(var(--layer-width-sm) + var(--space-12))">
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button type="button" class="cw-section__toggle" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Transform</button>
+        <button type="button" class="cw-iconbtn cw-iconbtn--sm" aria-label="Reset Transform"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+      </div>
+      <div class="cw-section__body">
+        <div class="cw-row cw-sf-row" data-widget="vec2" data-layout="stack" data-animated="on">
+          <span class="cw-row__label label">Position</span>
+          <span class="cw-sf-vec2" role="group" aria-label="Position">
+            <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Position X"><span class="cw-num__label label">X</span><span class="cw-num__value numeric">120</span><span class="cw-num__unit numeric">px</span></div>
+            <button type="button" class="cw-iconbtn cw-iconbtn--sm" aria-label="Link X and Y of Position" aria-pressed="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg></button>
+            <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Position Y"><span class="cw-num__label label">Y</span><span class="cw-num__value numeric">-40</span><span class="cw-num__unit numeric">px</span></div>
+          </span>
+          <div class="cw-kfgroup" role="group" aria-label="Keyframes for Position">
+            <button type="button" class="cw-iconbtn cw-iconbtn--sm" aria-label="Previous keyframe (Alt+Left)"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button type="button" class="cw-kf" data-state="on" aria-pressed="true" aria-label="Remove keyframe at playhead for Position"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg></button>
+            <button type="button" class="cw-iconbtn cw-iconbtn--sm" aria-label="Next keyframe (Alt+Right)"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </div>
+        <div class="cw-row cw-sf-row" data-widget="angle" data-modified="true">
+          <span class="cw-row__label label">Rotation</span>
+          <span class="cw-sf-angle">
+            <div class="cw-sf-dial" role="slider" tabindex="0" aria-label="Rotation dial" aria-valuemin="-360" aria-valuemax="360" aria-valuenow="15" aria-valuetext="15°"><span class="cw-sf-dial__needle" style="transform:rotate(15deg)"></span></div>
+            <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Rotation"><span class="cw-num__value numeric">15</span><span class="cw-num__unit numeric">&deg;</span></div>
+          </span>
+          <button type="button" class="cw-iconbtn cw-iconbtn--sm cw-row__reset" aria-label="Reset Rotation"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button type="button" class="cw-section__toggle" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Compositing</button>
+      </div>
+      <div class="cw-section__body">
+        <div class="cw-row cw-sf-row" data-widget="slider">
+          <span class="cw-row__label label">Opacity</span>
+          <div class="cw-slider">
+            <div class="cw-slider__track" role="slider" tabindex="0" aria-label="Opacity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" style="--value:100%"><span class="cw-slider__rail"><span class="cw-slider__fill"></span></span><span class="cw-slider__thumb"></span></div>
+            <span class="cw-slider__value cw-mono">100%</span>
+          </div>
+          <div class="cw-kfgroup" role="group" aria-label="Keyframes for Opacity">
+            <button type="button" class="cw-iconbtn cw-iconbtn--sm" aria-label="Previous keyframe (Alt+Left)"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button type="button" class="cw-kf" data-state="off" aria-pressed="false" aria-label="Add keyframe for Opacity"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg></button>
+            <button type="button" class="cw-iconbtn cw-iconbtn--sm" aria-label="Next keyframe (Alt+Right)"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </div>
+        <div class="cw-row cw-sf-row" data-widget="select" data-modified="true">
+          <label class="cw-row__label label" for="sf-blend">Blend</label>
+          <select id="sf-blend" class="cw-sf-select body"><option>Normal</option><option>Multiply</option><option selected>Screen</option><option>Overlay</option></select>
+          <button type="button" class="cw-iconbtn cw-iconbtn--sm cw-row__reset" aria-label="Reset Blend"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+        </div>
+        <div class="cw-row cw-sf-row" data-widget="segmented">
+          <span class="cw-row__label label">Fit</span>
+          <div class="cw-seg" role="radiogroup" aria-label="Fit">
+            <button type="button" class="cw-seg__item label" role="radio" aria-checked="true">Fit</button>
+            <button type="button" class="cw-seg__item label" role="radio" aria-checked="false">Fill</button>
+            <button type="button" class="cw-seg__item label" role="radio" aria-checked="false">Stretch</button>
+          </div>
+        </div>
+        <div class="cw-row cw-sf-row" data-widget="toggle" data-mixed="true" data-modified="true">
+          <label class="cw-row__label label" for="sf-flip">Flip horizontal</label>
+          <span class="cw-sf-toggle"><button type="button" id="sf-flip" class="cw-switch" role="switch" aria-checked="false"><span class="cw-switch__thumb"></span></button><span class="cw-sf-mixed caption" role="status">Mixed<span class="cw-visually-hidden">: Flip horizontal</span></span></span>
+          <button type="button" class="cw-iconbtn cw-iconbtn--sm cw-row__reset" aria-label="Reset Flip horizontal"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="cw-sf cw-w-sm" role="group" aria-label="Export options">
+    <div class="cw-sf-plain">
+      <div class="cw-row cw-sf-row" data-widget="segmented" data-invalid="true">
+        <span class="cw-row__label label">Rate control</span>
+        <div class="cw-seg" role="radiogroup" aria-label="Rate control">
+          <button type="button" class="cw-seg__item label" role="radio" aria-checked="false">CRF</button>
+          <button type="button" class="cw-seg__item label" role="radio" aria-checked="true">CBR</button>
+          <button type="button" class="cw-seg__item label" role="radio" aria-checked="false">VBR</button>
+        </div>
+      </div>
+      <p class="cw-sf-error caption" role="alert"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>This hardware encoder has no constant bitrate; use VBR or software.</span></p>
+      <div class="cw-row cw-sf-row" data-widget="number" data-invalid="true" data-modified="true">
+        <span class="cw-row__label label">Bitrate</span>
+        <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Bitrate"><span class="cw-num__value numeric">80000</span><span class="cw-num__unit numeric">kb/s</span></div>
+        <button type="button" class="cw-iconbtn cw-iconbtn--sm cw-row__reset" aria-label="Reset Bitrate"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+      </div>
+      <p class="cw-sf-error caption" role="alert"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>At most 50000 kb/s.</span></p>
+    </div>
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button type="button" class="cw-section__toggle" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Advanced</button>
+      </div>
+      <div class="cw-section__body"><div class="cw-row cw-sf-row"><span class="cw-row__label label">Keyframe interval</span></div></div>
+    </section>
+    <span class="cw-demo__cap">Refused values: the reason under the field, from the engine</span>
+  </div>
+</div>

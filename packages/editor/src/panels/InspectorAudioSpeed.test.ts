@@ -16,6 +16,32 @@ import { viewStore } from "../state/viewStore.ts";
 import { sampleProject, sec } from "../testing/fixtures.ts";
 import { InspectorPanel } from "./InspectorPanel.tsx";
 
+/** A Select's trigger, by the name of its choice: a button named by it and the value shown. */
+const trigger = (label: string): HTMLElement =>
+  screen.getByRole("button", { name: new RegExp(`^${label} `) });
+/** What a Select shows now. */
+const chosen = (label: string): string | null | undefined =>
+  trigger(label).querySelector(".cw-select__value")?.textContent;
+/** Chooses an option the way a person does: opens the Select, clicks the option. */
+async function choose(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  option: string,
+): Promise<void> {
+  await user.click(trigger(label));
+  await user.click(await screen.findByRole("menuitemradio", { name: option }));
+}
+/** The options a Select offers: opens it, reads them, and closes it again. */
+async function options(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+): Promise<Array<string | null>> {
+  await user.click(trigger(label));
+  const names = screen.getAllByRole("menuitemradio").map((o) => o.textContent);
+  await user.keyboard("{Escape}");
+  return names;
+}
+
 let call: ReturnType<typeof vi.fn>;
 
 function connect(): void {
@@ -172,7 +198,7 @@ describe("the Audio section", () => {
       "1",
     );
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText("Fade shape"), "Equal power");
+    await choose(user, "Fade shape", "Equal power");
     await waitFor(() => expect(calls("audio.set_fade")).toHaveLength(1));
     expect(calls("audio.set_fade")[0]).toEqual({ items: ["itm_a"], curve: "equal_power" });
   });
@@ -305,16 +331,14 @@ describe("the Sequence section", () => {
     expect(screen.getByRole("spinbutton", { name: "Height" }).getAttribute("aria-valuenow")).toBe(
       "1080",
     );
-    expect(
-      (screen.getByLabelText("Frame rate") as HTMLSelectElement).selectedOptions[0]?.textContent,
-    ).toBe("30 fps");
+    expect(chosen("Frame rate")).toBe("30 fps");
   });
 
   it("sets the canvas width with the chosen reframe, as one command", async () => {
     nothing();
     view();
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText("Reframe clips"), "Fill");
+    await choose(user, "Reframe clips", "Fill");
     await user.dblClick(screen.getByRole("spinbutton", { name: "Width" }));
     await user.keyboard("1280{Enter}");
     await waitFor(() => expect(calls("sequence.set_format")).toHaveLength(1));
@@ -330,7 +354,7 @@ describe("the Sequence section", () => {
     nothing();
     view();
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText("Frame rate"), "24 fps");
+    await choose(user, "Frame rate", "24 fps");
     await waitFor(() => expect(calls("sequence.set_format")).toHaveLength(1));
     expect(calls("sequence.set_format")[0]).toEqual({
       sequence: "seq_1",
@@ -352,20 +376,16 @@ describe("the Sequence section", () => {
     format.format = { ...format.format, background_fill: fill };
     return project;
   };
-  const chosen = (label: string): string | null | undefined =>
-    (screen.getByLabelText(label) as HTMLSelectElement).selectedOptions[0]?.textContent;
-  const options = (label: string): Array<string | null> =>
-    [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.textContent);
 
   it("fills the background with a blurred picture, as one command", async () => {
     nothing();
     view();
+    const user = userEvent.setup();
     // No fill: the color only, and no blur controls. An image is not offered here.
     expect(chosen("Fill")).toBe("Color only");
-    expect(options("Fill")).toEqual(["Color only", "Blurred picture", "Transparent"]);
+    expect(await options(user, "Fill")).toEqual(["Color only", "Blurred picture", "Transparent"]);
     expect(screen.queryByRole("slider", { name: "Blur" })).toBeNull();
-    const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText("Fill"), "Blurred picture");
+    await choose(user, "Fill", "Blurred picture");
     await waitFor(() => expect(calls("sequence.set_background")).toHaveLength(1));
     expect(calls("sequence.set_background")[0]).toEqual({ sequence: "seq_1", kind: "blur" });
     expect(calls("edit.begin_tx")).toEqual([
@@ -393,11 +413,16 @@ describe("the Sequence section", () => {
     ]);
   });
 
-  it("lists an image fill only while the sequence has one", () => {
+  it("lists an image fill only while the sequence has one", async () => {
     select(withFill({ kind: "image", media: "med_1", fit: "cover" }), sec(2));
     view();
     expect(chosen("Fill")).toBe("Image");
-    expect(options("Fill")).toEqual(["Color only", "Blurred picture", "Image", "Transparent"]);
+    expect(await options(userEvent.setup(), "Fill")).toEqual([
+      "Color only",
+      "Blurred picture",
+      "Image",
+      "Transparent",
+    ]);
     expect(screen.queryByRole("slider", { name: "Blur" })).toBeNull();
   });
 });
