@@ -14,7 +14,7 @@
 
 use cutweave_model::{Duration, EntityKind, Project, Sequence, SequenceId};
 
-use crate::CmdError;
+use crate::{CmdError, QuotedText};
 
 /// How many sequences [`one_sequence`]'s message names before it stops counting them out.
 pub const MAX_LISTED_SEQUENCES: usize = 8;
@@ -48,16 +48,23 @@ pub fn one_sequence<'a>(
             path,
             format!("the project has no sequence to {verb}"),
         )),
-        (Some(_), Some(_)) => Err(CmdError::invalid(path, several(doc, verb))),
+        (Some(_), Some(_)) => Err(several(doc, path, verb)),
     }
 }
 
-/// The message for a project with more than one sequence: which ones there are, and the two
-/// ways out (name one, or delete the one that is not wanted).
-fn several(doc: &Project, verb: &str) -> String {
+/// The refusal for a project with more than one sequence: which ones there are, and the two ways
+/// out (name one, or delete the one that is not wanted).
+///
+/// The ids and the counts are in the message, because they are the engine's own and are what a
+/// caller acts on. **The sequences' names are not**: a name is a person's words, and a command
+/// error carries no wrapper, so a name in the message would reach an agent as though the engine
+/// had said it (#347, ADR-0028). They go in `quoted` instead, in the same order as the ids, where
+/// the MCP layer labels them.
+fn several(doc: &Project, path: &str, verb: &str) -> CmdError {
     let total = doc.sequences.len();
     let mut msg =
         format!("the project has {total} sequences; name the one to {verb} in `sequence`: ");
+    let mut names = Vec::new();
     for (i, (id, seq)) in doc.sequences.iter().take(MAX_LISTED_SEQUENCES).enumerate() {
         if i > 0 {
             msg.push_str(", ");
@@ -67,7 +74,9 @@ fn several(doc: &Project, verb: &str) -> String {
         } else {
             ""
         };
-        msg.push_str(&format!("{id} (\"{}\"{empty})", seq.name));
+        // error-text: allow an engine-minted sequence id
+        msg.push_str(&format!("{id}{empty}"));
+        names.push(QuotedText::name(seq.name.clone()));
     }
     let rest = total.saturating_sub(MAX_LISTED_SEQUENCES);
     if rest > 0 {
@@ -75,9 +84,12 @@ fn several(doc: &Project, verb: &str) -> String {
     }
     msg.push_str(
         ". project.new makes a sequence of its own, so a project you added one to has two; \
-         sequence.delete removes the one you do not want.",
+         sequence.delete removes the one you do not want. The names are in `quoted`, in the \
+         order of the ids.",
     );
-    msg
+    names
+        .into_iter()
+        .fold(CmdError::invalid(path, msg), CmdError::quoting)
 }
 
 #[cfg(test)]
@@ -143,9 +155,9 @@ mod tests {
         assert_eq!(err.message(), "the project has no sequence to export");
     }
 
-    /// The message an agent reads after `project.new` and one `sequence.create` (#349): both
-    /// sequences by id and name, which one has nothing on it, and that `sequence.delete`
-    /// removes it.
+    /// The refusal an agent reads after `project.new` and one `sequence.create` (#349): both
+    /// sequences by id, which one has nothing on it, and that `sequence.delete` removes it. The
+    /// names are a person's words, so they are in `quoted` and **not** in the message (#347).
     #[test]
     fn several_sequences_are_listed_with_the_way_out() {
         let doc = doc_with([seq(1, "Sequence 1"), with_a_clip(seq(2, "Short"))]);
@@ -156,13 +168,22 @@ mod tests {
             msg.contains("name the one to take a frame of in `sequence`"),
             "{msg}"
         );
-        assert!(msg.contains("(\"Sequence 1\", nothing on it)"), "{msg}");
-        assert!(msg.contains("(\"Short\")"), "{msg}");
+        assert!(msg.contains("nothing on it"), "{msg}");
         assert!(
             msg.contains("sequence.delete removes the one you do not want"),
             "{msg}"
         );
         assert!(msg.contains(&SequenceId::from_u128(1).to_string()), "{msg}");
+        assert!(msg.contains(&SequenceId::from_u128(2).to_string()), "{msg}");
+
+        // The names reach the caller labelled, in the order of the ids, and never in the prose.
+        assert!(!msg.contains("Sequence 1"), "a name is in the message: {msg}");
+        assert!(!msg.contains("Short"), "a name is in the message: {msg}");
+        let CmdError::Invalid { quoted, .. } = &err else {
+            panic!("an Invalid was expected: {err}")
+        };
+        let names: Vec<&str> = quoted.iter().map(|q| q.text.as_str()).collect();
+        assert_eq!(names, ["Sequence 1", "Short"], "{quoted:?}");
     }
 
     #[test]
