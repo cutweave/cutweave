@@ -6,6 +6,7 @@
 // per window it is in) subscribes, draws on its own animation frame and unsubscribes when it is
 // hidden. With nobody subscribed a frame is one assignment, and while nothing plays no frame
 // comes at all, so an idle mixer costs nothing.
+import type { BusMeters, MasterMeters, PlaybackMeters } from "@cutweave/protocol";
 
 /** A level reading `[left, right]` in dBFS; `null` is silent. */
 export type Peaks = readonly [number | null, number | null];
@@ -44,14 +45,23 @@ const pair = (v: unknown): Peaks => {
   return [level(list[0]), level(list[1])];
 };
 
-/** The frame an event payload carries, or `null` when it is not one (the engine is newer). */
+/**
+ * The frame an event payload carries, or `null` when it is not one (the engine is newer).
+ *
+ * The payload is read as a `Partial` of the generated {@link PlaybackMeters}, not as a
+ * `Record<string, unknown>`: every key below is checked against the type `cargo xtask gen`
+ * writes from the engine's own struct, so a renamed or dropped field fails to compile here
+ * instead of quietly reading as silence (#363). `Partial` keeps the runtime tolerance — an
+ * engine that sends less still parses — and `level`/`pair` still turn anything that is not a
+ * finite number into `null`.
+ */
 export function parseMeters(payload: unknown): MeterFrame | null {
   if (typeof payload !== "object" || payload === null) return null;
-  const p = payload as Record<string, unknown>;
-  const m = p.master;
+  const p = payload as Partial<PlaybackMeters>;
+  const m: unknown = p.master;
   if (typeof m !== "object" || m === null) return null;
-  const master = m as Record<string, unknown>;
-  const buses = Array.isArray(p.buses) ? (p.buses as unknown[]) : [];
+  const master = m as Partial<MasterMeters>;
+  const buses: readonly unknown[] = Array.isArray(p.buses) ? p.buses : [];
   return {
     t: typeof p.t === "number" ? p.t : 0,
     master: {
@@ -65,7 +75,7 @@ export function parseMeters(payload: unknown): MeterFrame | null {
     },
     buses: buses.flatMap((b) => {
       if (typeof b !== "object" || b === null) return [];
-      const bus = b as Record<string, unknown>;
+      const bus = b as Partial<BusMeters>;
       return typeof bus.track === "string"
         ? [
             {

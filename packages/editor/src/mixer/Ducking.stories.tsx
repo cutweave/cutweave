@@ -2,6 +2,7 @@
 // The ducking section of the mixer's strips (WP-2E.06), in the real Mixer panel: each track's
 // role and its Duck button, and once a track has a ducker, what ducks it, how far and how fast,
 // with the reduction it is applying now (from a fixed `playback.meters` frame).
+import type { MasterMeters } from "@cutweave/protocol";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import {
   EditorStory,
@@ -60,7 +61,7 @@ const SPEAKING = {
     lufs_short_term: -14.8,
     integrated_lufs: -15.2,
     gr_db: 0,
-  },
+  } satisfies MasterMeters,
   buses: [
     { track: "trk_dialogue", peak_db: [-5.2, -6.1], rms_db: [-17.3, -18.4], gr_db: 0 },
     { track: "trk_music", peak_db: [-21.3, -22.5], rms_db: [-28.1, -29.4], gr_db: 9.4 },

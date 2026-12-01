@@ -1,20 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import type { BusMeters, MasterMeters } from "@cutweave/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { MeterBus, parseMeters, SILENT_FRAME, STALE_MS } from "./meters.ts";
 
-const PAYLOAD = {
-  t: 705_600_000,
-  master: {
-    peak_db: [-6, null],
-    rms_db: [-12, -13],
-    true_peak_dbtp: -5.5,
-    lufs_momentary: -14.2,
-    lufs_short_term: null,
-    integrated_lufs: -15,
-    gr_db: 1.5,
-  },
-  buses: [{ track: "trk_a", peak_db: [-3, -4], rms_db: [null, null], gr_db: 4.5 }, { nope: true }],
+// The fixture is typed as the generated payload, so a rename on the engine's side fails here
+// too rather than leaving the test passing against a payload no engine sends (#363).
+const MASTER: MasterMeters = {
+  peak_db: [-6, null],
+  rms_db: [-12, -13],
+  true_peak_dbtp: -5.5,
+  lufs_momentary: -14.2,
+  lufs_short_term: null,
+  integrated_lufs: -15,
+  gr_db: 1.5,
 };
+
+const BUS: BusMeters = {
+  track: "trk_a" as BusMeters["track"],
+  peak_db: [-3, -4],
+  rms_db: [null, null],
+  gr_db: 4.5,
+};
+
+// The second entry is deliberately not a bus (`parseMeters` must skip it), so it stays untyped.
+const PAYLOAD = { t: 705_600_000, master: MASTER, buses: [BUS, { nope: true }] };
 
 describe("playback.meters", () => {
   it("reads the frame the engine sends, null for silence, and skips what is not a bus", () => {

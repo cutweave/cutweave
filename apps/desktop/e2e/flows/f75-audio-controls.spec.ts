@@ -5,7 +5,8 @@
 // and a drag that ends where it began is none. Their menus (fade shape, Remove fade, Reset to
 // 0 dB) run the commands. The Mixer opens from View > Panels with a strip for the sound track:
 // the fader and mute are undoable, the meters move while the project plays and fall back after,
-// and the same strip works from a window of its own.
+// the loudness readout reads a number while they move (what checks the `playback.meters` payload
+// wiring, #363), and the same strip works from a window of its own.
 import type { Locator, Page } from "@playwright/test";
 import { editorCall, expect, test } from "../fixtures.ts";
 import { copyCorpusClips, corpusDir } from "./export-helpers.ts";
@@ -302,6 +303,16 @@ test.describe("F75 audio controls", () => {
       await editorCall(page, "view.seek", { t: "20s" });
       await page.getByRole("button", { name: "Play", exact: true }).click();
       await expect.poll(async () => Number.parseFloat(await cutOf(strip)), BOUND).toBeLessThan(100);
+      // #363: the loudness readout reads the master's integrated loudness out of the
+      // `playback.meters` payload, which the level bars do not. A field renamed on one side of
+      // the Rust/TypeScript boundary would leave it at `formatLufs(null)` ("–") while the bars
+      // still moved, so this asserts it reads a number.
+      await expect
+        .poll(
+          async () => (await page.locator("[data-cell='integrated']").textContent()) ?? "",
+          BOUND,
+        )
+        .toMatch(/\d/);
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       await expect.poll(() => cutOf(strip), { timeout: 10_000 }).toBe("100%");
     } finally {

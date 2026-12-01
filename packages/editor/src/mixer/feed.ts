@@ -11,7 +11,9 @@ export function connectMeters(
   playback: typeof playbackStore,
   bus: MeterBus = meterBus,
 ): () => void {
-  const offEvent = rpc.onUntyped("playback.meters", (payload) => bus.publish(payload));
+  // `on`, not `onUntyped`: the event is in the generated `EventMap` (#363), so the name is
+  // checked and the payload arrives typed.
+  const offEvent = rpc.on("playback.meters", (payload) => bus.publish(payload));
   let playing = playback.getState().playing;
   const offPlayback = playback.subscribe((state) => {
     if (playing && !state.playing) bus.reset();
