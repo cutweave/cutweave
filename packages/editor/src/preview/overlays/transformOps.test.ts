@@ -23,10 +23,13 @@ import {
   anchorDrag,
   cropDrag,
   handleCanvasPoint,
+  MIN_SCALE,
   moveBy,
   placeOnCanvas,
   rotateDrag,
   scaleDrag,
+  scaledBy,
+  scaleFactorAboutAnchor,
   toModelCrop,
 } from "./transformOps.ts";
 
@@ -189,6 +192,135 @@ describe("scale", () => {
     const out = scaleDrag(state(), g, canvas, "br", { x: -500, y: -500 }, false);
     expect(out.scale.x).toBeGreaterThan(0);
     expect(out.scale.y).toBeGreaterThan(0);
+  });
+});
+
+describe("scale about the anchor (several clips)", () => {
+  /** The canvas point `local` away from the anchor, in the clip's own axes turned by `deg`. */
+  const fromAnchor = (
+    g: ReturnType<typeof geomOf>,
+    local: { x: number; y: number },
+    deg: number,
+  ) => {
+    const r = (deg * Math.PI) / 180;
+    return {
+      x: g.anchorAt.x + Math.cos(r) * local.x - Math.sin(r) * local.y,
+      y: g.anchorAt.y + Math.sin(r) * local.x + Math.cos(r) * local.y,
+    };
+  };
+
+  it("an axis-aligned corner: pointer 1.5 times as far from the anchor is a factor of 1.5", () => {
+    const s = state();
+    const g = geomOf(s);
+    // The bottom-right corner is (960, 540) from the centre anchor.
+    const f = scaleFactorAboutAnchor(s, g, "br", { x: 960 + 960 * 1.5, y: 540 + 540 * 1.5 }, false);
+    near(f.x, 1.5);
+    near(f.y, 1.5);
+    // Not on the diagonal: the corner projects onto it, so the shape is kept.
+    const off = scaleFactorAboutAnchor(s, g, "br", { x: 960 + 960 * 2, y: 540 }, false);
+    near(off.x, off.y);
+    const free = scaleFactorAboutAnchor(s, g, "br", { x: 960 + 960 * 2, y: 540 + 540 }, true);
+    near(free.x, 2);
+    near(free.y, 1);
+  });
+
+  it("the factor is measured in the clip's own axes: a drag along its x scales x only", () => {
+    for (const deg of [30, 90, -45, 135]) {
+      const s = state({ rotation: deg, scale: { x: 0.6, y: 0.8 }, position: { x: 0.1, y: -0.05 } });
+      const g = geomOf(s);
+      const grabbed = handleCanvasPoint(g, "r");
+      // Along the clip's own x axis, 1.5 times as far from the anchor as the right edge.
+      const along = Math.hypot(grabbed.x - g.anchorAt.x, grabbed.y - g.anchorAt.y);
+      const pointer = fromAnchor(
+        g,
+        { x: 1.5 * Math.sign(0.5 - s.anchor.x || 1) * along, y: 0 },
+        deg,
+      );
+      const f = scaleFactorAboutAnchor(s, g, "r", pointer, false);
+      near(f.x, 1.5);
+      near(f.y, 1);
+      // The corner, dragged to 1.5 times the own-axes offset on x only and free: x 1.5, y 1.
+      const corner = handleCanvasPoint(g, "br");
+      const local = {
+        x:
+          (corner.x - g.anchorAt.x) * Math.cos((deg * Math.PI) / 180) +
+          (corner.y - g.anchorAt.y) * Math.sin((deg * Math.PI) / 180),
+        y:
+          -(corner.x - g.anchorAt.x) * Math.sin((deg * Math.PI) / 180) +
+          (corner.y - g.anchorAt.y) * Math.cos((deg * Math.PI) / 180),
+      };
+      const p2 = fromAnchor(g, { x: local.x * 1.5, y: local.y }, deg);
+      const free = scaleFactorAboutAnchor(s, g, "br", p2, true);
+      near(free.x, 1.5);
+      near(free.y, 1);
+      // Applied, the grabbed corner lands on the pointer and the anchor stays where it was.
+      const after = geomOf({ ...s, scale: scaledBy(s.scale, free.x, free.y) });
+      const moved = handleCanvasPoint(after, "br");
+      near(moved.x, p2.x, 1e-6);
+      near(moved.y, p2.y, 1e-6);
+      near(after.anchorAt.x, g.anchorAt.x);
+      near(after.anchorAt.y, g.anchorAt.y);
+    }
+  });
+
+  it("a flipped clip keeps the sign: pulling its handle outward is a factor above 1", () => {
+    for (const flip of [{ flipH: true }, { flipV: true }, { flipH: true, flipV: true }]) {
+      const s = state({ ...flip, rotation: 20 });
+      const g = geomOf(s);
+      for (const handle of ["tl", "br", "r", "b"] as const) {
+        const at = handleCanvasPoint(g, handle);
+        const out = {
+          x: g.anchorAt.x + (at.x - g.anchorAt.x) * 1.5,
+          y: g.anchorAt.y + (at.y - g.anchorAt.y) * 1.5,
+        };
+        const f = scaleFactorAboutAnchor(s, g, handle, out, false);
+        expect(f.x).toBeGreaterThan(0);
+        expect(f.y).toBeGreaterThan(0);
+        // Pulled to 1.5 times as far on the diagonal, the corner's factor is exactly 1.5.
+        if (handle === "tl" || handle === "br") {
+          near(f.x, 1.5);
+          near(f.y, 1.5);
+        }
+        // Pushed through the anchor, it is negative (the caller clamps).
+        const through = {
+          x: g.anchorAt.x - (at.x - g.anchorAt.x),
+          y: g.anchorAt.y - (at.y - g.anchorAt.y),
+        };
+        const back = scaleFactorAboutAnchor(s, g, handle, through, false);
+        expect(Math.min(back.x, back.y)).toBeLessThan(0);
+      }
+    }
+  });
+
+  it("a handle on the anchor on one axis leaves that axis's scale alone", () => {
+    // The anchor on the right edge: the right-hand handles have no distance on x to ratio.
+    const s = state({ anchor: { x: 1, y: 0.5 } });
+    const g = geomOf(s);
+    const f = scaleFactorAboutAnchor(
+      s,
+      g,
+      "br",
+      { x: g.anchorAt.x + 400, y: g.anchorAt.y + 540 * 2 },
+      false,
+    );
+    expect(f.x).toBe(1);
+    near(f.y, 2);
+    // Handle exactly on the anchor in both axes: nothing to measure, so no change.
+    const centre = state({ anchor: { x: 1, y: 0.5 } });
+    const gc = geomOf(centre);
+    expect(scaleFactorAboutAnchor(centre, gc, "r", { x: 0, y: 0 }, false)).toEqual({ x: 1, y: 1 });
+  });
+
+  it("never scales below MIN_SCALE, a pointer through the anchor included", () => {
+    const s = state({ scale: { x: 0.5, y: 0.5 } });
+    const g = geomOf(s);
+    for (const pointer of [g.anchorAt, { x: g.anchorAt.x - 900, y: g.anchorAt.y - 900 }]) {
+      const f = scaleFactorAboutAnchor(s, g, "br", pointer, false);
+      expect(f.x).toBeLessThanOrEqual(0);
+      const out = scaledBy(s.scale, f.x, f.y);
+      expect(out).toEqual({ x: MIN_SCALE, y: MIN_SCALE });
+    }
+    expect(scaledBy({ x: 2, y: 3 }, 0.5, Number.NaN)).toEqual({ x: 1, y: 3 });
   });
 });
 
