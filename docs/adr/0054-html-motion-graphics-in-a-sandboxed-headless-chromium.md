@@ -1,6 +1,6 @@
 # ADR-0054: HTML motion graphics, rendered by a sandboxed headless Chromium into cached transparent layers
 
-- **Status:** Proposed (drafted from Spike S6, 2026-12-01). Not decided: the product owner decides it on S6's numbers.
+- **Status:** Accepted (product owner, 2026-12-01), on Spike S6's numbers. A legal review of fetching or bundling Chrome for Testing binaries (F) must finish before anything ships.
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (Cutweave maintainers)
 - **Supersedes:** none. **Amends** [ADR-0012](0012-compositions-runtime.md) for one use: its rejection of a headless browser (option 2) does not apply to HTML motion graphics. QuickJS compositions stay as decided for built-in templates.
@@ -68,7 +68,9 @@ soft edges by up to 73 levels; pages that use `backdrop-filter` cannot be precom
 
 ## Decision
 
-Proposed; **Decided by:** the product owner on Spike S6's report. S6's pass criteria, all measured
+**Accepted by the product owner on 2026-12-01:** A yes, HTML graphics are a feature; B Electron's Chromium in desktop installs and chrome-headless-shell fetched on first use elsewhere; C HTML layers blend in sRGB, matching the page; G a Phase 3 epic (3J) after 3B. D and E follow the recommendations below; F (legal review) is open.
+
+S6's pass criteria, all measured
 on the Windows development machine: deterministic frames under a virtual clock (across processes
 and frame order), straight alpha with no dark fringes, every planted sandbox escape stopped and
 logged, a watchdog that ends a runaway page within seconds, and a usable speed at 1080p30 and
@@ -116,7 +118,7 @@ If accepted, we will:
    are read as a format (Apache-2.0, compatible either way); Remotion contributes ideas only (D8).
    GSAP is not bundled or required: an author who uses it brings it in the graphic's folder.
 
-**For the owner to decide** (with a recommendation each):
+**For the owner to decide** (with a recommendation each; decided 2026-12-01 as recommended for A, B, C and G, see above):
 
 - **A. Accept HTML graphics as a feature at all,** amending ADR-0012 as above. Recommended: yes.
 - **B. Where the browser comes from.** Recommended: Electron's Chromium in desktop installs and

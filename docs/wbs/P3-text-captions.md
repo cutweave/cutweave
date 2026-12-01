@@ -24,6 +24,7 @@ CapCut's moat: fast, beautiful captions and text-driven editing.
 | **3G Asset packs** | L0 pack loader, stickers/overlays/emoji, CC0 music + SFX starter library, library UI. |
 | **3H Agent Kit v0** | MCP tools/resources for captions & transcripts, 3 skills, 3 MCP prompts, scripted-agent e2e. |
 | **3I Alpha packaging** | Unsigned installers on 3 OSes, first-run, opt-in self-hosted crash reporting (moved from P7 7B.01), smoke tests, the < 5 min usability gate. |
+| **3J HTML motion graphics** | Graphics written as web pages (HyperFrames format), rendered by a sandboxed headless Chromium into cached transparent layers over the video ([ADR-0054](../adr/0054-html-motion-graphics-in-a-sandboxed-headless-chromium.md)). After 3B; its WPs are still to be planned ([#388](https://github.com/cutweave/cutweave/issues/388)), and nothing ships before the legal review ([#389](https://github.com/cutweave/cutweave/issues/389)). |
 
 ## Critical path
 
