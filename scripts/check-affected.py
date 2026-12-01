@@ -193,6 +193,13 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         and PurePosixPath(f).suffix in JS_EXTS | {".py"}
         for f in files
     )
+    # Fixed temp file names collide between concurrent runs (#318): any source that can name a
+    # temp path is scanned. A pure-Python scan with no build, so it is cheap to run on most changes.
+    temp_names = any(
+        f.startswith(("crates/", "xtask/", "spikes/", "apps/", "packages/", "scripts/"))
+        and PurePosixPath(f).suffix in {".rs", ".ts", ".tsx", ".py"}
+        for f in files
+    )
     gen = bool(affected & GEN_INPUT_CRATES) or any(
         f.startswith("schema/") or f.startswith("packages/protocol/") or f == "docs/reference/commands.md"
         for f in files
@@ -227,6 +234,8 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         steps.append(("just bench-gate-check", "benchmark gate config, its tool or cutweave-bench changed"))
     if literals:
         steps.append(("just lint-literals", "UI sources changed"))
+    if temp_names:
+        steps.append(("just lint-temp-names", "sources that can name a temp path changed"))
     if md:
         steps.append(("python scripts/check-md-links.py", "Markdown changed"))
     # Cheap and whole-tree (#322): a committed `.snap.new` or a pending-header `.snap` fails here,

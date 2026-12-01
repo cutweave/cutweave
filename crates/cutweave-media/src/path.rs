@@ -68,6 +68,7 @@ mod tests {
 
     #[test]
     fn missing_files_and_directories_fail_differently() {
+        // temp-names: allow — a file nothing creates; the point is that it is missing.
         let missing = std::env::temp_dir().join("cutweave-media-path-test-does-not-exist.mp4");
         assert!(matches!(
             check_file(&missing),

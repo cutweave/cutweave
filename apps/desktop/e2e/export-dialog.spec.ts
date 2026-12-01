@@ -63,7 +63,10 @@ test.describe("export dialog (fake engine)", () => {
       await expect(d.getByRole("group", { name: "Encoder settings" })).toBeVisible();
 
       // Choose… asks the OS's save dialog, which starts at the proposed file, and takes its answer.
-      const picked = path.join(tmpdir(), "picked.mp4");
+      // Named for this process (#318): the temp folder is shared by every checkout (#317). Nothing
+      // writes this file — the stubbed save dialog only answers with the path — but a fixed name is
+      // the one the next case copies into a test that does export.
+      const picked = path.join(tmpdir(), `picked-${process.pid}.mp4`);
       const proposed = await pickSavePath(app, picked);
       const first = await d.getByLabel("Save to").inputValue();
       await d.getByRole("button", { name: "Choose…" }).click();

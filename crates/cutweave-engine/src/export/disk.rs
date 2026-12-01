@@ -85,6 +85,7 @@ mod tests {
         let free = free_space(&std::env::temp_dir()).expect("the OS reports free space");
         assert!(free > 0);
         assert_eq!(
+            // temp-names: allow — a folder nothing creates; the point is that it is missing.
             free_space(&std::env::temp_dir().join("cutweave-no-such-folder-2g03b")),
             None
         );
