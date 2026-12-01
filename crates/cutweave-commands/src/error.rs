@@ -223,6 +223,192 @@ impl fmt::Display for ConflictReason {
     }
 }
 
+/// Why a compound clip is refused: the first family of [`InvalidReason`] (ADR-0052). Each code
+/// stands for one refusal of `compound.create`, `compound.break_apart`, a placement that would
+/// put a sequence inside itself, or `sequence.delete` of a sequence compound clips play.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CompoundReason {
+    /// The sequence would play itself, directly or through other compound clips.
+    Cycle,
+    /// A sequence cannot be deleted while compound clips play it.
+    SequenceInUse,
+    /// The nesting would be deeper than the limit (`Invalid.limit` names it).
+    TooDeep,
+    /// One frame would draw more nested sequences than the limit (`Invalid.limit` names it).
+    TooWide,
+    /// An unselected item sits inside the span the new compound clip would cover.
+    SelectionGap,
+    /// The selection covers no time.
+    NoLength,
+    /// The selected items are on tracks that cannot hold a compound clip.
+    NoTrack,
+    /// The sequence has nothing in it, so a compound clip of it would play nothing.
+    EmptySequence,
+    /// Break apart: the clip starts part-way into its sequence.
+    TrimmedStart,
+    /// Break apart: the clip is not as long as its sequence.
+    TrimmedEnd,
+    /// Break apart: the clip's speed is not normal.
+    Speed,
+    /// Break apart: the clip plays backwards.
+    Reversed,
+    /// Break apart: the clip is a freeze frame.
+    Frozen,
+    /// Break apart: the sequence has no track of a kind the inner items need.
+    NoRoom,
+}
+
+impl CompoundReason {
+    /// Every code, in a fixed order.
+    pub const ALL: [CompoundReason; 14] = [
+        CompoundReason::Cycle,
+        CompoundReason::SequenceInUse,
+        CompoundReason::TooDeep,
+        CompoundReason::TooWide,
+        CompoundReason::SelectionGap,
+        CompoundReason::NoLength,
+        CompoundReason::NoTrack,
+        CompoundReason::EmptySequence,
+        CompoundReason::TrimmedStart,
+        CompoundReason::TrimmedEnd,
+        CompoundReason::Speed,
+        CompoundReason::Reversed,
+        CompoundReason::Frozen,
+        CompoundReason::NoRoom,
+    ];
+
+    /// The code without its family (`cycle`, `too_deep`, ...).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            CompoundReason::Cycle => "cycle",
+            CompoundReason::SequenceInUse => "sequence_in_use",
+            CompoundReason::TooDeep => "too_deep",
+            CompoundReason::TooWide => "too_wide",
+            CompoundReason::SelectionGap => "selection_gap",
+            CompoundReason::NoLength => "no_length",
+            CompoundReason::NoTrack => "no_track",
+            CompoundReason::EmptySequence => "empty_sequence",
+            CompoundReason::TrimmedStart => "trimmed_start",
+            CompoundReason::TrimmedEnd => "trimmed_end",
+            CompoundReason::Speed => "speed",
+            CompoundReason::Reversed => "reversed",
+            CompoundReason::Frozen => "frozen",
+            CompoundReason::NoRoom => "no_room",
+        }
+    }
+}
+
+/// Machine-readable reason of a [`CmdError::Invalid`] (ADR-0052): a closed enum of families, each
+/// carrying its own closed enum of codes. On the wire it is one string, `"<family>.<code>"`,
+/// snake_case per segment (`compound.cycle`, `compound.too_deep`).
+///
+/// A reason is optional: most `Invalid`s are a pointer and a message and nothing more. A client
+/// that meets a reason it does not know treats it as no reason and falls back to the message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum InvalidReason {
+    /// A compound clip refused (the first family).
+    Compound(CompoundReason),
+}
+
+impl InvalidReason {
+    /// The family segment of the wire name (`compound`).
+    #[must_use]
+    pub const fn family(self) -> &'static str {
+        match self {
+            InvalidReason::Compound(_) => "compound",
+        }
+    }
+
+    /// The code segment of the wire name (`cycle`).
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            InvalidReason::Compound(code) => code.name(),
+        }
+    }
+
+    /// Every reason there is, in a fixed order.
+    #[must_use]
+    pub fn all() -> Vec<InvalidReason> {
+        CompoundReason::ALL
+            .into_iter()
+            .map(InvalidReason::Compound)
+            .collect()
+    }
+
+    /// Parses a wire name; `None` for a family or code this build does not know.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<InvalidReason> {
+        let (family, code) = name.split_once('.')?;
+        match family {
+            "compound" => CompoundReason::ALL
+                .into_iter()
+                .find(|reason| reason.name() == code)
+                .map(InvalidReason::Compound),
+            _ => None,
+        }
+    }
+}
+
+impl From<CompoundReason> for InvalidReason {
+    fn from(reason: CompoundReason) -> InvalidReason {
+        InvalidReason::Compound(reason)
+    }
+}
+
+impl fmt::Display for InvalidReason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}", self.family(), self.code())
+    }
+}
+
+impl Serialize for InvalidReason {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for InvalidReason {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<InvalidReason, D::Error> {
+        let name = Cow::<str>::deserialize(d)?;
+        InvalidReason::from_name(&name)
+            .ok_or_else(|| serde::de::Error::custom(format!("unknown invalid reason `{name}`")))
+    }
+}
+
+impl specta::Type for InvalidReason {
+    fn definition(types: &mut specta::Types) -> specta::datatype::DataType {
+        <String as specta::Type>::definition(types)
+    }
+}
+
+impl JsonSchema for InvalidReason {
+    fn schema_name() -> Cow<'static, str> {
+        "InvalidReason".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        let names: Vec<String> = InvalidReason::all()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        schemars::json_schema!({
+            "description": "Why a param was refused, as `<family>.<code>`. A client that does not know the value treats it as no reason and reads the message.",
+            "type": "string",
+            "enum": names,
+        })
+    }
+}
+
+/// An `Invalid` whose reason this build does not know is an `Invalid` without one (ADR-0052).
+fn lenient_reason<'de, D: Deserializer<'de>>(d: D) -> Result<Option<InvalidReason>, D::Error> {
+    let name = Option::<Cow<'_, str>>::deserialize(d)?;
+    Ok(name.and_then(|name| InvalidReason::from_name(&name)))
+}
+
 /// Every error a command, query or engine command can return (arch §5.1).
 ///
 /// Each variant has a machine [`code`](Self::code) and a human [`message`](Self::message). On
@@ -290,6 +476,12 @@ pub enum CmdError {
         path: String,
         /// What is wrong.
         msg: String,
+        /// Which refusal this is, for a client that must act on it (ADR-0052). `None` for the
+        /// many that are a pointer and a message and nothing more; absent on the wire then.
+        reason: Option<InvalidReason>,
+        /// The number a reason names: the limit behind `compound.too_deep` (sequences deep) and
+        /// `compound.too_wide` (nested sequences per frame). `None` for every other refusal.
+        limit: Option<u32>,
     },
     /// The caller's credential lacks the scope (e.g. an agent calling a UI-only command,
     /// arch §6, ADR-0016). Enforced by the registry, so batches cannot bypass it.
@@ -398,7 +590,28 @@ impl CmdError {
         CmdError::Invalid {
             path: path.into(),
             msg: msg.into(),
+            reason: None,
+            limit: None,
         }
+    }
+
+    /// Gives an `Invalid` its reason code (ADR-0052); other variants are unchanged.
+    #[must_use]
+    pub fn with_reason(mut self, code: impl Into<InvalidReason>) -> CmdError {
+        if let CmdError::Invalid { reason, .. } = &mut self {
+            *reason = Some(code.into());
+        }
+        self
+    }
+
+    /// Gives an `Invalid` the number its reason names (`compound.too_deep`, `compound.too_wide`);
+    /// other variants are unchanged.
+    #[must_use]
+    pub fn with_limit(mut self, n: usize) -> CmdError {
+        if let CmdError::Invalid { limit, .. } = &mut self {
+            *limit = Some(u32::try_from(n).unwrap_or(u32::MAX));
+        }
+        self
     }
 
     /// `PermissionDenied` for a device or folder the operating system refuses.
@@ -485,9 +698,16 @@ impl CmdError {
     #[must_use]
     pub fn under(self, prefix: &str) -> CmdError {
         match self {
-            CmdError::Invalid { path, msg } => CmdError::Invalid {
+            CmdError::Invalid {
+                path,
+                msg,
+                reason,
+                limit,
+            } => CmdError::Invalid {
                 path: format!("{prefix}{path}"),
                 msg,
+                reason,
+                limit,
             },
             other => other,
         }
@@ -528,10 +748,8 @@ pub(crate) fn decode_params<T: serde::de::DeserializeOwned>(
     } else {
         params
     };
-    serde_path_to_error::deserialize(params).map_err(|e| CmdError::Invalid {
-        path: json_pointer(e.path()),
-        msg: e.inner().to_string(),
-    })
+    serde_path_to_error::deserialize(params)
+        .map_err(|e| CmdError::invalid(json_pointer(e.path()), e.inner().to_string()))
 }
 
 /// Serializes an output, mapping a failure (a bug: e.g. a non-string map key) to `Internal`.
@@ -568,7 +786,8 @@ mod wire {
     use serde::{Deserialize, Serialize};
 
     use super::{
-        Actor, ChangedSince, CmdError, ConflictReason, ResourceKind, Rev, Scope, StaleRev,
+        Actor, ChangedSince, CmdError, ConflictReason, InvalidReason, ResourceKind, Rev, Scope,
+        StaleRev,
     };
 
     /// A command error: tagged by `code`, with a human `message`.
@@ -633,6 +852,19 @@ mod wire {
             path: String,
             /// What is wrong.
             msg: String,
+            /// Which refusal this is, as `<family>.<code>` (`compound.cycle`); absent when the
+            /// refusal has none. A reason this build does not know reads as absent.
+            #[serde(
+                default,
+                skip_serializing_if = "Option::is_none",
+                deserialize_with = "super::lenient_reason"
+            )]
+            #[specta(type = Option<String>)]
+            reason: Option<InvalidReason>,
+            /// The number the reason names: the limit of `compound.too_deep` and
+            /// `compound.too_wide`.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            limit: Option<u32>,
             /// Human message.
             message: String,
         },
@@ -705,7 +937,18 @@ mod wire {
                         message,
                     }
                 }
-                CmdError::Invalid { path, msg } => CmdErrorWire::Invalid { path, msg, message },
+                CmdError::Invalid {
+                    path,
+                    msg,
+                    reason,
+                    limit,
+                } => CmdErrorWire::Invalid {
+                    path,
+                    msg,
+                    reason,
+                    limit,
+                    message,
+                },
                 CmdError::Forbidden { scope, msg } => CmdErrorWire::Forbidden {
                     scope,
                     msg,
@@ -750,7 +993,18 @@ mod wire {
                     holder,
                     detail,
                 },
-                CmdErrorWire::Invalid { path, msg, .. } => CmdError::Invalid { path, msg },
+                CmdErrorWire::Invalid {
+                    path,
+                    msg,
+                    reason,
+                    limit,
+                    ..
+                } => CmdError::Invalid {
+                    path,
+                    msg,
+                    reason,
+                    limit,
+                },
                 CmdErrorWire::Forbidden { scope, msg, .. } => CmdError::Forbidden { scope, msg },
                 CmdErrorWire::PermissionDenied { what, msg, .. } => {
                     CmdError::PermissionDenied { what, msg }
@@ -897,6 +1151,76 @@ mod tests {
             assert!(text.contains(&format!("\"{code}\"")), "{code}: {text}");
         }
         assert!(text.contains("\"message\""), "{text}");
+    }
+
+    #[test]
+    fn an_invalid_without_a_reason_has_the_wire_form_it_always_had() {
+        let wire = serde_json::to_value(CmdError::invalid("/at", "no")).unwrap();
+        assert_eq!(
+            wire,
+            json!({"code": "invalid", "path": "/at", "msg": "no",
+                   "message": "invalid value at `/at`: no"})
+        );
+    }
+
+    #[test]
+    fn a_reason_is_one_family_dot_code_string_and_the_limit_is_a_number() {
+        let e = CmdError::invalid("/sequence", "too deep")
+            .with_reason(CompoundReason::TooDeep)
+            .with_limit(8);
+        let wire = serde_json::to_value(&e).unwrap();
+        assert_eq!(wire["reason"], json!("compound.too_deep"));
+        assert_eq!(wire["limit"], json!(8));
+        let back: CmdError = serde_json::from_value(wire).unwrap();
+        assert_eq!(back, e);
+        // The message still says what it said, and a prefix keeps the reason.
+        assert_eq!(e.message(), "invalid value at `/sequence`: too deep");
+        let prefixed = serde_json::to_value(e.under("/steps/0")).unwrap();
+        assert_eq!(prefixed["path"], json!("/steps/0/sequence"));
+        assert_eq!(prefixed["reason"], json!("compound.too_deep"));
+        assert_eq!(prefixed["limit"], json!(8));
+    }
+
+    #[test]
+    fn every_compound_code_has_a_snake_case_wire_name_that_parses_back() {
+        let mut seen = std::collections::BTreeSet::new();
+        for reason in InvalidReason::all() {
+            let name = reason.to_string();
+            let (family, code) = name.split_once('.').unwrap();
+            assert_eq!(family, "compound");
+            assert!(
+                code.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
+                "{name}"
+            );
+            assert_eq!(InvalidReason::from_name(&name), Some(reason));
+            assert!(seen.insert(name));
+        }
+        assert_eq!(seen.len(), 14);
+    }
+
+    #[test]
+    fn a_reason_this_build_does_not_know_reads_as_no_reason() {
+        for unknown in ["compound.invented", "invented.cycle", "cycle", ""] {
+            let wire = json!({"code": "invalid", "path": "/a", "msg": "m", "message": "x",
+                              "reason": unknown, "limit": 3});
+            let e: CmdError = serde_json::from_value(wire).unwrap();
+            assert_eq!(
+                e,
+                CmdError::Invalid {
+                    path: "/a".into(),
+                    msg: "m".into(),
+                    reason: None,
+                    limit: Some(3),
+                },
+                "{unknown}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_schema_lists_the_reasons() {
+        let text = schemars::schema_for!(CmdError).to_value().to_string();
+        assert!(text.contains("compound.too_wide"), "{text}");
     }
 
     #[test]

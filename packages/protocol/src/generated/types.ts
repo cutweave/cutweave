@@ -1688,6 +1688,16 @@ message: string } |
 path: string; 
 /**  What is wrong. */
 msg: string; 
+/**
+ *  Which refusal this is, as `<family>.<code>` (`compound.cycle`); absent when the
+ *  refusal has none. A reason this build does not know reads as absent.
+ */
+reason?: string | null; 
+/**
+ *  The number the reason names: the limit of `compound.too_deep` and
+ *  `compound.too_wide`.
+ */
+limit?: number | null; 
 /**  Human message. */
 message: string } | 
 /**  The caller's credential lacks the scope. */

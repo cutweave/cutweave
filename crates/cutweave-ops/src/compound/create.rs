@@ -12,6 +12,7 @@
 //! The replacement must fit where the selection was: an unselected item inside the span is
 //! refused rather than moved, because moving it would change the edit the user can see.
 
+use cutweave_commands::CompoundReason;
 use cutweave_commands::{CmdError, Command, QueryCtx, Tx, command, wire};
 use cutweave_model::{
     Clip, Duration, EntityKind, GroupId, Item, ItemId, MarkerId, MediaAsset, MediaId, Sequence,
@@ -150,7 +151,8 @@ fn span_is_free(
                     other.id(),
                     track.name
                 ),
-            ));
+            )
+            .with_reason(CompoundReason::SelectionGap));
         }
     }
     Ok(())
@@ -206,16 +208,17 @@ fn plan(cmd: &CompoundCreate, doc: &cutweave_model::Project) -> Result<Plan, Cmd
     }
     let span = latest - earliest;
     if span <= 0 {
-        return Err(CmdError::invalid(
-            "/items",
-            "the selection has no length to play",
-        ));
+        return Err(
+            CmdError::invalid("/items", "the selection has no length to play")
+                .with_reason(CompoundReason::NoLength),
+        );
     }
     if video.is_none() && audio.is_none() {
         return Err(CmdError::invalid(
             "/items",
             "the items are on tracks that cannot hold a compound clip",
-        ));
+        )
+        .with_reason(CompoundReason::NoTrack));
     }
     span_is_free(sequence, &by_track, (earliest, latest))?;
     Ok(Plan {
@@ -285,7 +288,9 @@ fn limits_check(p: &Plan, doc: &cutweave_model::Project) -> Result<(), CmdError>
                 "compound clips may nest {} sequences deep; packing these items would make {depth}",
                 cutweave_model::MAX_COMPOUND_DEPTH
             ),
-        ));
+        )
+        .with_reason(CompoundReason::TooDeep)
+        .with_limit(cutweave_model::MAX_COMPOUND_DEPTH));
     }
     // A frame must not come to cost more than the budget either (`MAX_COMPOUND_SCENES`). The
     // new sequence costs what the compound clips among the selection cost, and the clips
@@ -310,7 +315,9 @@ fn limits_check(p: &Plan, doc: &cutweave_model::Project) -> Result<(), CmdError>
                 "one frame may draw at most {} nested sequences; packing these items would need                  {scenes}. Break a compound clip apart, or pack fewer of them at once",
                 cutweave_model::MAX_COMPOUND_SCENES
             ),
-        ));
+        )
+        .with_reason(CompoundReason::TooWide)
+        .with_limit(cutweave_model::MAX_COMPOUND_SCENES));
     }
     Ok(())
 }

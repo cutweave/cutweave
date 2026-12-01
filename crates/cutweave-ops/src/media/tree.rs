@@ -56,7 +56,9 @@ pub struct MediaRegisterTree {
 
 fn at(index: usize, error: CmdError) -> CmdError {
     match error {
-        CmdError::Invalid { path, msg } => CmdError::invalid(format!("/paths/{index}{path}"), msg),
+        CmdError::Invalid { path, msg, .. } => {
+            CmdError::invalid(format!("/paths/{index}{path}"), msg)
+        }
         other => other,
     }
 }

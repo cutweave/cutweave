@@ -13,10 +13,33 @@
 mod common;
 
 use common::{H, P, assert_invalid, id, secs};
+use cutweave_commands::{CmdError, InvalidReason};
 use cutweave_model::{
     Duration, Item, ItemId, MAX_COMPOUND_DEPTH, MediaId, Project, SequenceId, Time, TrackId,
 };
 use serde_json::{Value, json};
+
+/// Asserts the refusal is an `Invalid` without a reason.
+#[track_caller]
+fn assert_reason_absent(r: Result<Value, CmdError>) {
+    match r {
+        Err(CmdError::Invalid { reason, limit, .. }) => assert_eq!((reason, limit), (None, None)),
+        other => panic!("expected Invalid, got {other:?}"),
+    }
+}
+
+/// Asserts the refusal carries `reason` (ADR-0052) and the number it names, if any.
+#[track_caller]
+fn assert_reason(r: Result<Value, CmdError>, want: &str, want_limit: Option<usize>) {
+    match r {
+        Err(CmdError::Invalid { reason, limit, .. }) => {
+            assert_eq!(reason, InvalidReason::from_name(want), "{want}");
+            assert!(reason.is_some(), "`{want}` is not a known reason");
+            assert_eq!(limit.map(|n| n as usize), want_limit, "{want}");
+        }
+        other => panic!("expected Invalid, got {other:?}"),
+    }
+}
 
 /// A project with two video clips (each with its linked sound) on `V1`/`A1`, back to back.
 fn two_clips(h: &mut H, p: &P) -> (MediaId, Vec<ItemId>) {
@@ -168,7 +191,7 @@ fn an_unselected_item_inside_the_span_is_refused() {
     }
     // The middle clip is inside the span of the two ends but is not selected.
     let r = h.run("compound.create", json!({"items": [items[0], items[2]]}));
-    assert_invalid(r, "/items");
+    assert_reason(r, "compound.selection_gap", None);
 }
 
 #[test]
@@ -269,20 +292,127 @@ fn break_apart_refuses_a_trimmed_or_retimed_compound() {
         "clip.trim",
         json!({"item": clip, "edge": "end", "to": secs(4)}),
     );
-    assert_invalid(
+    assert_reason(
         h.run("compound.break_apart", json!({"item": clip})),
-        "/item",
+        "compound.trimmed_end",
+        None,
     );
+}
+
+#[test]
+fn break_apart_names_a_clip_that_starts_part_way_in() {
+    let (mut h, p) = H::project();
+    let (_, items) = two_clips(&mut h, &p);
+    let created = h.ok("compound.create", json!({"items": items}));
+    let clip = items_of(&created, "clips")[0];
+    h.ok(
+        "clip.trim",
+        json!({"item": clip, "edge": "start", "to": secs(2)}),
+    );
+    assert_reason(
+        h.run("compound.break_apart", json!({"item": clip})),
+        "compound.trimmed_start",
+        None,
+    );
+}
+
+/// A compound clip with `change` applied to it behind the commands' back, so that break apart
+/// meets exactly one thing it refuses (the commands that make a clip retimed also change its
+/// length, which breaks apart names first).
+fn broken_apart_after(change: impl FnOnce(&mut cutweave_model::Clip)) -> Result<Value, CmdError> {
+    let (mut h, p) = H::project();
+    let (_, items) = two_clips(&mut h, &p);
+    let created = h.ok("compound.create", json!({"items": items}));
+    let clip = items_of(&created, "clips")[0];
+    let track = common::track_of(&h, clip);
+    let mut doc = h.doc();
+    doc.sequences
+        .get_mut(&p.sequence)
+        .unwrap()
+        .track_mut(&track)
+        .unwrap()
+        .items
+        .update(&clip, |item| change(item.as_clip_mut().unwrap()))
+        .unwrap();
+    h.replace_doc(doc);
+    h.run("compound.break_apart", json!({"item": clip}))
+}
+
+#[test]
+fn break_apart_names_a_retimed_reversed_or_frozen_clip() {
+    assert_reason(
+        broken_apart_after(|c| c.speed = cutweave_model::Speed::new(2, 1).unwrap()),
+        "compound.speed",
+        None,
+    );
+    assert_reason(
+        broken_apart_after(|c| c.reverse = true),
+        "compound.reversed",
+        None,
+    );
+    assert_reason(
+        broken_apart_after(|c| {
+            c.freeze = Some(cutweave_model::Freeze {
+                at_source: Time::ZERO,
+            });
+        }),
+        "compound.frozen",
+        None,
+    );
+}
+
+#[test]
+fn break_apart_names_a_sequence_with_no_track_to_go_back_to() {
+    let (mut h, p) = H::project();
+    let (_, items) = two_clips(&mut h, &p);
+    let created = h.ok("compound.create", json!({"items": items}));
+    let clip = items_of(&created, "clips")[0];
+    // The picture clip's linked partner is on the audio track; with no video track left in the
+    // outer sequence the inner video has nowhere to go.
+    let partner = h
+        .doc()
+        .sequences
+        .get(&p.sequence)
+        .unwrap()
+        .tracks
+        .values()
+        .flat_map(|t| t.items.iter().filter_map(Item::as_clip))
+        .find(|c| c.id != clip && h.doc().compound_target(c.media).is_some())
+        .map(|c| c.id)
+        .expect("the linked sound clip");
+    let video_track = common::track_of(&h, clip);
+    h.ok("track.remove", json!({"track": video_track}));
+    assert_reason(
+        h.run("compound.break_apart", json!({"item": partner})),
+        "compound.no_room",
+        None,
+    );
+}
+
+#[test]
+fn create_names_a_selection_no_track_can_hold() {
+    // Items that cannot be packed: a title sits on a text track.
+    let (mut h, _) = H::project();
+    let title = h.ok("text.add", json!({"text": "Hello"}));
+    assert_reason(
+        h.run(
+            "compound.create",
+            json!({"items": [common::item_id(&title["item"])]}),
+        ),
+        "compound.no_track",
+        None,
+    );
+    // `compound.no_length` has no test: it guards a selection whose span is zero, and the
+    // model refuses a document with a zero-length item ("duration must be positive"), so no
+    // reachable document can make the command meet one.
 }
 
 #[test]
 fn break_apart_refuses_an_ordinary_clip() {
     let (mut h, p) = H::project();
     let (_, items) = two_clips(&mut h, &p);
-    assert_invalid(
-        h.run("compound.break_apart", json!({"item": items[0]})),
-        "/item",
-    );
+    // An ordinary clip is not one of the compound refusals: no reason, only the message.
+    assert_reason_absent(h.run("compound.break_apart", json!({"item": items[0]})));
 }
 
 #[test]
@@ -413,7 +543,7 @@ fn a_cycle_through_another_sequence_is_refused() {
         "sequence.insert_as_compound",
         json!({"sequence": p.sequence, "track": mid_video, "at": secs(10)}),
     );
-    assert_invalid(r, "/sequence");
+    assert_reason(r, "compound.cycle", None);
 }
 
 /// A chain of `levels` sequences, the outermost first: each plays the next as a compound clip.
@@ -468,7 +598,7 @@ fn nesting_stops_at_the_depth_limit() {
         "sequence.insert_as_compound",
         json!({"sequence": extra_seq, "track": deepest.1, "at": secs(20)}),
     );
-    assert_invalid(r, "/sequence");
+    assert_reason(r, "compound.too_deep", Some(MAX_COMPOUND_DEPTH));
     // One level shallower it still fits exactly: the boundary, not an off-by-one.
     let next_up = levels[MAX_COMPOUND_DEPTH - 2];
     h.ok(
@@ -491,9 +621,10 @@ fn packing_a_compound_clip_counts_towards_the_depth() {
         .find(|c| h.doc().compound_target(c.media).is_some())
         .map(|c| c.id)
         .expect("a compound clip at the top of the chain");
-    assert_invalid(
+    assert_reason(
         h.run("compound.create", json!({"items": [compound]})),
-        "/items",
+        "compound.too_deep",
+        Some(MAX_COMPOUND_DEPTH),
     );
 }
 
@@ -508,12 +639,13 @@ fn pasting_a_compound_clip_into_its_own_sequence_is_refused() {
     // The clipboard carries the compound clip; pasting it into the sequence it plays would
     // make that sequence contain itself.
     let inner_track = *h.doc().sequences[&inner].track_order.iter().next().unwrap();
-    assert_invalid(
+    assert_reason(
         h.run(
             "timeline.paste",
             json!({"payload": payload, "at": secs(20), "track": inner_track}),
         ),
-        "/items",
+        "compound.cycle",
+        None,
     );
     // Pasting it back where it came from is still fine.
     h.ok(
@@ -554,8 +686,13 @@ fn a_frame_that_would_draw_too_many_nested_sequences_is_refused() {
         json!({"sequence": leaf, "track": p.video,
                "at": secs(at(cutweave_model::MAX_COMPOUND_SCENES) * 2)}),
     );
+    assert_reason(
+        r.clone(),
+        "compound.too_wide",
+        Some(cutweave_model::MAX_COMPOUND_SCENES),
+    );
     match r {
-        Err(cutweave_commands::CmdError::Invalid { path, msg }) => {
+        Err(cutweave_commands::CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/sequence");
             assert!(
                 msg.contains(&cutweave_model::MAX_COMPOUND_SCENES.to_string()),
@@ -572,7 +709,11 @@ fn a_frame_that_would_draw_too_many_nested_sequences_is_refused() {
         .flat_map(|t| t.items.iter().filter_map(Item::as_clip))
         .map(|c| c.id)
         .collect();
-    assert_invalid(h.run("compound.create", json!({"items": clips})), "/items");
+    assert_reason(
+        h.run("compound.create", json!({"items": clips})),
+        "compound.too_wide",
+        Some(cutweave_model::MAX_COMPOUND_SCENES),
+    );
 }
 
 // ----- placing and reading -------------------------------------------------------------------
@@ -623,7 +764,7 @@ fn an_empty_sequence_has_nothing_to_place() {
         json!({"sequence": id::<SequenceId>(&inner["sequence"]), "track": p.video,
                "at": secs(0)}),
     );
-    assert_invalid(r, "/sequence");
+    assert_reason(r, "compound.empty_sequence", None);
 }
 
 #[test]
@@ -644,9 +785,10 @@ fn references_names_the_users_and_delete_refuses_them() {
     for r in refs["references"].as_array().unwrap() {
         assert_eq!(id::<SequenceId>(&r["sequence"]), p.sequence);
     }
-    assert_invalid(
+    assert_reason(
         h.run("sequence.delete", json!({"sequence": inner})),
-        "/sequence",
+        "compound.sequence_in_use",
+        None,
     );
 
     // The outer sequence has nothing playing it.

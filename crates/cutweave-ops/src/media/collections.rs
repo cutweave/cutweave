@@ -133,7 +133,7 @@ fn check_filter(
     pointer: &str,
 ) -> Result<MediaFilter, CmdError> {
     let at = |e: CmdError| match e {
-        CmdError::Invalid { path, msg } => CmdError::invalid(
+        CmdError::Invalid { path, msg, .. } => CmdError::invalid(
             format!("{pointer}{}", path.strip_prefix("/filter").unwrap_or(&path)),
             msg,
         ),

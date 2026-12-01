@@ -71,7 +71,7 @@ impl ImportSink {
                 Err(e) => {
                     let _ = self.handle.cancel_tx(&self.ctx, tx).wait();
                     return Err(match e {
-                        CmdError::Invalid { path, msg } => {
+                        CmdError::Invalid { path, msg, .. } => {
                             CmdError::invalid(format!("/paths/{i}{path}"), msg)
                         }
                         other => other,

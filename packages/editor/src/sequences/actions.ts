@@ -60,7 +60,7 @@ const messageOf = (error: unknown): string =>
 
 function fail(deps: SequenceDeps, title: string, error: unknown): void {
   // A compound clip is why a sequence cannot be deleted: say so in words (WP-2B.05).
-  const known = error instanceof RpcError ? describeCompoundRefusal(error.message, deps.t) : null;
+  const known = error instanceof RpcError ? describeCompoundRefusal(error, deps.t) : null;
   deps.toasts.getState().push({ tone: "danger", title, message: known ?? messageOf(error) });
 }
 

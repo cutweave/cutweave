@@ -75,7 +75,7 @@ fn mute(h: &mut H) -> MediaId {
 
 fn invalid_message(r: Result<Value, CmdError>, path: &str) -> String {
     match r {
-        Err(CmdError::Invalid { path: p, msg }) => {
+        Err(CmdError::Invalid { path: p, msg, .. }) => {
             assert_eq!(p, path, "{msg}");
             msg
         }

@@ -86,8 +86,7 @@ export function describeRefusal(error: RpcError, t: Translate): string {
       if (/overlap/i.test(error.message)) return t("timeline.reason.overlap");
       // A compound clip: a sequence dropped into itself, a clip that cannot be broken apart.
       return (
-        describeCompoundRefusal(error.message, t) ??
-        t("timeline.reason.other", { message: error.message })
+        describeCompoundRefusal(error, t) ?? t("timeline.reason.other", { message: error.message })
       );
     default:
       return t("timeline.reason.other", { message: error.message });

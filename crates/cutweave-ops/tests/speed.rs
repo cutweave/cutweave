@@ -228,7 +228,7 @@ fn keeping_the_duration_plays_more_media_and_stops_at_its_end() {
         json!({"item": x, "speed": 3, "keep": "duration"}),
     );
     match r {
-        Err(cutweave_commands::CmdError::Invalid { path, msg }) => {
+        Err(cutweave_commands::CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/speed");
             assert!(msg.contains("2.60x"), "{msg}");
         }
@@ -291,7 +291,7 @@ fn on_a_free_track_the_next_item_blocks_unless_ripple() {
     let b = put(&mut h, p, v2, m, 4, 10, 4);
     let r = h.run("clip.set_speed", json!({"item": a, "speed": 0.5}));
     match &r {
-        Err(cutweave_commands::CmdError::Invalid { path, msg }) => {
+        Err(cutweave_commands::CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/speed");
             assert!(
                 msg.contains(&b.to_string()) && msg.contains("ripple"),

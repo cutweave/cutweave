@@ -394,7 +394,7 @@ fn agents_export_only_inside_allowed_folders() {
     let conn = agent(&e);
     timeline(&conn, &fake, &paths);
     match conn.call(Call::new("export.start", small(&elsewhere.file("out.mp4")))) {
-        Err(CmdError::Invalid { path, msg }) => {
+        Err(CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/path");
             assert!(msg.contains("outside the folders"), "{msg}");
         }
@@ -405,7 +405,7 @@ fn agents_export_only_inside_allowed_folders() {
         "export.start",
         json!({ "path": paths[0], "overwrite": true }),
     )) {
-        Err(CmdError::Invalid { path, msg }) => {
+        Err(CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/path");
             assert!(msg.contains("source file"), "{msg}");
         }
@@ -529,7 +529,7 @@ fn the_hw_param_picks_the_video_encoder() {
     let mut params = small(&dir.file("qsv.mp4"));
     params["hw"] = json!({ "force": "h264_qsv" });
     match conn.call(Call::new("export.start", params)) {
-        Err(CmdError::Invalid { path, msg }) => {
+        Err(CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/hw/force");
             assert!(msg.contains("test_hw"), "{msg}");
         }
@@ -551,7 +551,7 @@ fn the_hw_param_picks_the_video_encoder() {
     let mut params = small(&dir.file("nvenc.mp4"));
     params["hw"] = json!({ "force": "h264_nvenc" });
     match conn.call(Call::new("export.start", params)) {
-        Err(CmdError::Invalid { path, msg }) => {
+        Err(CmdError::Invalid { path, msg, .. }) => {
             assert_eq!(path, "/hw/force");
             assert!(msg.contains("no hardware"), "{msg}");
         }

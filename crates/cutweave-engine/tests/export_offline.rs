@@ -215,7 +215,7 @@ fn missing_media_refuses_the_export_and_allow_offline_exports_the_slate() {
         across_the_cut(&out_path, Some(false)),
     ] {
         match rig.conn.call(Call::new("export.start", params)) {
-            Err(CmdError::Invalid { path, msg }) => {
+            Err(CmdError::Invalid { path, msg, .. }) => {
                 assert_eq!(path, format!("/media/{}", rig.b));
                 assert!(
                     msg.starts_with("1 media file is missing: `b.mp4`; "),
