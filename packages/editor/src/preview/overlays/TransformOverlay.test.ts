@@ -226,6 +226,93 @@ describe("TransformOverlay", () => {
     expect(lastProps().props.transform?.rotation).toBeCloseTo(15, 6);
   });
 
+  /** `itm_v` at the playhead plus `itm_w` (scale 2, rotation 10) six seconds later, both selected. */
+  function loadMany() {
+    const project = sampleProject({ itm_v: { start: 0, visual: visual({}) } });
+    const tracks = (
+      project.sequences as unknown as Record<
+        string,
+        { tracks: Record<string, { items: Record<string, object> }> }
+      >
+    ).seq_1?.tracks;
+    const trackV = tracks?.trk_v;
+    if (trackV === undefined) throw new Error("no track");
+    const base = trackV.items.itm_v;
+    const later = (id: string, start: number, over: object) => ({
+      ...base,
+      id,
+      start,
+      linked_group: null,
+      visual: visual(over),
+    });
+    trackV.items.itm_w = later("itm_w", 6 * 705_600_000, {
+      transform: {
+        position: { x: 0.1, y: 0 },
+        scale: { x: 2, y: 2 },
+        rotation: 10,
+        anchor: { x: 0.5, y: 0.5 },
+      },
+    });
+    docStore.getState().resync({ rev: 1, committed_rev: 1, project });
+    viewStore.setState({
+      selection: [
+        { kind: "item", id: "itm_v" as never },
+        { kind: "item", id: "itm_w" as never },
+      ],
+    });
+  }
+  const propsFor = (item: string) =>
+    setProps()
+      .filter((c) => (c.input as { item: string }).item === item)
+      .at(-1)?.input as ReturnType<typeof lastProps> | undefined;
+
+  it("a corner scales every selected clip by the same factor, one that is off screen too, in one transaction", async () => {
+    loadMany();
+    mount();
+    down(handle("br"), 960, 540);
+    act(() => moveTo(handle("br"), 480, 270));
+    act(() => up(handle("br")));
+    await settle();
+    expect(propsFor("itm_v")?.props.transform?.scale?.x).toBeCloseTo(0.5, 6);
+    const other = propsFor("itm_w")?.props.transform;
+    // 2 x 0.5, and about its own anchor: its position is not part of the patch.
+    expect(other?.scale?.x).toBeCloseTo(1, 6);
+    expect(other?.scale?.y).toBeCloseTo(1, 6);
+    expect(other?.position).toBeNull();
+    expect(engine.names().filter((n) => n === "edit.begin_tx")).toHaveLength(1);
+    expect(engine.names().filter((n) => n === "edit.commit_tx")).toHaveLength(1);
+  });
+
+  it("the rotate handle turns every selected clip by the same angle", async () => {
+    loadMany();
+    mount();
+    const stand = handle("rotate").style;
+    const hx = (Number.parseFloat(stand.left) / 100) * 1920 * zoom;
+    const hy = (Number.parseFloat(stand.top) / 100) * 1080 * zoom;
+    down(handle("rotate"), hx, hy);
+    const radius = Math.hypot(hx - 480, hy - 270);
+    const to = Math.atan2(hy - 270, hx - 480) + (15 * Math.PI) / 180;
+    act(() => moveTo(handle("rotate"), 480 + radius * Math.cos(to), 270 + radius * Math.sin(to)));
+    act(() => up(handle("rotate")));
+    await settle();
+    expect(propsFor("itm_v")?.props.transform?.rotation).toBeCloseTo(15, 6);
+    expect(propsFor("itm_w")?.props.transform?.rotation).toBeCloseTo(25, 6);
+  });
+
+  it("crop and anchor stay on the clip under the handles", async () => {
+    loadMany();
+    mount();
+    act(() => {
+      guideStore.getState().set({ cropMode: true });
+    });
+    down(handle("l"), 0, 270);
+    act(() => moveTo(handle("l"), 240, 270));
+    act(() => up(handle("l")));
+    await settle();
+    expect(propsFor("itm_v")?.props.crop?.left).toBeCloseTo(0.25, 6);
+    expect(propsFor("itm_w")).toBeUndefined();
+  });
+
   it("crop mode: an edge handle crops that edge and the picture stays where it is", async () => {
     load();
     guideStore.getState().set({ cropMode: true });

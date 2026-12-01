@@ -80,6 +80,12 @@ function turn(v: Pt, deg: number): Pt {
   return { x: c * v.x - s * v.y, y: s * v.x + c * v.y };
 }
 
+/** `scale` multiplied by a drag's factor on each axis, never below the least scale. */
+export function scaledBy(scale: Pt, fx: number, fy: number): Pt {
+  const f = (v: number, by: number) => Math.max(MIN_SCALE, v * (Number.isFinite(by) ? by : 1));
+  return { x: f(scale.x, fx), y: f(scale.y, fy) };
+}
+
 /** Moves the clip by a canvas-pixel delta. */
 export function moveBy(start: LayerState, delta: Pt, canvas: Size): Pt {
   return { x: start.position.x + delta.x / canvas.w, y: start.position.y + delta.y / canvas.h };

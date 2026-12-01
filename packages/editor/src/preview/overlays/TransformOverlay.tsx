@@ -33,7 +33,7 @@ import { translator } from "../../timeline/errors.ts";
 import { clientToCanvas, type LayerState, type Pt, type Size, viewScale } from "./geometry.ts";
 import { guideStore, useGuides } from "./guides.ts";
 import { OverlayEditor, type PropsPatch, setPropsStep } from "./overlayEditor.ts";
-import { buildScene, type Scene, type SceneLayer, unionBounds } from "./scene.ts";
+import { buildScene, type Scene, type SceneLayer, type UnseenLayer, unionBounds } from "./scene.ts";
 import {
   type Guide,
   guideSegment,
@@ -52,6 +52,7 @@ import {
   rotateDrag,
   type ScaleHandle,
   scaleDrag,
+  scaledBy,
 } from "./transformOps.ts";
 
 const HANDLES: readonly ScaleHandle[] = ["tl", "t", "tr", "r", "br", "b", "bl", "l"];
@@ -78,6 +79,11 @@ type DragKind =
 interface ActiveDrag {
   readonly what: DragKind;
   readonly layers: readonly SceneLayer[];
+  /**
+   * The rest of the selection's picture clips, which no handle is drawn for. A scale or rotate
+   * drag takes them along, each about its own anchor; the other drags leave them be.
+   */
+  readonly unseen: readonly UnseenLayer[];
   readonly startPointer: Pt;
   /** Where on its handle the pointer took hold, so the handle does not jump to the pointer. */
   readonly grab: Pt;
@@ -194,6 +200,7 @@ export function TransformOverlay() {
     drag.current = {
       what,
       layers,
+      unseen: current.unseen.filter((l) => !l.locked),
       startPointer,
       grab: { x: startPointer.x - held.x, y: startPointer.y - held.y },
       targets: targetsWith(current.canvas, current.others),
@@ -221,7 +228,7 @@ export function TransformOverlay() {
     const first = d.layers[0];
     if (first === undefined) return;
     let found: readonly Guide[] = [];
-    let patches: { layer: SceneLayer; patch: PropsPatch }[] = [];
+    let patches: { layer: { readonly item: SceneLayer["item"] }; patch: PropsPatch }[] = [];
     const axisAligned = (l: LayerState) => Math.abs(l.rotation % 90) < 1e-9;
 
     switch (d.what.kind) {
@@ -261,11 +268,26 @@ export function TransformOverlay() {
         patches = [
           { layer: first, patch: { transform: { scale: out.scale, position: out.position } } },
         ];
+        // The same factor for every other picture clip of the selection, each about its own anchor
+        // (so it grows where it stands); only the clip under the handle keeps its far corner fixed.
+        const [fx, fy] = [out.scale.x / first.state.scale.x, out.scale.y / first.state.scale.y];
+        for (const other of [...d.layers.slice(1), ...d.unseen])
+          patches.push({
+            layer: other,
+            patch: { transform: { scale: scaledBy(other.state.scale, fx, fy) } },
+          });
         break;
       }
       case "rotate": {
         const rotation = rotateDrag(first.state, first.geom, d.startPointer, pointer, e.shiftKey);
         patches = [{ layer: first, patch: { transform: { rotation } } }];
+        // Every other picture clip turns by the same angle about its own anchor.
+        const turned = rotation - first.state.rotation;
+        for (const other of [...d.layers.slice(1), ...d.unseen])
+          patches.push({
+            layer: other,
+            patch: { transform: { rotation: other.state.rotation + turned } },
+          });
         break;
       }
       case "anchor": {

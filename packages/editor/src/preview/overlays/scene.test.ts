@@ -134,6 +134,19 @@ describe("buildScene", () => {
     expect(buildScene(p, sel("itm_1"), 0)?.selected[0]?.locked).toBe(true);
   });
 
+  it("keeps the selected picture clips the playhead is not on as `unseen`, in the selection's order", () => {
+    const p = project({}, { width: 1920, height: 1080 });
+    const scene = buildScene(p, sel("itm_2", "itm_1"), 0);
+    expect(scene?.selected.map((l) => l.id)).toEqual(["itm_1"]);
+    expect(scene?.unseen.map((l) => l.id)).toEqual(["itm_2"]);
+    expect(scene?.unseen[0]?.state.scale).toEqual({ x: 1, y: 1 });
+    // A hidden track's clip and an audio clip: the first is unseen, the second is no picture.
+    expect(
+      buildScene(project({}, { width: 1, height: 1 }, { hidden: true }), sel("itm_1"), 0)?.unseen,
+    ).toHaveLength(1);
+    expect(buildScene(project({}, null), sel("itm_1"), 0)?.unseen).toHaveLength(0);
+  });
+
   it("unions several clips' bounds", () => {
     const scene = buildScene(
       project({ scale: { x: 0.5, y: 0.5 } }, { width: 1920, height: 1080 }),
