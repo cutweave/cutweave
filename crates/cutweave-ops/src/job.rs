@@ -177,6 +177,13 @@ impl EngineCommand for JobList {
 /// Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),
 /// and returns its state: at once for a finished job, as soon as it finishes, or still
 /// `queued`/`running` with its progress when the time is up (call again to keep waiting).
+///
+/// It waits for one job. A call that queues several — `media.import` returns one job per
+/// analysis stage of each new file in `job_ids` — is only done when every one of them is, which
+/// is one `job.wait` per id; `job.list` with the asset's `media_id`, or its `active` count,
+/// says what is still unfinished without waiting. A job's `label` names what it does
+/// (`index`, `thumbnails`, `waveform`), so a caller that only needs frames can wait for the
+/// `index` job alone.
 #[wire]
 pub struct JobWait {
     /// The job.

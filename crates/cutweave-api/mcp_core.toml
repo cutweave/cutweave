@@ -143,7 +143,7 @@ example = '{"item":"itm_…","prop":"opacity","keys":[{"at":"6s","value":0,"easi
 [[tool]]
 name = "media_import"
 command = "media.import"
-description = "Import media files by absolute path. Returns media_ids at once; analysis runs as jobs (job_ids) that job_wait waits for."
+description = "Import media files by absolute path. Returns media_ids at once; analysis queues a job per stage (job_ids), one job_wait each."
 example = '{"paths":["C:/footage/a.mp4"]}'
 
 [[tool]]
