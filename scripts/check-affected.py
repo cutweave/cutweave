@@ -181,6 +181,11 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
     )
     md = any(f.endswith(".md") for f in files)
     wbs = any(f.startswith("docs/wbs/") or f.startswith("scripts/wbs-to-issues/") for f in files)
+    # The benchmark gate (WP-2J.04): its configuration and schema under bench/, its comparison tool,
+    # and the crate whose results it reads.
+    bench_gate = "cutweave-bench" in affected or any(
+        f.startswith(("bench/", "tools/bench-compare/")) for f in files
+    )
     tokens = any(f.startswith("design/") or f.startswith("packages/tokens/") for f in files) \
         or "cutweave-tokens" in affected
     literals = any(
@@ -218,6 +223,8 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         steps.append(("cargo xtask tokens --check", "design tokens or their generator affected"))
     if wbs:
         steps.append(("just wbs-lint", "WBS docs or scripts changed"))
+    if bench_gate:
+        steps.append(("just bench-gate-check", "benchmark gate config, its tool or cutweave-bench changed"))
     if literals:
         steps.append(("just lint-literals", "UI sources changed"))
     if md:

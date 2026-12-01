@@ -177,6 +177,12 @@ pub struct BenchResult {
     pub toolchain: Toolchain,
     /// The metrics.
     pub metrics: Vec<Metric>,
+    /// Where the numbers come from, as the run itself found it (never judged here): for the GPU
+    /// suites `gpu` holds the adapter the engine actually opened, next to `requested_gpu` (what
+    /// `CUTWEAVE_GPU` asked for), so a label is never the only evidence of the machine
+    /// (WP-2J.04: `tools/bench-compare` refuses a result whose adapter is not the machine's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<serde_json::Value>,
 }
 
 /// Outcome of comparing a result with the budgets (and optionally a baseline).
@@ -367,7 +373,15 @@ impl BenchResult {
                 electron: None,
             },
             metrics,
+            details: None,
         }
+    }
+
+    /// The same result with `details` (see the field).
+    #[must_use]
+    pub fn with_details(mut self, details: serde_json::Value) -> BenchResult {
+        self.details = Some(details);
+        self
     }
 
     /// Writes the result as pretty JSON to `path`.

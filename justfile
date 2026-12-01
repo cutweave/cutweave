@@ -16,7 +16,7 @@ setup:
 dev:
     pnpm --filter @cutweave/desktop dev
 
-# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, no-literals lint, unknown-CSS-token lint, pending-snapshot lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
+# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, bench gate checks, no-literals lint, unknown-CSS-token lint, pending-snapshot lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -28,6 +28,7 @@ check:
     cargo deny check
     cargo xtask tokens --check
     just wbs-lint
+    just bench-gate-check
     just lint-literals
     just lint-css-tokens
     just lint-snapshots
@@ -53,6 +54,11 @@ check-affected *args:
 wbs-lint:
     python scripts/wbs-to-issues/wbs_to_issues.py --check
     python -m unittest discover -s scripts/wbs-to-issues
+
+# The benchmark gate's own checks (WP-2J.04): the configuration files agree with each other (bench/gate.toml, known-misses.toml, budgets.toml, machines.toml), then the unit tests of tools/bench-compare on its sample JSON
+bench-gate-check:
+    python tools/bench-compare/bench_compare.py validate
+    python -m unittest discover -s tools/bench-compare
 
 # No literal colors, px font sizes or font stacks in packages/*/src (self-test first)
 lint-literals:
