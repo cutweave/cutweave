@@ -2531,124 +2531,390 @@ body {
   pointer-events: none;
 }
 
-/* WP-2E.05: the Mixer panel. Strips side by side, the master on the right; levels in neutral ink
-   and the meter's own colours (a level, never a status: the number and the Clip word say it). Pressed
-   toggles invert (light on dark) instead of taking a hue: marigold is for where you are. */
+/* WP-2E.05: the Mixer panel (design/components/ChannelStrip). Strips one compact width side by
+   side, the master right after them (it stays in view at the right edge when the strips scroll).
+   The panel's rows run through every strip (subgrid), so every fader starts at the same height
+   whatever sits above it. Levels are drawn in neutral ink; the meters have their own colours
+   (meter-*), always next to the peak number and the Clip word. Pressed toggles are the design
+   system's pressed state (marigold-subtle); an armed R is red, like the record button. */
 .cw-mixer {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(var(--space-12) * 2 + var(--space-6));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  row-gap: var(--space-2);
+  justify-content: start;
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
-  overflow-x: auto;
+  overflow: auto;
   color: var(--text-primary);
   background: var(--surface-1);
 }
-.cw-mixer__strips {
+.cw-mixer--empty {
   display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
+}
+.cw-mixer__strips {
+  display: contents;
 }
 .cw-strip {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
+  position: relative;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
   box-sizing: border-box;
-  width: calc(var(--space-12) * 2);
-  padding: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-2) var(--space-1-5);
   border-right: var(--border-thin) solid var(--border-subtle);
 }
+/* The track's colour: the audio family's strip, as on its clips and its timeline header. */
+.cw-strip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--clip-strip);
+  background: var(--clip-audio);
+}
 .cw-strip--master {
-  width: calc(var(--space-12) * 3);
-  margin-left: auto;
+  position: sticky;
+  right: 0;
+  z-index: var(--z-overlay);
   background: var(--surface-2);
   border-left: var(--border-thin) solid var(--border-default);
 }
-.cw-strip__name {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.cw-strip--master::before {
+  background: var(--text-muted);
 }
-.cw-strip__pan {
-  color: var(--text-secondary);
+
+/* ---- the top: slot, role, Duck, pan, M / S / R (the master: limiter and loudness) ---- */
+.cw-strip__top {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.cw-strip__slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--icon-md);
+  color: var(--text-muted);
+}
+.cw-strip__slot svg {
+  color: var(--clip-audio);
 }
 .cw-duck {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: stretch;
-  width: 100%;
-}
-.cw-duck__role,
-.cw-duck__field input {
-  box-sizing: border-box;
-  width: 100%;
+  align-items: center;
+  gap: var(--space-0-5);
   min-width: 0;
-  height: var(--control-md);
-  color: var(--text-primary);
-  background: var(--surface-3);
-  border: var(--border-thin) solid var(--border-control);
-  border-radius: var(--radius-sm);
+}
+.cw-duck__toggle {
+  flex: 1 1 auto;
+}
+.cw-duck__reduction {
+  flex: none;
+  color: var(--text-secondary);
 }
 .cw-duck__more {
+  flex: none;
+}
+.cw-duck__summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
+  list-style: none;
+  cursor: pointer;
+}
+.cw-duck__summary::-webkit-details-marker {
+  display: none;
+}
+.cw-duck__summary:hover {
+  background: var(--surface-3);
+  color: var(--text-primary);
+}
+.cw-duck__more[open] > .cw-duck__summary {
+  background: var(--marigold-subtle);
+  color: var(--marigold-text);
+}
+/* The settings fold open over the strip's fader, inside the strip, so sideways scrolling never
+   cuts them off. */
+.cw-duck__panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  border: var(--border-thin) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-popover);
+}
+.cw-duck__legend {
+  padding: 0;
+  color: var(--text-muted);
 }
 .cw-duck__field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
 }
-.cw-duck__source {
+.cw-duck__unitfield {
+  position: relative;
+  display: block;
+}
+.cw-duck__unitfield .cw-field {
+  width: 100%;
+  padding-right: calc(var(--space-6) + var(--space-1));
+  appearance: textfield;
+}
+.cw-duck__unitfield .cw-field::-webkit-inner-spin-button,
+.cw-duck__unitfield .cw-field::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+/* Units sit inside the field (design/README.md, Stacked fields). */
+.cw-duck__unit {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.cw-strip__pan {
   display: flex;
-  gap: var(--space-1);
+  flex-direction: column;
   align-items: center;
+  gap: var(--space-0-5);
 }
-.cw-duck__reduction {
-  display: flex;
-  gap: var(--space-1);
-  justify-content: space-between;
+.cw-strip__panvalue {
   color: var(--text-secondary);
 }
 .cw-strip__switches {
   display: flex;
-  gap: var(--space-1);
-}
-.cw-strip__level {
-  display: flex;
-  flex: 1 1 auto;
-  gap: var(--space-2);
-  min-height: calc(var(--space-12) * 2);
-}
-.cw-strip[data-muted="true"] .cw-strip__level {
-  opacity: var(--opacity-disabled);
+  gap: var(--space-0-5);
 }
 .cw-mixer__toggle {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
-  min-width: var(--control-md);
-  height: var(--control-md);
-  padding: 0 var(--space-2);
-  color: var(--text-primary);
-  background: var(--surface-3);
+  min-width: var(--hit-min);
+  height: var(--control-sm);
+  padding: 0 var(--space-1);
+  color: var(--text-secondary);
+  background: var(--surface-2);
   border: var(--border-thin) solid var(--border-control);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-/* Pressed is the design system's pressed toggle (design/README.md, States): a marigold-subtle
-   fill with marigold-text, as on IconButton. */
-.cw-mixer__toggle[aria-pressed="true"] {
+.cw-mixer__toggle:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-primary);
+}
+/* Pressed is the design system's pressed toggle (design/README.md, States), with the marigold
+   edge a selected segment has, so on and off read apart at a glance. */
+.cw-mixer__toggle[aria-pressed="true"],
+.cw-mixer__toggle[aria-pressed="true"]:hover:not(:disabled) {
   color: var(--marigold-text);
   background: var(--marigold-subtle);
+  border-color: var(--marigold);
+}
+/* An armed track is where the next take records: red, like the record button and its countdown. */
+.cw-mixer__toggle--arm[aria-pressed="true"],
+.cw-mixer__toggle--arm[aria-pressed="true"]:hover:not(:disabled) {
+  color: var(--on-danger);
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.cw-mixer__toggle:disabled {
+  color: var(--text-disabled);
+  border-color: var(--border-subtle);
+  cursor: not-allowed;
 }
 .cw-mixer__toggle:focus-visible,
+.cw-duck__summary:focus-visible,
 .cw-fader:focus-visible,
 .cw-meter__clip:focus-visible {
   outline: var(--border-thick) solid var(--focus-ring);
-  outline-offset: var(--border-thick);
+  outline-offset: var(--border-thin);
 }
-/* A fader: a rail with a thumb at `--at` of its length (set by the control). */
+.cw-strip__limiter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+}
+.cw-readout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.cw-readout__head {
+  color: var(--text-muted);
+}
+.cw-readout__list {
+  display: grid;
+  gap: var(--space-0-5);
+  margin: 0;
+}
+.cw-readout__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+.cw-readout__row dt {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.cw-readout__row dd {
+  margin: 0;
+}
+
+/* ---- the body: fader scale | fader | meter | meter scale, the two numbers under them ---- */
+.cw-strip__body {
+  display: grid;
+  grid-template-columns:
+    calc(var(--space-6) + var(--space-1)) var(--hit-min) auto
+    calc(var(--space-6) + var(--space-1));
+  grid-template-rows: minmax(0, 1fr) var(--control-sm);
+  grid-template-areas:
+    "fscale fader meter mscale"
+    "value value peak peak";
+  column-gap: var(--space-0-5);
+  justify-content: center;
+  min-height: calc(var(--space-12) * 2);
+  container: strip-body / size;
+}
+.cw-strip[data-muted="true"] .cw-strip__body,
+.cw-strip[data-silenced="true"] .cw-strip__body {
+  opacity: var(--opacity-disabled);
+}
+/* The scales, the fader and the meter share one height, inset so the fader's cap fits at its stops. */
+.cw-strip__body > .cw-scale,
+.cw-strip__body > .cw-fader,
+.cw-strip__body > .cw-meter {
+  min-height: 0;
+  margin-block: var(--space-3);
+}
+.cw-strip__body > .cw-scale--fader {
+  grid-area: fscale;
+}
+.cw-strip__body > .cw-fader {
+  grid-area: fader;
+  justify-self: center;
+}
+.cw-strip__body > .cw-meter {
+  grid-area: meter;
+}
+.cw-strip__body > .cw-scale--meter {
+  grid-area: mscale;
+}
+.cw-strip__value {
+  grid-area: value;
+  align-self: center;
+  justify-self: center;
+  color: var(--text-primary);
+}
+.cw-strip__body > .cw-meter__foot {
+  grid-area: peak;
+}
+.cw-strip__plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--control-sm);
+  padding: 0 var(--space-1);
+  border: var(--border-thin) solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+.cw-strip__plate > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-strip--master .cw-strip__plate {
+  background: var(--surface-3);
+}
+
+/* The dB scales: marks where their own control puts each level. */
+.cw-scale {
+  position: relative;
+}
+.cw-scale__area {
+  position: absolute;
+  inset: var(--space-2) 0 0;
+}
+.cw-scale__mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  transform: translateY(50%);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cw-scale--fader .cw-scale__mark {
+  right: 0;
+}
+.cw-scale--fader .cw-scale__mark::after {
+  content: "";
+  width: var(--space-1);
+  height: var(--border-thin);
+  background: var(--border-default);
+}
+.cw-scale--fader .cw-scale__mark[data-unity] {
+  color: var(--text-secondary);
+}
+.cw-scale--fader .cw-scale__mark[data-unity]::after {
+  background: var(--text-secondary);
+}
+.cw-scale--meter .cw-scale__mark {
+  left: 0;
+}
+.cw-scale--meter .cw-scale__mark::before {
+  content: "";
+  width: var(--space-0-5);
+  height: var(--border-thin);
+  background: var(--border-default);
+}
+.cw-scale--meter .cw-scale__unit::before {
+  display: none;
+}
+/* A short strip keeps every other mark. 240px is five space-12: container queries cannot read
+   a custom property, so the number is written out here. */
+@container strip-body (max-height: 240px) {
+  .cw-scale__mark[data-minor] {
+    display: none;
+  }
+}
+
+/* ---- faders and the pan knob ---- */
 .cw-fader {
   position: relative;
   box-sizing: border-box;
@@ -2657,7 +2923,7 @@ body {
 }
 .cw-fader[data-orientation="vertical"] {
   width: var(--hit-min);
-  height: 100%;
+  cursor: ns-resize;
 }
 .cw-fader[data-orientation="horizontal"] {
   width: 100%;
@@ -2665,7 +2931,6 @@ body {
 }
 .cw-fader__rail {
   position: absolute;
-  background: var(--border-control);
   border-radius: var(--radius-full);
 }
 .cw-fader[data-orientation="vertical"] .cw-fader__rail {
@@ -2674,6 +2939,8 @@ body {
   left: 50%;
   width: var(--space-1);
   transform: translateX(-50%);
+  background: var(--meter-well);
+  box-shadow: inset 0 0 0 var(--border-thin) var(--border-default);
 }
 .cw-fader[data-orientation="horizontal"] .cw-fader__rail {
   top: 50%;
@@ -2681,20 +2948,33 @@ body {
   left: 0;
   height: var(--space-1);
   transform: translateY(-50%);
+  background: var(--border-control);
 }
 .cw-fader__thumb {
   position: absolute;
   box-sizing: border-box;
-  background: var(--text-primary);
-  border: var(--border-thick) solid var(--surface-0);
-  border-radius: var(--radius-sm);
 }
+/* A desk fader's cap: a raised block with its line across the middle at the level. */
 .cw-fader[data-orientation="vertical"] .cw-fader__thumb {
   bottom: var(--at);
   left: 50%;
-  width: var(--space-6);
-  height: var(--space-3);
+  width: var(--space-4);
+  height: var(--space-6);
   transform: translate(-50%, 50%);
+  border: var(--border-thin) solid var(--border-control);
+  border-radius: var(--radius-xs);
+  background: linear-gradient(to bottom, var(--surface-3), var(--text-muted));
+  box-shadow: var(--shadow-popover);
+}
+.cw-fader[data-orientation="vertical"] .cw-fader__thumb::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--border-thick);
+  transform: translateY(-50%);
+  background: var(--text-primary);
 }
 .cw-fader[data-orientation="horizontal"] .cw-fader__thumb {
   top: 50%;
@@ -2702,36 +2982,115 @@ body {
   width: var(--space-3);
   height: var(--space-4);
   transform: translate(-50%, -50%);
+  border: var(--border-thick) solid var(--surface-0);
+  border-radius: var(--radius-sm);
+  background: var(--text-primary);
 }
-/* A meter: two bars as tall as the strip, filled from the bottom as far as `--cut` allows. */
+.cw-fader[data-orientation="rotary"] {
+  width: calc(var(--space-8) + var(--space-1));
+  height: calc(var(--space-8) + var(--space-1));
+  border-radius: var(--radius-full);
+  cursor: ns-resize;
+}
+.cw-fader__dial {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.cw-fader__body {
+  fill: var(--surface-3);
+  stroke: var(--border-control);
+  stroke-width: var(--border-thin);
+}
+.cw-fader__arc {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: var(--border-thick);
+  stroke-linecap: round;
+}
+.cw-fader__hand {
+  stroke: var(--text-primary);
+  stroke-width: var(--border-thick);
+  stroke-linecap: round;
+}
+.cw-fader__mark {
+  position: absolute;
+  bottom: calc(var(--space-1) * -1);
+  color: var(--text-muted);
+}
+.cw-fader__mark--start {
+  left: 0;
+}
+.cw-fader__mark--end {
+  right: 0;
+}
+
+/* ---- meters ---- */
 .cw-meter {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: var(--space-6);
+  justify-content: center;
 }
 .cw-meter__bars {
   display: flex;
-  flex: 1 1 auto;
-  gap: var(--space-0-5);
-  min-height: 0;
+  gap: var(--border-thin);
+  height: 100%;
 }
-.cw-meter__bar {
+/* The well shows in silence too, so a quiet meter reads as at rest. */
+.cw-meter__well {
+  position: relative;
   width: var(--space-2);
   height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--meter-well);
+  box-shadow: inset 0 0 0 var(--border-thin) var(--border-default);
+}
+.cw-meter__led {
+  position: absolute;
+  top: var(--border-thin);
+  right: var(--border-thin);
+  left: var(--border-thin);
+  height: var(--space-1-5);
+  background: var(--surface-3);
+}
+.cw-meter__led[data-on="true"] {
+  background: var(--meter-over);
+}
+.cw-meter__area {
+  position: absolute;
+  inset: var(--space-2) 0 0;
+}
+/* Zones on the meter's own law (taper.ts meterFill, -60 to 0 dBFS): safe below -18 dBFS (70%),
+   hot to -6 dBFS (90%), over above. */
+.cw-meter__bar {
+  position: absolute;
+  inset: 0;
   background: linear-gradient(
     to top,
-    var(--success) 0%,
-    var(--success) 70%,
-    var(--warning) 70%,
-    var(--warning) 92%,
-    var(--danger) 92%
+    var(--meter-safe) 0%,
+    var(--meter-safe) 70%,
+    var(--meter-hot) 70%,
+    var(--meter-hot) 90%,
+    var(--meter-over) 90%
   );
   clip-path: inset(var(--cut, 100%) 0 0 0);
 }
+.cw-meter__hold {
+  position: absolute;
+  right: 0;
+  bottom: var(--hold, 0%);
+  left: 0;
+  height: var(--border-thick);
+  background: var(--meter-peak);
+}
+.cw-meter__foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
 .cw-meter__readout {
-  min-height: 1lh;
   color: var(--text-secondary);
 }
 .cw-meter__clip {
@@ -2741,24 +3100,6 @@ body {
   border: 0;
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-.cw-readout {
-  display: grid;
-  gap: var(--space-1);
-  width: 100%;
-  margin: 0;
-}
-.cw-readout__row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.cw-readout__row dt {
-  color: var(--text-secondary);
-}
-.cw-readout__row dd {
-  margin: 0;
 }
 .cw-inspector__normalize {
   display: flex;

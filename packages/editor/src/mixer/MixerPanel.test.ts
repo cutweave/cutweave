@@ -13,6 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { i18n } from "../i18n/index.ts";
 import { docStore } from "../state/docStore.ts";
 import { initialPlaybackState, playbackStore } from "../state/playbackStore.ts";
+import { recordingStore } from "../state/recordingStore.ts";
 import { initialViewState, viewStore } from "../state/viewStore.ts";
 import { createFakeEngine, type FakeEngine } from "../testing/fakeEngine.ts";
 import { sampleProject } from "../testing/fixtures.ts";
@@ -40,6 +41,7 @@ beforeEach(() => {
   engine.install();
   load(sampleProject());
   meterBus.reset();
+  recordingStore.getState().arm(null);
 });
 
 afterEach(() => {
@@ -133,13 +135,59 @@ describe("the mixer's strips", () => {
 
   it("switches the master limiter off and on", async () => {
     mount();
-    const button = screen.getByRole("button", { name: "Master limiter" });
-    expect(button.getAttribute("aria-pressed")).toBe("true");
+    const button = screen.getByRole("switch", { name: "Master limiter" });
+    expect(button.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(button);
     await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
     expect(engine.calls.find((c) => c.name === "audio.set_master")?.input).toMatchObject({
       limiter: { enabled: false },
     });
+  });
+});
+
+describe("the strip's knob, record arm and scales", () => {
+  it("turns the pan knob from the keyboard in one named step per key", async () => {
+    mount();
+    const knob = screen.getByRole("slider", { name: "TRK_A pan" });
+    expect(knob.getAttribute("aria-valuetext")).toBe("Centre");
+    knob.focus();
+    // Shift takes five steps: one alone stays in the centre's detent.
+    await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    const set = engine.calls.find((c) => c.name === "track.set");
+    expect((set?.input as { pan: number } | undefined)?.pan ?? 0).toBeLessThan(0);
+    expect(engine.calls[0]?.input).toMatchObject({ label: "Change TRK_A pan" });
+  });
+
+  it("puts the knob back to the centre on a double-click", async () => {
+    mount();
+    fireEvent.doubleClick(screen.getByRole("slider", { name: "TRK_A pan" }));
+    await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
+    expect(engine.calls.find((c) => c.name === "track.set")?.input).toMatchObject({
+      track: "trk_a",
+      pan: 0,
+    });
+  });
+
+  it("arms one track for the next voiceover take, and disarms it", async () => {
+    mount();
+    const arm = screen.getByRole("button", { name: "Record voiceover on TRK_A" });
+    expect(arm.getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(arm);
+    expect(recordingStore.getState().armed).toBe("trk_a");
+    expect(arm.getAttribute("aria-pressed")).toBe("true");
+    // Arming is a choice for the next take, not an edit: nothing goes to the engine.
+    expect(engine.names()).toEqual([]);
+    await userEvent.click(arm);
+    expect(recordingStore.getState().armed).toBeNull();
+  });
+
+  it("shows the level and the peak as numbers, and a silent meter at rest", () => {
+    mount();
+    const strip = screen.getByRole("group", { name: "TRK_A" });
+    expect(strip.querySelector(".cw-strip__value")?.textContent).toBe("0.0");
+    expect(strip.querySelector(".cw-meter__readout")?.textContent).toBe("-∞");
+    expect(strip.querySelectorAll(".cw-meter__well")).toHaveLength(2);
   });
 });
 
@@ -217,7 +265,7 @@ describe("the master's limiter readout", () => {
   it("shows the limiter reduction the engine reports, as a gain change", async () => {
     mount();
     const row = (): HTMLElement | null =>
-      screen.getByText("Limiter reduction (dB)").parentElement?.querySelector("[data-cell]") ??
+      screen.getByText("Limiting (dB)").parentElement?.querySelector("[data-cell]") ??
       null;
     act(() => meterBus.publish({ ...frame(-3), master: { ...frame(-3).master, gr_db: 3.2 } }));
     await waitFor(() => expect(row()?.textContent).toBe("-3.2"));
@@ -260,7 +308,8 @@ describe("ducking (WP-2E.06)", () => {
 
   it("sets the role of a track", async () => {
     mount();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "TRK_A role" }), "voice");
+    await userEvent.click(screen.getByRole("button", { name: "TRK_A role No role" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Voice" }));
     await waitFor(() => expect(engine.names()).toContain("edit.commit_tx"));
     expect(engine.calls.find((c) => c.name === "track.set_role")?.input).toMatchObject({
       track: "trk_a",
@@ -286,7 +335,7 @@ describe("ducking (WP-2E.06)", () => {
     mount();
     expect(screen.getByText("Ducking of TRK_A")).toBeTruthy();
     expect(screen.getByRole("group", { name: "TRK_A ducking now" })).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "TRK_A role" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^TRK_A role / })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Duck TRK_A under the voice tracks" })).toBeTruthy();
   });
 
