@@ -61,10 +61,10 @@ describe("CurveEditor", () => {
     expect(path).toBe(curvePath(sampleCurve(EASE, 64)));
   });
 
-  it("names the current preset, and shows Custom for other numbers", () => {
+  it("names the current preset, and shows Custom for other numbers", async () => {
+    const user = userEvent.setup();
     const { rerender, onCommit } = mount();
-    const select = screen.getByLabelText("Preset") as HTMLSelectElement;
-    expect(select.value).toBe("ease_in_out");
+    expect(screen.getByRole("button", { name: "Preset Ease in-out" })).toBeTruthy();
     rerender(
       h(CurveEditor, {
         value: { kind: "bezier", x1: 0.1, y1: 0.2, x2: 0.3, y2: 0.4 },
@@ -73,14 +73,18 @@ describe("CurveEditor", () => {
         sample: sampleCurve,
       }),
     );
-    expect((screen.getByLabelText("Preset") as HTMLSelectElement).value).toBe("");
-    expect(screen.getByRole("option", { name: "Custom" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Preset Custom" }));
+    // Custom is what the trigger says, not a choice: no preset is ticked.
+    expect(screen.queryByRole("menuitemradio", { name: "Custom" })).toBeNull();
+    for (const item of screen.getAllByRole("menuitemradio"))
+      expect(item.getAttribute("aria-checked")).toBe("false");
   });
 
   it("picking a preset commits its interpolation once", async () => {
     const user = userEvent.setup();
     const { onCommit } = mount();
-    await user.selectOptions(screen.getByLabelText("Preset"), "back_out");
+    await user.click(screen.getByRole("button", { name: /^Preset / }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Back out" }));
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onCommit).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "bezier", y1: 1.56, preset: "back_out" }),
@@ -178,13 +182,15 @@ describe("CurveEditor", () => {
     );
   });
 
-  it("offers only the kinds the property accepts", () => {
+  it("offers only the kinds the property accepts", async () => {
+    const user = userEvent.setup();
     mount({ value: { kind: "hold" }, kinds: ["hold"] });
     expect((screen.getByRole("radio", { name: "Linear" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(screen.queryByRole("option", { name: "Ease in" })).toBeNull();
-    expect(screen.getByRole("option", { name: "Hold" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Preset / }));
+    expect(screen.queryByRole("menuitemradio", { name: "Ease in" })).toBeNull();
+    expect(screen.getByRole("menuitemradio", { name: "Hold" })).toBeTruthy();
   });
 
   it("disabled: nothing commits", async () => {

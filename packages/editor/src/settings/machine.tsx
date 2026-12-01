@@ -14,7 +14,7 @@ import {
   WAVEFORM_LIMITS,
 } from "@cutweave/preferences";
 import type { CacheKind } from "@cutweave/protocol";
-import { Button, TextField } from "@cutweave/ui";
+import { Button, Select, TextField } from "@cutweave/ui";
 import {
   engineDegraded,
   engineStore,
@@ -89,19 +89,22 @@ function CacheKindControl({ kind, prefKey, options, controlId, ctx }: KindContro
         ? t("settings.cache.empty")
         : t("settings.cache.inUse", { used: formatBytes(used) });
   const name = t(KIND_NAME[kind]);
+  // The limit lines up with the page's other fields; what the cache holds and its Clear button
+  // go under it, so the row is no wider than a Settings row's control.
   return (
-    <>
-      <span className="caption" data-testid={`cache-usage-${kind}`} data-bytes={used ?? ""}>
-        {usage}
-      </span>
-      <select
+    <span className="cw-settings__cache">
+      <Select
         id={controlId}
-        className="cw-field body"
+        size="sm"
         aria-label={t("settings.cache.limitOf", { name })}
         value={String(limit)}
         disabled={!engineReady}
-        onChange={(event) => {
-          const option = options.find((o) => String(o.value) === event.target.value);
+        options={options.map((o) => ({
+          value: String(o.value),
+          label: o.label !== undefined ? t(o.label) : (o.text ?? String(o.value)),
+        }))}
+        onValueChange={(next) => {
+          const option = options.find((o) => String(o.value) === next);
           if (option === undefined) return;
           void ctx.client
             .set(prefKey, option.value as never)
@@ -113,30 +116,29 @@ function CacheKindControl({ kind, prefKey, options, controlId, ctx }: KindContro
             )
             .catch(() => undefined);
         }}
-      >
-        {options.map((o) => (
-          <option key={String(o.value)} value={String(o.value)}>
-            {o.label !== undefined ? t(o.label) : (o.text ?? String(o.value))}
-          </option>
-        ))}
-      </select>
-      <Button
-        size="sm"
-        disabled={!engineReady || used === undefined || used === 0}
-        onClick={() => {
-          void clearCaches([kind]).then((done) => {
-            proxiesChanged(kind);
-            ctx.say(
-              done
-                ? t("settings.cache.cleared", { name })
-                : t("settings.cache.clearFailed", { name }),
-            );
-          });
-        }}
-      >
-        {t(KIND_CLEAR[kind])}
-      </Button>
-    </>
+      />
+      <span className="cw-settings__cacheuse">
+        <span className="caption" data-testid={`cache-usage-${kind}`} data-bytes={used ?? ""}>
+          {usage}
+        </span>
+        <Button
+          size="sm"
+          disabled={!engineReady || used === undefined || used === 0}
+          onClick={() => {
+            void clearCaches([kind]).then((done) => {
+              proxiesChanged(kind);
+              ctx.say(
+                done
+                  ? t("settings.cache.cleared", { name })
+                  : t("settings.cache.clearFailed", { name }),
+              );
+            });
+          }}
+        >
+          {t(KIND_CLEAR[kind])}
+        </Button>
+      </span>
+    </span>
   );
 }
 

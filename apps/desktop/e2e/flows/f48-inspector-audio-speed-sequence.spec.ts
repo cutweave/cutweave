@@ -31,6 +31,7 @@ import {
   workspace,
   xAt,
 } from "./helpers.ts";
+import { chooseOption } from "./select.ts";
 
 const BOUND = { timeout: 15_000 };
 
@@ -162,7 +163,7 @@ test.describe("F48 inspector: sound, speed and sequence", () => {
       await page.keyboard.type("1280");
       await page.keyboard.press("Enter");
       await expect.poll(async () => (await sequenceFormat(page)).width, BOUND).toBe(1280);
-      await panel.getByLabel("Frame rate").selectOption({ label: "24 fps" });
+      await chooseOption(panel, "Frame rate", "24 fps");
       await expect
         .poll(async () => (await sequenceFormat(page)).frame_rate, BOUND)
         .toEqual({ num: 24, den: 1 });

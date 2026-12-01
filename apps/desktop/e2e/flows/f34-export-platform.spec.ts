@@ -33,6 +33,7 @@ import {
   viewSettled,
   workspace,
 } from "./helpers.ts";
+import { chooseOption, expectSelected, openSelect } from "./select.ts";
 
 const CLIPS = ["h264_1080p60.mp4", "image_png.png"] as const;
 const BOUND = { timeout: 15_000 };
@@ -133,10 +134,11 @@ test.describe("F34 export for a platform", () => {
       // File > Export…: the presets made for 9:16 come first.
       await chooseMenu(page, app, "File", "Export…");
       await expect(dialog).toBeVisible();
-      const preset = dialog.getByLabel("Preset", { exact: true });
-      const first = preset.locator("optgroup").first();
-      await expect(first).toHaveAttribute("label", "For this 9:16 sequence");
-      await expect(first.locator("option")).toHaveText([
+      // The preset picker is the design system's Select: its list opens on a click.
+      const presets = await openSelect(dialog, "Preset");
+      const first = presets.locator('[role="group"][aria-labelledby]').first();
+      await expect(first).toHaveAccessibleName("For this 9:16 sequence");
+      await expect(first.getByRole("menuitemradio")).toHaveText([
         "YouTube Shorts",
         "Instagram Reels",
         "Instagram Stories",
@@ -145,7 +147,9 @@ test.describe("F34 export for a platform", () => {
       ]);
 
       // Instagram Reels: 1080 × 1920, and the timeline is longer than Reels takes.
-      await preset.selectOption({ label: "Instagram Reels" });
+      await first.getByRole("menuitemradio", { name: "Instagram Reels", exact: true }).click();
+      await expect(presets).toBeHidden();
+      await expectSelected(dialog, "Preset", "Instagram Reels");
       const summary = dialog.getByTestId("export-summary");
       await expect(summary).toContainText("1080 × 1920 · 30 fps · H.264 + AAC · MP4", BOUND);
       const limit = dialog.getByText(
@@ -189,8 +193,12 @@ test.describe("F34 export for a platform", () => {
         await shortcut(app, "Control+M");
         await expect(dialog).toBeVisible();
         // The dialog starts at the preset used last.
-        await expect(preset).toHaveValue(queued.length === 0 ? "instagram-reels" : "youtube-1080p");
-        await preset.selectOption({ label: "YouTube 1080p" });
+        await expectSelected(
+          dialog,
+          "Preset",
+          queued.length === 0 ? "Instagram Reels" : "YouTube 1080p",
+        );
+        await chooseOption(dialog, "Preset", "YouTube 1080p");
         await expect(
           dialog.getByText(
             /^Fits with bars: YouTube 1080p is 16:9 and this sequence is 9:16\. The file keeps the sequence's shape at 608 × 1080/,

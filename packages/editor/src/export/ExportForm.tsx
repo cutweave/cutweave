@@ -29,6 +29,7 @@ import {
   type JsonSchema,
   SchemaForm,
   SegmentedControl,
+  Select,
   Switch,
   setPath,
   TextField,
@@ -735,24 +736,24 @@ function PresetForm({
         </>
       }
     >
-      <div className="cw-export__body" data-testid="export-form">
+      <div className="cw-export__body cw-fields" data-testid="export-form">
         <InspectorRow label={t("export.preset")} htmlFor={ids.preset}>
-          <select
+          <Select
             id={ids.preset}
-            className="cw-field body cw-export__preset"
+            size="sm"
+            className="cw-export__preset"
+            aria-label={t("export.preset")}
             value={presetId}
-            onChange={(event) => choosePreset(event.target.value)}
-          >
-            {groups.map((group) => (
-              <optgroup key={group.id} label={groupLabel(group.label, t)}>
-                {group.options.map((o) => (
-                  <option key={o.id} value={o.id} disabled={!o.supported}>
-                    {o.supported ? o.name : t("export.presets.unavailable", { name: o.name })}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            groups={groups.map((group) => ({
+              label: groupLabel(group.label, t),
+              options: group.options.map((o) => ({
+                value: o.id,
+                label: o.supported ? o.name : t("export.presets.unavailable", { name: o.name }),
+                disabled: !o.supported,
+              })),
+            }))}
+            onValueChange={choosePreset}
+          />
           <Tooltip label={t("export.savePreset.open")}>
             <IconButton
               icon="bookmark"
@@ -900,7 +901,6 @@ function PresetForm({
               <TextField
                 id={ids.start}
                 numeric
-                className="cw-export__time"
                 value={range.start}
                 placeholder="00:00:00:00"
                 onChange={(start) => setRange({ ...range, start })}
@@ -911,7 +911,6 @@ function PresetForm({
               <TextField
                 id={ids.end}
                 numeric
-                className="cw-export__time"
                 value={range.end}
                 placeholder={formatTimecode(span?.end ?? 0, seq.format.frame_rate)}
                 onChange={(end) => setRange({ ...range, end })}
@@ -977,18 +976,17 @@ function PresetForm({
         ) : null}
         {shown("path")}
         <InspectorRow label={t("export.exists.label")} htmlFor={ids.exists}>
-          <select
+          <Select
             id={ids.exists}
-            className="cw-field body"
+            size="sm"
+            aria-label={t("export.exists.label")}
             value={exists}
-            onChange={(event) => setExists(event.target.value as ExistsChoice)}
-          >
-            {EXISTS_CHOICES.map((choice) => (
-              <option key={choice} value={choice}>
-                {t(EXISTS_LABEL[choice])}
-              </option>
-            ))}
-          </select>
+            options={EXISTS_CHOICES.map((choice) => ({
+              value: choice,
+              label: t(EXISTS_LABEL[choice]),
+            }))}
+            onValueChange={setExists}
+          />
         </InspectorRow>
 
         <Button
@@ -1010,7 +1008,6 @@ function PresetForm({
                     id={ids.width}
                     numeric
                     inputMode="numeric"
-                    className="cw-export__num"
                     value={size.width ?? String(width)}
                     onChange={(value) => setSize({ ...size, width: value })}
                     invalid={submitted && formatProblem === "width"}
@@ -1021,7 +1018,6 @@ function PresetForm({
                     id={ids.height}
                     numeric
                     inputMode="numeric"
-                    className="cw-export__num"
                     value={size.height ?? String(height)}
                     onChange={(value) => setSize({ ...size, height: value })}
                     invalid={submitted && formatProblem === "height"}
@@ -1032,7 +1028,6 @@ function PresetForm({
                     id={ids.fps}
                     numeric
                     inputMode="decimal"
-                    className="cw-export__num"
                     value={size.fps ?? fpsLabel(fps)}
                     onChange={(value) => setSize({ ...size, fps: value })}
                     invalid={submitted && formatProblem === "fps"}

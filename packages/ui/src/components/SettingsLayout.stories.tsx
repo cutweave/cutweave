@@ -85,8 +85,14 @@ function GeneralRows() {
         modified={recent !== "10"}
         onReset={() => setRecent("10")}
       >
-        <TextField id="recent-count" type="number" numeric value={recent} onChange={setRecent} />
-        <span className="caption">projects</span>
+        <TextField
+          id="recent-count"
+          type="number"
+          numeric
+          unit="projects"
+          value={recent}
+          onChange={setRecent}
+        />
       </SettingRow>
       <SettingRow
         id="clear"

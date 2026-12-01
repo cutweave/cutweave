@@ -328,6 +328,8 @@ describe("every key handler in the editor is accounted for", () => {
       "speed field: Enter commits, Escape puts the old text back (dialogs group)",
     "inspector/TrackSection.tsx":
       "track name field: Enter commits, Escape puts the old name back (dialogs group)",
+    "mixer/DuckingSection.tsx":
+      "a ducking number field's own Enter while it has the focus: it sends the value typed, as leaving the field does",
     "mixer/Fader.tsx":
       "a slider's own keys while it has the focus: arrows step the level or the pan (Shift takes five steps), Home puts it back; Escape rolls a drag back",
     "palette/CommandPalette.tsx":

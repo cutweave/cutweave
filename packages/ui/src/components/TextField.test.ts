@@ -41,4 +41,30 @@ describe("TextField", () => {
     expect(field.getAttribute("aria-invalid")).toBe("true");
     expect(field.getAttribute("placeholder")).toBe("Mixed");
   });
+
+  it("puts a unit inside the field, as part of its description", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      h(TextField, {
+        value: "",
+        "aria-label": "Limit",
+        "aria-describedby": "limit-help",
+        unit: "GB",
+        numeric: true,
+        invalid: true,
+        onChange,
+      }),
+    );
+    const field = screen.getByRole("textbox", { name: "Limit" });
+    const frame = field.closest(".cw-field");
+    expect(frame?.classList.contains("cw-field--unit")).toBe(true);
+    expect(frame?.getAttribute("data-invalid")).toBe("true");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    const unit = frame?.querySelector(".cw-field__unit");
+    expect(unit?.textContent).toBe("GB");
+    expect(field.getAttribute("aria-describedby")).toBe(`limit-help ${unit?.id}`);
+    await user.type(field, "4");
+    expect(onChange).toHaveBeenLastCalledWith("4");
+  });
 });

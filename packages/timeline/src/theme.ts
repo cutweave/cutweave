@@ -52,7 +52,8 @@ export interface Theme {
   readonly space1_5: number;
   readonly space2: number;
   readonly space4: number;
-  readonly space12: number;
+  /** `track-header`: the width of the track-header column. */
+  readonly trackHeader: number;
 }
 
 const KINDS: readonly ItemKind[] = ["media", "audio", "graphics", "captions", "effects"];
@@ -137,6 +138,6 @@ export function readTheme(root: HTMLElement = document.documentElement): Theme {
     space1_5: px("--space-1-5"),
     space2: px("--space-2"),
     space4: px("--space-4"),
-    space12: px("--space-12"),
+    trackHeader: px("--track-header"),
   };
 }

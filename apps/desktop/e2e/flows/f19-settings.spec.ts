@@ -28,6 +28,7 @@ import {
   snapshot,
   workspace,
 } from "./helpers.ts";
+import { chooseOption, expectSelected } from "./select.ts";
 
 declare global {
   /** What the stubbed `shell.openPath` was asked to show (installed by `stubOpenPath`). */
@@ -266,13 +267,12 @@ test.describe("F19 settings", () => {
         await settings.getByRole("tab", { name: "Export" }).click();
         const quality = settings.getByRole("radiogroup", { name: "Default quality" });
         const hardware = settings.getByRole("radiogroup", { name: "Hardware encoders" });
-        const where = settings.getByLabel("Save exports in", { exact: true });
         await expect(radio(quality, "Medium")).toHaveAttribute("aria-checked", "true");
         await expect(radio(hardware, "Auto")).toHaveAttribute("aria-checked", "true");
-        await expect(where).toHaveValue("project");
+        await expectSelected(settings, "Save exports in", "Project folder");
         await radio(quality, "High").click();
         await radio(hardware, "Off").click();
-        await where.selectOption({ label: "A folder I choose" });
+        await chooseOption(settings, "Save exports in", "A folder I choose");
         await pickFiles(app, [chosen]);
         await settings.getByRole("button", { name: "Choose…" }).click();
         await expect(settings.getByRole("textbox", { name: "Chosen folder" })).toHaveValue(chosen);
@@ -307,7 +307,7 @@ test.describe("F19 settings", () => {
         await again.getByRole("tab", { name: "Export" }).click();
         await expect(again.getByText(elsewhere)).toBeVisible();
         await expect(again.getByRole("textbox", { name: "Chosen folder" })).toHaveValue(chosen);
-        await expect(again.getByLabel("Save exports in", { exact: true })).toHaveValue("chosen");
+        await expectSelected(again, "Save exports in", "A folder I choose");
 
         // Keyboard shortcuts: every group, and "split" finds S, from the page's field and from
         // the dialog's search.

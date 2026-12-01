@@ -268,7 +268,9 @@ describe("Settings > Agents and MCP", () => {
     await user.click(within(settings).getByRole("button", { name: "Copy" }));
     expect(current.agents.copySetup).toHaveBeenCalledWith("claude-code");
     expect(await within(settings).findByText("Copied the Claude Code setup.")).toBeTruthy();
-    await user.selectOptions(within(settings).getByRole("combobox", { name: "Client" }), "cursor");
+    await user.click(within(settings).getByRole("button", { name: "Client Claude Code" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Cursor" }));
+    expect(within(settings).getByRole("button", { name: "Client Cursor" })).toBeTruthy();
     expect(within(settings).getByLabelText("Setup for Cursor").textContent).toBe(
       '{"mcpServers":{}}',
     );
