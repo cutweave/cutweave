@@ -92,7 +92,8 @@ pub const MAX_GET_LIMIT: u32 = 1000;
 pub struct ItemSummary {
     /// The item.
     pub id: ItemId,
-    /// Its own name, when it has one (`item.set_props`); otherwise its media's name is shown.
+    /// Its own name (`item.set_props`), or a text item's first line; absent when it has
+    /// neither; a clip never shows its media's name here.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Item kind (`clip`).
@@ -119,7 +120,8 @@ pub struct ItemSummary {
 pub struct TimelineItem {
     /// The item.
     pub id: ItemId,
-    /// Its own name, when it has one (`item.set_props`); otherwise its media's name is shown.
+    /// Its own name (`item.set_props`), or a text item's first line; absent when it has
+    /// neither; a clip never shows its media's name here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Item kind (`clip`). Concise leaves out `clip`.
@@ -265,6 +267,12 @@ pub const GET_FIELDS: [&str; 4] = ["name", "format", "duration", "tracks"];
 /// `height` and `gain` at their defaults and an item's `media`, `linked_group`, `color_label`,
 /// `kind: "clip"` and `enabled: true` (`item.get` or a full read returns them). The sequence's
 /// own fields are the same in both.
+///
+/// An item's `name` is listed; its transform, opacity, crop, flip, blend mode, audio gain, pan
+/// and fades are not, at any `depth` or `detail`, and nor are the keys of any of them:
+/// `item.get` returns them one item at a time (`fields` picks `name`, `source`, `audio` or
+/// `visual`; a keyed property arrives as `{"keyframes": [...]}`) and `keyframe.eval` samples one
+/// property over a range.
 #[query(
     name = "timeline.get",
     summary = "Get a sequence: summary (depth 0), tracks (1) or tracks with items (2)",
