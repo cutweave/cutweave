@@ -3,6 +3,9 @@
 //! offset, corruption, secret redaction, the dedup window across restarts and saves,
 //! deterministic ids after recovery, rotation and compaction, gestures, discard, stale
 //! journals, and `replay(journal) == live document` as a property.
+//!
+//! One test covers a transaction the commit path should not have committed (#337): replay
+//! restores it, and the valid work after it, rather than stopping and reporting lost records.
 
 #![allow(
     clippy::unwrap_used,
@@ -98,7 +101,7 @@ fn unsaved_work_is_recovered_with_history_and_undo_reverts_the_last_recovered_tx
     assert_eq!(available.records, 4);
     assert_eq!(available.base_rev, Rev::ZERO);
     assert_eq!(available.last_rev, live.committed_rev);
-    assert!(!available.damaged);
+    assert!(!available.chain_incomplete);
     assert_eq!(s.recovered.report.applied, 4);
     assert!(s.recovered.report.stopped.is_none());
     assert_eq!(s.handle.committed_snapshot().doc, live.doc);
@@ -159,7 +162,7 @@ fn truncating_the_last_record_at_every_offset_recovers_the_previous_one() {
         let mut store = opened.store;
         let available = opened.report.recovery.clone().unwrap();
         assert_eq!(available.records, 8, "offset {len}");
-        assert_eq!(available.damaged, len != cut_from, "offset {len}");
+        assert_eq!(available.chain_incomplete, len != cut_from, "offset {len}");
         let recovered = store
             .recover(&opened.project, &RecoverOptions::at(WallTime::UNIX_EPOCH))
             .unwrap();
@@ -238,6 +241,77 @@ fn a_corrupt_record_stops_replay_and_its_segment_is_preserved() {
     drop(s);
     let s = open_session(&folder, &SessionOptions::default());
     assert!(s.recovered.report.stopped.is_none());
+    assert_eq!(s.handle.committed_snapshot().doc, expected);
+}
+
+/// #337: the commit path does not check a committed transaction against the model's
+/// invariants (`DocState` checks a transaction's view only when it was rebased onto later
+/// commits, and an undo or a redo before applying it), so a transaction that breaks one on its
+/// own commits without complaint. Replay must therefore tolerate it: the document reached that
+/// state before the session died, and refusing to reproduce it would drop the record **and
+/// every later commit**, turning an engine bug into lost work.
+///
+/// So both halves are pinned here. The commit is accepted live and the committed document then
+/// fails `validate()` -- still true, and the thing a prevention fix will change. And recovery
+/// restores it, restores the valid work after it, reports it in `ReplayReport::invalid`, and
+/// neither reports lost records nor sets the segment aside: nothing was lost.
+#[test]
+fn a_commit_that_breaks_an_invariant_is_restored_with_the_work_after_it() {
+    let t = TempDir::new("invariant");
+    let folder = create_project(&t.0, "Invariant", &fixture(1));
+    let (offset, live) = {
+        let s = open_session(&folder, &SessionOptions::default());
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 3);
+        let offset = fs::metadata(s.journal.segment_path()).unwrap().len();
+        let item = items(&s.handle.snapshot().doc)[0];
+        submit(&s.handle, &ui(), "item.link_alone", json!({"item": item})).unwrap();
+        assert!(
+            s.handle.committed_snapshot().doc.validate().is_err(),
+            "the commit left the document invalid, and the engine committed it anyway"
+        );
+        // Valid work after the bad record: this is what stopping the replay used to destroy.
+        append(&s.handle, tr[0], 4);
+        (offset, s.handle.committed_snapshot().doc.clone())
+    };
+    let s = open_session(&folder, &SessionOptions::default());
+    assert!(
+        s.recovered.report.stopped.is_none(),
+        "a readable journal is not a stop: {:?}",
+        s.recovered.report.stopped
+    );
+    assert_eq!(s.recovered.report.applied, 3, "every transaction is back");
+    assert_eq!(s.handle.committed_snapshot().doc, live);
+    assert!(
+        s.handle.committed_snapshot().doc.validate().is_err(),
+        "the document is restored as it was, invariant break and all"
+    );
+    // The fact is recorded against the record that caused it, once.
+    let invalid = &s.recovered.report.invalid;
+    assert_eq!(invalid.len(), 1, "{invalid:?}");
+    assert_eq!(invalid[0].offset, offset);
+    assert_eq!(invalid[0].segment, s.journal.segment_path());
+    assert!(
+        invalid[0].violation.contains("linked group"),
+        "{:?}",
+        invalid[0].violation
+    );
+    // Not damage: the segment is still the live one, not set aside for inspection.
+    assert!(
+        !backups(&folder)
+            .iter()
+            .any(|b| b.starts_with("journal-replaced-")),
+        "nothing was lost, so nothing is replaced: {:?}",
+        backups(&folder)
+    );
+    // And the session carries on in the same segment.
+    let tr = tracks(&s.handle.snapshot().doc);
+    append(&s.handle, tr[0], 5);
+    let expected = s.handle.committed_snapshot().doc.clone();
+    drop(s);
+    let s = open_session(&folder, &SessionOptions::default());
+    assert_eq!(s.recovered.report.applied, 4);
+    assert_eq!(s.recovered.report.invalid.len(), 1);
     assert_eq!(s.handle.committed_snapshot().doc, expected);
 }
 

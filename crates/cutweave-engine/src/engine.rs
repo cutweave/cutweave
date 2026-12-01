@@ -1279,7 +1279,7 @@ impl Core {
         let status = current.status();
         session::announce_opened(&self.deps, status.clone());
         self.announce_missing_plugins(current);
-        let damaged = recovered
+        let records_lost = recovered
             .report
             .stopped
             .as_ref()
@@ -1287,7 +1287,8 @@ impl Core {
         Ok(ProjectRecoverOutput {
             project: status,
             applied: u32::try_from(recovered.report.applied).unwrap_or(u32::MAX),
-            damaged,
+            records_lost,
+            invalid: u32::try_from(recovered.report.invalid.len()).unwrap_or(u32::MAX),
         })
     }
 }

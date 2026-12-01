@@ -519,13 +519,27 @@ export class ProjectController {
         const out = (await this.#call("project.recover", {})) as {
           project: ProjectStatus;
           applied: number;
-          damaged: boolean;
+          records_lost: boolean;
+          invalid?: number;
         };
         this.#applyStatus(out.project);
+        // Some of the restored edits left the document breaking a model invariant (#337): the
+        // engine should not have committed them. Nothing was lost, so this leads with the work
+        // being back and adds the caveat after it -- but it is a warning, which waits for the
+        // person, because a note telling them to look the project over must not time out.
+        const invalid = out.invalid ?? 0;
+        const message = t("projectUi.recovered.body", { count: String(out.applied) });
         toasts.getState().push({
-          tone: "success",
+          tone: invalid > 0 ? "warning" : "success",
           title: t("projectUi.recovered.title"),
-          message: t("projectUi.recovered.body", { count: String(out.applied) }),
+          message:
+            invalid > 0
+              ? `${message} ${
+                  invalid === 1
+                    ? t("projectUi.recovered.invalidOne")
+                    : t("projectUi.recovered.invalid", { count: String(invalid) })
+                }`
+              : message,
         });
         return true;
       } catch (error) {

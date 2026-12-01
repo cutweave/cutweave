@@ -73,7 +73,7 @@ describe("engine notices", () => {
       engineStore.setState({
         notice: {
           id: 1,
-          recovery: { project: "/w/film/film.cutweave", applied: 3, damaged: false },
+          recovery: { project: "/w/film/film.cutweave", applied: 3, records_lost: false },
         },
       }),
     );

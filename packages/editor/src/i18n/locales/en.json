@@ -1915,7 +1915,7 @@
       "title": "Restore unsaved changes?",
       "body": "Cutweave closed before {name} was saved. {count} edits from {time} can be restored.",
       "bodyOne": "Cutweave closed before {name} was saved. 1 edit from {time} can be restored.",
-      "damaged": "The journal ends with a damaged entry. Everything before it can be restored.",
+      "chainIncomplete": "The journal stops before its end, so the newest edits may be missing. The rest can be restored.",
       "restoreCount": "Restore unsaved changes ({count} edits, last at {time})",
       "discard": "Discard",
       "note": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder."
@@ -1942,7 +1942,9 @@
     },
     "recovered": {
       "title": "Changes restored",
-      "body": "{count} unsaved edits are back. They are not saved to the project file yet."
+      "body": "{count} unsaved edits are back. They are not saved to the project file yet.",
+      "invalid": "{count} of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+      "invalidOne": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can."
     },
     "migratedTitle": "Project updated",
     "migrated": "{name} was converted from format {from}. Saving writes the new format.",
@@ -2188,7 +2190,7 @@
       "recoveredTitle": "Engine restarted — recovered",
       "applied": "{count, plural, one {# unsaved change} other {# unsaved changes}} restored from {project}.",
       "nothingToRestore": "{project} is as you left it.",
-      "damaged": "The journal ended with a damaged entry; everything before it is back.",
+      "recordsLost": "Some edits could not be read, so they are missing. Everything before them is back.",
       "untitledTitle": "Engine restarted",
       "untitled": "Changes to the untitled project were not kept. Save it to a project folder so a restart can restore them."
     },

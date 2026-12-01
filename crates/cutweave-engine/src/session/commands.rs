@@ -236,8 +236,17 @@ pub struct ProjectRecoverOutput {
     pub project: ProjectStatus,
     /// Transactions restored from the journal (0 after a discard).
     pub applied: u32,
-    /// Replay stopped at a damaged record (everything before it was restored).
-    pub damaged: bool,
+    /// Replay stopped at a record it could not read or apply, so that record and every record
+    /// after it were not restored. A torn tail does not set this: that record was never
+    /// acknowledged, so nothing was lost with it. Nor does a restored transaction that broke a
+    /// model invariant, which loses nothing either: see `invalid`.
+    pub records_lost: bool,
+    /// How many of the restored transactions left the project violating one of the model's
+    /// invariants (#337). Nothing was lost -- the project was already in this state when the
+    /// session died, and the engine should not have committed them. The violations are in the
+    /// log; a client can say the project needs looking over and offer the last checkpoint,
+    /// but must not say anything was lost.
+    pub invalid: u32,
 }
 
 /// Restores the unsaved work a crashed session left in the journal (`project.recovery_available`):
