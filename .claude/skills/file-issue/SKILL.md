@@ -34,6 +34,7 @@ WBS: docs/wbs/P2-core-editor.md (WP-2H.11). Blocked by <WP/issue> (if any)."
 - **Bugs:** what happens, what should happen, where it was found, and the likely area. Keep it short.
 - **Splits:** "Split from WP-x (#n)" plus the moved scope.
 - **Never** put credentials, personal data or long logs in an issue.
+- **From a recorded limit** (a WP's as-built notes or a spec): add "Since filed (#NNN)" to that limit's bullet in the same commit (docs/06-dev-process.md §6).
 
 ## Closing
 ```bash

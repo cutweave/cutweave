@@ -1,0 +1,8 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Watchdog probe: unbounded JavaScript heap growth from frame 5 on. -->
+<html lang="en"><head><meta charset="UTF-8" /><style>html, body { margin: 0; background: transparent; }</style></head>
+<body><div id="root" data-composition-id="sandbox-mem-js" data-start="0" data-duration="1" data-width="1920" data-height="1080"></div>
+<script>
+const hoard = []; requestAnimationFrame(function tick(t) { if (t >= 5 * 1000 / 30) { for (;;) hoard.push(new Array(1 << 20).fill(Math.random())); } requestAnimationFrame(tick); });
+</script></body></html>

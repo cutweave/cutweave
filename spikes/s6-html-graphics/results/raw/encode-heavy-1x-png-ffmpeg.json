@@ -1,0 +1,19 @@
+{
+  "comp": "heavy",
+  "size": "1080p",
+  "codec": "png-ffmpeg",
+  "bytes": 293410268,
+  "mb_per_min": 3520.9,
+  "encode_s": 4.15,
+  "encode_fps": 36.1,
+  "decode_fps": 249.3,
+  "png_decode_baseline_s": 0.51,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 0,
+    "alpha_psnr_min_db": 99.0,
+    "premul_rgb_psnr_min_db": 99.0,
+    "premul_rgb_max_err": 0.0,
+    "over_video_psnr_min_db": 99.0
+  }
+}

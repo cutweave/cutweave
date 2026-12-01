@@ -1,0 +1,9 @@
+# Downloaded browsers, npm packages, rendered frames and videos are never committed.
+.bin/
+node_modules/
+out/
+.tmp/
+# GSAP is copied into each composition at prepare time (GSAP Standard License; not redistributed).
+compositions/*/vendor/
+# HyperFrames CLI scratch output
+renders/

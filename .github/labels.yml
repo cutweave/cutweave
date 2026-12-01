@@ -66,6 +66,7 @@
 - { name: "epic:3G", color: "5319e7", description: "Asset packs (stickers, music/SFX)" }
 - { name: "epic:3H", color: "5319e7", description: "Agent Kit v0" }
 - { name: "epic:3I", color: "5319e7", description: "Alpha packaging" }
+- { name: "epic:3J", color: "5319e7", description: "HTML motion graphics" }
 
 # --- Epics: Phase 4 ---
 - { name: "epic:4A", color: "5319e7", description: "WGSL effect framework" }

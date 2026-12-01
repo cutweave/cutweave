@@ -1,0 +1,17 @@
+{
+  "name": "cutweave-spike-s6-html-graphics",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Spike S6: HTML motion graphics with a transparent background, rendered over video. Throwaway; never a dependency of product code.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "browser": "node src/install-browser.mjs",
+    "prepare-comps": "node src/prepare-comps.mjs"
+  },
+  "devDependencies": {
+    "@puppeteer/browsers": "3.3.0",
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.4"
+  }
+}

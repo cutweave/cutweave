@@ -1,0 +1,7 @@
+{
+  "renderer": "chrome screenshot",
+  "comp": "lower-third",
+  "processes": 4,
+  "wallS": 5.8,
+  "fps": 26.05
+}

@@ -1,0 +1,656 @@
+[
+  {
+    "comp": "lower-third",
+    "size": "1080p",
+    "codec": "png-sequence (Chrome's PNGs)",
+    "bytes": 19332004,
+    "mb_per_min": 232.0,
+    "encode_s": 0,
+    "encode_fps": null,
+    "decode_fps": 438.3,
+    "png_decode_baseline_s": 0.34,
+    "fidelity": {
+      "lossless": true
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "1080p",
+    "codec": "prores4444",
+    "bytes": 46863429,
+    "mb_per_min": 562.4,
+    "encode_s": 3.57,
+    "encode_fps": 42.1,
+    "decode_fps": 218.5,
+    "png_decode_baseline_s": 0.34,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 1,
+      "alpha_psnr_min_db": 60.96,
+      "premul_rgb_psnr_min_db": 68.66,
+      "premul_rgb_max_err": 2.9,
+      "over_video_psnr_min_db": 68.17
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "1080p",
+    "codec": "vp9-alpha",
+    "bytes": 272022,
+    "mb_per_min": 3.3,
+    "encode_s": 3.99,
+    "encode_fps": 37.6,
+    "decode_fps": 381.5,
+    "png_decode_baseline_s": 0.33,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 32,
+      "alpha_psnr_min_db": 55.45,
+      "premul_rgb_psnr_min_db": 52.95,
+      "premul_rgb_max_err": 69.0,
+      "over_video_psnr_min_db": 52.51
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "1080p",
+    "codec": "png-ffmpeg",
+    "bytes": 19372823,
+    "mb_per_min": 232.5,
+    "encode_s": 1.25,
+    "encode_fps": 119.8,
+    "decode_fps": 356.6,
+    "png_decode_baseline_s": 0.35,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "1080p",
+    "codec": "ffv1",
+    "bytes": 17742638,
+    "mb_per_min": 212.9,
+    "encode_s": 1.42,
+    "encode_fps": 105.8,
+    "decode_fps": 274.2,
+    "png_decode_baseline_s": 0.36,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "1080p",
+    "codec": "utvideo",
+    "bytes": 164965663,
+    "mb_per_min": 1979.6,
+    "encode_s": 0.88,
+    "encode_fps": 171.3,
+    "decode_fps": 267.9,
+    "png_decode_baseline_s": 0.32,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "1080p",
+    "codec": "png-sequence (Chrome's PNGs)",
+    "bytes": 11374070,
+    "mb_per_min": 136.5,
+    "encode_s": 0,
+    "encode_fps": null,
+    "decode_fps": 462.0,
+    "png_decode_baseline_s": 0.32,
+    "fidelity": {
+      "lossless": true
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "1080p",
+    "codec": "prores4444",
+    "bytes": 58516936,
+    "mb_per_min": 702.2,
+    "encode_s": 3.43,
+    "encode_fps": 43.8,
+    "decode_fps": 241.0,
+    "png_decode_baseline_s": 0.33,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 1,
+      "alpha_psnr_min_db": 61.24,
+      "premul_rgb_psnr_min_db": 63.89,
+      "premul_rgb_max_err": 3.3,
+      "over_video_psnr_min_db": 68.9
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "1080p",
+    "codec": "vp9-alpha",
+    "bytes": 350423,
+    "mb_per_min": 4.2,
+    "encode_s": 4.64,
+    "encode_fps": 32.3,
+    "decode_fps": 300.2,
+    "png_decode_baseline_s": 0.35,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 30,
+      "alpha_psnr_min_db": 53.99,
+      "premul_rgb_psnr_min_db": 45.26,
+      "premul_rgb_max_err": 122.7,
+      "over_video_psnr_min_db": 45.34
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "1080p",
+    "codec": "png-ffmpeg",
+    "bytes": 11842655,
+    "mb_per_min": 142.1,
+    "encode_s": 1.11,
+    "encode_fps": 135.5,
+    "decode_fps": 356.3,
+    "png_decode_baseline_s": 0.34,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "1080p",
+    "codec": "ffv1",
+    "bytes": 18193137,
+    "mb_per_min": 218.3,
+    "encode_s": 1.22,
+    "encode_fps": 123.4,
+    "decode_fps": 304.4,
+    "png_decode_baseline_s": 0.34,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "1080p",
+    "codec": "utvideo",
+    "bytes": 161217300,
+    "mb_per_min": 1934.6,
+    "encode_s": 0.89,
+    "encode_fps": 168.9,
+    "decode_fps": 253.7,
+    "png_decode_baseline_s": 0.35,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "1080p",
+    "codec": "png-sequence (Chrome's PNGs)",
+    "bytes": 292900064,
+    "mb_per_min": 3514.8,
+    "encode_s": 0,
+    "encode_fps": null,
+    "decode_fps": 264.6,
+    "png_decode_baseline_s": 0.57,
+    "fidelity": {
+      "lossless": true
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "1080p",
+    "codec": "prores4444",
+    "bytes": 676127815,
+    "mb_per_min": 8113.5,
+    "encode_s": 5.03,
+    "encode_fps": 29.8,
+    "decode_fps": 133.2,
+    "png_decode_baseline_s": 0.51,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 1,
+      "alpha_psnr_min_db": 53.83,
+      "premul_rgb_psnr_min_db": 57.87,
+      "premul_rgb_max_err": 3.0,
+      "over_video_psnr_min_db": 61.66
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "1080p",
+    "codec": "vp9-alpha",
+    "bytes": 17102366,
+    "mb_per_min": 205.2,
+    "encode_s": 15.38,
+    "encode_fps": 9.8,
+    "decode_fps": 136.2,
+    "png_decode_baseline_s": 0.54,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 38,
+      "alpha_psnr_min_db": 45.29,
+      "premul_rgb_psnr_min_db": 43.54,
+      "premul_rgb_max_err": 99.0,
+      "over_video_psnr_min_db": 44.05
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "1080p",
+    "codec": "png-ffmpeg",
+    "bytes": 293410268,
+    "mb_per_min": 3520.9,
+    "encode_s": 4.15,
+    "encode_fps": 36.1,
+    "decode_fps": 249.3,
+    "png_decode_baseline_s": 0.51,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "1080p",
+    "codec": "ffv1",
+    "bytes": 267744626,
+    "mb_per_min": 3212.9,
+    "encode_s": 2.16,
+    "encode_fps": 69.3,
+    "decode_fps": 95.4,
+    "png_decode_baseline_s": 0.53,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "1080p",
+    "codec": "utvideo",
+    "bytes": 353848727,
+    "mb_per_min": 4246.2,
+    "encode_s": 1.12,
+    "encode_fps": 133.4,
+    "decode_fps": 227.2,
+    "png_decode_baseline_s": 0.52,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "2160p",
+    "codec": "png-sequence (Chrome's PNGs)",
+    "bytes": 55966200,
+    "mb_per_min": 671.6,
+    "encode_s": 0,
+    "encode_fps": null,
+    "decode_fps": 125.6,
+    "png_decode_baseline_s": 1.19,
+    "fidelity": {
+      "lossless": true
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "2160p",
+    "codec": "prores4444",
+    "bytes": 134712974,
+    "mb_per_min": 1616.6,
+    "encode_s": 14.36,
+    "encode_fps": 10.4,
+    "decode_fps": 64.6,
+    "png_decode_baseline_s": 1.16,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 1,
+      "alpha_psnr_min_db": 60.96,
+      "premul_rgb_psnr_min_db": 68.85,
+      "premul_rgb_max_err": 2.9,
+      "over_video_psnr_min_db": 68.21
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "2160p",
+    "codec": "vp9-alpha",
+    "bytes": 601858,
+    "mb_per_min": 7.2,
+    "encode_s": 16.27,
+    "encode_fps": 9.2,
+    "decode_fps": 83.0,
+    "png_decode_baseline_s": 1.43,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 39,
+      "alpha_psnr_min_db": 57.03,
+      "premul_rgb_psnr_min_db": 54.75,
+      "premul_rgb_max_err": 71.0,
+      "over_video_psnr_min_db": 53.95
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "2160p",
+    "codec": "png-ffmpeg",
+    "bytes": 55791494,
+    "mb_per_min": 669.5,
+    "encode_s": 5.35,
+    "encode_fps": 28.0,
+    "decode_fps": 79.1,
+    "png_decode_baseline_s": 1.44,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "2160p",
+    "codec": "ffv1",
+    "bytes": 56680269,
+    "mb_per_min": 680.2,
+    "encode_s": 9.3,
+    "encode_fps": 16.1,
+    "decode_fps": 44.5,
+    "png_decode_baseline_s": 1.5,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "lower-third",
+    "size": "2160p",
+    "codec": "utvideo",
+    "bytes": 652250848,
+    "mb_per_min": 7827.0,
+    "encode_s": 4.11,
+    "encode_fps": 36.5,
+    "decode_fps": 57.4,
+    "png_decode_baseline_s": 1.65,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "2160p",
+    "codec": "png-sequence (Chrome's PNGs)",
+    "bytes": 26150496,
+    "mb_per_min": 313.8,
+    "encode_s": 0,
+    "encode_fps": null,
+    "decode_fps": 43.6,
+    "png_decode_baseline_s": 3.44,
+    "fidelity": {
+      "lossless": true
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "2160p",
+    "codec": "prores4444",
+    "bytes": 149853564,
+    "mb_per_min": 1798.2,
+    "encode_s": 15.3,
+    "encode_fps": 9.8,
+    "decode_fps": 64.3,
+    "png_decode_baseline_s": 1.46,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 1,
+      "alpha_psnr_min_db": 61.36,
+      "premul_rgb_psnr_min_db": 64.07,
+      "premul_rgb_max_err": 3.5,
+      "over_video_psnr_min_db": 69.07
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "2160p",
+    "codec": "vp9-alpha",
+    "bytes": 767746,
+    "mb_per_min": 9.2,
+    "encode_s": 17.05,
+    "encode_fps": 8.8,
+    "decode_fps": 78.3,
+    "png_decode_baseline_s": 1.45,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 40,
+      "alpha_psnr_min_db": 56.22,
+      "premul_rgb_psnr_min_db": 48.56,
+      "premul_rgb_max_err": 124.8,
+      "over_video_psnr_min_db": 48.56
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "2160p",
+    "codec": "png-ffmpeg",
+    "bytes": 27617987,
+    "mb_per_min": 331.4,
+    "encode_s": 4.73,
+    "encode_fps": 31.7,
+    "decode_fps": 94.1,
+    "png_decode_baseline_s": 1.49,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "2160p",
+    "codec": "ffv1",
+    "bytes": 47502865,
+    "mb_per_min": 570.0,
+    "encode_s": 7.02,
+    "encode_fps": 21.4,
+    "decode_fps": 64.8,
+    "png_decode_baseline_s": 3.35,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "chart",
+    "size": "2160p",
+    "codec": "utvideo",
+    "bytes": 632732393,
+    "mb_per_min": 7592.8,
+    "encode_s": 3.93,
+    "encode_fps": 38.1,
+    "decode_fps": 53.3,
+    "png_decode_baseline_s": 1.98,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "2160p",
+    "codec": "png-sequence (Chrome's PNGs)",
+    "bytes": 890365052,
+    "mb_per_min": 10684.4,
+    "encode_s": 0,
+    "encode_fps": null,
+    "decode_fps": 64.5,
+    "png_decode_baseline_s": 2.33,
+    "fidelity": {
+      "lossless": true
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "2160p",
+    "codec": "prores4444",
+    "bytes": 2121179040,
+    "mb_per_min": 25454.1,
+    "encode_s": 22.86,
+    "encode_fps": 6.6,
+    "decode_fps": 31.3,
+    "png_decode_baseline_s": 2.27,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 1,
+      "alpha_psnr_min_db": 53.84,
+      "premul_rgb_psnr_min_db": 57.97,
+      "premul_rgb_max_err": 3.0,
+      "over_video_psnr_min_db": 61.69
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "2160p",
+    "codec": "vp9-alpha",
+    "bytes": 41628909,
+    "mb_per_min": 499.5,
+    "encode_s": 58.43,
+    "encode_fps": 2.6,
+    "decode_fps": 51.1,
+    "png_decode_baseline_s": 2.4,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 49,
+      "alpha_psnr_min_db": 47.14,
+      "premul_rgb_psnr_min_db": 45.87,
+      "premul_rgb_max_err": 93.4,
+      "over_video_psnr_min_db": 46.29
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "2160p",
+    "codec": "png-ffmpeg",
+    "bytes": 899020662,
+    "mb_per_min": 10788.2,
+    "encode_s": 22.71,
+    "encode_fps": 6.6,
+    "decode_fps": 64.8,
+    "png_decode_baseline_s": 2.0,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "2160p",
+    "codec": "ffv1",
+    "bytes": 823749563,
+    "mb_per_min": 9885.0,
+    "encode_s": 8.07,
+    "encode_fps": 18.6,
+    "decode_fps": 26.4,
+    "png_decode_baseline_s": 2.03,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  },
+  {
+    "comp": "heavy",
+    "size": "2160p",
+    "codec": "utvideo",
+    "bytes": 1197698006,
+    "mb_per_min": 14372.4,
+    "encode_s": 4.2,
+    "encode_fps": 35.7,
+    "decode_fps": 61.9,
+    "png_decode_baseline_s": 1.81,
+    "fidelity": {
+      "frames_compared": 30,
+      "alpha_max_err": 0,
+      "alpha_psnr_min_db": 99.0,
+      "premul_rgb_psnr_min_db": 99.0,
+      "premul_rgb_max_err": 0.0,
+      "over_video_psnr_min_db": 99.0
+    }
+  }
+]

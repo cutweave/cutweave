@@ -1,0 +1,10 @@
+{
+  "comp": "chart",
+  "format": "png-sequence",
+  "workers": "1",
+  "exit": 0,
+  "seconds": 15.9,
+  "fps": 9.44,
+  "bytes": 10197955,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\chart-png-sequence-w1"
+}

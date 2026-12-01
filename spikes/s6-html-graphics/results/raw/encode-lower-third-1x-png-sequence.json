@@ -1,0 +1,14 @@
+{
+  "comp": "lower-third",
+  "size": "1080p",
+  "codec": "png-sequence (Chrome's PNGs)",
+  "bytes": 19332004,
+  "mb_per_min": 232.0,
+  "encode_s": 0,
+  "encode_fps": null,
+  "decode_fps": 438.3,
+  "png_decode_baseline_s": 0.34,
+  "fidelity": {
+    "lossless": true
+  }
+}

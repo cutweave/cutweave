@@ -1,0 +1,10 @@
+{
+  "comp": "chart",
+  "format": "mov",
+  "workers": "1",
+  "exit": 0,
+  "seconds": 18.1,
+  "fps": 8.27,
+  "bytes": 54358097,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\chart-mov-w1.mov"
+}

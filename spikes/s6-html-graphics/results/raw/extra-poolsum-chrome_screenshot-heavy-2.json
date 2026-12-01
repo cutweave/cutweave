@@ -1,0 +1,7 @@
+{
+  "renderer": "chrome screenshot",
+  "comp": "heavy",
+  "processes": 2,
+  "wallS": 71,
+  "fps": 2.11
+}
