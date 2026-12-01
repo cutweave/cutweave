@@ -2083,6 +2083,7 @@
     "recordStop": "Stop recording",
     "recordLevel": "Input level",
     "recordElapsed": "Recorded so far",
+    "recordCountdown": "Recording starts in",
     "recordLost": "The microphone stopped",
     "history": {
       "move": "Move clip",

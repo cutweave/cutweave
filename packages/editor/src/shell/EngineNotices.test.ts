@@ -66,6 +66,31 @@ describe("engine status chip", () => {
   });
 });
 
+describe("engine status chip without colour", () => {
+  it("gives each state its own icon and its words as the chip's text", () => {
+    mount();
+    const seen = new Map<string, string>();
+    const read = (name: string) => {
+      const chip = document.querySelector(".cw-engine-status");
+      const icon = chip?.querySelector("svg")?.getAttribute("data-icon") ?? "";
+      expect(chip?.textContent).not.toBe("");
+      seen.set(name, icon);
+    };
+    read("none");
+    act(() => engineStore.setState({ connection: "ready" }));
+    read("ready");
+    act(() => engineStore.setState({ connection: "reconnecting" }));
+    read("reconnecting");
+    act(() => engineStore.setState({ blocked: { kind: "engine-failed", message: null } }));
+    read("stopped");
+    act(() => engineStore.setState({ blocked: { kind: "schema-mismatch", engineVersion: "9" } }));
+    read("mismatch");
+    // No two states share a shape, so none is told apart by its tone alone.
+    expect(new Set(seen.values()).size).toBe(seen.size);
+    expect(seen.get("reconnecting")).toBe("refresh-cw");
+  });
+});
+
 describe("engine notices", () => {
   it("says what the restart recovered", async () => {
     mount();

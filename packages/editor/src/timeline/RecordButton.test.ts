@@ -106,7 +106,11 @@ describe("the record button", () => {
           .getState()
           .apply(event({ state: "count_in", count_in_left: left * FLICKS_PER_SECOND })),
       );
-      expect(screen.getByRole("status").textContent).toBe(String(left));
+      // The number comes with a word and an icon, not the danger colour alone.
+      const status = screen.getByRole("status");
+      expect(status.textContent?.trim()).toBe(`Recording starts in ${left}`);
+      expect(status.querySelector("svg")?.getAttribute("data-icon")).toBe("mic");
+      expect(status.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     }
     // Nothing of the take is on the meter yet: the countdown is the whole status.
     expect(screen.queryByRole("progressbar")).toBe(null);
@@ -122,7 +126,10 @@ describe("the record button", () => {
   it("says so when the microphone stops, and the take can still be placed", () => {
     const host = mount();
     act(() => recordingStore.getState().apply(event({ state: "interrupted" })));
-    expect(screen.getByRole("alert").textContent).toBe("The microphone stopped");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("The microphone stopped");
+    // The words come with an icon, so the warning colour is not the only sign.
+    expect(alert.querySelector("svg")?.getAttribute("data-icon")).toBe("triangle-alert");
     expect(button().getAttribute("aria-pressed")).toBe("true");
     act(() => button().click());
     expect(host.stopVoiceover).toHaveBeenCalledTimes(1);

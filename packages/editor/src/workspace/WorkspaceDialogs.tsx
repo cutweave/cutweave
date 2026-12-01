@@ -2,7 +2,7 @@
 // The three questions of custom workspaces (WP-2H.01b): a name to save the layout under, a new
 // name, and a yes before deleting. Opened by `workspace.save_layout_as`, `workspace.rename_workspace`
 // and `workspace.delete_workspace` (`commands.ts`); each does its one thing when the person agrees.
-import { Button, Dialog, TextField } from "@cutweave/ui";
+import { Button, Dialog, Icon, TextField } from "@cutweave/ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { menuDialogStore } from "../menus/dialogs.ts";
@@ -42,8 +42,9 @@ function NameField({
         onFocus={(event) => event.currentTarget.select()}
       />
       {problem !== null ? (
-        <p className="caption" role="alert">
-          {t(problemKey(problem), { count: MAX_CUSTOM_WORKSPACES })}
+        <p className="caption cw-problem" role="alert">
+          <Icon name="circle-alert" size="sm" />
+          <span>{t(problemKey(problem), { count: MAX_CUSTOM_WORKSPACES })}</span>
         </p>
       ) : null}
     </div>

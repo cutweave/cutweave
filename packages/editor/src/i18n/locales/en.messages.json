@@ -7737,6 +7737,10 @@
     "message": "Recorded so far",
     "args": []
   },
+  "timeline.recordCountdown": {
+    "message": "Recording starts in",
+    "args": []
+  },
   "timeline.recordLost": {
     "message": "The microphone stopped",
     "args": []

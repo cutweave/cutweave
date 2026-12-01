@@ -11,7 +11,7 @@
 // The count-in is the person's (Settings > Audio, `audio.count_in`, default three seconds: the
 // 3-2-1). The input device and the latency compensation are Settings > Audio too, but the engine
 // holds them (`audio.set_devices`, sent after each handshake), so a take names neither.
-import { IconButton, ProgressBar, Tooltip } from "@cutweave/ui";
+import { Icon, IconButton, ProgressBar, Tooltip } from "@cutweave/ui";
 import { memo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { usePref } from "../prefs/prefsStore.ts";
@@ -28,7 +28,9 @@ const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {
   if (left !== null) {
     return (
       <span className="cw-record__countdown timecode" role="status" aria-live="polite">
-        {left}
+        <Icon name="mic" size="sm" />
+        <span className="cw-visually-hidden">{t("timeline.recordCountdown")} </span>
+        <span>{left}</span>
       </span>
     );
   }
@@ -48,8 +50,9 @@ const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {
         {takeClock(live)}
       </span>
       {live.state === "interrupted" ? (
-        <span className="cw-record__lost" role="alert">
-          {t("timeline.recordLost")}
+        <span className="cw-record__lost cw-problem" role="alert">
+          <Icon name="triangle-alert" size="sm" />
+          <span>{t("timeline.recordLost")}</span>
         </span>
       ) : null}
     </span>
