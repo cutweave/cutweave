@@ -631,7 +631,7 @@ function handle(client: Client, text: string): void {
     case "project.recover": {
       const applied = recoveryPending ? 3 : 0;
       recoveryPending = false;
-      ok({ project: projectStatus(), applied, damaged: false });
+      ok({ project: projectStatus(), applied, damaged: false, invalid: 0 });
       broadcast("doc.reset", {});
       return;
     }

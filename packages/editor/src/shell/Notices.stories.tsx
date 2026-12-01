@@ -93,6 +93,25 @@ export const ExportJobs = showNotices(() => [
   },
 ]);
 
+/**
+ * Crash recovery brought the unsaved edits back, and some of them left the project breaking a
+ * model invariant (#337): the engine should not have committed them. The notice leads with the
+ * work being back, then says the project is worth a look. It is a warning, not a success, so it
+ * waits to be read instead of going by itself, and it never says "damaged": nothing was lost,
+ * and `damaged` means a journal that could not be read.
+ */
+export const ChangesRestoredWithInvariantBreak = showNotices(() => [
+  {
+    id: 6,
+    tone: "warning",
+    title: i18n.t("projectUi.recovered.title"),
+    message: `${i18n.t("projectUi.recovered.body", { count: "12" })} ${i18n.t(
+      "projectUi.recovered.invalid",
+      { count: "2" },
+    )}`,
+  },
+]);
+
 function restartedUntitled(): void {
   engineStore.setState({ notice: { id: 1, recovery: null } });
 }

@@ -60,8 +60,15 @@ export interface EngineRecovery {
   readonly project: string;
   /** Transactions restored from the journal (0 when nothing was pending). */
   readonly applied: number;
-  /** Replay stopped at a damaged record. */
+  /** Replay stopped at a damaged record. A restored transaction that broke a model invariant
+   * is not damage and does not set this: see `invalid`. */
   readonly damaged: boolean;
+  /**
+   * How many restored transactions left the project breaking one of the model's invariants
+   * (#337): a bug in the engine, not damage to the file, and nothing was lost. Absent from an
+   * engine built before the field existed.
+   */
+  readonly invalid?: number;
 }
 
 export interface EngineStatus {

@@ -195,7 +195,12 @@ describe.skipIf(!available)("EngineSupervisor with the real engine", { retry: 1 
 
     // Reopened with --project and recovered by main, without a prompt.
     expect(spawned[1]?.args).toContain("--project");
-    expect(sup.status.recovery).toEqual({ project: saved.path, applied: 3, damaged: false });
+    expect(sup.status.recovery).toEqual({
+      project: saved.path,
+      applied: 3,
+      damaged: false,
+      invalid: 0,
+    });
     const second = sup.credentials;
     if (second === null) throw new Error("no credentials after the restart");
     expect(second.port).toBe(first.port);

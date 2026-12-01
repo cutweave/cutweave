@@ -117,6 +117,7 @@ test("a restart reopens the open project and recovers it without a prompt", asyn
       project: "/work/film.cutweave",
       applied: 3,
       damaged: false,
+      invalid: 0,
     });
   } finally {
     await close();

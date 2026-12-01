@@ -78,7 +78,7 @@ class FakeRpc implements EngineRpc {
     if (method === "project.recover") {
       const applied = this.side.recovery ? 3 : 0;
       this.side.recovery = false;
-      return Promise.resolve({ applied, damaged: false });
+      return Promise.resolve({ applied, damaged: false, invalid: 0 });
     }
     return Promise.resolve({});
   }

@@ -286,6 +286,7 @@ describe("EngineSupervisor with the fake engine", () => {
       project: "/fake/film.cutweave",
       applied: 3,
       damaged: false,
+      invalid: 0,
     });
     expect(sup.credentials?.port).toBe(first?.port);
     expect(sup.credentials?.token).not.toBe(first?.token);
