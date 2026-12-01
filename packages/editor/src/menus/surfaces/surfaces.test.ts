@@ -394,6 +394,9 @@ describe("the clip menu", () => {
     expect(call).toHaveBeenCalledWith("audio.extract", { item: C1 });
     await menuFor("timeline.clip", { ids: [C1] }).choose("Podcast (−16 LUFS)");
     expect(call).toHaveBeenCalledWith("audio.normalize", { items: [C1], preset: "podcast" });
+    // The row of Settings > Audio's loudness target (WP-2E.08): the person's number, not a preset.
+    await menuFor("timeline.clip", { ids: [C1] }).choose("My target (−14 LUFS)");
+    expect(call).toHaveBeenCalledWith("audio.normalize", { items: [C1], target: -14 });
     // Once its sound is linked on an audio track there is nothing to extract.
     const linked = withSound;
     const seq = linked.sequences[SEQ as keyof typeof linked.sequences] as unknown as {

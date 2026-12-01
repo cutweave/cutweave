@@ -34,13 +34,14 @@ use std::thread::JoinHandle;
 use std::time::Duration as StdDuration;
 
 use cutweave_audio::{
-    AudioInput, AudioOutput, Capture, InputConfig, InputDevice, InputError, RecordState,
+    AudioInput, AudioOutput, Capture, DEFAULT_BUFFER_FRAMES, InputConfig, InputDevice, InputError,
+    OutputDevice, RecordState,
 };
 use cutweave_commands::{CmdError, ConflictReason, DocHandle};
 use cutweave_model::{Duration, FLICKS_PER_SECOND, IdGen, MediaId, SeededGen, Time, Uuid7Gen};
 use cutweave_ops::audio::{
-    AudioInputDevice, AudioRecording, RecordPlacement, RecordRequest, Recorder, RecordingStarted,
-    RecordingState, RecordingStopped,
+    AudioInputDevice, AudioOutputDevice, AudioRecording, DeviceChoice, DevicesInUse,
+    RecordPlacement, RecordRequest, Recorder, RecordingStarted, RecordingState, RecordingStopped,
 };
 
 use crate::events::{EngineEvent, EventBus};
@@ -158,8 +159,48 @@ struct Placed {
 /// Where the playhead is, when there is one to ask.
 pub(crate) type PlayheadFn = Arc<dyn Fn() -> Option<Time> + Send + Sync>;
 
+/// The input an engine records from when nothing chose one: `CUTWEAVE_AUDIO_INPUT` when it is
+/// set, else the silent input when `CUTWEAVE_AUDIO` asks for the null output, else the system
+/// default. A run told to stay off the sound hardware (`CUTWEAVE_AUDIO=null`: CI, the user
+/// flows) must never open a microphone: before this a take there recorded the real default
+/// input, and F72's meter read the room.
+pub(crate) fn input_from_env() -> InputDevice {
+    input_for(
+        std::env::var(cutweave_audio::INPUT_ENV).ok().as_deref(),
+        std::env::var(cutweave_audio::AUDIO_ENV).ok().as_deref(),
+    )
+}
+
+fn input_for(input: Option<&str>, audio: Option<&str>) -> InputDevice {
+    match input.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(value) => InputDevice::parse(value),
+        None if OutputDevice::parse(audio.unwrap_or("")) == OutputDevice::Null => InputDevice::Null,
+        None => InputDevice::Default,
+    }
+}
+
+/// How long `audio.set_devices` waits for the output to be playing on what was asked for.
+const SETTLE_WAIT: StdDuration = StdDuration::from_secs(3);
+
+/// What Settings > Audio chose for this computer, as `audio.set_devices` sent it (WP-2E.08).
+#[derive(Clone, Debug, Default)]
+struct Chosen {
+    /// The input a take records from when it names none; `""` the system default.
+    input: String,
+    /// The output buffer asked for, in frames; `0` Auto.
+    buffer: u32,
+    /// The compensation a take adds when it names none, in ms.
+    latency_ms: f64,
+}
+
+/// The name the null output goes by in the list of outputs: the engine plays on the wall clock,
+/// there is no sound card to name.
+const NULL_OUTPUT_NAME: &str = "Null output";
+
 /// Records the takes of one engine.
 pub(crate) struct EngineRecorder {
+    /// What `audio.set_devices` chose.
+    chosen: Mutex<Chosen>,
     /// The take that is running, if any.
     active: Mutex<Option<Active>>,
     /// The open document, for the ids already in use.
@@ -203,9 +244,22 @@ fn command_error(e: &InputError) -> CmdError {
 }
 
 impl EngineRecorder {
+    /// The input a take opens: the one it names, else the one Settings > Audio chose, unless the
+    /// engine was told to stay off the hardware (a silent engine never opens a microphone).
+    fn input_device(&self, named: Option<&str>, chosen: &Chosen) -> InputDevice {
+        match named {
+            Some(name) => InputDevice::Named(name.to_owned()),
+            None if !chosen.input.is_empty() && self.device != InputDevice::Null => {
+                InputDevice::Named(chosen.input.clone())
+            }
+            None => self.device.clone(),
+        }
+    }
+
     /// A recorder that publishes to `events` and records from `device`.
     pub(crate) fn new(events: EventBus, device: InputDevice, seed: Option<u64>) -> EngineRecorder {
         EngineRecorder {
+            chosen: Mutex::new(Chosen::default()),
             active: Mutex::new(None),
             doc: Mutex::new(None),
             root: Mutex::new(None),
@@ -400,11 +454,9 @@ impl Recorder for EngineRecorder {
         let (media_id, path) = self.fresh(&dir)?;
         // An engine on the silent input stays on it even when a device is named: a run told to
         // keep its hands off the hardware (CI, headless MCP) must never open a microphone.
+        let chosen = lock(&self.chosen).clone();
         let config = InputConfig {
-            device: match &request.device {
-                Some(name) => InputDevice::Named(name.clone()),
-                None => self.device.clone(),
-            },
+            device: self.input_device(request.device.as_deref(), &chosen),
             channels: request
                 .channels
                 .unwrap_or(cutweave_audio::MAX_RECORD_CHANNELS),
@@ -435,7 +487,9 @@ impl Recorder for EngineRecorder {
         // What the clip will skip if the transport never plays during the take: the count-in
         // plus what the devices report. A take recorded against playback is anchored from the
         // master clock instead (see `placement`), which measures this instead of adding it up.
-        let extra = request.latency.unwrap_or(Duration::ZERO);
+        let extra = request
+            .latency
+            .unwrap_or_else(|| flicks_of(StdDuration::from_secs_f64(chosen.latency_ms / 1000.0)));
         let estimate = self
             .default_latency(input.stats().latency)
             .saturating_add(extra);
@@ -555,6 +609,89 @@ impl Recorder for EngineRecorder {
         if let Err(e) = std::fs::remove_file(path) {
             tracing::warn!(path, error = %e, "cannot remove an unused take");
         }
+    }
+
+    fn output_devices(&self) -> Result<Vec<AudioOutputDevice>, CmdError> {
+        let Some(output) = lock(&self.output).clone() else {
+            return Ok(Vec::new());
+        };
+        if output.target().0 == OutputDevice::Null {
+            return Ok(vec![AudioOutputDevice {
+                id: "null".to_owned(),
+                name: NULL_OUTPUT_NAME.to_owned(),
+                default: true,
+                rate: Some(output.rate().hz()),
+                channels: Some(2),
+            }]);
+        }
+        let devices = cutweave_audio::output_devices()
+            .map_err(|e| CmdError::internal(format!("cannot list the outputs: {e}")))?;
+        let mut out: Vec<AudioOutputDevice> = devices
+            .into_iter()
+            .map(|d| AudioOutputDevice {
+                id: d.id,
+                name: d.name,
+                default: d.is_default,
+                rate: d.default_rate,
+                channels: d.channels,
+            })
+            .collect();
+        out.sort_by_key(|d| !d.default);
+        Ok(out)
+    }
+
+    fn output_in_use(&self) -> Option<String> {
+        let output = lock(&self.output).clone()?;
+        let info = output.info()?;
+        Some(if info.host == "null" {
+            NULL_OUTPUT_NAME.to_owned()
+        } else {
+            info.device
+        })
+    }
+
+    fn set_devices(&self, choice: DeviceChoice) -> Result<DevicesInUse, CmdError> {
+        let output = lock(&self.output).clone().ok_or_else(|| {
+            CmdError::unsupported(
+                "choosing devices needs the audio subsystem, which this engine does not run",
+            )
+        })?;
+        let in_force = {
+            let mut chosen = lock(&self.chosen);
+            if let Some(input) = choice.input {
+                chosen.input = input;
+            }
+            if let Some(buffer) = choice.buffer {
+                chosen.buffer = buffer;
+            }
+            if let Some(ms) = choice.latency_ms {
+                chosen.latency_ms = ms;
+            }
+            chosen.clone()
+        };
+        let (device, _) = output.target();
+        let device = match (&device, choice.output) {
+            // The null output has no other device to move to: choosing "the" device it lists, or
+            // the system default, leaves it where it is.
+            (OutputDevice::Null, _) | (_, None) => device,
+            (_, Some(name)) if name.is_empty() => OutputDevice::Default,
+            (_, Some(name)) => OutputDevice::Named(name),
+        };
+        let frames = match in_force.buffer {
+            0 => DEFAULT_BUFFER_FRAMES,
+            n => n,
+        };
+        output.set_target(device, Some(frames));
+        let waited = std::time::Instant::now();
+        while !output.settled() && waited.elapsed() < SETTLE_WAIT {
+            std::thread::sleep(StdDuration::from_millis(5));
+        }
+        Ok(DevicesInUse {
+            output: self.output_in_use(),
+            input: in_force.input,
+            buffer: in_force.buffer,
+            latency_ms: in_force.latency_ms,
+        })
     }
 }
 
@@ -1062,5 +1199,23 @@ mod tests {
             command_error(&InputError::Io("full disk".into())).code(),
             "internal"
         );
+    }
+
+    #[test]
+    fn the_null_output_means_the_silent_input_unless_an_input_is_named() {
+        use super::input_for;
+        // `CUTWEAVE_AUDIO=null` alone: a flow or CI run never opens a microphone.
+        assert_eq!(input_for(None, Some("null")), InputDevice::Null);
+        assert_eq!(input_for(Some(""), Some(" NULL ")), InputDevice::Null);
+        // An input that was asked for wins, either way.
+        assert_eq!(input_for(Some("null"), None), InputDevice::Null);
+        assert_eq!(
+            input_for(Some("USB mic"), Some("null")),
+            InputDevice::Named("USB mic".into())
+        );
+        // Anything else is the machine's own default.
+        assert_eq!(input_for(None, None), InputDevice::Default);
+        assert_eq!(input_for(None, Some("default")), InputDevice::Default);
+        assert_eq!(input_for(None, Some("Speakers")), InputDevice::Default);
     }
 }

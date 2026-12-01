@@ -16,6 +16,7 @@ import { canSwap, visualClipIds } from "../../layout/actions.ts";
 import { LAYOUT_NAMES } from "../../layout/names.ts";
 import { LAYOUTS } from "../../layout/table.ts";
 import { isMovingPicture } from "../../media/kinds.ts";
+import { prefsStore } from "../../prefs/prefsStore.ts";
 import { activeDocument } from "../../shell/windows.ts";
 import { matchFrameAt } from "../../source/matchFrame.ts";
 import { docStore } from "../../state/docStore.ts";
@@ -291,6 +292,9 @@ const NORMALIZE_PRESETS = [
   ["streaming_music", "contextMenu.item.normalizeStreamingMusic"],
 ] as const;
 
+/** A LUFS value as people write it, with the real minus sign. */
+const lufsText = (lufs: number): string => String(lufs).replace("-", "−");
+
 /** Extract audio needs one picture clip whose sound is not already on an audio track. */
 const canExtract = (ctx: MenuContext): boolean => {
   if (!oneClip(ctx) || ctx.keys["track.locked"] === true) return false;
@@ -327,16 +331,35 @@ const audioRows: readonly MenuRow[] = [
     visible: "item.hasAudio",
     submenu: {
       label: { key: "contextMenu.item.normalizeAudio" },
-      rows: NORMALIZE_PRESETS.map(([preset, key], order) => ({
-        id: `normalize-${preset}`,
-        command: "audio.normalize",
-        group: "preset",
-        order,
-        label: { key },
-        when: "!track.locked",
-        reason: LOCKED,
-        args: (ctx: MenuContext) => ({ items: ctx.ids, preset }),
-      })),
+      rows: [
+        // The loudness target of Settings > Audio: the same command, with the person's number.
+        {
+          id: "normalize-target",
+          command: "audio.normalize",
+          group: "preset",
+          order: -1,
+          label: () => ({
+            key: "contextMenu.item.normalizeTarget",
+            vars: { target: lufsText(prefsStore.getState().values["audio.loudness_target"]) },
+          }),
+          when: "!track.locked",
+          reason: LOCKED,
+          args: (ctx: MenuContext) => ({
+            items: ctx.ids,
+            target: prefsStore.getState().values["audio.loudness_target"],
+          }),
+        },
+        ...NORMALIZE_PRESETS.map(([preset, key], order) => ({
+          id: `normalize-${preset}`,
+          command: "audio.normalize",
+          group: "preset",
+          order,
+          label: { key },
+          when: "!track.locked",
+          reason: LOCKED,
+          args: (ctx: MenuContext) => ({ items: ctx.ids, preset }),
+        })),
+      ],
     },
   },
 ];

@@ -58,11 +58,13 @@ const ERROR_CODES: Record<number, string> = {
 };
 
 // The three-clip project is an open, saved project (an untitled document with clips would hold
-// the window open behind the unsaved-changes guard).
+// the window open behind the unsaved-changes guard). Its path is only reported (the title bar,
+// recent projects): nothing creates it, so the fixed name cannot collide (#318), and a
+// per-process one would show up in those assertions.
 let project: string | null =
   argValue("--project") ??
   (process.env.FAKE_ENGINE_PROJECT === "three-clips"
-    ? path.join(tmpdir(), "cutweave-fake", "three-clips")
+    ? path.join(tmpdir(), "cutweave-fake", "three-clips") // temp-names: allow — never created
     : null);
 let recoveryPending = project !== null && process.env.FAKE_ENGINE_RECOVERY === "1";
 

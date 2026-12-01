@@ -799,6 +799,10 @@
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
+/* A tooltip with nothing to say (a Select whose value fits) draws nothing. */
+.cw-tooltip:empty {
+  display: none;
+}
 .cw-tooltip {
   display: inline-flex;
   align-items: center;
@@ -973,9 +977,19 @@
 .cw-select:disabled svg {
   color: var(--text-disabled);
 }
-/* The list is as wide as its trigger, and never narrower than half a menu. */
+/* The list is as wide as its longest option, never narrower than its trigger (or half a menu),
+   and no wider than the room the window leaves it: a name that still does not fit ends in an
+   ellipsis there. */
 .cw-select__menu {
+  width: max-content;
   min-width: max(var(--radix-dropdown-menu-trigger-width), calc(var(--layer-width-sm) / 2));
+  max-width: var(--radix-dropdown-menu-content-available-width, 100vw);
+}
+.cw-select__menu .cw-menu__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- MenuBar (the in-app application menu of the title bar) ---------- */

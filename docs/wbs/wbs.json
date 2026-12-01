@@ -5293,7 +5293,7 @@
       "title": "Proxy generation pipeline and policy",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 909
+        "line": 910
       },
       "phase": "P2",
       "epic": "2F",
@@ -5347,7 +5347,7 @@
       "title": "Proxy-aware preview/export source selection",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 929
+        "line": 930
       },
       "phase": "P2",
       "epic": "2F",
@@ -5388,7 +5388,7 @@
       "title": "Relink missing media (hash-based) and media bin UI for health",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 947
+        "line": 948
       },
       "phase": "P2",
       "epic": "2F",
@@ -5451,7 +5451,7 @@
       "title": "Collect and archive",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 967
+        "line": 968
       },
       "phase": "P2",
       "epic": "2F",
@@ -5489,7 +5489,7 @@
       "title": "Image and image-sequence import, still duration defaults",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 988
+        "line": 989
       },
       "phase": "P2",
       "epic": "2F",
@@ -5535,7 +5535,7 @@
       "title": "Media tags, ratings, notes and collections: model, commands, filter",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1010
+        "line": 1011
       },
       "phase": "P2",
       "epic": "2F",
@@ -5583,7 +5583,7 @@
       "title": "Media tags, ratings and notes in the bin UI",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1030
+        "line": 1031
       },
       "phase": "P2",
       "epic": "2F",
@@ -5615,7 +5615,7 @@
       "title": "Collections and the bin sidebar",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1045
+        "line": 1046
       },
       "phase": "P2",
       "epic": "2F",
@@ -5648,7 +5648,7 @@
       "title": "Media folders: model, commands and migration (ADR-0020)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1059
+        "line": 1060
       },
       "phase": "P2",
       "epic": "2F",
@@ -5698,7 +5698,7 @@
       "title": "Media folders in the bin: browse, organize, drag and drop",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1086
+        "line": 1087
       },
       "phase": "P2",
       "epic": "2F",
@@ -5748,7 +5748,7 @@
       "title": "Import folders with their structure",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1109
+        "line": 1110
       },
       "phase": "P2",
       "epic": "2F",
@@ -5784,7 +5784,7 @@
       "title": "Export preset system (L0 data) and built-in presets",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1132
+        "line": 1133
       },
       "phase": "P2",
       "epic": "2G",
@@ -5828,7 +5828,7 @@
       "title": "Codecs: HEVC, AV1, ProRes, GIF, audio-only, sequences",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1157
+        "line": 1158
       },
       "phase": "P2",
       "epic": "2G",
@@ -5865,7 +5865,7 @@
       "title": "Background export queue",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1178
+        "line": 1179
       },
       "phase": "P2",
       "epic": "2G",
@@ -5902,7 +5902,7 @@
       "title": "Export ranges, marker sets, file collisions and disk check",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1198
+        "line": 1199
       },
       "phase": "P2",
       "epic": "2G",
@@ -5934,7 +5934,7 @@
       "title": "Export dialog and queue panel",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1214
+        "line": 1215
       },
       "phase": "P2",
       "epic": "2G",
@@ -5989,7 +5989,7 @@
       "title": "Advanced export controls",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1239
+        "line": 1240
       },
       "phase": "P2",
       "epic": "2G",
@@ -6022,7 +6022,7 @@
       "title": "Dockable workspace, Short-form/Long-form layouts, i18n scaffold",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1262
+        "line": 1263
       },
       "phase": "P2",
       "epic": "2H",
@@ -6072,7 +6072,7 @@
       "title": "Schema-driven inspector renderer",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1299
+        "line": 1300
       },
       "phase": "P2",
       "epic": "2H",
@@ -6122,7 +6122,7 @@
       "title": "Inspector wiring: video, clip info, track, keyframes",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1319
+        "line": 1320
       },
       "phase": "P2",
       "epic": "2H",
@@ -6155,7 +6155,7 @@
       "title": "Inspector wiring: audio, speed and sequence",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1337
+        "line": 1338
       },
       "phase": "P2",
       "epic": "2H",
@@ -6190,7 +6190,7 @@
       "title": "Command palette and registry-driven menus",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1350
+        "line": 1351
       },
       "phase": "P2",
       "epic": "2H",
@@ -6228,7 +6228,7 @@
       "title": "Keymap engine, shortcut editor, NLE and CapCut presets",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1375
+        "line": 1376
       },
       "phase": "P2",
       "epic": "2H",
@@ -6280,7 +6280,7 @@
       "title": "Preview overlays: transform handles, crop, safe areas, grid",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1403
+        "line": 1404
       },
       "phase": "P2",
       "epic": "2H",
@@ -6323,7 +6323,7 @@
       "title": "UX design review gate (human)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1426
+        "line": 1427
       },
       "phase": "P2",
       "epic": "2H",
@@ -6351,7 +6351,8 @@
       "interfaces": "n/a.",
       "acceptance": [
         "Review doc committed with a checklist of ≥ 25 scenarios each marked pass/fail/N/A with notes; every fail has an issue link.",
-        "Zero open P0 UX issues before 2J.06 starts (or explicit maintainers' waiver in the doc)."
+        "Zero open P0 UX issues before 2J.10 starts (or explicit maintainers' waiver in the doc).",
+        "*As done:* the product owner reviewed the design and approved it on 2026-12-01; the written review doc and its scenario checklist are waived."
       ],
       "tests": "n/a.",
       "out_of_scope": "visual redesign."
@@ -6361,7 +6362,7 @@
       "title": "Project settings: `project.set_settings` and File > Project settings…",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1439
+        "line": 1441
       },
       "phase": "P2",
       "epic": "2H",
@@ -6398,7 +6399,7 @@
       "title": "Settings: Appearance page (interface scale, density, reduce motion)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1457
+        "line": 1459
       },
       "phase": "P2",
       "epic": "2H",
@@ -6434,7 +6435,7 @@
       "title": "Settings: Playback page (preview quality, proxies, scrub audio, loop)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1476
+        "line": 1478
       },
       "phase": "P2",
       "epic": "2H",
@@ -6472,7 +6473,7 @@
       "title": "History panel: every undo step, who made it, go back to any step",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1492
+        "line": 1494
       },
       "phase": "P2",
       "epic": "2H",
@@ -6509,7 +6510,7 @@
       "title": "Context-menu framework: host, surfaces, command-derived items, keyboard and touch, contributions",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1520
+        "line": 1522
       },
       "phase": "P2",
       "epic": "2H",
@@ -6560,7 +6561,7 @@
       "title": "Context menus for today's surfaces: bin, preview, timeline basics, inspector, chrome",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1547
+        "line": 1549
       },
       "phase": "P2",
       "epic": "2H",
@@ -6610,7 +6611,7 @@
       "title": "Detached panels I: popout windows, the shell and the layout",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1575
+        "line": 1577
       },
       "phase": "P2",
       "epic": "2H",
@@ -6646,7 +6647,7 @@
       "title": "Detached panels II: every panel works in its own window",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1623
+        "line": 1625
       },
       "phase": "P2",
       "epic": "2H",
@@ -6683,7 +6684,7 @@
       "title": "Core tool set: mapping, annotations and completion (~30 tools)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1660
+        "line": 1662
       },
       "phase": "P2",
       "epic": "2I",
@@ -6734,7 +6735,7 @@
       "title": "Visual tools: contact sheet, filmstrip, waveform image",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1686
+        "line": 1688
       },
       "phase": "P2",
       "epic": "2I",
@@ -6786,7 +6787,7 @@
       "title": "Checkpoints: edit.checkpoint / edit.restore",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1714
+        "line": 1716
       },
       "phase": "P2",
       "epic": "2I",
@@ -6831,7 +6832,7 @@
       "title": "Optimistic concurrency: expected_rev everywhere",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1733
+        "line": 1735
       },
       "phase": "P2",
       "epic": "2I",
@@ -6884,7 +6885,7 @@
       "title": "Tool profiles, change notifications and tools/list budget",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1751
+        "line": 1753
       },
       "phase": "P2",
       "epic": "2I",
@@ -6915,7 +6916,7 @@
       "title": "Scripted-agent e2e: YouTube edit and 9:16 short via MCP only",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1778
+        "line": 1780
       },
       "phase": "P2",
       "epic": "2I",
@@ -6958,7 +6959,7 @@
       "title": "Ready for tool search: always-loaded tools, the instructions as a map, words a user would say",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1808
+        "line": 1810
       },
       "phase": "P2",
       "epic": "2I",
@@ -6989,7 +6990,7 @@
       "title": "Discovery and results that stay small: search detail levels, describe several, concise reads",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1827
+        "line": 1829
       },
       "phase": "P2",
       "epic": "2I",
@@ -7020,7 +7021,7 @@
       "title": "Agent evaluation: measure how a model uses the tools, on demand",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1845
+        "line": 1847
       },
       "phase": "P2",
       "epic": "2I",
@@ -7053,7 +7054,7 @@
       "title": "The command line with a skill, as a second way in for agents with a shell",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1873
+        "line": 1875
       },
       "phase": "P2",
       "epic": "2I",
@@ -7082,7 +7083,7 @@
       "title": "Benchmark fixtures and Rust criterion suite",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1899
+        "line": 1901
       },
       "phase": "P2",
       "epic": "2J",
@@ -7139,7 +7140,7 @@
       "title": "UI benchmarks: timeline pan/zoom and UI command RTT",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1916
+        "line": 1918
       },
       "phase": "P2",
       "epic": "2J",
@@ -7173,7 +7174,7 @@
       "title": "Playback, scrub and A/V sync benchmarks",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1931
+        "line": 1933
       },
       "phase": "P2",
       "epic": "2J",
@@ -7215,7 +7216,7 @@
       "title": "CI benchmark gate and trend dashboard",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1952
+        "line": 1954
       },
       "phase": "P2",
       "epic": "2J",
@@ -7256,7 +7257,7 @@
       "title": "Crash-injection harness: 20 forced crashes, no data loss",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1968
+        "line": 1970
       },
       "phase": "P2",
       "epic": "2J",
@@ -7296,17 +7297,17 @@
       "out_of_scope": "power-loss simulation (fsync fidelity of disk/hardware)."
     },
     {
-      "id": "WP-2J.06",
-      "title": "Dogfood edit A: 10-min YouTube video with B-roll (human)",
+      "id": "WP-2J.10",
+      "title": "Dogfood edit A by Claude through MCP: 10-min YouTube video with B-roll",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 1986
+        "line": 1988
       },
       "phase": "P2",
       "epic": "2J",
       "area": "docs/dogfood/p2-edit-a.md, testdata (non-committed footage list)",
       "size": "S",
-      "executor": "human",
+      "executor": "opus",
       "executor_note": "",
       "depends_raw": "WP-2H.07, WP-2G.04, WP-2F.01, WP-2F.03, WP-2E.05, WP-2J.04",
       "depends_wps": [
@@ -7326,7 +7327,7 @@
         "WP-2H.07",
         "WP-2J.04"
       ],
-      "scope": "- A **non-developer** edits a real ≈ 10-min single-camera video (talking head + screen/B-roll + music) in the app: import, auto proxies, rough cut with ripple/roll/trim, B-roll on overlay tracks, ducked-by-hand music with keyframed volume and fades, markers, loudness normalization to −14 LUFS, export YouTube 1080p preset, optionally a 4K export. The session is screen-recorded.\n- The observer logs every friction point, crash, wrong behaviour, and time spent per phase.",
+      "scope": "- Replaces WP-2J.06 (human, #291), which the product owner closed on 2026-12-01: Claude does the edit instead of a non-developer, through the engine's MCP server alone (listed tools plus `cutweave_execute`/`cutweave_query`; no UI, no CLI, no direct file edits).\n- Claude edits a real ≈ 10-min single-camera video (talking head + screen/B-roll + music): import, auto proxies, rough cut with ripple/roll/trim, B-roll on overlay tracks, ducked-by-hand music with keyframed volume and fades, markers, loudness normalization to −14 LUFS, export YouTube 1080p preset, optionally a 4K export. Every MCP call and result is saved as the session transcript.\n- The agent logs every friction point, crash, wrong behaviour, tool-call count and time spent per phase.",
       "interfaces": "n/a.",
       "acceptance": [
         "Final export plays correctly (checked: duration, no A/V drift at the end via sync clap check, loudness within ±1 LU of target, no black frames).",
@@ -7336,17 +7337,17 @@
       "out_of_scope": "captions (P3)."
     },
     {
-      "id": "WP-2J.07",
-      "title": "Dogfood edit B: 9:16 short with manual reframe, music and fades (human)",
+      "id": "WP-2J.11",
+      "title": "Dogfood edit B by Claude through MCP: 9:16 short with manual reframe, music and fades",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 2001
+        "line": 2004
       },
       "phase": "P2",
       "epic": "2J",
       "area": "docs/dogfood/p2-edit-b.md",
       "size": "S",
-      "executor": "human",
+      "executor": "opus",
       "executor_note": "",
       "depends_raw": "WP-2H.07, WP-2H.06, WP-2B.03, WP-2G.04, WP-2E.05",
       "depends_wps": [
@@ -7364,10 +7365,10 @@
         "WP-2H.06",
         "WP-2H.07"
       ],
-      "scope": "- The non-developer creates a 9:16 sequence from 16:9 footage, performs manual reframe (scale/position keyframes following the subject), adds a blurred-background fill, music with fade in/out, a few cuts with speed ramp substitute (constant speed + freeze frame), and exports the Shorts/TikTok preset. Screen-recorded and logged as in 2J.06.",
+      "scope": "- Replaces WP-2J.07 (human, #292), closed by the product owner on 2026-12-01: Claude does it through MCP alone, as in WP-2J.10.\n- Claude creates a 9:16 sequence from 16:9 footage, performs manual reframe (scale/position keyframes following the subject), adds a blurred-background fill, music with fade in/out, a few cuts with speed ramp substitute (constant speed + freeze frame), and exports the Shorts/TikTok preset. Transcript and friction log as in WP-2J.10.",
       "interfaces": "n/a.",
       "acceptance": [
-        "Output is 1080×1920, ≤ 60 s, music fades audible (loudness analysis shows tail < −40 LUFS-S in the last 0.5 s), reframe visibly tracks the subject (reviewer sign-off).",
+        "Output is 1080×1920, ≤ 60 s, music fades audible (loudness analysis shows tail < −40 LUFS-S in the last 0.5 s), reframe visibly tracks the subject (product owner sign-off on the export).",
         "Friction report and issues filed; no data loss."
       ],
       "tests": "manual checklist.",
@@ -7378,7 +7379,7 @@
       "title": "M2 exit review (human)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 2015
+        "line": 2019
       },
       "phase": "P2",
       "epic": "2J",
@@ -7386,12 +7387,12 @@
       "size": "S",
       "executor": "human",
       "executor_note": "",
-      "depends_raw": "WP-2J.04, WP-2J.05, WP-2J.06, WP-2J.07, WP-2I.06",
+      "depends_raw": "WP-2J.04, WP-2J.05, WP-2J.10, WP-2J.11, WP-2I.06",
       "depends_wps": [
         "WP-2J.04",
         "WP-2J.05",
-        "WP-2J.06",
-        "WP-2J.07",
+        "WP-2J.10",
+        "WP-2J.11",
         "WP-2I.06"
       ],
       "depends_epics": [],
@@ -7399,13 +7400,13 @@
         "WP-2I.06",
         "WP-2J.04",
         "WP-2J.05",
-        "WP-2J.06",
-        "WP-2J.07"
+        "WP-2J.10",
+        "WP-2J.11"
       ],
       "scope": "check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5. The macOS and Linux numbers come from the real app on the reference machines; the Phase 0 spikes are not re-run there (product owner, 2026-11-29; closed WP-0C.04, 0D.02, 0E.03 and 0F.03).",
       "interfaces": "n/a.",
       "acceptance": [
-        "A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports with non-developer, (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.",
+        "A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports by Claude through MCP (WP-2J.10, WP-2J.11), (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.",
         "Any waived item has a named owner and due date."
       ],
       "tests": "n/a.",
@@ -7416,7 +7417,7 @@
       "title": "Background render cache (smart pre-render while idle)",
       "source": {
         "file": "docs/wbs/P2-core-editor.md",
-        "line": 2028
+        "line": 2032
       },
       "phase": "P2",
       "epic": "2J",
@@ -18376,10 +18377,10 @@
         "WP-2J.03",
         "WP-2J.04",
         "WP-2J.05",
-        "WP-2J.06",
-        "WP-2J.07",
         "WP-2J.08",
         "WP-2J.09",
+        "WP-2J.10",
+        "WP-2J.11",
         "WP-7B.01"
       ],
       "scope": "- **Soak scenarios** (scripted via MCP/RPC + UI e2e): (1) 4-hour randomized editing session (proptest-driven commands, undo/redo, save/reload) on a 1 h/400-item project; (2) 30-min A/V playback drift nightly (existing) extended to 2 h weekly; (3) 8 h idle with project open; (4) 50-job export queue incl. cancels; (5) plugin load/unload/crash loops ×1000; (6) AI mock-provider jobs ×500 with cancel/resume; (7) repeated open/close of 100 projects.\n- Each scenario reports RSS/VRAM/handle/thread growth, dropped frames, errors; thresholds: RSS growth < 10% over 4 h after warm-up, 0 handle leaks, 0 unhandled errors, A/V drift < 1 frame/30 min, 0 underruns at 256 samples.\n- **Forced-crash campaign:** 100 forced kills (SIGKILL/TerminateProcess, power-loss simulation via fs-sync fault injection) at randomized points (mid-command, mid-save, mid-export, mid-autosave) → recovery UI → compare doc to journal truth: **0 lost committed commands, 0 corrupted projects** (extends the 20-crash Phase 2 check).\n- Matrix: 3 OS × reference machines; weekly full run, nightly subset.",
@@ -18652,10 +18653,10 @@
         "WP-2J.03",
         "WP-2J.04",
         "WP-2J.05",
-        "WP-2J.06",
-        "WP-2J.07",
         "WP-2J.08",
-        "WP-2J.09"
+        "WP-2J.09",
+        "WP-2J.10",
+        "WP-2J.11"
       ],
       "scope": "- Map each of the 10 §19 rows to a named benchmark id, scenario fixture (generated projects: empty, 1 h/400 items, 5k items, 4K long-GOP, 1080p60 3-layer + 2 effects + animated captions), reference machine (P0 definitions incl. iGPU M1 / Intel Xe) and threshold = the budget; nightly job writes JSON; static dashboard (green/red per budget, 30-day trend); **PR gate** on regressions > 5% vs baseline for criterion benches; release gate = all rows green.\n- Runner strategy: self-hosted reference runners for GPU/HW-encode rows (hosted runners only for software-adapter checks); noise control (CPU governor, repeat N=5, median/p95 rules per row).\n- Rows (copied): app start → editable project < 2.5 s; open 1 h/400-item project < 2 s; command RTT p95 < 16 ms; scrub p95 < 80 ms (proxy/intra) and < 150 ms (4K long-GOP no proxy); playback 1080p60 (3 video layers + 2 effects + animated captions, iGPU) 0 dropped frames over 60 s; timeline pan/zoom 5,000 items ≥ 55 fps; A/V offset < 40 ms and drift < 1 frame/30 min; export 1080p H.264 (HW) ≥ 2× realtime; idle memory 1 h 1080p project < 1.5 GB.",
       "interfaces": "`tools/perf/budgets.toml` (single source of truth), dashboard artifact, CI job `perf-gate`.",

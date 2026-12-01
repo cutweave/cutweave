@@ -137,7 +137,8 @@ pub enum EngineEvent {
     Job(JobEvent),
     /// `media.indexed`, `media.analysis_failed`, `media.import_progress`.
     Media(MediaEvent),
-    /// `audio.recording`: how the take being recorded is going (WP-2E.04).
+    /// `audio.recording`: how the take being recorded is going (WP-2E.04); `audio.output_moved`:
+    /// the sound went to another device by itself (WP-2E.08).
     Audio(AudioEvent),
     /// `view.changed`; `origin` is the connection that made the change (WP-1I.02 skips it),
     /// `None` when the engine changed the view (a selected item was deleted).
@@ -188,6 +189,7 @@ impl EngineEvent {
             EngineEvent::Media(MediaEvent::ImportProgress(_)) => "media.import_progress",
             EngineEvent::Media(_) => "media.unknown",
             EngineEvent::Audio(AudioEvent::Recording(_)) => "audio.recording",
+            EngineEvent::Audio(AudioEvent::OutputMoved(_)) => "audio.output_moved",
             EngineEvent::Audio(_) => "audio.unknown",
             EngineEvent::View { .. } => "view.changed",
             EngineEvent::Subsystem { name, .. } => name,

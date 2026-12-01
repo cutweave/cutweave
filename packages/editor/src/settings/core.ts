@@ -12,6 +12,8 @@ import {
 } from "@cutweave/preferences";
 import { sessionUiStore } from "../session/sessionUiStore.ts";
 // The "This computer" pages register themselves (WP-1D.08).
+// The Audio page (WP-2E.08).
+import "./audioPages.tsx";
 import "./machine.tsx";
 import {
   type ChoiceOption,

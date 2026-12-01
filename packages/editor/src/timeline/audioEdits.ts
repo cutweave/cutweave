@@ -143,6 +143,26 @@ export class AudioEditor {
     return done;
   }
 
+  /**
+   * A command that acts on engine state (`audio.normalize` measures the sound as a job), so it
+   * cannot run inside a transaction: it makes its own undo step. Queued behind the changes
+   * already sent, so the order they were made in is kept.
+   */
+  runCommand(subject: string, work: (rpc: RpcClient) => Promise<unknown>): Promise<void> {
+    const run = async (): Promise<void> => {
+      const rpc = this.#rpc();
+      if (rpc === null) return;
+      try {
+        await work(rpc);
+      } catch (error) {
+        this.#notify(subject, error);
+      }
+    };
+    const done = this.#queue.then(run, run);
+    this.#queue = done;
+    return done;
+  }
+
   /** One change as one batch transaction, so its undo entry carries `label`. */
   run(
     label: string,

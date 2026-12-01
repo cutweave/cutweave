@@ -11,9 +11,10 @@ import { createElement as h } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../i18n/index.ts";
+import { prefsStore } from "../prefs/prefsStore.ts";
 import { recordingStore } from "../state/recordingStore.ts";
 import type { TimelineHost } from "./host.ts";
-import { COUNT_IN, RecordButton } from "./RecordButton.tsx";
+import { RecordButton } from "./RecordButton.tsx";
 
 afterEach(() => {
   cleanup();
@@ -49,7 +50,8 @@ describe("the record button", () => {
     const host = mount();
     expect(button().getAttribute("aria-pressed")).toBe("false");
     act(() => button().click());
-    expect(host.startVoiceover).toHaveBeenCalledWith(COUNT_IN);
+    // Settings > Audio's count-in: three seconds unless the person chose another.
+    expect(host.startVoiceover).toHaveBeenCalledWith(3);
     // The engine's first event turns the button into Stop.
     act(() => recordingStore.getState().apply(event({ state: "count_in" })));
     expect(button().getAttribute("aria-pressed")).toBe("true");
@@ -57,6 +59,21 @@ describe("the record button", () => {
     act(() => button().click());
     expect(host.stopVoiceover).toHaveBeenCalledWith(true);
     expect(host.startVoiceover).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts in as long as Settings > Audio says, and not at all when it says off", () => {
+    const before = prefsStore.getState().values;
+    try {
+      for (const seconds of [5, 1, 0] as const) {
+        prefsStore.setState({ values: { ...before, "audio.count_in": seconds } });
+        const host = mount();
+        act(() => button().click());
+        expect(host.startVoiceover).toHaveBeenCalledWith(seconds);
+        cleanup();
+      }
+    } finally {
+      prefsStore.setState({ values: before });
+    }
   });
 
   it("keeps the take when it is stopped after the count-in", () => {

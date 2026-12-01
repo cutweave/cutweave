@@ -20,9 +20,9 @@ before starting its command, so a gate run through it (every step) inherits it.
 * `CUTWEAVE_KEEP_TEMP=1` keeps the system temp dir.
 * Entries untouched for two days are deleted when a run starts, except sccache's (see `prune`).
 * Names in the shared folder must not collide between checkouts running at once: the temp
-  folders tests make carry the process id or a random suffix. Checked 2026-11-30: a few use a
-  fixed name (cutweave-presets-test.mp4, cutweave-props-export.mp4, cutweave-preview-alloc-*,
-  picked.mp4 in the export-dialog e2e), so two checkouts running those at once can meet.
+  folders tests make carry the process id or a random suffix. The fixed names found on
+  2026-11-30 were given one in #318, and `scripts/check-temp-names.py` (`just lint-temp-names`)
+  now fails on a new one.
 """
 
 import os

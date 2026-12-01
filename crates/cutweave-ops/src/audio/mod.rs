@@ -27,6 +27,9 @@
 //! * [`AudioListDevices`], [`AudioRecordStart`], [`AudioRecordStop`] (WP-2E.04): recording a
 //!   voiceover from an input device onto an audio track, and the `audio.recording` event the
 //!   level meter reads ([`record`]).
+//! * [`AudioSetDevices`] (`audio.set_devices`, WP-2E.08): the output, input, buffer and recording
+//!   latency Settings > Audio chooses, a UI-only engine command; `audio.output_moved` says when
+//!   the sound moved by itself ([`record`]).
 //!
 //! Fades are stored on the clip as durations and curves (`audio.fade_in`, `audio.fade_out`).
 //! They are measured on the clip as placed, so trimming keeps their length. The commands keep
@@ -62,11 +65,12 @@ pub use levels::{
 };
 pub use master::{AudioSetMaster, AudioSetMasterOutput, LimiterChange, MasterLimiter, update_mix};
 pub use record::{
-    AudioEvent, AudioInputDevice, AudioListDevices, AudioListDevicesOutput, AudioRecordStart,
-    AudioRecordStartOutput, AudioRecordStop, AudioRecordStopOutput, AudioRecording,
-    DEFAULT_TAKE_NAME, EVENTS, MAX_COUNT_IN_SECS, MAX_LATENCY_MS, RecordCtx, RecordPlacement,
-    RecordRequest, RecordSteps, Recorder, RecordingBatch, RecordingPlaced, RecordingStarted,
-    RecordingState, RecordingStopped, place_recording, recording_name,
+    AudioEvent, AudioInputDevice, AudioListDevices, AudioListDevicesOutput, AudioOutputDevice,
+    AudioOutputMoved, AudioRecordStart, AudioRecordStartOutput, AudioRecordStop,
+    AudioRecordStopOutput, AudioRecording, AudioSetDevices, DEFAULT_TAKE_NAME, DeviceChoice,
+    DevicesInUse, EVENTS, MAX_COUNT_IN_SECS, MAX_LATENCY_MS, OUTPUT_BUFFERS, RecordCtx,
+    RecordPlacement, RecordRequest, RecordSteps, Recorder, RecordingBatch, RecordingPlaced,
+    RecordingStarted, RecordingState, RecordingStopped, place_recording, recording_name,
 };
 pub use voicefx::{
     AudioListVoiceEffects, AudioSetVoiceEffect, AudioSetVoiceEffectOutput, ListVoiceEffectsOutput,
@@ -102,6 +106,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<AudioNormalize>()?
         .register::<AudioExtract>()?
         .register::<AudioListDevices>()?
+        .register::<AudioSetDevices>()?
         .register::<AudioRecordStart>()?
         .register::<AudioRecordStop>()?
         .register::<AudioSetVoiceEffect>()?

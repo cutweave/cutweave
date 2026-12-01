@@ -33,10 +33,12 @@
 //! the result — the measured round trip Settings > Audio (WP-2E.08) will keep.
 //!
 //! **What the person chooses elsewhere.** `device`, `count_in` and `latency_ms` are arguments
-//! with documented defaults, because the Audio settings page that will hold those rows is
-//! WP-2E.08: nothing here reads a setting. Monitoring is not among them: recording does not
-//! touch the transport, so the timeline is heard while a take runs exactly as `view.play` and
-//! the mixer leave it, and a monitoring switch belongs with that page and the mixer.
+//! with documented defaults; nothing here reads a setting. Settings > Audio (WP-2E.08) holds the
+//! person's choices and sends the machine's (the input device, the latency trim, the output) to
+//! the engine with `audio.set_devices` after each handshake: a take that names no device or no
+//! `latency_ms` then uses those. The count-in is the editor's to pass. Monitoring is not among
+//! them: recording does not touch the transport, so the timeline is heard while a take runs
+//! exactly as `view.play` and the mixer leave it.
 
 use std::sync::Arc;
 
@@ -66,11 +68,19 @@ pub const MAX_LATENCY_MS: f64 = 1_000.0;
 
 /// The events of the `audio` namespace, as `(name, summary)`: input for the engine's event
 /// catalog (WP-1N.01).
-pub const EVENTS: &[(&str, &str)] = &[(
-    "audio.recording",
-    "How the voiceover being recorded is going: its state, its input level and how much is in \
-     the file (WP-2E.04)",
-)];
+pub const EVENTS: &[(&str, &str)] = &[
+    (
+        "audio.recording",
+        "How the voiceover being recorded is going: its state, its input level and how much is in \
+         the file (WP-2E.04)",
+    ),
+    (
+        "audio.output_moved",
+        "The sound moved to another output device without being asked, because the one in use \
+         was unplugged or the default changed: the editor says \"Audio moved to <device>\" \
+         (WP-2E.08); payload: {from, to}",
+    ),
+];
 
 /// Where a recording stands. The states carry their own descriptions, unlike the placement
 /// modes: these commands are catalog ones, so their schema is not on the core tools' token
@@ -109,6 +119,15 @@ pub struct AudioRecording {
     pub device: String,
 }
 
+/// `audio.output_moved`: the sound is playing on another device than it was, and nobody asked.
+#[wire]
+pub struct AudioOutputMoved {
+    /// The device that was playing (its name).
+    pub from: String,
+    /// The device playing now (its name).
+    pub to: String,
+}
+
 /// The events of the `audio` namespace (see [`EVENTS`]).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "event")]
@@ -117,6 +136,9 @@ pub enum AudioEvent {
     /// `audio.recording`.
     #[serde(rename = "audio.recording")]
     Recording(AudioRecording),
+    /// `audio.output_moved`.
+    #[serde(rename = "audio.output_moved")]
+    OutputMoved(AudioOutputMoved),
 }
 
 // ----- the engine's seam -----------------------------------------------------------------------
@@ -132,6 +154,24 @@ pub struct AudioInputDevice {
     /// Whether it is the system default input.
     pub default: bool,
     /// Its rate in Hz, if it reports one (a take is recorded at the device's own rate).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate: Option<u32>,
+    /// Its channel count, if it reports one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<u16>,
+}
+
+/// An output device, as `audio.list_devices` reports it.
+#[wire]
+pub struct AudioOutputDevice {
+    /// Backend-specific id (`output` of `audio.set_devices` accepts it, as it accepts a part of
+    /// the name).
+    pub id: String,
+    /// What to show.
+    pub name: String,
+    /// Whether it is the system default output.
+    pub default: bool,
+    /// Its rate in Hz, if it reports one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate: Option<u32>,
     /// Its channel count, if it reports one.
@@ -241,6 +281,60 @@ pub trait Recorder: Send + Sync {
     /// Removes the file of a take no asset points at (the registration failed, or the same
     /// audio was already in the project).
     fn discard(&self, path: &str);
+
+    /// The outputs this computer can play on, the default one first if it says which. An engine
+    /// that plays on no device (the null clock) lists its one virtual output; one without
+    /// audio lists none.
+    ///
+    /// # Errors
+    /// What the audio backend says when it cannot enumerate its devices.
+    fn output_devices(&self) -> Result<Vec<AudioOutputDevice>, CmdError> {
+        Ok(Vec::new())
+    }
+
+    /// The name of the output the sound plays on now; `None` while the stream is being rebuilt
+    /// or when nothing plays.
+    fn output_in_use(&self) -> Option<String> {
+        None
+    }
+
+    /// Applies the choices of `audio.set_devices` (WP-2E.08) and reports what is in force.
+    ///
+    /// # Errors
+    /// `Unsupported` on an engine without audio.
+    fn set_devices(&self, choice: DeviceChoice) -> Result<DevicesInUse, CmdError> {
+        let _ = choice;
+        Err(CmdError::unsupported(
+            "choosing devices needs the audio subsystem, which this engine does not run",
+        ))
+    }
+}
+
+/// What `audio.set_devices` asks the engine for; a field left out keeps its value.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DeviceChoice {
+    /// The output: an id or part of a name; `""` is the system default.
+    pub output: Option<String>,
+    /// The input a take records from when it names none; `""` is the system default.
+    pub input: Option<String>,
+    /// Frames per callback of the output stream; `0` is Auto.
+    pub buffer: Option<u32>,
+    /// Extra recording compensation in ms (what a take trims when it names no `latency_ms`).
+    pub latency_ms: Option<f64>,
+}
+
+/// What is in force after `audio.set_devices`.
+#[wire]
+pub struct DevicesInUse {
+    /// The output the sound plays on (its name); null while the stream is being rebuilt, or on
+    /// an engine that plays on no device.
+    pub output: Option<String>,
+    /// The input a take records from by default; `""` is the system default.
+    pub input: String,
+    /// Frames per callback requested of the output; `0` is Auto.
+    pub buffer: u32,
+    /// The recording compensation a take uses when it names none, in ms.
+    pub latency_ms: f64,
 }
 
 /// Reaches the recorder of a call that does not touch the document: `audio.list_devices` (which
@@ -271,18 +365,26 @@ impl RecordCtx {
 pub struct AudioListDevicesOutput {
     /// The inputs, the system default first when the backend says which.
     pub devices: Vec<AudioInputDevice>,
+    /// The outputs, the system default first when the backend says which (WP-2E.08). An engine
+    /// that plays on the null clock lists its one virtual output.
+    #[serde(default)]
+    pub outputs: Vec<AudioOutputDevice>,
+    /// The name of the output playing now; null while it is being rebuilt or when none plays.
+    #[serde(default)]
+    pub output_in_use: Option<String>,
 }
 
 /// Lists the microphones and other inputs this computer can record from, with the ids
-/// `audio.record_start` accepts. Read-only, and it needs no open project. An engine without
-/// audio answers `unsupported`; a build without a device backend answers an empty list.
+/// `audio.record_start` accepts, and the outputs it can play on, with the ids `audio.set_devices`
+/// accepts. Read-only, and it needs no open project. An engine without audio answers
+/// `unsupported`; a build without a device backend answers empty lists.
 #[wire]
 pub struct AudioListDevices {}
 
 impl Described for AudioListDevices {
     const SPEC: CommandSpec = CommandSpec {
         name: "audio.list_devices",
-        summary: "List the inputs this computer can record a voiceover from",
+        summary: "List the inputs a voiceover can be recorded from and the outputs the sound can play on",
         kind: EntryKind::Engine,
         undoable: false,
         view: false,
@@ -310,8 +412,85 @@ impl EngineCommand for AudioListDevices {
     type Output = AudioListDevicesOutput;
 
     fn run(&self, ctx: &mut RecordCtx) -> Result<AudioListDevicesOutput, CmdError> {
+        let recorder = ctx.recorder()?;
         Ok(AudioListDevicesOutput {
-            devices: ctx.recorder()?.devices()?,
+            devices: recorder.devices()?,
+            outputs: recorder.output_devices()?,
+            output_in_use: recorder.output_in_use(),
+        })
+    }
+}
+
+// ----- audio.set_devices -----------------------------------------------------------------------
+
+/// The output buffer sizes `audio.set_devices` accepts, in frames per callback; `0` is Auto
+/// (what the engine uses when nobody chose: 256).
+pub const OUTPUT_BUFFERS: [u32; 3] = [256, 512, 1024];
+
+/// Chooses the devices this computer plays and records on. Machine preferences, so the desktop
+/// app sends them after each handshake and on change; an agent only reads what is in force
+/// (`audio.list_devices`).
+///
+/// `output` is an id or a part of a name from `audio.list_devices` (`""`: the system default,
+/// which follows the operating system); switching it while the project plays reopens the stream
+/// without stopping the transport, with one gap of at most 200 ms, and the audio clock never goes
+/// back. A chosen device that is not there falls back to the system default. `input` is the
+/// device a take records from when `audio.record_start` names none (`""`: the system default).
+/// `buffer` is the output's frames per callback: `0` (Auto), `256`, `512` or `1024`.
+/// `latency_ms` (`0..=1000`) is the compensation a take adds when `audio.record_start` names no
+/// `latency_ms`. A field left out keeps its value. Not undoable, not journaled and never marks
+/// the project dirty; UI credential only. When the sound moves to another device by itself (the
+/// device was unplugged) the engine sends `audio.output_moved`.
+#[command(
+    name = "audio.set_devices",
+    summary = "Choose the output and input devices, the output buffer and the recording latency",
+    engine,
+    scope = "ui",
+    undoable = false,
+    journaled = false,
+    mcp = "catalog",
+    annotations(destructive = false, idempotent = true)
+)]
+pub struct AudioSetDevices {
+    /// Output device: an id or a part of a name; `""` the system default. Left out: unchanged.
+    pub output: Option<String>,
+    /// Input device a take records from by default; `""` the system default. Left out:
+    /// unchanged.
+    pub input: Option<String>,
+    /// Output buffer in frames per callback: `0` (Auto), `256`, `512` or `1024`. Left out:
+    /// unchanged.
+    pub buffer: Option<u32>,
+    /// Recording compensation in ms, `0..=1000`. Left out: unchanged.
+    pub latency_ms: Option<f64>,
+}
+
+impl EngineCommand for AudioSetDevices {
+    type Context = RecordCtx;
+    type Output = DevicesInUse;
+
+    fn run(&self, ctx: &mut RecordCtx) -> Result<DevicesInUse, CmdError> {
+        if let Some(buffer) = self.buffer
+            && buffer != 0
+            && !OUTPUT_BUFFERS.contains(&buffer)
+        {
+            return Err(CmdError::invalid(
+                "/buffer",
+                "must be 0 (Auto), 256, 512 or 1024 frames",
+            ));
+        }
+        if let Some(ms) = self.latency_ms
+            && (!ms.is_finite() || !(0.0..=MAX_LATENCY_MS).contains(&ms))
+        {
+            return Err(CmdError::invalid(
+                "/latency_ms",
+                format!("must be between 0 and {MAX_LATENCY_MS} ms"),
+            ));
+        }
+        ctx.recorder()?.set_devices(DeviceChoice {
+            output: self.output.clone(),
+            input: self.input.clone(),
+            buffer: self.buffer,
+            latency_ms: self.latency_ms,
         })
     }
 }

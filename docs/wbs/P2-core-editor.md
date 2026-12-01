@@ -9,7 +9,7 @@ A genuinely usable everyday editor for both long-form and short-form (M2 Dogfood
 
 ## Exit criteria (copied from roadmap)
 
-**Exit (M2):** two dogfood edits are completed by a non-developer: a 10-min multi-cam-free YouTube video with B-roll, and a 9:16 short with manual reframe, music and fades. Performance budgets for timeline, scrub and playback are met on reference machines. No data loss across 20 forced crashes.
+**Exit (M2):** two dogfood edits are completed by Claude through MCP alone (product owner, 2026-12-01; until then, by a non-developer in the app): a 10-min multi-cam-free YouTube video with B-roll, and a 9:16 short with manual reframe, music and fades. Performance budgets for timeline, scrub and playback are met on reference machines. No data loss across 20 forced crashes.
 
 ## Epics (one-line goals)
 
@@ -28,7 +28,7 @@ A genuinely usable everyday editor for both long-form and short-form (M2 Dogfood
 
 ## Critical path
 
-`2A.01 (spec)` → `2A.02` → `2A.03` → `2A.04` → `2A.12 (gesture soft-lock)` → `2A.08 (interaction state machine)` → `2A.10 (timeline UI wiring)` → `2J.06/2J.07 (dogfood edits)` → `2J.08 (exit review)`.
+`2A.01 (spec)` → `2A.02` → `2A.03` → `2A.04` → `2A.12 (gesture soft-lock)` → `2A.08 (interaction state machine)` → `2A.10 (timeline UI wiring)` → `2J.10/2J.11 (dogfood edits)` → `2J.08 (exit review)`.
 
 Parallel tracks that must land before the dogfood edits:
 - Keyframes: `2C.01` → `2C.02` → `2C.06 (wasm module)` → `2A.07` / `2C.05` / `2C.07`; and `2C.02` → `2C.04`. Also gates the 9:16 reframe in the short.
@@ -899,6 +899,7 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
   - Integration with a mock or null audio host: switching the output during playback keeps the audio clock monotonic and the A/V offset under 40 ms after the switch; removing the current device falls back to the default and emits the event the toast uses.
   - An agent token calling `audio.set_devices` gets `forbidden`; `audio.list_devices` answers agents.
   - **A user flow (ADR-0018, F27):** Settings > Audio lists the output devices (the machine's, or the null device in CI); choose another and back; set the loudness target to −16 LUFS and Normalize a clip: the document records −16 LUFS as its target; the choices survive a relaunch.
+- **As built (issue #124):** `AudioOutput::set_target(device, buffer)` rebuilds the stream like a device change (the clock holds, then resumes, never going back; the transport is untouched), a device chosen by name that is gone falls back to the system default, and `drain_notices` yields `OutputNotice::Moved{from,to}` (also for a default that moved on by itself); the engine's meter thread sends it as `audio.output_moved{from,to}` and the editor shows the toast "Audio moved to {device}". `audio.set_devices{output?,input?,buffer?,latency_ms?}` is a UI-only engine command (scope `ui`, not undoable, not journaled) on the recorder's context: `output ""` is the system default, `buffer` 0/256/512/1024 (Auto asks for 256, as before), `latency_ms` 0..1000; it waits up to 3 s for the stream to be playing and answers what is in force. `audio.list_devices` now also lists `outputs` and `output_in_use` (the null host lists one, "Null output"; choosing it or the default leaves it where it is). The editor sends the four machine preferences after each handshake and on change (`engine/runtime.ts`); a take that names no device or `latency_ms` uses the engine's stored input and latency. The device chooser of WP-2E.04 had no UI (the engine used its default input), so nothing moved; the record button now reads `audio.count_in` instead of its constant 3. The loudness target (`audio.loudness_target`, whole LUFS -50..-5) is passed by the editor: the Inspector's "My target" button and the clip menu's Normalize audio ▸ My target send `audio.normalize{target}` (this also fixes the Inspector's four preset buttons, which wrapped `audio.normalize` in a transaction and were refused with "cannot run inside a transaction": they now call it directly, one undo step; the clip menu never had the problem); the engine's own default stays -14 because it cannot read a preference. **Measured on the mock host** (`cutweave-audio` `output::tests`, a stereo sawtooth whose value tells the timeline frame heard, a device tap recording when each buffer would be audible, the clock sampled every 2 ms; three runs): the clock never went back and no seek generation changed; the gap between the last buffer of the old device and the first of the new one was 0.4 to 0.5 ms (the clock held 4.6 to 6.1 ms); the largest |clock - sound| was 2.9 to 4.1 ms before the switch and 0.46 to 0.54 ms after it (about 270 readings after each switch; limit 40 ms). The fake host opens a stream instantly, so a real device's gap (WASAPI/CoreAudio open time, limit 200 ms) is **not measured here**: `device_change_manual` in `tests/output.rs` is the check to run per OS. Removal: the chosen device unplugged plays on the default within the same restart and the notice is delivered once. Agent token: `audio.set_devices` is `forbidden`, `audio.list_devices` answers (`tests/audio_devices.rs`). F27 (`f27-audio-devices.spec.ts`) passes on the null host with the corpus's `audio_48000.wav` (-21.1 LUFS): the clip's measured loudness plus the gain it was given reads -16 LUFS ± 0.5. **Found, not fixed (pre-existing):** with the corpus's `sintel_trailer_480p.mp4` (-12.8 LUFS by ffmpeg `ebur128`) in the same engine `audio.normalize` answers `skipped: "silent"`, though a WAV and the CLI's tone measure correctly; the offline measurement of a clip with sound inside a video file needs its own look. **Not built:** `audio.monitor` (hear the microphone while recording: no input monitoring in the mixer, as WP-2E.04 left it) and `audio.mute_in_background` (no engine command mutes the output without writing the project: `audio.set_master` is a document change), so those two rows and keys are not in the dialog; each needs a contract decision.
 - **Tests:** audio integration with mock devices, unit, user flow.
 - **Out of scope:** ASIO and exclusive modes, multichannel routing, per-track output devices, audio plugin hosting (post-1.0).
 
@@ -1432,7 +1433,8 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
   - Review doc committed with a checklist of ≥ 25 scenarios each marked pass/fail/N/A with notes; every fail has an issue link.
-  - Zero open P0 UX issues before 2J.06 starts (or explicit maintainers' waiver in the doc).
+  - Zero open P0 UX issues before 2J.10 starts (or explicit maintainers' waiver in the doc).
+- *As done:* the product owner reviewed the design and approved it on 2026-12-01; the written review doc and its scenario checklist are waived.
 - **Tests:** n/a.
 - **Out of scope:** visual redesign.
 
@@ -1983,14 +1985,15 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 - **Tests:** the harness; self-test.
 - **Out of scope:** power-loss simulation (fsync fidelity of disk/hardware).
 
-### WP-2J.06 — Dogfood edit A: 10-min YouTube video with B-roll (human)
+### WP-2J.10 — Dogfood edit A by Claude through MCP: 10-min YouTube video with B-roll
 - **Area:** docs/dogfood/p2-edit-a.md, testdata (non-committed footage list)
 - **Depends on:** WP-2H.07, WP-2G.04, WP-2F.01, WP-2F.03, WP-2E.05, WP-2J.04
 - **Size:** S
-- **Executor:** human
+- **Executor:** opus
 - **Scope:**
-  - A **non-developer** edits a real ≈ 10-min single-camera video (talking head + screen/B-roll + music) in the app: import, auto proxies, rough cut with ripple/roll/trim, B-roll on overlay tracks, ducked-by-hand music with keyframed volume and fades, markers, loudness normalization to −14 LUFS, export YouTube 1080p preset, optionally a 4K export. The session is screen-recorded.
-  - The observer logs every friction point, crash, wrong behaviour, and time spent per phase.
+  - Replaces WP-2J.06 (human, #291), which the product owner closed on 2026-12-01: Claude does the edit instead of a non-developer, through the engine's MCP server alone (listed tools plus `cutweave_execute`/`cutweave_query`; no UI, no CLI, no direct file edits).
+  - Claude edits a real ≈ 10-min single-camera video (talking head + screen/B-roll + music): import, auto proxies, rough cut with ripple/roll/trim, B-roll on overlay tracks, ducked-by-hand music with keyframed volume and fades, markers, loudness normalization to −14 LUFS, export YouTube 1080p preset, optionally a 4K export. Every MCP call and result is saved as the session transcript.
+  - The agent logs every friction point, crash, wrong behaviour, tool-call count and time spent per phase.
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
   - Final export plays correctly (checked: duration, no A/V drift at the end via sync clap check, loudness within ±1 LU of target, no black frames).
@@ -1998,29 +2001,30 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 - **Tests:** manual protocol checklist in the doc.
 - **Out of scope:** captions (P3).
 
-### WP-2J.07 — Dogfood edit B: 9:16 short with manual reframe, music and fades (human)
+### WP-2J.11 — Dogfood edit B by Claude through MCP: 9:16 short with manual reframe, music and fades
 - **Area:** docs/dogfood/p2-edit-b.md
 - **Depends on:** WP-2H.07, WP-2H.06, WP-2B.03, WP-2G.04, WP-2E.05
 - **Size:** S
-- **Executor:** human
+- **Executor:** opus
 - **Scope:**
-  - The non-developer creates a 9:16 sequence from 16:9 footage, performs manual reframe (scale/position keyframes following the subject), adds a blurred-background fill, music with fade in/out, a few cuts with speed ramp substitute (constant speed + freeze frame), and exports the Shorts/TikTok preset. Screen-recorded and logged as in 2J.06.
+  - Replaces WP-2J.07 (human, #292), closed by the product owner on 2026-12-01: Claude does it through MCP alone, as in WP-2J.10.
+  - Claude creates a 9:16 sequence from 16:9 footage, performs manual reframe (scale/position keyframes following the subject), adds a blurred-background fill, music with fade in/out, a few cuts with speed ramp substitute (constant speed + freeze frame), and exports the Shorts/TikTok preset. Transcript and friction log as in WP-2J.10.
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
-  - Output is 1080×1920, ≤ 60 s, music fades audible (loudness analysis shows tail < −40 LUFS-S in the last 0.5 s), reframe visibly tracks the subject (reviewer sign-off).
+  - Output is 1080×1920, ≤ 60 s, music fades audible (loudness analysis shows tail < −40 LUFS-S in the last 0.5 s), reframe visibly tracks the subject (product owner sign-off on the export).
   - Friction report and issues filed; no data loss.
 - **Tests:** manual checklist.
 - **Out of scope:** captions, auto reframe (P5).
 
 ### WP-2J.08 — M2 exit review (human)
 - **Area:** docs/reviews/m2-exit.md
-- **Depends on:** WP-2J.04, WP-2J.05, WP-2J.06, WP-2J.07, WP-2I.06
+- **Depends on:** WP-2J.04, WP-2J.05, WP-2J.10, WP-2J.11, WP-2I.06
 - **Size:** S
 - **Executor:** human
 - **Scope:** check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5. The macOS and Linux numbers come from the real app on the reference machines; the Phase 0 spikes are not re-run there (product owner, 2026-11-29; closed WP-0C.04, 0D.02, 0E.03 and 0F.03).
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
-  - A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports with non-developer, (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.
+  - A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports by Claude through MCP (WP-2J.10, WP-2J.11), (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.
   - Any waived item has a named owner and due date.
 - **Tests:** n/a.
 - **Out of scope:** planning of P3.
@@ -2127,8 +2131,8 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 
 | Exit criterion | WPs |
 |---|---|
-| Dogfood 1: 10-min YouTube video with B-roll by a non-developer | 2J.06 (needs 2A.*, 2E.*, 2F.*, 2G.*, 2H.*), 2J.08 |
-| Dogfood 2: 9:16 short with manual reframe, music and fades | 2J.07 (needs 2B.*, 2C.*, 2H.06, 2E.*), 2J.08 |
+| Dogfood 1: 10-min YouTube video with B-roll by Claude through MCP | 2J.10 (needs 2A.*, 2E.*, 2F.*, 2G.*, 2H.*), 2J.08 |
+| Dogfood 2: 9:16 short with manual reframe, music and fades | 2J.11 (needs 2B.*, 2C.*, 2H.06, 2E.*), 2J.08 |
 | Performance: timeline budget (≥ 55 fps at 5,000 items; open < 2 s; command RTT p95 < 16 ms) | 2A.09, 2J.01, 2J.02, 2J.04, 2J.08 |
 | Performance: scrub budget (p95 < 80 ms proxy/intra, < 150 ms 4K long-GOP) | 2F.01, 2F.02, 2J.03, 2J.04, 2J.08 |
 | Performance: playback budget (1080p60 0 dropped frames / 60 s; A/V < 40 ms) | 2C.04, 2D.02, 2E.02, 2J.03, 2J.04, 2J.09, 2J.08 |

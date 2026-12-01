@@ -93,7 +93,7 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
             setup.smoke.then(|| fake.clone()),
         )?;
         if run == 0 {
-            probe.notes.push(format!("machine: {}", rig.machine_note()));
+            probe.record_machine(&rig);
         }
         let built = match scene {
             Scene::Layers => build_layers(&rig, &files, size, fps, secs + 5)?,

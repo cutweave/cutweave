@@ -122,3 +122,32 @@ export const GroupedAndPlaceholder = {
     </div>
   ),
 };
+
+const DEVICES = [
+  { value: "", label: "System default (Speakers (Focusrite USB Audio))" },
+  { value: "a", label: "Speakers (Focusrite USB Audio)" },
+  { value: "b", label: "Headset Earphone (Logitech PRO X 2 LIGHTSPEED Gaming Headset)" },
+  { value: "c", label: "LG ULTRAGEAR (NVIDIA High Definition Audio)" },
+];
+
+/**
+ * Long names in a field of the usual width: the trigger ends in an ellipsis (and a tooltip gives
+ * the whole name), the open list grows to fit the longest name.
+ */
+export const LongLabels = {
+  render: () => (
+    <div style={{ ...pad, minHeight: "calc(var(--space-12) * 5)" }}>
+      <div style={strip}>
+        <Select
+          aria-label="Output device"
+          size="sm"
+          options={DEVICES}
+          value=""
+          onValueChange={() => {}}
+          className="cw-select--fill"
+          defaultOpen
+        />
+      </div>
+    </div>
+  ),
+};

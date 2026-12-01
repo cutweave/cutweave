@@ -115,6 +115,8 @@ export interface RuntimeOptions {
   readonly onAutosaveFailed?: (message: string) => void;
   /** An agent's or a plugin's project open opened, was refused or failed (ADR-0029). */
   readonly onOpenNotice?: (notice: OpenNotice) => void;
+  /** The sound moved to another output by itself, `audio.output_moved` (WP-2E.08): a toast. */
+  readonly onAudioMoved?: (moved: { readonly from: string; readonly to: string }) => void;
 }
 
 /** What the supervisor's state means for reconnecting (`supervisedPolicy`). */
@@ -254,6 +256,7 @@ export function startEngineRuntime(
       await sendAutosave();
       await sendHistoryLimit();
       await sendMachineSettings();
+      await sendAudioDevices();
       await sendPreviewQuality();
       await sendLoop();
     }
@@ -408,6 +411,28 @@ export function startEngineRuntime(
     }
   }
 
+  /**
+   * Tells the engine which devices this computer plays and records on (`audio.set_devices`, a
+   * UI-only command, WP-2E.08): the output, its buffer, the input a voiceover uses and the
+   * recording latency. The engine reopens the output stream when the output or buffer changed,
+   * without stopping playback.
+   */
+  async function sendAudioDevices(): Promise<void> {
+    const values = stores.prefs?.getState().values;
+    if (values === undefined) return;
+    try {
+      await rpc.call("audio.set_devices", {
+        output: values["audio.output_device"],
+        buffer: values["audio.buffer"],
+        input: values["audio.input_device"],
+        latency_ms: values["audio.latency"],
+      });
+    } catch (error) {
+      // An engine without audio has nothing to set.
+      if (!(error instanceof RpcError && error.code === "unsupported")) onError(error);
+    }
+  }
+
   async function syncDocument(): Promise<void> {
     if (!started) {
       started = true;
@@ -428,6 +453,7 @@ export function startEngineRuntime(
         // The mixer's meters (WP-2E.05): a bus of their own, not a store the timeline reads.
         connectMeters(rpc, stores.playback),
         rpc.on("audio.recording", (e) => stores.recording?.getState().apply(e)),
+        rpc.on("audio.output_moved", (e) => options.onAudioMoved?.(e)),
         rpc.onUntyped("audio.voice_effects", (payload) =>
           stores.voiceEffects?.getState().apply(payload),
         ),
@@ -512,6 +538,12 @@ export function startEngineRuntime(
           state.values["media.proxy_size"] !== previous.values["media.proxy_size"] ||
           state.values["performance.proxy_jobs"] !== previous.values["performance.proxy_jobs"];
         if (machineChanged && connection.state === "ready") void sendMachineSettings();
+        const audioChanged =
+          state.values["audio.output_device"] !== previous.values["audio.output_device"] ||
+          state.values["audio.buffer"] !== previous.values["audio.buffer"] ||
+          state.values["audio.input_device"] !== previous.values["audio.input_device"] ||
+          state.values["audio.latency"] !== previous.values["audio.latency"];
+        if (audioChanged && connection.state === "ready") void sendAudioDevices();
         const qualityChanged =
           state.values["playback.proxies"] !== previous.values["playback.proxies"] ||
           state.values["playback.quality_playing"] !==

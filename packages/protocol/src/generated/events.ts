@@ -1,8 +1,9 @@
 // @generated — do not edit; run cargo xtask gen
-import type { AgentConnection, AudioRecording, AutosaveFailed, CommandPanicked, DocPatched, DocReset, GestureCancelled, HistoryChanged, JobInfo, MediaAnalysisFailed, MediaImportProgress, MediaIndexed, MissingPlugin, PluginChange, ProjectClosed, ProjectDirty, ProjectOpenFailed, ProjectOpening, ProjectSaved, ProjectStatus, RecoveryPayload, TxActivity, TxEnded } from "./types.ts";
+import type { AgentConnection, AudioOutputMoved, AudioRecording, AutosaveFailed, CommandPanicked, DocPatched, DocReset, GestureCancelled, HistoryChanged, JobInfo, MediaAnalysisFailed, MediaImportProgress, MediaIndexed, MissingPlugin, PluginChange, ProjectClosed, ProjectDirty, ProjectOpenFailed, ProjectOpening, ProjectSaved, ProjectStatus, RecoveryPayload, TxActivity, TxEnded } from "./types.ts";
 
 /** Event name to payload (document events and engine events). */
 export type EventMap = {
+  "audio.output_moved": AudioOutputMoved;
   "audio.recording": AudioRecording;
   "doc.command_panicked": CommandPanicked;
   "doc.patched": DocPatched;

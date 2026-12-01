@@ -16,7 +16,7 @@ setup:
 dev:
     pnpm --filter @cutweave/desktop dev
 
-# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, no-literals lint, unknown-CSS-token lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
+# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, bench gate checks, no-literals lint, unknown-CSS-token lint, pending-snapshot lint, fixed-temp-name lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -28,8 +28,11 @@ check:
     cargo deny check
     cargo xtask tokens --check
     just wbs-lint
+    just bench-gate-check
     just lint-literals
     just lint-css-tokens
+    just lint-snapshots
+    just lint-temp-names
     pnpm lint
     pnpm lint:i18n
     pnpm i18n:extract --check
@@ -53,6 +56,11 @@ wbs-lint:
     python scripts/wbs-to-issues/wbs_to_issues.py --check
     python -m unittest discover -s scripts/wbs-to-issues
 
+# The benchmark gate's own checks (WP-2J.04): the configuration files agree with each other (bench/gate.toml, known-misses.toml, budgets.toml, machines.toml), then the unit tests of tools/bench-compare on its sample JSON
+bench-gate-check:
+    python tools/bench-compare/bench_compare.py validate
+    python -m unittest discover -s tools/bench-compare
+
 # No literal colors, px font sizes or font stacks in packages/*/src (self-test first)
 lint-literals:
     python scripts/check-no-literals.py --self-test
@@ -62,6 +70,16 @@ lint-literals:
 lint-css-tokens:
     python -m unittest discover -s scripts -p "test_check_css*"
     python scripts/check-css-tokens.py
+
+# No tracked insta `.snap.new` pending snapshots and no `assertion_line:` in a `.snap` (unit tests first)
+lint-snapshots:
+    python -m unittest discover -s scripts -p "test_check_snap*"
+    python scripts/check-snapshots.py
+
+# Every first name joined onto the system temp dir carries a per-process component, so two checkouts sharing one `.tmp` cannot meet (#318; unit tests first)
+lint-temp-names:
+    python -m unittest discover -s scripts -p "test_check_temp*"
+    python scripts/check-temp-names.py
 
 # Storybook build + Playwright visual regression, axe, offline fonts (`just ui-snapshots --update` on Linux rewrites baselines)
 ui-snapshots *args:

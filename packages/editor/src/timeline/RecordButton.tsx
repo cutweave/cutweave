@@ -8,21 +8,16 @@
 // tool change and on every document patch, and must not redraw the meter for that. While a take
 // runs the meter does redraw, about thirty times a second, which is the one thing it is for.
 //
-// The input device, the count-in, monitoring and latency compensation are Settings > Audio
-// (WP-2E.08); until that page exists the button takes the documented default count-in
-// ([`COUNT_IN`]) and leaves the device and the compensation to the engine.
+// The count-in is the person's (Settings > Audio, `audio.count_in`, default three seconds: the
+// 3-2-1). The input device and the latency compensation are Settings > Audio too, but the engine
+// holds them (`audio.set_devices`, sent after each handshake), so a take names neither.
 import { IconButton, ProgressBar, Tooltip } from "@cutweave/ui";
 import { memo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
+import { usePref } from "../prefs/prefsStore.ts";
 import { useRecordingStore } from "../state/recordingStore.ts";
 import type { TimelineHost } from "./host.ts";
 import { countdown, levelPercent, takeClock } from "./recordingDisplay.ts";
-
-/**
- * The count-in the record button asks for, in whole seconds: three, the 3-2-1 the WBS entry
- * describes. Settings > Audio (WP-2E.08) will own the person's own value.
- */
-export const COUNT_IN = 3;
 
 /** The countdown, the meter and how long the take is; shown only while a take runs. */
 const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {
@@ -73,6 +68,7 @@ export const RecordButton = memo(function RecordButton({
   const { t } = useTranslation();
   const take = useRecordingStore((s) => s.live);
   const busy = useRecordingStore((s) => s.busy);
+  const countIn = usePref("audio.count_in");
   const recording = take !== null;
   const label = t(recording ? "timeline.recordStop" : "timeline.record");
   return (
@@ -88,7 +84,7 @@ export const RecordButton = memo(function RecordButton({
               ? // Stopping during the count-in is "never mind": nothing has been written yet,
                 // so the take is thrown away rather than kept as an empty one.
                 host.stopVoiceover(take?.state === "count_in")
-              : host.startVoiceover(COUNT_IN)
+              : host.startVoiceover(countIn)
           }
         />
       </Tooltip>

@@ -1,0 +1,64 @@
+# The benchmark gate (WP-2J.04, #290): which metrics the pull-request gate compares with main, how much
+# change is a regression, and what the nightly reference-machine check must have measured.
+# Thresholds of the budgets themselves live in budgets.toml and nowhere else; this file only selects.
+# Read by tools/bench-compare/bench_compare.py (`validate` checks it against budgets.toml and machines.toml).
+
+# A gated metric fails the pull request when it is worse than the stored baseline by MORE than this
+# fraction (exactly 15% passes) and by at least the floor of its unit below.
+# (Keys above the first [table] header are top-level; below it they belong to that table.)
+tolerance = 0.15
+
+# A result file whose `suite` is listed here ran the engine on a GPU. On a reference machine such a
+# file is only judged when its `details.gpu` proves the adapter: pinned by CUTWEAVE_GPU, really
+# opened, the right device type, the machine's own adapter. The other suites (the engine suite and
+# the UI suite) do not open an adapter of their own and are not held to that.
+gpu_suites = ["playback", "scrub", "sync", "export"]
+
+# Absolute change, in the metric's unit, below which a relative regression is measurement noise.
+# Hosted runners wobble: 2 ms of a 3 ms metric is not a finding.
+[floor]
+ms = 1.0
+fps = 2.0
+KB = 4.0
+MB = 16.0
+x = 0.05
+frames = 5.0
+
+# Pull-request gate: software-only, on GitHub-hosted runners (CUTWEAVE_GPU=software). `match` is a
+# glob over the metric id. `better` is only needed for an id budgets.toml has no row for.
+[[pr_metric]]
+match = "command_roundtrip_p95_ms"
+
+[[pr_metric]]
+match = "command_rtt_in_process_p95_ms"
+
+[[pr_metric]]
+match = "project_open_1h_ms"
+
+[[pr_metric]]
+match = "placement_ripple_p5k_ms"
+
+[[pr_metric]]
+match = "timeline_get_p400_ms"
+
+[[pr_metric]]
+match = "timeline.pan_zoom_fps_p5.*"
+better = "higher"
+
+[[pr_metric]]
+match = "timeline.frame_ms_p95.*"
+better = "lower"
+
+# Nightly, on the self-hosted reference machines: what a run must have measured. A metric listed
+# here and absent from every result of the night fails the check ("not measured"), so a benchmark
+# that stops running cannot pass by silence.
+[nightly.ref-win-igpu]
+expect = [
+  "playback_1080p60_dropped_frames",
+  "playback_nested3_1080p30_dropped_frames",
+  "scrub_proxy_p95_ms",
+  "scrub_4k_longgop_p95_ms",
+  "av_sync_offset_ms",
+  "av_sync_drift_frames",
+  "export_1080p_h264_realtime_x",
+]

@@ -334,6 +334,45 @@ describe("startEngineRuntime", () => {
     await runtime.stop();
   });
 
+  it("tells the engine this computer's audio devices after every handshake and when they change (WP-2E.08)", async () => {
+    const { engine, timers, stores, runtime, errors } = setup();
+    const set = (change: Record<string, unknown>) =>
+      stores.prefs.setState({ values: { ...stores.prefs.getState().values, ...change } });
+    set({ "audio.output_device": "speakers-1", "audio.buffer": 512 });
+    await runtime.connection.whenReady();
+    await flushPromises(50);
+    const sent = (index: number) =>
+      (engine.sockets[index]?.sent ?? [])
+        .filter((m) => m.method === "audio.set_devices")
+        .map((m) => m.params);
+    expect(sent(0)).toMatchObject([
+      { output: "speakers-1", buffer: 512, input: "", latency_ms: 0 },
+    ]);
+    set({ "audio.input_device": "usb-mic", "audio.latency": 35 });
+    await flushPromises(50);
+    expect(sent(0).at(-1)).toMatchObject({
+      output: "speakers-1",
+      buffer: 512,
+      input: "usb-mic",
+      latency_ms: 35,
+    });
+    // The count-in and the loudness target are the editor's: the engine is not told.
+    const before = sent(0).length;
+    set({ "audio.count_in": 5, "audio.loudness_target": -16 });
+    await flushPromises(50);
+    expect(sent(0)).toHaveLength(before);
+    // A new engine launch gets all of it again.
+    engine.last.serverClose(1006);
+    timers.advance(250);
+    await runtime.connection.whenReady();
+    await flushPromises(50);
+    expect(sent(1)).toMatchObject([
+      { output: "speakers-1", buffer: 512, input: "usb-mic", latency_ms: 35 },
+    ]);
+    expect(errors).toEqual([]);
+    await runtime.stop();
+  });
+
   it("tells the engine whether the preview uses proxies after every handshake and when the toggle changes (WP-2F.02)", async () => {
     const { engine, timers, stores, runtime, errors } = setup();
     const set = (on: boolean) =>

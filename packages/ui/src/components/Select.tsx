@@ -6,10 +6,11 @@
 // Home/End and typing a letter to jump. Options can sit under headings (`groups`), as the
 // browser's `<optgroup>`.
 import * as RadixDropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Fragment, type Ref, useId, useRef, useState } from "react";
+import { Fragment, type Ref, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../icons/index.ts";
 import { cx } from "./cx.ts";
 import { usePortalContainer } from "./PortalContainer.ts";
+import { Tooltip } from "./Tooltip.tsx";
 
 export interface SelectOption<V extends string = string> {
   readonly value: V;
@@ -39,6 +40,8 @@ export interface SelectProps<V extends string = string> {
   readonly placeholder?: string | undefined;
   /** Id of the trigger, for a `<label htmlFor>`. */
   readonly id?: string | undefined;
+  /** Test id of the trigger. */
+  readonly "data-testid"?: string | undefined;
   /** The trigger button, to focus it. */
   readonly ref?: Ref<HTMLButtonElement> | undefined;
   /** `sm` (`control-sm`, `label` type) in dense rows and mixer strips; `md` (`control-md`) elsewhere. */
@@ -60,6 +63,7 @@ export function Select<V extends string = string>({
   "aria-describedby": ariaDescribedBy,
   placeholder,
   id,
+  "data-testid": testId,
   ref,
   size = "md",
   disabled,
@@ -79,12 +83,30 @@ export function Select<V extends string = string>({
     onOpenChange?.(next);
   };
   const pressed = useRef(false);
+  // The trigger is as wide as its field, so a long name ends in an ellipsis; the tooltip then
+  // gives the whole of it. A name that fits has no tooltip (an empty one draws nothing).
+  const valueRef = useRef<HTMLSpanElement>(null);
+  const [clipped, setClipped] = useState(false);
   const nameId = useId();
   const valueId = useId();
   const groupId = useId();
   const current =
     options.find((o) => o.value === value) ??
     groups.flatMap((g) => g.options).find((o) => o.value === value);
+  const shownLabel = current?.label ?? placeholder ?? "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the label is what is measured.
+  useEffect(() => {
+    const node = valueRef.current;
+    if (node === null) return;
+    const measure = (): void => setClipped(node.scrollWidth > node.clientWidth);
+    measure();
+    // The element's own window (a detached panel's), as the editor's `observeSize` does.
+    const Observer = node.ownerDocument.defaultView?.ResizeObserver;
+    if (Observer === undefined) return;
+    const observer = new Observer(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shownLabel]);
   const type = size === "sm" ? "label" : "body";
   const placeholderShown = current === undefined && placeholder !== undefined;
   const item = (option: SelectOption<V>) => (
@@ -106,35 +128,39 @@ export function Select<V extends string = string>({
   return (
     <RadixDropdownMenu.Root open={isOpen} onOpenChange={setOpen}>
       <RadixDropdownMenu.Trigger asChild disabled={disabled}>
-        <button
-          ref={ref}
-          id={id}
-          type="button"
-          className={cx("cw-select", size === "sm" ? "cw-select--sm label" : "body", className)}
-          aria-labelledby={`${nameId} ${valueId}`}
-          aria-describedby={ariaDescribedBy}
-          disabled={disabled}
-          onPointerDown={() => {
-            pressed.current = true;
-          }}
-          onClick={() => {
-            // A click with no press before it came from the row's label: open the list.
-            if (!pressed.current && !isOpen) setOpen(true);
-            pressed.current = false;
-          }}
-        >
-          <span id={nameId} hidden>
-            {ariaLabel}
-          </span>
-          <span
-            id={valueId}
-            className="cw-select__value"
-            data-placeholder={placeholderShown ? "true" : undefined}
+        <Tooltip label={clipped ? shownLabel : ""} side="top">
+          <button
+            ref={ref}
+            id={id}
+            data-testid={testId}
+            type="button"
+            className={cx("cw-select", size === "sm" ? "cw-select--sm label" : "body", className)}
+            aria-labelledby={`${nameId} ${valueId}`}
+            aria-describedby={ariaDescribedBy}
+            disabled={disabled}
+            onPointerDown={() => {
+              pressed.current = true;
+            }}
+            onClick={() => {
+              // A click with no press before it came from the row's label: open the list.
+              if (!pressed.current && !isOpen) setOpen(true);
+              pressed.current = false;
+            }}
           >
-            {current?.label ?? placeholder ?? ""}
-          </span>
-          <Icon name="chevron-down" size="sm" />
-        </button>
+            <span id={nameId} hidden>
+              {ariaLabel}
+            </span>
+            <span
+              id={valueId}
+              ref={valueRef}
+              className="cw-select__value"
+              data-placeholder={placeholderShown ? "true" : undefined}
+            >
+              {shownLabel}
+            </span>
+            <Icon name="chevron-down" size="sm" />
+          </button>
+        </Tooltip>
       </RadixDropdownMenu.Trigger>
       <RadixDropdownMenu.Portal container={container ?? undefined}>
         <RadixDropdownMenu.Content

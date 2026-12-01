@@ -1165,7 +1165,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Lists the microphones and other inputs this computer can record from, with the ids\n`audio.record_start` accepts. Read-only, and it needs no open project. An engine without\naudio answers `unsupported`; a build without a device backend answers an empty list.",
+        "description": "Lists the microphones and other inputs this computer can record from, with the ids\n`audio.record_start` accepts, and the outputs it can play on, with the ids `audio.set_devices`\naccepts. Read-only, and it needs no open project. An engine without audio answers\n`unsupported`; a build without a device backend answers empty lists.",
         "title": "AudioListDevices",
         "type": "object"
       },
@@ -1224,17 +1224,75 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "output_in_use": {
+            "default": null,
+            "description": "The name of the output playing now; null while it is being rebuilt or when none plays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outputs": {
+            "default": [],
+            "description": "The outputs, the system default first when the backend says which (WP-2E.08). An engine\nthat plays on the null clock lists its one virtual output.",
+            "items": {
+              "additionalProperties": false,
+              "description": "An output device, as `audio.list_devices` reports it.",
+              "properties": {
+                "channels": {
+                  "description": "Its channel count, if it reports one.",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "default": {
+                  "description": "Whether it is the system default output.",
+                  "type": "boolean"
+                },
+                "id": {
+                  "description": "Backend-specific id (`output` of `audio.set_devices` accepts it, as it accepts a part of\nthe name).",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "What to show.",
+                  "type": "string"
+                },
+                "rate": {
+                  "description": "Its rate in Hz, if it reports one.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "default"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "devices"
+          "devices",
+          "outputs",
+          "output_in_use"
         ],
         "title": "AudioListDevicesOutput",
         "type": "object"
       },
       "scope": "any",
       "secret_fields": [],
-      "summary": "List the inputs this computer can record a voiceover from",
+      "summary": "List the inputs a voiceover can be recorded from and the outputs the sound can play on",
       "undoable": false,
       "view": false
     },
@@ -2351,6 +2409,104 @@
       "secret_fields": [],
       "summary": "Set a clip's fades, volume (dB) or pan",
       "undoable": true,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Chooses the devices this computer plays and records on. Machine preferences, so the desktop\napp sends them after each handshake and on change; an agent only reads what is in force\n(`audio.list_devices`).\n\n`output` is an id or a part of a name from `audio.list_devices` (`\"\"`: the system default,\nwhich follows the operating system); switching it while the project plays reopens the stream\nwithout stopping the transport, with one gap of at most 200 ms, and the audio clock never goes\nback. A chosen device that is not there falls back to the system default. `input` is the\ndevice a take records from when `audio.record_start` names none (`\"\"`: the system default).\n`buffer` is the output's frames per callback: `0` (Auto), `256`, `512` or `1024`.\n`latency_ms` (`0..=1000`) is the compensation a take adds when `audio.record_start` names no\n`latency_ms`. A field left out keeps its value. Not undoable, not journaled and never marks\nthe project dirty; UI credential only. When the sound moves to another device by itself (the\ndevice was unplugged) the engine sends `audio.output_moved`.",
+        "properties": {
+          "buffer": {
+            "default": null,
+            "description": "Output buffer in frames per callback: `0` (Auto), `256`, `512` or `1024`. Left out:\nunchanged.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "input": {
+            "default": null,
+            "description": "Input device a take records from by default; `\"\"` the system default. Left out:\nunchanged.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latency_ms": {
+            "default": null,
+            "description": "Recording compensation in ms, `0..=1000`. Left out: unchanged.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "output": {
+            "default": null,
+            "description": "Output device: an id or a part of a name; `\"\"` the system default. Left out: unchanged.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "AudioSetDevices",
+        "type": "object"
+      },
+      "journaled": false,
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "audio_set_devices",
+      "name": "audio.set_devices",
+      "namespace": "audio",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "What is in force after `audio.set_devices`.",
+        "properties": {
+          "buffer": {
+            "description": "Frames per callback requested of the output; `0` is Auto.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "input": {
+            "description": "The input a take records from by default; `\"\"` is the system default.",
+            "type": "string"
+          },
+          "latency_ms": {
+            "description": "The recording compensation a take uses when it names none, in ms.",
+            "format": "double",
+            "type": "number"
+          },
+          "output": {
+            "description": "The output the sound plays on (its name); null while the stream is being rebuilt, or on\nan engine that plays on no device.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "output",
+          "input",
+          "buffer",
+          "latency_ms"
+        ],
+        "title": "DevicesInUse",
+        "type": "object"
+      },
+      "scope": "ui",
+      "secret_fields": [],
+      "summary": "Choose the output and input devices, the output buffer and the recording latency",
+      "undoable": false,
       "view": false
     },
     {

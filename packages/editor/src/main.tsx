@@ -112,6 +112,13 @@ async function boot(): Promise<void> {
           title: i18n.t("projectUi.autosaveFailedTitle"),
           message: i18n.t("projectUi.autosaveFailed", { message }),
         }),
+      // The output device went away and the sound moved to another one (WP-2E.08).
+      onAudioMoved: ({ to }) =>
+        toastStore.getState().push({
+          tone: "info",
+          title: i18n.t("settings.audio.movedTitle"),
+          message: i18n.t("settings.audio.moved", { device: to }),
+        }),
       // An agent opened a project, or could not because of unsaved changes (ADR-0029).
       onOpenNotice: (notice) =>
         toastStore

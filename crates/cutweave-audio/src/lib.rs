@@ -118,8 +118,8 @@ pub use meter::{LevelReport, Levels, Loudness, LoudnessMeter, TrackLevels, analy
 pub use offline::{AudioChunk, MIXDOWN_CHUNK_FRAMES, Mixdown, duck_curve, mixdown, mixdown_with};
 pub use output::{
     AUDIO_ENV, AudioOutput, DEFAULT_BUFFER_FRAMES, DeviceInfo, MAX_METER_BUSES, METER_HZ,
-    MeterFrame, OutputConfig, OutputDevice, OutputInfo, OutputState, OutputStats, StartError,
-    output_devices,
+    MeterFrame, OutputConfig, OutputDevice, OutputInfo, OutputNotice, OutputState, OutputStats,
+    StartError, output_devices,
 };
 pub use rt::{Mixer, RenderInfo};
 pub use source::{ClipEffect, PcmFormat, PcmSource, SourceFactory, SourceRequest};

@@ -27,6 +27,13 @@
 //!   every 250 ms. The clock holds ([`ClockState::Stopped`]) meanwhile and never goes back. The
 //!   output reports [`OutputState::Running`] again only once the new stream calls back; the
 //!   clock is then `Priming`, and `Running` from the next callback (one device period later).
+//! * **Choosing the output** (WP-2E.08). [`AudioOutput::set_target`] names another device and/or
+//!   buffer size while playing: the supervisor rebuilds the stream on it exactly as after a device
+//!   change (one gap, then the clock resumes from where it held, never going back). A device that
+//!   was chosen by name and is not there when the stream is rebuilt (unplugged) is replaced by
+//!   the system default, and an [`OutputNotice::Moved`] tells whoever listens
+//!   ([`AudioOutput::drain_notices`]) where the sound went. The same notice follows a change of
+//!   the system default the output was following.
 //! * **Pause** keeps the device running and plays silence; the clock holds. Seeks made while
 //!   paused are applied at once, so the clock shows the new position.
 //! * **Rate.** The stream runs at the mixer's rate. Shared-mode WASAPI converts any rate; on a
@@ -339,6 +346,12 @@ pub(crate) struct OutputShared {
     /// Non-real-time fields (the callback never touches them).
     pub info: Mutex<Option<OutputInfo>>,
     pub last_error: Mutex<Option<String>>,
+    /// A device and buffer asked for, until the supervisor takes it up.
+    pub target: Mutex<Option<Target>>,
+    /// The device and buffer the output is configured for (what it opens streams with).
+    pub current: Mutex<Option<Target>>,
+    /// Things to tell the listener, oldest first.
+    pub notices: Mutex<Vec<OutputNotice>>,
     pub supervisor: OnceLock<Thread>,
 }
 
@@ -367,6 +380,27 @@ impl OutputShared {
             t.unpark();
         }
     }
+}
+
+/// What happened to the output that a person should be told about
+/// ([`AudioOutput::drain_notices`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OutputNotice {
+    /// The sound moved to another device without being asked: the one in use went away (or the
+    /// one chosen is not there), and the stream was rebuilt on `to`.
+    Moved {
+        /// The device that was playing (its name).
+        from: String,
+        /// The device playing now (its name).
+        to: String,
+    },
+}
+
+/// A device and buffer size to move the output to ([`AudioOutput::set_target`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub device: OutputDevice,
+    pub buffer_frames: Option<u32>,
 }
 
 /// What a stream's error callback can report.
@@ -534,6 +568,13 @@ impl AudioOutput {
         let rate = mixer.rate();
         let (writer, clock) = ClockWriter::new(rate, mixer.position());
         let shared = Arc::new(OutputShared::new());
+        *shared
+            .current
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Target {
+            device: config.device.clone(),
+            buffer_frames: config.buffer_frames,
+        });
         let (meter_tx, meter_rx) = RingBuffer::new(METER_QUEUE);
         let player = Player::new(mixer, writer, meter_tx, shared.clone());
         let (ready_tx, ready_rx) = sync_channel(1);
@@ -612,6 +653,64 @@ impl AudioOutput {
     pub fn restart(&self) {
         self.shared.restart.store(true, Ordering::Release);
         self.shared.wake_supervisor();
+    }
+
+    /// Moves the output to `device` with `buffer_frames` frames per callback (`None`: the
+    /// backend's default), playing or not. A target the output already has changes nothing.
+    /// Otherwise the stream is rebuilt on it like after a device change: one gap (measured in
+    /// the tests), the clock holds and then resumes from where it was, never going back, and the
+    /// transport is not touched. Returns at once; [`info`](Self::info) names the device once the
+    /// new stream runs.
+    pub fn set_target(&self, device: OutputDevice, buffer_frames: Option<u32>) {
+        *self
+            .shared
+            .target
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Target {
+            device,
+            buffer_frames,
+        });
+        self.shared.wake_supervisor();
+    }
+
+    /// The device and buffer the output is configured for now, as [`set_target`](Self::set_target)
+    /// takes them: what a caller changes one part of. A device that fell back to the system
+    /// default reads as [`OutputDevice::Default`].
+    #[must_use]
+    pub fn target(&self) -> (OutputDevice, Option<u32>) {
+        self.shared
+            .current
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+            .map_or((OutputDevice::Default, None), |t| {
+                (t.device, t.buffer_frames)
+            })
+    }
+
+    /// Whether the last [`set_target`](Self::set_target) has been carried out: nothing is
+    /// pending and a stream calls back.
+    #[must_use]
+    pub fn settled(&self) -> bool {
+        self.shared
+            .target
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_none()
+            && OutputState::from_u8(self.shared.state.load(Ordering::Acquire))
+                == OutputState::Running
+    }
+
+    /// Moves what the output has to tell into `out` (oldest first): the sound moved to another
+    /// device on its own.
+    pub fn drain_notices(&self, out: &mut Vec<OutputNotice>) {
+        out.append(
+            &mut self
+                .shared
+                .notices
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
     }
 
     /// The stream that runs now (`None` while restarting or waiting for a device).
@@ -711,6 +810,11 @@ struct Supervisor {
     rate: SampleRate,
     home_tx: Sender<Player>,
     home_rx: Receiver<Player>,
+    /// The device the last stream played on.
+    last_device: Option<String>,
+    /// Set when a stream was rebuilt without being asked: the device that was playing, so the
+    /// stream that opens next can say where the sound went.
+    moved_from: Option<String>,
 }
 
 impl Supervisor {
@@ -728,6 +832,8 @@ impl Supervisor {
             rate,
             home_tx,
             home_rx,
+            last_device: None,
+            moved_from: None,
         }
     }
 
@@ -739,8 +845,70 @@ impl Supervisor {
             .unwrap_or_else(PoisonError::into_inner) = info;
     }
 
-    /// Why the running stream must be rebuilt, if it must: a stream error or restart request,
-    /// no callback for the watchdog period, or (following the default device) a new default.
+    /// Takes up the device and buffer [`AudioOutput::set_target`] asked for. `true` when they
+    /// differ from what the output has now.
+    fn take_target(&mut self) -> bool {
+        // The state changes under the lock, so a caller that waits for "no target pending and
+        // running" ([`AudioOutput::settled`]) never sees the gap between the two.
+        let mut pending = self
+            .shared
+            .target
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        match pending.take() {
+            Some(t)
+                if t.device != self.config.device
+                    || t.buffer_frames != self.config.buffer_frames =>
+            {
+                self.config.device = t.device;
+                self.config.buffer_frames = t.buffer_frames;
+                self.shared.set_state(OutputState::Restarting);
+                drop(pending);
+                self.publish_target();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Tells [`AudioOutput::target`] what the output is configured for now.
+    fn publish_target(&self) {
+        *self
+            .shared
+            .current
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Target {
+            device: self.config.device.clone(),
+            buffer_frames: self.config.buffer_frames,
+        });
+    }
+
+    /// A device chosen by name that is not there falls back to the system default. `true` when
+    /// the output was moved (open again at once, on the default).
+    fn fall_back(&mut self, error: &OutputError) -> bool {
+        if !matches!(self.config.device, OutputDevice::Named(_))
+            || !matches!(
+                error,
+                OutputError::DeviceNotFound(_) | OutputError::NoDevice
+            )
+        {
+            return false;
+        }
+        tracing::warn!(
+            device = ?self.config.device,
+            "the chosen audio output is gone: using the system default"
+        );
+        self.config.device = OutputDevice::Default;
+        self.publish_target();
+        if self.moved_from.is_none() {
+            self.moved_from.clone_from(&self.last_device);
+        }
+        true
+    }
+
+    /// Why the running stream must be rebuilt, if it must: another device or buffer was asked
+    /// for ([`AudioOutput::set_target`]), a stream error or restart request, no callback for
+    /// the watchdog period, or (following the default device) a new default.
     fn restart_reason(&mut self, live: &dyn LiveStream, watch: &mut Watch) -> Option<String> {
         let now = Instant::now();
         let mut reason = None;
@@ -760,6 +928,13 @@ impl Supervisor {
             if current != live.device_id() {
                 reason = Some(format!("default device changed to {current:?}"));
             }
+        }
+        if self.take_target() {
+            // Asked for: not a surprise, so nobody is told where the sound went.
+            self.moved_from = None;
+            reason = Some("another output was chosen".to_owned());
+        } else if reason.is_some() {
+            self.moved_from.clone_from(&self.last_device);
         }
         reason
     }
@@ -799,6 +974,19 @@ impl Supervisor {
                         period = ?info.period_frames,
                         "audio output stream started"
                     );
+                    if let Some(from) = self.moved_from.take()
+                        && from != info.device
+                    {
+                        self.shared
+                            .notices
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .push(OutputNotice::Moved {
+                                from,
+                                to: info.device.clone(),
+                            });
+                    }
+                    self.last_device = Some(info.device.clone());
                     self.set_info(Some(info));
                     return Ok(stream);
                 }
@@ -873,6 +1061,11 @@ impl Supervisor {
                 awaiting = None;
                 retry_at = Some(Instant::now());
             }
+            if stream.is_none() && self.take_target() {
+                // Waiting for a device: another one was chosen, so try it now.
+                self.moved_from = None;
+                retry_at = Some(Instant::now());
+            }
             if stream.is_none() && retry_at.is_some_and(|t| Instant::now() >= t) {
                 let Some(p) = player.take() else { break };
                 let opened_at = self.shared.callbacks.load(Ordering::Acquire);
@@ -891,8 +1084,12 @@ impl Supervisor {
                             break;
                         };
                         player = Some(back);
-                        self.shared.set_state(OutputState::WaitingForDevice);
-                        retry_at = Some(Instant::now() + self.config.retry_interval);
+                        if self.fall_back(&error) {
+                            retry_at = Some(Instant::now());
+                        } else {
+                            self.shared.set_state(OutputState::WaitingForDevice);
+                            retry_at = Some(Instant::now() + self.config.retry_interval);
+                        }
                     }
                 }
             }

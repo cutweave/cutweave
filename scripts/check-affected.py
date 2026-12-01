@@ -181,11 +181,23 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
     )
     md = any(f.endswith(".md") for f in files)
     wbs = any(f.startswith("docs/wbs/") or f.startswith("scripts/wbs-to-issues/") for f in files)
+    # The benchmark gate (WP-2J.04): its configuration and schema under bench/, its comparison tool,
+    # and the crate whose results it reads.
+    bench_gate = "cutweave-bench" in affected or any(
+        f.startswith(("bench/", "tools/bench-compare/")) for f in files
+    )
     tokens = any(f.startswith("design/") or f.startswith("packages/tokens/") for f in files) \
         or "cutweave-tokens" in affected
     literals = any(
         (f.startswith("packages/") or f.startswith("apps/") or f == "scripts/check-no-literals.py")
         and PurePosixPath(f).suffix in JS_EXTS | {".py"}
+        for f in files
+    )
+    # Fixed temp file names collide between concurrent runs (#318): any source that can name a
+    # temp path is scanned. A pure-Python scan with no build, so it is cheap to run on most changes.
+    temp_names = any(
+        f.startswith(("crates/", "xtask/", "spikes/", "apps/", "packages/", "scripts/"))
+        and PurePosixPath(f).suffix in {".rs", ".ts", ".tsx", ".py"}
         for f in files
     )
     gen = bool(affected & GEN_INPUT_CRATES) or any(
@@ -218,10 +230,17 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         steps.append(("cargo xtask tokens --check", "design tokens or their generator affected"))
     if wbs:
         steps.append(("just wbs-lint", "WBS docs or scripts changed"))
+    if bench_gate:
+        steps.append(("just bench-gate-check", "benchmark gate config, its tool or cutweave-bench changed"))
     if literals:
         steps.append(("just lint-literals", "UI sources changed"))
+    if temp_names:
+        steps.append(("just lint-temp-names", "sources that can name a temp path changed"))
     if md:
         steps.append(("python scripts/check-md-links.py", "Markdown changed"))
+    # Cheap and whole-tree (#322): a committed `.snap.new` or a pending-header `.snap` fails here,
+    # not only in `just check`.
+    steps.append(("just lint-snapshots", "no pending insta snapshots committed"))
     # The executable specs (WP-2A.01, WP-2C.01): their checkers run whenever a spec, its fixtures
     # or vectors change (`just check` runs them through the xtask tests and `just spec-check`).
     if any(f.startswith("docs/spec/") or f.startswith("xtask/src/fixtures") for f in files):

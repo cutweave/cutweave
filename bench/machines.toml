@@ -1,7 +1,9 @@
 # Reference machine registry (docs/reference-machines.md, WP-0I.02). Source of truth for the
 # `machine` field of bench result JSON (bench/result.schema.json) and for the machine ids used in
 # `machine_scope` rows of bench/budgets.toml. Informational today: `cargo xtask bench` does not read
-# this file yet (it takes the id from CUTWEAVE_BENCH_MACHINE); WP-0I.04 may add an id check.
+# this file (it takes the id from CUTWEAVE_BENCH_MACHINE). `tools/bench-compare` (WP-2J.04) reads it: the nightly
+# workflow takes `bench_gpu` as CUTWEAVE_GPU, and a result is only judged on a machine when the adapter it records
+# (`details.gpu`) matches `adapter_forced` and `bench_device_type`.
 # status: "owned" (exists, verified), "interim" (stand-in that deviates from the plan),
 #         "tbd" (not purchased; owner/due recorded). Keep in sync with the doc tables.
 
@@ -17,6 +19,8 @@ storage = "NVMe, 1.9 TB data volume"
 audio = "WASAPI; wired output + loopback fixture TBD (wireless headset only for informal soak)"
 display_server = "windows"
 runner_label = "ref-win-dgpu"
+bench_gpu = "discrete"          # CUTWEAVE_GPU for benchmark runs on this machine (bench-compare machine-env)
+bench_device_type = "DiscreteGpu"  # what the adapter that really opened must report (wgpu device type)
 adapter_forced = "NVIDIA"
 
 [[machine]]
@@ -31,6 +35,8 @@ storage = "NVMe, 1.9 TB data volume"
 audio = "WASAPI; same fixture as ref-win-dgpu"
 display_server = "windows"
 runner_label = "ref-win-igpu"
+bench_gpu = "integrated"          # CUTWEAVE_GPU for benchmark runs on this machine (bench-compare machine-env)
+bench_device_type = "IntegratedGpu"  # what the adapter that really opened must report (wgpu device type)
 adapter_forced = "AMD"
 deviation = "Plan asks for Intel Xe/Arc and 16 GB RAM; AMD Vega 8 stands in until an Intel Xe Windows machine is acquired"
 
@@ -47,6 +53,8 @@ storage = "256 GB+ NVMe"
 audio = "CoreAudio; wired output + loopback fixture"
 display_server = "macos"
 runner_label = "ref-mac-m1"
+bench_gpu = "integrated"          # CUTWEAVE_GPU for benchmark runs on this machine (bench-compare machine-env)
+bench_device_type = "IntegratedGpu"  # what the adapter that really opened must report (wgpu device type)
 
 [[machine]]
 id = "ref-linux-x11"
@@ -61,6 +69,8 @@ storage = "1 TB NVMe"
 audio = "PipeWire (PulseAudio API); wired output + loopback fixture"
 display_server = "x11"
 runner_label = "ref-linux-x11"
+bench_gpu = "integrated"          # CUTWEAVE_GPU for benchmark runs on this machine (bench-compare machine-env)
+bench_device_type = "IntegratedGpu"  # what the adapter that really opened must report (wgpu device type)
 same_box_as = "ref-linux-wayland"
 
 [[machine]]
@@ -76,6 +86,8 @@ storage = "1 TB NVMe"
 audio = "PipeWire (PulseAudio API); same fixture"
 display_server = "wayland"
 runner_label = "ref-linux-wayland"
+bench_gpu = "integrated"          # CUTWEAVE_GPU for benchmark runs on this machine (bench-compare machine-env)
+bench_device_type = "IntegratedGpu"  # what the adapter that really opened must report (wgpu device type)
 same_box_as = "ref-linux-x11"
 
 # Minimum-OS targets (ADR-014, nightly `min-os` job of WP-0I.04). VMs are acceptable; software adapter.

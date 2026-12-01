@@ -37,6 +37,7 @@ from prune_target import RunMarker
 from prune_target import prune as prune_target
 from repo_temp import use_repo_temp
 
+# temp-names: allow — the one machine-wide lock; being the same path for every run is the point.
 LOCK =os.environ.get("CUTWEAVE_GPU_LOCK_FILE") or os.path.join(tempfile.gettempdir(), "cutweave-gate.lock")
 INFO = LOCK + ".holder"
 PRUNED_ENV = "CUTWEAVE_BUILD_PRUNED"

@@ -231,7 +231,7 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
                 setup.smoke.then(|| fake.clone()),
             )?;
             if run == 0 && probe.notes.is_empty() {
-                probe.notes.push(format!("machine: {}", rig.machine_note()));
+                probe.record_machine(&rig);
             }
             build_single(&rig, &files[0], case.canvas, case.clip.fps, case.clip.secs)?;
             rig.wait_for_device()?;

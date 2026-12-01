@@ -126,6 +126,7 @@ mod tests {
             date: "2026-01-01".into(),
             suite: None,
             toolchain: Toolchain::default(),
+            details: None,
             metrics: metrics
                 .iter()
                 .map(|(id, v, u)| Metric {
