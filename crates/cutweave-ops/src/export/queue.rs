@@ -105,7 +105,8 @@ pub struct ExportQueueJob {
     pub frames: u32,
     /// Length of the file.
     pub duration: Duration,
-    /// The document revision it renders (later edits are not in the file).
+    /// The revision of the committed document it renders (later edits are not in the file); as
+    /// in `export.start`, 0 is a real revision (a freshly opened project is at 0).
     pub rev: Rev,
 }
 

@@ -190,7 +190,9 @@ pub struct ExportStartOutput {
     pub frames: u32,
     /// Length of the file.
     pub duration: Duration,
-    /// The document revision exported (edits made later are not in the file).
+    /// The revision of the committed document the export renders (edits made later are not in
+    /// the file). A session's revisions start at 0 and a freshly opened project is at 0, so 0
+    /// is a real revision here, not "unknown".
     pub rev: Rev,
     /// Platform-limit and fit warnings of a preset (never errors; the export runs).
     pub warnings: Vec<PresetWarning>,
