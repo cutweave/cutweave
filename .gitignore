@@ -17,6 +17,8 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# insta pending snapshots: scratch state, never committed (scripts/check-snapshots.py enforces it)
+*.snap.new
 # Tooling
 .claude/settings.local.json
 *.log

@@ -1,6 +1,5 @@
 ---
 source: crates/cutweave-ops/tests/sequence.rs
-assertion_line: 933
 expression: "json!({\n    \"aspect\": table, \"frame_rates\":\n    cutweave_model::FRAME_RATE_PRESETS.iter().map(ToString::to_string).collect::<Vec<_>>(),\n})"
 ---
 {
