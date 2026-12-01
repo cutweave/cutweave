@@ -492,10 +492,12 @@ impl Rig {
     #[must_use]
     pub fn machine_record(&self) -> Value {
         let _ = self.wait_for_device();
-        let caps = self.call("media.capabilities", json!({})).unwrap_or(Value::Null);
-        let hw: Vec<Value> = caps["hw_encode"]
-            .as_array()
-            .map_or_else(Vec::new, |a| a.iter().map(|e| e["implementation"].clone()).collect());
+        let caps = self
+            .call("media.capabilities", json!({}))
+            .unwrap_or(Value::Null);
+        let hw: Vec<Value> = caps["hw_encode"].as_array().map_or_else(Vec::new, |a| {
+            a.iter().map(|e| e["implementation"].clone()).collect()
+        });
         let present: Vec<Value> = cutweave_render::gpu::list_adapters()
             .iter()
             .map(|a| {
