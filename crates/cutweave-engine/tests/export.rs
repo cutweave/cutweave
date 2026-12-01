@@ -261,7 +261,7 @@ fn an_export_renders_the_snapshot_it_was_started_on() {
     let conn = agent(&e);
     let clips = timeline(&conn, &fake, &paths);
     let started = must(&conn, "export.start", small(&dir.file("out.mp4")));
-    let rev = started["rev"].clone();
+    let rev = started["exported_rev"].clone();
 
     // The export waits at its first frame; meanwhile the last clip goes away.
     let (last_video, last_audio) = clips[2].clone();
@@ -296,10 +296,10 @@ fn an_export_renders_the_snapshot_it_was_started_on() {
     e.shutdown();
 }
 
-/// Issue #351: the `rev` of an `export.start` result is the revision the export was planned
-/// from, never a placeholder zero. With no open gesture or transaction the committed document is
-/// the live one, so it equals the revision the reply carries (what `project.info` and
-/// `timeline.get` report, and what an agent may pass back as `expected_rev`, ADR-0041).
+/// Issue #351: the `exported_rev` of an `export.start` result is the revision the export was
+/// planned from, never a placeholder zero. With no open gesture or transaction the committed
+/// document is the live one, so it equals the revision the reply carries (what `project.info`
+/// and `timeline.get` report, and what an agent may pass back as `expected_rev`, ADR-0041).
 #[test]
 fn the_reported_revision_is_the_one_the_export_was_planned_from() {
     let dir = TempDir::new("rev");
@@ -322,7 +322,7 @@ fn the_reported_revision_is_the_one_the_export_was_planned_from() {
     let started = conn
         .call(Call::new("export.start", small(&dir.file("out.mp4"))))
         .unwrap();
-    let reported = started.output["rev"]
+    let reported = started.output["exported_rev"]
         .as_u64()
         .unwrap_or_else(|| panic!("export.start reported no revision: {}", started.output));
     assert_eq!(

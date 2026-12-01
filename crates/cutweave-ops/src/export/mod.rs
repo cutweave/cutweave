@@ -190,10 +190,9 @@ pub struct ExportStartOutput {
     pub frames: u32,
     /// Length of the file.
     pub duration: Duration,
-    /// The revision of the committed document the export renders (edits made later are not in
-    /// the file). A session's revisions start at 0 and a freshly opened project is at 0, so 0
-    /// is a real revision here, not "unknown".
-    pub rev: Rev,
+    /// The committed revision the export renders (later edits are not in the file); 0 is a real
+    /// revision (a session starts at 0), not "unknown".
+    pub exported_rev: Rev,
     /// Platform-limit and fit warnings of a preset (never errors; the export runs).
     pub warnings: Vec<PresetWarning>,
     /// Estimated file size in KiB when the rate control fixes a bitrate (`vbr`, `cbr`, a
@@ -955,7 +954,7 @@ impl ExportStartOutput {
             frame_rate: plan.frame_rate,
             frames: plan.frames,
             duration: plan.duration,
-            rev: plan.snapshot.rev,
+            exported_rev: plan.snapshot.rev,
             warnings: plan.warnings.clone(),
             estimated_kib: advanced::estimated_bytes(plan.rate, &plan.output, plan.duration)
                 .map(|b| u32::try_from(b.div_ceil(1024)).unwrap_or(u32::MAX)),
