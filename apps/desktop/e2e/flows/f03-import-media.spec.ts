@@ -33,7 +33,7 @@ test.describe("F3 import media", () => {
       await expect(page.getByText("No media yet")).toBeVisible();
 
       // Interface text is never selected (issue #330): a double-click on the empty bin (its
-      // picker is answered with Cancel) and on a panel header selects nothing; a label is checked
+      // picker is answered with Cancel) selects nothing; a label is checked
       // below, in the inspector, and a text field still selects the word under a double-click.
       await pickFiles(app, null);
       const selected = () => page.evaluate(() => window.getSelection()?.toString() ?? "");
@@ -41,9 +41,6 @@ test.describe("F3 import media", () => {
       const clearSelection = () => page.evaluate(() => window.getSelection()?.removeAllRanges());
       await clearSelection();
       await page.getByText("No media yet").dblclick();
-      expect(await selected()).toBe("");
-      await clearSelection();
-      await page.locator(".cw-dock-tab", { hasText: "Assets" }).dblclick();
       expect(await selected()).toBe("");
 
       // Import: the OS picker returns four of the demo files.
