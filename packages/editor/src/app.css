@@ -539,6 +539,7 @@ body {
 }
 .cw-swatches {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   gap: var(--space-1);
 }
@@ -2814,35 +2815,6 @@ body {
 .cw-strip[data-silenced="true"] .cw-strip__body {
   opacity: var(--opacity-disabled);
 }
-/* The scales, the fader and the meter share one height, inset so the fader's cap fits at its stops. */
-.cw-strip__body > .cw-scale,
-.cw-strip__body > .cw-fader,
-.cw-strip__body > .cw-meter {
-  min-height: 0;
-  margin-block: var(--space-3);
-}
-.cw-strip__body > .cw-scale--fader {
-  grid-area: fscale;
-}
-.cw-strip__body > .cw-fader {
-  grid-area: fader;
-  justify-self: center;
-}
-.cw-strip__body > .cw-meter {
-  grid-area: meter;
-}
-.cw-strip__body > .cw-scale--meter {
-  grid-area: mscale;
-}
-.cw-strip__value {
-  grid-area: value;
-  align-self: center;
-  justify-self: center;
-  color: var(--text-primary);
-}
-.cw-strip__body > .cw-meter__foot {
-  grid-area: peak;
-}
 .cw-strip__plate {
   display: flex;
   align-items: center;
@@ -3105,6 +3077,36 @@ body {
   border: 0;
   border-radius: var(--radius-xs);
   cursor: pointer;
+}
+/* Where the scales, fader, meter and their numbers sit in a strip's body. */
+/* The scales, the fader and the meter share one height, inset so the fader's cap fits at its stops. */
+.cw-strip__body > .cw-scale,
+.cw-strip__body > .cw-fader,
+.cw-strip__body > .cw-meter {
+  min-height: 0;
+  margin-block: var(--space-3);
+}
+.cw-strip__body > .cw-scale--fader {
+  grid-area: fscale;
+}
+.cw-strip__body > .cw-fader {
+  grid-area: fader;
+  justify-self: center;
+}
+.cw-strip__body > .cw-meter {
+  grid-area: meter;
+}
+.cw-strip__body > .cw-scale--meter {
+  grid-area: mscale;
+}
+.cw-strip__value {
+  grid-area: value;
+  align-self: center;
+  justify-self: center;
+  color: var(--text-primary);
+}
+.cw-strip__body > .cw-meter__foot {
+  grid-area: peak;
 }
 .cw-inspector__normalize {
   display: flex;

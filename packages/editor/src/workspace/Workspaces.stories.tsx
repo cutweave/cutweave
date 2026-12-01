@@ -46,9 +46,8 @@ export const SaveLayout = dialog(<SaveLayoutDialog />);
 export const NameTaken = {
   ...dialog(<SaveLayoutDialog />),
   play: ({ canvasElement }: { readonly canvasElement: HTMLElement }) => {
-    const field = canvasElement.ownerDocument.querySelector<HTMLInputElement>(
-      '[role="dialog"] input',
-    );
+    const field =
+      canvasElement.ownerDocument.querySelector<HTMLInputElement>('[role="dialog"] input');
     if (field === null) return;
     // As typing does: the field's value changes, then the input event React listens for.
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;

@@ -161,19 +161,21 @@ function DuckNumber({
   readonly label: string;
   readonly name: string;
   readonly unit: string;
-  readonly value: number;
+  /** The setting now; absent when the engine has not said. */
+  readonly value: number | undefined;
   readonly min: number;
   readonly max: number;
   readonly step: number;
   readonly onCommit: (value: number) => void;
 }) {
   const id = useId();
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const shown = value === undefined ? "" : String(value);
+  const [text, setText] = useState(shown);
+  useEffect(() => setText(shown), [shown]);
   const commit = (): void => {
     const next = Number.parseFloat(text);
     if (Number.isFinite(next) && next !== value) onCommit(next);
-    else setText(String(value));
+    else setText(shown);
   };
   return (
     <div className="cw-duck__field">

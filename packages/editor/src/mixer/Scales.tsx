@@ -67,7 +67,10 @@ export const MeterScale = memo(function MeterScale() {
             {signed(db)}
           </span>
         ))}
-        <span className="cw-scale__mark cw-scale__unit caption" style={{ bottom: at(meterFill(METER_FLOOR_DB)) }}>
+        <span
+          className="cw-scale__mark cw-scale__unit caption"
+          style={{ bottom: at(meterFill(METER_FLOOR_DB)) }}
+        >
           {t("mixer.unitDb")}
         </span>
       </div>

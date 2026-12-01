@@ -109,7 +109,10 @@ export function Meter({ pick, label }: { readonly pick: Pick; readonly label: st
         target[i] = meterFill(db);
         if (db !== null && db >= 0) leds[i]?.setAttribute("data-on", "true");
       }
-      const top = Math.max(peaks[0] ?? Number.NEGATIVE_INFINITY, peaks[1] ?? Number.NEGATIVE_INFINITY);
+      const top = Math.max(
+        peaks[0] ?? Number.NEGATIVE_INFINITY,
+        peaks[1] ?? Number.NEGATIVE_INFINITY,
+      );
       if (readout.current !== null) {
         const text = formatDb(top);
         if (readout.current.textContent !== text) readout.current.textContent = text;

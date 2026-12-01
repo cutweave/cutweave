@@ -265,8 +265,7 @@ describe("the master's limiter readout", () => {
   it("shows the limiter reduction the engine reports, as a gain change", async () => {
     mount();
     const row = (): HTMLElement | null =>
-      screen.getByText("Limiting (dB)").parentElement?.querySelector("[data-cell]") ??
-      null;
+      screen.getByText("Limiting (dB)").parentElement?.querySelector("[data-cell]") ?? null;
     act(() => meterBus.publish({ ...frame(-3), master: { ...frame(-3).master, gr_db: 3.2 } }));
     await waitFor(() => expect(row()?.textContent).toBe("-3.2"));
     act(() => meterBus.publish(frame(-3)));

@@ -5,13 +5,7 @@
 // count-in ends — which is what the engine assumes when it skips the count-in and the latency at
 // the front of the take. That rewind goes first, because a take locks the transport (issue #296).
 // Stopping sends `audio.record_stop`.
-import {
-  MockTransport,
-  type Project,
-  RpcClient,
-  RpcError,
-  type TrackId,
-} from "@cutweave/protocol";
+import { MockTransport, type Project, RpcClient, RpcError, type TrackId } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEngineStore } from "../engine/engineStore.ts";
