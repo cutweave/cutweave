@@ -362,8 +362,9 @@ export type AudioLevels = {
 
 /**
  *  Lists the microphones and other inputs this computer can record from, with the ids
- *  `audio.record_start` accepts. Read-only, and it needs no open project. An engine without
- *  audio answers `unsupported`; a build without a device backend answers an empty list.
+ *  `audio.record_start` accepts, and the outputs it can play on, with the ids `audio.set_devices`
+ *  accepts. Read-only, and it needs no open project. An engine without audio answers
+ *  `unsupported`; a build without a device backend answers empty lists.
  */
 export type AudioListDevices = Record<string, never>;
 
@@ -371,6 +372,13 @@ export type AudioListDevices = Record<string, never>;
 export type AudioListDevicesOutput = {
 	/**  The inputs, the system default first when the backend says which. */
 	devices: AudioInputDevice[],
+	/**
+	 *  The outputs, the system default first when the backend says which (WP-2E.08). An engine
+	 *  that plays on the null clock lists its one virtual output.
+	 */
+	outputs?: AudioOutputDevice[],
+	/**  The name of the output playing now; null while it is being rebuilt or when none plays. */
+	output_in_use?: string | null,
 };
 
 /**
@@ -436,6 +444,31 @@ export type AudioNormalizeOutput = {
 	master: NormalizedMaster | null,
 	/**  Any gain was reduced. */
 	limited: boolean,
+};
+
+/**  An output device, as `audio.list_devices` reports it. */
+export type AudioOutputDevice = {
+	/**
+	 *  Backend-specific id (`output` of `audio.set_devices` accepts it, as it accepts a part of
+	 *  the name).
+	 */
+	id: string,
+	/**  What to show. */
+	name: string,
+	/**  Whether it is the system default output. */
+	default: boolean,
+	/**  Its rate in Hz, if it reports one. */
+	rate?: number | null,
+	/**  Its channel count, if it reports one. */
+	channels?: number | null,
+};
+
+/**  `audio.output_moved`: the sound is playing on another device than it was, and nobody asked. */
+export type AudioOutputMoved = {
+	/**  The device that was playing (its name). */
+	from: string,
+	/**  The device playing now (its name). */
+	to: string,
 };
 
 /**  Audio properties of an item (arch §4.2 `audio{…}`, v1 subset). */
@@ -637,6 +670,39 @@ export type AudioSet = {
 	auto_key?: boolean | null,
 	/**  Sequence time (the playhead) to key at. */
 	at?: TimeInput | null,
+};
+
+/**
+ *  Chooses the devices this computer plays and records on. Machine preferences, so the desktop
+ *  app sends them after each handshake and on change; an agent only reads what is in force
+ *  (`audio.list_devices`).
+ * 
+ *  `output` is an id or a part of a name from `audio.list_devices` (`""`: the system default,
+ *  which follows the operating system); switching it while the project plays reopens the stream
+ *  without stopping the transport, with one gap of at most 200 ms, and the audio clock never goes
+ *  back. A chosen device that is not there falls back to the system default. `input` is the
+ *  device a take records from when `audio.record_start` names none (`""`: the system default).
+ *  `buffer` is the output's frames per callback: `0` (Auto), `256`, `512` or `1024`.
+ *  `latency_ms` (`0..=1000`) is the compensation a take adds when `audio.record_start` names no
+ *  `latency_ms`. A field left out keeps its value. Not undoable, not journaled and never marks
+ *  the project dirty; UI credential only. When the sound moves to another device by itself (the
+ *  device was unplugged) the engine sends `audio.output_moved`.
+ */
+export type AudioSetDevices = {
+	/**  Output device: an id or a part of a name; `""` the system default. Left out: unchanged. */
+	output?: string | null,
+	/**
+	 *  Input device a take records from by default; `""` the system default. Left out:
+	 *  unchanged.
+	 */
+	input?: string | null,
+	/**
+	 *  Output buffer in frames per callback: `0` (Auto), `256`, `512` or `1024`. Left out:
+	 *  unchanged.
+	 */
+	buffer?: number | null,
+	/**  Recording compensation in ms, `0..=1000`. Left out: unchanged. */
+	latency_ms?: number | null,
 };
 
 /**
@@ -2269,6 +2335,21 @@ export type DescribeOptionsOutput = {
 
 /**  How much a read query returns for each entry: `full` (default) or `concise`. */
 export type Detail = "concise" | "full";
+
+/**  What is in force after `audio.set_devices`. */
+export type DevicesInUse = {
+	/**
+	 *  The output the sound plays on (its name); null while the stream is being rebuilt, or on
+	 *  an engine that plays on no device.
+	 */
+	output: string | null,
+	/**  The input a take records from by default; `""` is the system default. */
+	input: string,
+	/**  Frames per callback requested of the output; `0` is Auto. */
+	buffer: number,
+	/**  The recording compensation a take uses when it names none, in ms. */
+	latency_ms: number | null,
+};
 
 /**
  *  A problem in a plugin. Its [`Display`](fmt::Display) form is the compiler-style

@@ -127,16 +127,18 @@ The quality, proxies and loop rows are also the transport bar's controls (its qu
 
 ### Audio
 
+The first four rows are this computer's (the dialog groups them under "This computer"; they are in the `machine` group of the preferences file and never exported): the editor sends them to the engine with `audio.set_devices` after each handshake and whenever one changes. A device is stored by the id `audio.list_devices` gives it; the empty value is "System default", which follows the operating system. A saved device that is not plugged in stays chosen and is listed as "not connected"; the engine plays on the system default meanwhile (and tells the editor with `audio.output_moved`, which shows "Audio moved to <device>"). Switching the output while a project plays reopens the stream without stopping the playhead, with one gap of at most 200 ms. `audio.monitor` and `audio.mute_in_background` are not in the dialog yet: nothing in the engine can mix the microphone into the output or mute it while the window is in the background, and the rows join the page with the work that adds that (see WP-2E.08's "As built").
+
 | Key | Setting | Default | Scope | Applied by | Agents | Ships in |
 |---|---|---|---|---|---|---|
-| `audio.output_device` | Output device | System default | Machine | Engine (UI-only) | Read | WP-2E.08 |
-| `audio.buffer` | Output buffer size | Auto (256 to 1024 samples) | Machine | Engine (UI-only) | — | WP-2E.08 |
-| `audio.input_device` | Input device for voiceover | System default | Machine | Engine (UI-only) | Read | WP-2E.08 (device list: WP-2E.04) |
-| `audio.latency` | Recording latency compensation | As the device reports | Machine | Engine | — | WP-2E.08 |
-| `audio.count_in` | Count-in before recording | 3 s | App | Renderer | — | WP-2E.08 |
-| `audio.monitor` | Hear the microphone while recording | Off | App | Engine | — | WP-2E.08 |
-| `audio.loudness_target` | Loudness target for Normalize | −14 LUFS | App | Renderer (passes it to the command) | — | WP-2E.08 (uses WP-2E.03) |
-| `audio.mute_in_background` | Mute playback when Cutweave is in the background | Off | App | Renderer | — | WP-2E.08 |
+| `audio.output_device` | Output device: System default, or one of the outputs `audio.list_devices` lists (the null host lists one, "Null output") | System default | Machine | Engine (UI-only, `audio.set_devices{output}`, sent after each handshake and on change) | Read (`audio.list_devices`: `outputs`, `output_in_use`) | WP-2E.08 |
+| `audio.buffer` | Output buffer size, in samples per callback: Auto, 256, 512 or 1024 (Auto asks for 256 and takes what the device grants) | Auto | Machine | Engine (UI-only, `audio.set_devices{buffer}`) | — | WP-2E.08 |
+| `audio.input_device` | Input device for voiceover: System default, or one of the inputs `audio.list_devices` lists. The record button takes it; so does an `audio.record_start` that names no device | System default | Machine | Engine (UI-only, `audio.set_devices{input}`) | Read (`audio.list_devices`: `devices`) | WP-2E.08 (device list: WP-2E.04) |
+| `audio.latency` | Recording latency compensation, in ms, on top of what the devices report (0 is "as the device reports", up to 1000). A take that names no `latency_ms` adds it | 0 (as the device reports) | Machine | Engine (UI-only, `audio.set_devices{latency_ms}`) | — | WP-2E.08 |
+| `audio.count_in` | Count-in before recording: Off, 1, 3 or 5 s. The record button passes it as `audio.record_start{count_in}` | 3 s | App | Renderer | — | WP-2E.08 |
+| `audio.monitor` | Hear the microphone while recording | Off | App | Engine | — | Not built: needs input monitoring in the mixer (WP-2E.04 left it out) |
+| `audio.loudness_target` | Loudness target for Normalize: −14, −16 or −23 LUFS, or a whole value from −50 to −5. The Inspector's "My target" button and the clip menu's Normalize audio ▸ My target pass it as `audio.normalize{target}`; the four presets keep their own numbers | −14 LUFS | App | Renderer (passes it to the command) | — | WP-2E.08 (uses WP-2E.03) |
+| `audio.mute_in_background` | Mute playback when Cutweave is in the background | Off | App | Engine | — | Not built: no engine command mutes the output outside the document (`audio.set_master` writes the project) |
 
 ### Media and import
 

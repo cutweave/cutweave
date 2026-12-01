@@ -322,6 +322,7 @@ fn engine_event_payload(name: &str) -> &'static str {
         "media.analysis_failed" => "MediaAnalysisFailed",
         "media.import_progress" => "MediaImportProgress",
         "audio.recording" => "AudioRecording",
+        "audio.output_moved" => "AudioOutputMoved",
         "plugin.changed" => "PluginChange",
         "plugin.missing" => "MissingPlugin",
         _ => "unknown",

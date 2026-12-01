@@ -26,17 +26,19 @@ use std::time::Duration as StdDuration;
 use cutweave_audio::voicefx::{Miss, VoiceFxCache, VoiceFxSources};
 use cutweave_audio::{
     AudioClock, AudioOutput, BusGraph, BusLevel, ManualClock, MeterFrame, Mixer, MixerConfig,
-    MixerHandle, OutputConfig, PcmSource, SourceError, SourceFactory, SourceRequest,
+    MixerHandle, OutputConfig, OutputNotice, PcmSource, SourceError, SourceFactory, SourceRequest,
 };
 use cutweave_commands::DocHandle;
 use cutweave_media::MediaBackend;
 use cutweave_model::{MediaId, Project, SampleRate, SequenceId, Time, TrackId};
+use cutweave_ops::audio::{AudioEvent, AudioOutputMoved};
 use cutweave_playback::transport::{AudioControl, PlaybackTarget, VirtualClock};
 use cutweave_render::{AudioSegment, EvalError};
 use serde::Serialize;
 
 use super::preview::{SOURCE_SEQUENCE, Shown, active_sequence, source_timeline};
 use crate::config::AudioConfig;
+use crate::events::EngineEvent;
 use crate::export::DecoderPcmFactory;
 use crate::levels::mix_of;
 use crate::subsystems::{SubsystemError, SubsystemEvents, SubsystemKind};
@@ -152,8 +154,18 @@ impl MeterPump {
             .name("cutweave-audio-meters".into())
             .spawn(move || {
                 let mut frames = Vec::with_capacity(16);
+                let mut notices = Vec::new();
                 while !flag.load(Ordering::Acquire) {
                     std::thread::park_timeout(METER_POLL);
+                    // The sound moved to another device by itself (WP-2E.08): the editor says so.
+                    output.drain_notices(&mut notices);
+                    for OutputNotice::Moved { from, to } in notices.drain(..) {
+                        events
+                            .bus()
+                            .publish(EngineEvent::Audio(AudioEvent::OutputMoved(
+                                AudioOutputMoved { from, to },
+                            )));
+                    }
                     output.drain_meters(&mut frames);
                     for frame in frames.drain(..) {
                         match serde_json::to_value(PlaybackMeters::of(&frame)) {

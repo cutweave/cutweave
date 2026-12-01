@@ -105,6 +105,7 @@
       "editing": "Editing",
       "timeline": "Timeline",
       "playback": "Playback",
+      "audio": "Audio",
       "media": "Media and import",
       "export": "Export",
       "shortcuts": "Keyboard shortcuts",
@@ -491,6 +492,56 @@
         "auto": "Auto",
         "off": "Off"
       },
+      "audioDevice": {
+        "systemDefault": "System default",
+        "systemDefaultNamed": "System default ({name})",
+        "notConnected": "{name} (not connected)"
+      },
+      "audioOutput": {
+        "label": "Output device",
+        "description": "Where the sound plays. System default follows the operating system: when you plug in headphones or change the default, the sound goes with it. Changing it while a project plays moves the sound without stopping the playhead.",
+        "keywords": "speakers, headphones, sound card, playback, output, audio device, interface"
+      },
+      "audioBuffer": {
+        "label": "Output buffer",
+        "description": "How much sound is prepared ahead. A smaller buffer answers sooner; a larger one is safer on a busy or slow computer.",
+        "keywords": "latency, samples, crackle, pops, glitches, dropouts, underrun, buffer size",
+        "auto": "Auto",
+        "s256": "256 samples",
+        "s512": "512 samples",
+        "s1024": "1024 samples"
+      },
+      "audioInput": {
+        "label": "Voiceover input",
+        "description": "The microphone a voiceover is recorded from. System default follows the operating system.",
+        "keywords": "microphone, mic, record, voiceover, voice over, narration, input device"
+      },
+      "audioLatency": {
+        "label": "Recording latency compensation",
+        "description": "Cutweave places a take using the delay your devices report. If a recording lands a little late or early against what you heard, add the difference here. 0 uses what the devices report.",
+        "keywords": "delay, sync, offset, round trip, microphone, record, out of sync, late, early",
+        "unit": "ms"
+      },
+      "countIn": {
+        "label": "Count-in before recording",
+        "description": "How long the record button counts down before it starts to record.",
+        "keywords": "countdown, 3 2 1, record, voiceover, wait",
+        "off": "Off",
+        "s1": "1 s",
+        "s3": "3 s",
+        "s5": "5 s"
+      },
+      "loudnessTarget": {
+        "label": "Loudness target",
+        "description": "How loud Normalize aims to make a clip: the Normalize buttons and the clip menu's \"My target\" use it. Social media and music streaming are about −14 LUFS, podcasts −16, broadcast −23.",
+        "keywords": "lufs, normalize, loudness, volume, level, target, streaming, podcast, broadcast, youtube, spotify",
+        "social": "−14 LUFS (social media, streaming)",
+        "podcast": "−16 LUFS (podcast)",
+        "broadcast": "−23 LUFS (broadcast)",
+        "custom": "A value…",
+        "value": "Loudness target in LUFS",
+        "unit": "LUFS"
+      },
       "frameMemory": {
         "label": "Memory for decoded frames",
         "description": "How much memory the preview may use to keep frames it has already decoded. Auto uses the smaller of 1 GB and a quarter of this computer's memory.",
@@ -625,6 +676,12 @@
         "description": "Play a sound when an export finishes.",
         "keywords": "notify, sound, chime, audio, export, done, finished, complete"
       }
+    },
+    "audio": {
+      "thisComputer": "This computer",
+      "preferences": "Preferences",
+      "movedTitle": "Audio output changed",
+      "moved": "Audio moved to {device}"
     },
     "cache": {
       "reading": "Reading…",
@@ -1616,6 +1673,7 @@
       "fadeShapeName": "fade shape",
       "normalize": "Normalize loudness",
       "normalizeName": "loudness",
+      "normalizeTarget": "My target, {target} LUFS",
       "normalizePresets": {
         "social": "Social, -14 LUFS",
         "podcast": "Podcast, -16 LUFS",
@@ -2680,6 +2738,7 @@
       "speedDouble": "2x",
       "speedCustom": "Custom…",
       "normalizeAudio": "Normalize audio",
+      "normalizeTarget": "My target ({target} LUFS)",
       "normalizeSocial": "Social media (−14 LUFS)",
       "normalizePodcast": "Podcast (−16 LUFS)",
       "normalizeBroadcast": "Broadcast (−23 LUFS)",

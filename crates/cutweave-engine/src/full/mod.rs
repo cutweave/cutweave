@@ -565,7 +565,7 @@ impl FullSubsystems {
             host.events.bus(),
             match host.audio {
                 AudioConfig::Null => InputDevice::Null,
-                AudioConfig::Default => InputDevice::from_env(),
+                AudioConfig::Default => crate::record::input_from_env(),
             },
             host.deterministic_ids,
         ));

@@ -736,6 +736,19 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "audio.extract" => (edits.div_ceil(3), audio_extract(p)),
         "audio.set_voice_effect" => (1, audio_set_voice_effect(p)),
         "audio.list_devices" | "audio.list_voice_effects" => (1, Just(json!({})).boxed()),
+        // WP-2E.08: a UI-only device choice; the harness recorder keeps what it is told.
+        "audio.set_devices" => (
+            1,
+            (
+                prop::option::of(prop::sample::select(vec!["", "null"])),
+                prop::option::of(prop::sample::select(vec![0u32, 256, 512, 1024])),
+                prop::option::of(0.0f64..=1000.0),
+            )
+                .prop_map(|(output, buffer, latency_ms)| {
+                    json!({ "output": output, "buffer": buffer, "latency_ms": latency_ms })
+                })
+                .boxed(),
+        ),
         "audio.record_start" => (1, audio_record_start(p)),
         "audio.record_stop" => (1, audio_record_stop()),
         "audio.waveform" => (1, audio_waveform(p)),

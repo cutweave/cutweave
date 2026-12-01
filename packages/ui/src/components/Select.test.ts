@@ -198,4 +198,17 @@ describe("Select", () => {
     ref.current?.focus();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it("passes data-testid to the trigger", () => {
+    render(
+      h(Select, {
+        value: "a",
+        options: [{ value: "a", label: "A" }],
+        "aria-label": "Pick",
+        "data-testid": "pick",
+        onValueChange: () => {},
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Pick A" }).getAttribute("data-testid")).toBe("pick");
+  });
 });

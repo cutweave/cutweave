@@ -15,6 +15,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TKey } from "../i18n/index.ts";
 import { recordNormalize } from "../mixer/normalizeLedger.ts";
+import { usePref } from "../prefs/prefsStore.ts";
 import { useViewStore } from "../state/viewStore.ts";
 import { audioEditor } from "../timeline/audioEdits.ts";
 import type { InspectorEditor } from "./editor.ts";
@@ -214,14 +215,15 @@ function Normalize({
   readonly locked: boolean;
 }) {
   const { t } = useTranslation();
-  const run = (preset: LoudnessPreset): void => {
-    const label = t("inspector.audio.normalize");
-    void audioEditor().run(label, t("inspector.audio.normalizeName"), async (rpc, tx) => {
-      const output = await rpc.call(
-        "audio.normalize",
-        { items: clips.map((c) => c.item.id), preset },
-        { tx },
-      );
+  // Settings > Audio's loudness target: the number Normalize aims for when no preset is named.
+  const target = usePref("audio.loudness_target");
+  const run = (aim: { readonly preset: LoudnessPreset } | { readonly target: number }): void => {
+    // An engine command, not an edit of the document's transaction: its own undo step.
+    void audioEditor().runCommand(t("inspector.audio.normalizeName"), async (rpc) => {
+      const output = await rpc.call("audio.normalize", {
+        items: clips.map((c) => c.item.id),
+        ...aim,
+      });
       recordNormalize(output);
     });
   };
@@ -232,8 +234,11 @@ function Normalize({
       role="group"
       aria-label={t("inspector.audio.normalize")}
     >
+      <Button size="sm" disabled={locked} onClick={() => run({ target })}>
+        {t("inspector.audio.normalizeTarget", { target: String(target).replace("-", "−") })}
+      </Button>
       {PRESETS.map((preset) => (
-        <Button key={preset} size="sm" disabled={locked} onClick={() => run(preset)}>
+        <Button key={preset} size="sm" disabled={locked} onClick={() => run({ preset })}>
           {t(PRESET_LABEL[preset])}
         </Button>
       ))}

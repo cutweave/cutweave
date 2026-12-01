@@ -957,6 +957,7 @@ export async function openSettingsPage(
     | "Editing"
     | "Timeline"
     | "Playback"
+    | "Audio"
     | "Media and import"
     | "Export"
     | "Saving and backups"

@@ -1,6 +1,12 @@
 {
   "events": [
     {
+      "name": "audio.output_moved",
+      "payload": "AudioOutputMoved",
+      "source": "engine",
+      "summary": "The sound moved to another output device without being asked, because the one in use was unplugged or the default changed: the editor says \"Audio moved to <device>\" (WP-2E.08); payload: {from, to}"
+    },
+    {
       "name": "audio.recording",
       "payload": "AudioRecording",
       "source": "engine",

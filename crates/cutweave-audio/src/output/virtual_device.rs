@@ -26,6 +26,18 @@ pub(crate) struct Faults {
     /// Delay before a new stream's first callback (ms), like a device that takes a while to
     /// start (WASAPI: tens of milliseconds after `Start`).
     pub start_delay_ms: AtomicU64,
+    /// Where the stream writes what it plays and when it would be heard (tests).
+    #[cfg(test)]
+    pub tap: Option<Arc<Tap>>,
+}
+
+/// What a virtual device was handed: one entry per callback.
+#[cfg(test)]
+#[derive(Debug, Default)]
+pub(crate) struct Tap {
+    /// `(heard at, first sample of the left channel, frames, device)`: the instant the buffer
+    /// starts to be audible (the callback's entry plus the latency it was told).
+    pub entries: std::sync::Mutex<Vec<(Instant, f32, u32, String)>>,
 }
 
 /// One virtual stream: a thread calling the callback every `period` frames.
@@ -49,6 +61,8 @@ impl VirtualStream {
         let channels = usize::from(info.channels);
         // The first frame of a buffer is audible one period after it is mixed (a double
         // buffer): the clock then has a period of slack against scheduling jitter.
+        #[cfg(test)]
+        let device_id_for_tap = device_id.clone();
         let latency_ns = u64::from(period_frames) * 1_000_000_000 / u64::from(rate.max(1));
         let period = StdDuration::from_nanos(latency_ns);
         let stop = Arc::new(AtomicBool::new(false));
@@ -67,6 +81,10 @@ impl VirtualStream {
                 {
                     std::thread::sleep(StdDuration::from_millis(1));
                 }
+                #[cfg(test)]
+                let tap = faults.as_ref().and_then(|f| f.tap.clone());
+                #[cfg(test)]
+                let tap_device = device_id_for_tap.unwrap_or_default();
                 let mut deadline = Instant::now();
                 while !thread_stop.load(Ordering::Acquire) {
                     let unplugged = faults
@@ -80,7 +98,20 @@ impl VirtualStream {
                         errors.report(StreamFault::Fatal("the device was removed".into()));
                     }
                     if !unplugged && !stalled {
+                        #[cfg(test)]
+                        let entered = Instant::now();
                         callback.process(&mut buf, channels, latency_ns);
+                        #[cfg(test)]
+                        if let Some(tap) = &tap
+                            && let Ok(mut entries) = tap.entries.lock()
+                        {
+                            entries.push((
+                                entered + StdDuration::from_nanos(latency_ns),
+                                buf[0],
+                                period_frames,
+                                tap_device.clone(),
+                            ));
+                        }
                     }
                     deadline += period;
                     let now = Instant::now();

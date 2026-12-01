@@ -2,7 +2,12 @@
 //! Supervisor tests on a fake host: restart on device removal, on a default-device change and on
 //! a stalled stream (each within 2 s, clock monotonic throughout), waiting for a device, start
 //! failures, pause and seek-while-paused.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation
+)]
 
 use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
@@ -12,9 +17,12 @@ use std::time::{Duration as StdDuration, Instant};
 use cutweave_model::{Duration, ItemId, MediaId, SampleRate, Time, TrackId};
 use cutweave_render::AudioSegment;
 
-use super::virtual_device::{Faults, VirtualStream};
+use super::virtual_device::{Faults, Tap, VirtualStream};
 use super::*;
-use crate::{ClockReading, MixerConfig, MixerHandle, PcmFormat, Tone, ToneFactory, ToneSpec};
+use crate::{
+    ClockReading, MixerConfig, MixerHandle, PcmFormat, PcmSource, SourceError, SourceFactory,
+    SourceRequest, Tone, ToneFactory, ToneSpec,
+};
 
 const RATE: SampleRate = SampleRate::HZ_48_000;
 
@@ -23,6 +31,8 @@ const RATE: SampleRate = SampleRate::HZ_48_000;
 struct FakeHost {
     devices: Mutex<BTreeMap<String, Arc<Faults>>>,
     default: Mutex<Option<String>>,
+    /// What every device of the host was handed, and when it would be heard.
+    tap: Arc<Tap>,
 }
 
 impl FakeHost {
@@ -36,10 +46,13 @@ impl FakeHost {
     }
 
     fn plug(&self, id: &str) {
-        self.devices
-            .lock()
-            .unwrap()
-            .insert(id.to_owned(), Arc::new(Faults::default()));
+        self.devices.lock().unwrap().insert(
+            id.to_owned(),
+            Arc::new(Faults {
+                tap: Some(self.tap.clone()),
+                ..Faults::default()
+            }),
+        );
     }
 
     /// Removes the device: its stream reports a fatal error and stops.
@@ -582,4 +595,329 @@ fn env_values_pick_the_output() {
         OutputDevice::parse("Speakers (Realtek)"),
         OutputDevice::Named("Speakers (Realtek)".into())
     );
+}
+
+// ----- choosing the output (WP-2E.08) ---------------------------------------------------------
+
+/// Frames in one turn of the ramp (one second at [`RATE`]).
+const RAMP_FRAMES: u64 = 48_000;
+/// The ramp's highest value: below the limiter's ceiling, so the mix passes it untouched.
+const RAMP_PEAK: f32 = 0.5;
+
+/// A stereo sawtooth that climbs from 0 to [`RAMP_PEAK`] once a second, from media time 0. What
+/// comes out of a device tells exactly which frame of the timeline it is, modulo one second, so
+/// a test can compare what is *heard* with what the clock *says*, without the clock's own
+/// arithmetic in between.
+struct RampSource {
+    pos: u64,
+}
+
+impl PcmSource for RampSource {
+    fn format(&self) -> PcmFormat {
+        PcmFormat::new(RATE, 2)
+    }
+
+    fn seek(&mut self, frame: u64) -> Result<(), SourceError> {
+        self.pos = frame;
+        Ok(())
+    }
+
+    fn read(&mut self, out: &mut [f32]) -> Result<usize, SourceError> {
+        let frames = out.len() / 2;
+        for (i, frame) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+            // A turn is under 48 000 frames, which `f32` holds exactly.
+            let turn = ((self.pos + i as u64) % RAMP_FRAMES) as u32;
+            let value = turn as f32 / 48_000.0 * RAMP_PEAK;
+            *frame = [value, value];
+        }
+        self.pos += frames as u64;
+        Ok(frames)
+    }
+}
+
+struct RampFactory;
+
+impl SourceFactory for RampFactory {
+    fn open(&self, _: &SourceRequest) -> Result<Box<dyn PcmSource>, SourceError> {
+        Ok(Box::new(RampSource { pos: 0 }))
+    }
+}
+
+/// A mixer playing the ramp for a minute from timeline 0.
+fn ramp_mixer() -> (Mixer, MixerHandle, Vec<AudioSegment>) {
+    let (m, h) = Mixer::new(MixerConfig::new(RATE), Arc::new(RampFactory)).unwrap();
+    let (_, _, segments) = tone_mixer();
+    (m, h, segments)
+}
+
+/// Starts the ramp playing on `host`, clock running.
+fn play_ramp(host: &Arc<FakeHost>, device: OutputDevice) -> (AudioOutput, MixerHandle) {
+    let (mixer, handle, segments) = ramp_mixer();
+    let out = start_mixer(host, device, mixer).unwrap();
+    handle.set_segments(&segments).unwrap();
+    handle.seek(Time::ZERO);
+    out.play();
+    wait_until("running", StdDuration::from_secs(2), || running(&out));
+    (out, handle)
+}
+
+/// One reading of the clock by the sampler thread, with the instant it was taken.
+type Sample = (Instant, ClockReading);
+
+/// What a virtual device was handed: when it is heard, its first sample, its frames, its device.
+type TapEntry = (Instant, f32, u32, String);
+
+/// Reads the clock every 2 ms until stopped.
+fn sample_clock(
+    clock: crate::AudioClock,
+    stop: Arc<AtomicBool>,
+) -> std::thread::JoinHandle<Vec<Sample>> {
+    std::thread::spawn(move || {
+        let mut out = Vec::new();
+        while !stop.load(Ordering::Relaxed) {
+            let at = Instant::now();
+            out.push((at, clock.read()));
+            std::thread::sleep(StdDuration::from_millis(2));
+        }
+        out
+    })
+}
+
+/// `x` folded into `[-period / 2, period / 2)`.
+fn wrap(x: f64, period: f64) -> f64 {
+    (x + period / 2.0).rem_euclid(period) - period / 2.0
+}
+
+/// How far the clock is from what the device is playing at `at`, in seconds: positive when the
+/// clock is ahead of the sound. `None` when no buffer covers `at`.
+fn av_offset(tap: &[TapEntry], at: Instant, clock: Time) -> Option<f64> {
+    let (heard, first, frames, _) = tap.iter().rfind(|e| e.0 <= at)?;
+    let into = at.duration_since(*heard).as_secs_f64();
+    // A buffer covers its own length (with a period of slack for a late wake-up).
+    if into > 2.0 * f64::from(*frames) / f64::from(RATE.hz()) {
+        return None;
+    }
+    let playing = f64::from(*first / RAMP_PEAK) + into;
+    Some(wrap(clock.as_secs_f64() - playing, 1.0))
+}
+
+/// The numbers of one switch, for the log and the asserts.
+#[derive(Debug)]
+struct Switch {
+    /// Silence between the last buffer of the old device and the first of the new one.
+    gap: StdDuration,
+    /// How long the clock was off `Running`.
+    clock_held: StdDuration,
+    /// Largest |clock - sound| before the switch and after it (from the first buffer on the new
+    /// device on), in seconds.
+    offset_before: f64,
+    offset_after: f64,
+    readings: usize,
+    compared_after: usize,
+}
+
+fn measure_switch(samples: &[Sample], tap: &Tap, from: &str, to: &str) -> Switch {
+    let tap = tap.entries.lock().unwrap().clone();
+    let last_old = tap
+        .iter()
+        .rposition(|e| e.3 == from)
+        .expect("buffers on the old device");
+    let first_new = tap
+        .iter()
+        .position(|e| e.3 == to)
+        .expect("buffers on the new device");
+    let period = |e: &TapEntry| StdDuration::from_secs_f64(f64::from(e.2) / f64::from(RATE.hz()));
+    let old_end = tap[last_old].0 + period(&tap[last_old]);
+    let gap = tap[first_new].0.saturating_duration_since(old_end);
+
+    let mut offset_before = 0.0f64;
+    let mut offset_after = 0.0f64;
+    let mut compared_after = 0;
+    let mut held_from: Option<Instant> = None;
+    let mut clock_held = StdDuration::ZERO;
+    let mut last: Option<ClockReading> = None;
+    for (at, r) in samples {
+        if let Some(p) = last {
+            assert!(
+                r.generation != p.generation || r.position >= p.position,
+                "the clock went back: {p:?} -> {r:?}"
+            );
+            assert_eq!(r.generation, p.generation, "a switch is not a seek");
+        }
+        last = Some(*r);
+        if r.state == ClockState::Running {
+            if let Some(since) = held_from.take() {
+                clock_held = clock_held.max(at.duration_since(since));
+            }
+        } else if *at > tap[0].0 {
+            held_from.get_or_insert(*at);
+        }
+        if r.state != ClockState::Running {
+            continue;
+        }
+        if let Some(offset) = av_offset(&tap, *at, r.position) {
+            if *at < tap[last_old].0 {
+                offset_before = offset_before.max(offset.abs());
+            } else if *at >= tap[first_new].0 {
+                offset_after = offset_after.max(offset.abs());
+                compared_after += 1;
+            }
+        }
+    }
+    Switch {
+        gap,
+        clock_held,
+        offset_before,
+        offset_after,
+        readings: samples.len(),
+        compared_after,
+    }
+}
+
+#[test]
+fn switching_the_output_during_playback_keeps_the_clock_monotonic_and_the_sound_in_step() {
+    let host = FakeHost::with(&["A", "B"], Some("A"));
+    let (out, _handle) = play_ramp(&host, OutputDevice::Default);
+    assert_eq!(device(&out).as_deref(), Some("A"));
+    let guard = Watcher::new(&out);
+    let stop = Arc::new(AtomicBool::new(false));
+    let reader = sample_clock(out.clock(), Arc::clone(&stop));
+    std::thread::sleep(StdDuration::from_millis(400));
+    let before = out.clock().position();
+
+    // The person picks B in Settings > Audio: the transport is not touched.
+    out.set_target(OutputDevice::Named("B".into()), Some(256));
+    let took = wait_until("playing on B", StdDuration::from_secs(2), || {
+        running(&out) && device(&out).as_deref() == Some("B")
+    });
+    std::thread::sleep(StdDuration::from_millis(600));
+    stop.store(true, Ordering::Relaxed);
+    let readings = reader.join().unwrap();
+    let watched = guard.finish();
+    assert_recovered(&watched);
+    assert!(out.is_playing(), "the transport kept playing");
+    assert!(out.clock().position() > before);
+    assert_eq!(out.stats().restarts, 1);
+
+    let m = measure_switch(&readings, &host.tap, "A", "B");
+    eprintln!(
+        "switch A -> B while playing: running again {took:?} after the request; gap {:.1} ms, \
+         clock held {:.1} ms, |clock - sound| at most {:.2} ms before and {:.2} ms after \
+         ({} clock readings, {} compared after the switch)",
+        m.gap.as_secs_f64() * 1e3,
+        m.clock_held.as_secs_f64() * 1e3,
+        m.offset_before * 1e3,
+        m.offset_after * 1e3,
+        m.readings,
+        m.compared_after,
+    );
+    assert!(m.compared_after > 50, "too few readings after the switch");
+    assert!(
+        m.gap <= StdDuration::from_millis(200),
+        "the gap was {:?}",
+        m.gap
+    );
+    assert!(
+        m.offset_after < 0.040,
+        "the sound and the clock are {:.1} ms apart after the switch",
+        m.offset_after * 1e3
+    );
+}
+
+#[test]
+fn removing_the_chosen_device_falls_back_to_the_default_and_says_so() {
+    let host = FakeHost::with(&["A", "B"], Some("A"));
+    let (out, _handle) = play_ramp(&host, OutputDevice::Named("B".into()));
+    assert_eq!(device(&out).as_deref(), Some("B"));
+    let watcher = Watcher::new(&out);
+    let mut notices = Vec::new();
+    out.drain_notices(&mut notices);
+    assert!(notices.is_empty(), "nothing moved yet: {notices:?}");
+
+    host.unplug("B");
+    let took = wait_until("back on the default", StdDuration::from_secs(2), || {
+        running(&out) && device(&out).as_deref() == Some("A")
+    });
+    std::thread::sleep(StdDuration::from_millis(100));
+    out.drain_notices(&mut notices);
+    let seen = watcher.finish();
+    assert_recovered(&seen);
+    eprintln!("B unplugged: playing on A after {took:?}; notices {notices:?}");
+    assert_eq!(
+        notices,
+        vec![OutputNotice::Moved {
+            from: "B".into(),
+            to: "A".into()
+        }]
+    );
+    assert!(out.is_playing());
+    // The fallback is the system default, so it keeps following it from here on.
+    host.plug("C");
+    host.set_default(Some("C"));
+    wait_until(
+        "following the new default",
+        StdDuration::from_secs(2),
+        || running(&out) && device(&out).as_deref() == Some("C"),
+    );
+}
+
+#[test]
+fn a_default_that_moves_on_is_reported_too() {
+    let host = FakeHost::with(&["A", "B"], Some("A"));
+    let (out, _handle) = play_ramp(&host, OutputDevice::Default);
+    host.set_default(Some("B"));
+    wait_until("on B", StdDuration::from_secs(2), || {
+        running(&out) && device(&out).as_deref() == Some("B")
+    });
+    let mut notices = Vec::new();
+    out.drain_notices(&mut notices);
+    assert_eq!(
+        notices,
+        vec![OutputNotice::Moved {
+            from: "A".into(),
+            to: "B".into()
+        }]
+    );
+}
+
+#[test]
+fn choosing_the_output_is_not_a_surprise_and_the_same_choice_changes_nothing() {
+    let host = FakeHost::with(&["A", "B"], Some("A"));
+    let (out, _handle) = play_ramp(&host, OutputDevice::Default);
+    out.set_target(OutputDevice::Named("B".into()), Some(256));
+    wait_until("on B", StdDuration::from_secs(2), || {
+        running(&out) && device(&out).as_deref() == Some("B")
+    });
+    let mut notices = Vec::new();
+    out.drain_notices(&mut notices);
+    assert!(notices.is_empty(), "a choice is not announced: {notices:?}");
+    assert_eq!(out.stats().restarts, 1);
+
+    // The same device and buffer again: no restart.
+    out.set_target(OutputDevice::Named("B".into()), Some(256));
+    std::thread::sleep(StdDuration::from_millis(300));
+    assert_eq!(out.stats().restarts, 1);
+
+    // Another buffer on the same device does rebuild the stream, with the size asked for.
+    out.set_target(OutputDevice::Named("B".into()), Some(1024));
+    wait_until("rebuilt", StdDuration::from_secs(2), || {
+        out.stats().restarts == 2 && running(&out)
+    });
+    assert_eq!(out.info().and_then(|i| i.buffer_requested), Some(1024));
+}
+
+#[test]
+fn a_choice_made_while_waiting_for_a_device_is_tried_at_once() {
+    let host = FakeHost::with(&["A"], Some("A"));
+    let (out, _handle) = play_ramp(&host, OutputDevice::Default);
+    host.unplug("A");
+    host.set_default(None);
+    wait_until("waiting", StdDuration::from_secs(2), || {
+        out.stats().state == OutputState::WaitingForDevice
+    });
+    host.plug("B");
+    out.set_target(OutputDevice::Named("B".into()), Some(256));
+    wait_until("on B", StdDuration::from_secs(2), || {
+        running(&out) && device(&out).as_deref() == Some("B")
+    });
 }

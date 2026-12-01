@@ -85,6 +85,20 @@ export const PROXY_LIMITS = [
 export const PROXY_JOB_CHOICES = [1, 2, 3, 4] as const;
 /** "Proxy size" (WP-2F.03b): the longest side of a proxy picture, in pixels. */
 export const PROXY_SIZES = [540, 720, 960] as const;
+/**
+ * "Output buffer" (WP-2E.08), in frames per callback: 0 is Auto. The engine's
+ * `audio.set_devices{buffer}` takes the same numbers.
+ */
+export const AUDIO_BUFFER_CHOICES = [0, 256, 512, 1024] as const;
+/** "Count-in before recording" (WP-2E.08), in seconds: 0 is off. */
+export const COUNT_IN_CHOICES = [0, 1, 3, 5] as const;
+/** The loudness targets Normalize has a name for (WP-2E.03), in LUFS: social, podcast, broadcast. */
+export const LOUDNESS_PRESETS = [-14, -16, -23] as const;
+/** The quietest and the loudest target "a value" may be, in whole LUFS (the engine takes -60 to 0). */
+export const LOUDNESS_MIN = -50;
+export const LOUDNESS_MAX = -5;
+/** The most "Recording latency compensation" may be, in ms (the engine takes the same). */
+export const AUDIO_LATENCY_MAX_MS = 1000;
 /** "Proxies for new projects" (WP-2F.03b, ADR-0027): never, for video that is slow to scrub, always. */
 /** Preview quality while playing (WP-2H.10): the engine's `view.set_preview_quality{playing}`. */
 export const PLAYING_QUALITIES = ["auto", "full", "half", "quarter"] as const;
@@ -219,6 +233,20 @@ export interface PreferenceValues {
   "performance.frame_memory": (typeof FRAME_MEMORY_CHOICES)[number];
   /** How many proxies are made at the same time (one while an export runs). */
   "performance.proxy_jobs": (typeof PROXY_JOB_CHOICES)[number];
+  // Audio (WP-2E.08): this computer's devices go to the engine (`audio.set_devices`) after each
+  // handshake and on change; the count-in and the loudness target are the editor's.
+  /** The output the sound plays on: an id from `audio.list_devices`; `""` is the system default. */
+  "audio.output_device": string;
+  /** Frames per callback of the output stream; 0 is Auto. */
+  "audio.buffer": (typeof AUDIO_BUFFER_CHOICES)[number];
+  /** The input a voiceover is recorded from: an id from `audio.list_devices`; `""` the system default. */
+  "audio.input_device": string;
+  /** Recording latency compensation on top of what the devices report, in ms; 0 is "as reported". */
+  "audio.latency": number;
+  /** Seconds the record button counts in before it records; 0 is none. */
+  "audio.count_in": (typeof COUNT_IN_CHOICES)[number];
+  /** The loudness Normalize aims for when it is not told another, in LUFS. */
+  "audio.loudness_target": number;
   /** Notifications (WP-1J.05): a toast when an agent connects or disconnects. */
   "notify.agent_connected": boolean;
   /** Notifications (WP-2G.04b): an OS notification when an export ends in the background. */
@@ -458,6 +486,19 @@ export const PREFERENCES: { readonly [K in PreferenceKey]: PreferenceDef } = {
     scope: "machine",
     options: PROXY_JOB_CHOICES,
     default: 2,
+  },
+  // Audio (WP-2E.08)
+  "audio.output_device": { type: "text", scope: "machine", default: "", max: 256 },
+  "audio.buffer": { type: "enum", scope: "machine", options: AUDIO_BUFFER_CHOICES, default: 0 },
+  "audio.input_device": { type: "text", scope: "machine", default: "", max: 256 },
+  "audio.latency": { type: "int", scope: "machine", min: 0, max: AUDIO_LATENCY_MAX_MS, default: 0 },
+  "audio.count_in": { type: "enum", scope: "app", options: COUNT_IN_CHOICES, default: 3 },
+  "audio.loudness_target": {
+    type: "int",
+    scope: "app",
+    min: LOUDNESS_MIN,
+    max: LOUDNESS_MAX,
+    default: -14,
   },
   // Notifications and Agents and MCP (WP-1J.05).
   "notify.agent_connected": { type: "boolean", scope: "app", default: true },

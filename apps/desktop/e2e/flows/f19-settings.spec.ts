@@ -82,6 +82,7 @@ test.describe("F19 settings", () => {
         "Editing",
         "Timeline",
         "Playback",
+        "Audio",
         "Media and import",
         "Export",
         "Saving and backups",
