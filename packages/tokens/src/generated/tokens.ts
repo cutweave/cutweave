@@ -61,6 +61,11 @@ export const colors = {
     "danger": "#f0625a",
     "danger-hover": "#f37b74",
     "on-danger": "#1f0705",
+    "meter-well": "#0c0c0c",
+    "meter-safe": "#3fbf6a",
+    "meter-hot": "#e0d23e",
+    "meter-over": "#ee4b44",
+    "meter-peak": "#f2f2f2",
     "scrim": "#000000b3",
     "overlay-guide": "#ffffff73",
     "overlay-guide-shadow": "#00000099",
@@ -117,6 +122,11 @@ export const colors = {
     "danger": "#c2332b",
     "danger-hover": "#a82a23",
     "on-danger": "#ffffff",
+    "meter-well": "#0c0c0c",
+    "meter-safe": "#3fbf6a",
+    "meter-hot": "#e0d23e",
+    "meter-over": "#ee4b44",
+    "meter-peak": "#f2f2f2",
     "scrim": "#00000066",
     "overlay-guide": "#ffffff73",
     "overlay-guide-shadow": "#00000099",
@@ -174,6 +184,11 @@ export type ColorTokenName =
   | "danger"
   | "danger-hover"
   | "on-danger"
+  | "meter-well"
+  | "meter-safe"
+  | "meter-hot"
+  | "meter-over"
+  | "meter-peak"
   | "scrim"
   | "overlay-guide"
   | "overlay-guide-shadow";
@@ -246,6 +261,9 @@ export const size = {
   "track-sm": "32px",
   "track-md": "48px",
   "track-lg": "72px",
+  "nav-width": "208px",
+  "field-width": "192px",
+  "track-header": "192px",
   "icon-sm": "14px",
   "icon-md": "16px",
   "icon-lg": "20px",
@@ -265,6 +283,9 @@ export type SizeTokenName =
   | "track-sm"
   | "track-md"
   | "track-lg"
+  | "nav-width"
+  | "field-width"
+  | "track-header"
   | "icon-sm"
   | "icon-md"
   | "icon-lg"

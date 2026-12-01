@@ -52,6 +52,11 @@
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
   --color-on-danger: var(--on-danger);
+  --color-meter-well: var(--meter-well);
+  --color-meter-safe: var(--meter-safe);
+  --color-meter-hot: var(--meter-hot);
+  --color-meter-over: var(--meter-over);
+  --color-meter-peak: var(--meter-peak);
   --color-scrim: var(--scrim);
   --color-overlay-guide: var(--overlay-guide);
   --color-overlay-guide-shadow: var(--overlay-guide-shadow);
