@@ -52,7 +52,7 @@ Forgot? Fix a branch with `git rebase --signoff origin/main` and push with `--fo
 
 Much of Cutweave is built with AI agents, and contributions that use them are welcome under these rules:
 
-- **Disclose it.** Tick the AI-assisted line in the PR template. AI-authored commits carry a `Co-Authored-By:` trailer naming the model, in addition to the human or operator's `Signed-off-by:`.
+- **Disclose it.** Tick the AI-assisted line in the PR template. Commits carry the human or operator's `Signed-off-by:` and no AI co-author trailer.
 - **A human is accountable.** The person who opens the PR (or the operator who ran the agent) signs off, has reviewed every line, and can explain and maintain it. Agent output is not trusted because it is confident.
 - **Same bar as any code.** Agents follow [AGENTS.md](AGENTS.md), work in their own worktree and branch, and must pass `just check` and the review checklist in [docs/06-dev-process.md](docs/06-dev-process.md) §7.
 - **No secrets, no tainted code.** Never paste API keys, tokens or private data into prompts or commits. Do not submit code copied from sources whose license is incompatible with GPL-3.0, including model output you know reproduces such code.

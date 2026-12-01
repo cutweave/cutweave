@@ -44,7 +44,7 @@
 ## 3. Repository conventions
 
 - **Trunk-based development.** Short-lived branches `wp/<WP-id>-<slug>` (e.g. `wp/1B.04-undo-property-tests`). Squash-merge into `main`.
-- **Conventional commits** (`feat(engine):`, `fix(timeline):`, …) with **DCO sign-off** (`git commit -s`). AI-authored commits carry a `Co-Authored-By` trailer for the model.
+- **Conventional commits** (`feat(engine):`, `fix(timeline):`, …) with **DCO sign-off** (`git commit -s`, and `git merge --signoff` for merges). Commits carry no AI co-author trailer.
 - **PR template:** WP id and link, acceptance-criteria checklist with evidence (test names, benchmark numbers, screenshots or golden diffs), affected contracts (architecture § numbers), and a "Notes for integrator" section.
 - **CODEOWNERS:** `crates/*-model`, `*-commands`, `*-render`, `*-api`, `wit/`, and `docs/01-architecture.md` require tech-lead review.
 - **Contracts change only via ADR.** A PR that changes a public command schema, a WIT interface, the project file format or the plugin manifest needs a linked ADR or RFC.

@@ -39,4 +39,4 @@
 ## Contribution checklist
 
 - [ ] Every commit is signed off (`git commit -s`), per the [Developer Certificate of Origin](https://developercertificate.org/). The DCO check blocks the PR otherwise.
-- [ ] AI-assisted: yes / no. If yes, a human reviewed every line, and AI-authored commits carry a `Co-Authored-By` trailer (see CONTRIBUTING.md).
+- [ ] AI-assisted: yes / no. If yes, a human reviewed every line (see CONTRIBUTING.md).

@@ -9,7 +9,7 @@ A genuinely usable everyday editor for both long-form and short-form (M2 Dogfood
 
 ## Exit criteria (copied from roadmap)
 
-**Exit (M2):** two dogfood edits are completed by a non-developer: a 10-min multi-cam-free YouTube video with B-roll, and a 9:16 short with manual reframe, music and fades. Performance budgets for timeline, scrub and playback are met on reference machines. No data loss across 20 forced crashes.
+**Exit (M2):** two dogfood edits are completed by Claude through MCP alone (product owner, 2026-12-01; until then, by a non-developer in the app): a 10-min multi-cam-free YouTube video with B-roll, and a 9:16 short with manual reframe, music and fades. Performance budgets for timeline, scrub and playback are met on reference machines. No data loss across 20 forced crashes.
 
 ## Epics (one-line goals)
 
@@ -28,7 +28,7 @@ A genuinely usable everyday editor for both long-form and short-form (M2 Dogfood
 
 ## Critical path
 
-`2A.01 (spec)` → `2A.02` → `2A.03` → `2A.04` → `2A.12 (gesture soft-lock)` → `2A.08 (interaction state machine)` → `2A.10 (timeline UI wiring)` → `2J.06/2J.07 (dogfood edits)` → `2J.08 (exit review)`.
+`2A.01 (spec)` → `2A.02` → `2A.03` → `2A.04` → `2A.12 (gesture soft-lock)` → `2A.08 (interaction state machine)` → `2A.10 (timeline UI wiring)` → `2J.10/2J.11 (dogfood edits)` → `2J.08 (exit review)`.
 
 Parallel tracks that must land before the dogfood edits:
 - Keyframes: `2C.01` → `2C.02` → `2C.06 (wasm module)` → `2A.07` / `2C.05` / `2C.07`; and `2C.02` → `2C.04`. Also gates the 9:16 reframe in the short.
@@ -1433,7 +1433,8 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
   - Review doc committed with a checklist of ≥ 25 scenarios each marked pass/fail/N/A with notes; every fail has an issue link.
-  - Zero open P0 UX issues before 2J.06 starts (or explicit maintainers' waiver in the doc).
+  - Zero open P0 UX issues before 2J.10 starts (or explicit maintainers' waiver in the doc).
+- *As done:* the product owner reviewed the design and approved it on 2026-12-01; the written review doc and its scenario checklist are waived.
 - **Tests:** n/a.
 - **Out of scope:** visual redesign.
 
@@ -1984,14 +1985,15 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 - **Tests:** the harness; self-test.
 - **Out of scope:** power-loss simulation (fsync fidelity of disk/hardware).
 
-### WP-2J.06 — Dogfood edit A: 10-min YouTube video with B-roll (human)
+### WP-2J.10 — Dogfood edit A by Claude through MCP: 10-min YouTube video with B-roll
 - **Area:** docs/dogfood/p2-edit-a.md, testdata (non-committed footage list)
 - **Depends on:** WP-2H.07, WP-2G.04, WP-2F.01, WP-2F.03, WP-2E.05, WP-2J.04
 - **Size:** S
-- **Executor:** human
+- **Executor:** opus
 - **Scope:**
-  - A **non-developer** edits a real ≈ 10-min single-camera video (talking head + screen/B-roll + music) in the app: import, auto proxies, rough cut with ripple/roll/trim, B-roll on overlay tracks, ducked-by-hand music with keyframed volume and fades, markers, loudness normalization to −14 LUFS, export YouTube 1080p preset, optionally a 4K export. The session is screen-recorded.
-  - The observer logs every friction point, crash, wrong behaviour, and time spent per phase.
+  - Replaces WP-2J.06 (human, #291), which the product owner closed on 2026-12-01: Claude does the edit instead of a non-developer, through the engine's MCP server alone (listed tools plus `cutweave_execute`/`cutweave_query`; no UI, no CLI, no direct file edits).
+  - Claude edits a real ≈ 10-min single-camera video (talking head + screen/B-roll + music): import, auto proxies, rough cut with ripple/roll/trim, B-roll on overlay tracks, ducked-by-hand music with keyframed volume and fades, markers, loudness normalization to −14 LUFS, export YouTube 1080p preset, optionally a 4K export. Every MCP call and result is saved as the session transcript.
+  - The agent logs every friction point, crash, wrong behaviour, tool-call count and time spent per phase.
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
   - Final export plays correctly (checked: duration, no A/V drift at the end via sync clap check, loudness within ±1 LU of target, no black frames).
@@ -1999,29 +2001,30 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 - **Tests:** manual protocol checklist in the doc.
 - **Out of scope:** captions (P3).
 
-### WP-2J.07 — Dogfood edit B: 9:16 short with manual reframe, music and fades (human)
+### WP-2J.11 — Dogfood edit B by Claude through MCP: 9:16 short with manual reframe, music and fades
 - **Area:** docs/dogfood/p2-edit-b.md
 - **Depends on:** WP-2H.07, WP-2H.06, WP-2B.03, WP-2G.04, WP-2E.05
 - **Size:** S
-- **Executor:** human
+- **Executor:** opus
 - **Scope:**
-  - The non-developer creates a 9:16 sequence from 16:9 footage, performs manual reframe (scale/position keyframes following the subject), adds a blurred-background fill, music with fade in/out, a few cuts with speed ramp substitute (constant speed + freeze frame), and exports the Shorts/TikTok preset. Screen-recorded and logged as in 2J.06.
+  - Replaces WP-2J.07 (human, #292), closed by the product owner on 2026-12-01: Claude does it through MCP alone, as in WP-2J.10.
+  - Claude creates a 9:16 sequence from 16:9 footage, performs manual reframe (scale/position keyframes following the subject), adds a blurred-background fill, music with fade in/out, a few cuts with speed ramp substitute (constant speed + freeze frame), and exports the Shorts/TikTok preset. Transcript and friction log as in WP-2J.10.
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
-  - Output is 1080×1920, ≤ 60 s, music fades audible (loudness analysis shows tail < −40 LUFS-S in the last 0.5 s), reframe visibly tracks the subject (reviewer sign-off).
+  - Output is 1080×1920, ≤ 60 s, music fades audible (loudness analysis shows tail < −40 LUFS-S in the last 0.5 s), reframe visibly tracks the subject (product owner sign-off on the export).
   - Friction report and issues filed; no data loss.
 - **Tests:** manual checklist.
 - **Out of scope:** captions, auto reframe (P5).
 
 ### WP-2J.08 — M2 exit review (human)
 - **Area:** docs/reviews/m2-exit.md
-- **Depends on:** WP-2J.04, WP-2J.05, WP-2J.06, WP-2J.07, WP-2I.06
+- **Depends on:** WP-2J.04, WP-2J.05, WP-2J.10, WP-2J.11, WP-2I.06
 - **Size:** S
 - **Executor:** human
 - **Scope:** check every roadmap exit criterion and every row of the traceability table below against evidence (links to CI runs, bench JSONs, dogfood reports); decide Go/No-Go for M2; record waivers; update the roadmap with measured numbers and re-estimate P3–P5. The macOS and Linux numbers come from the real app on the reference machines; the Phase 0 spikes are not re-run there (product owner, 2026-11-29; closed WP-0C.04, 0D.02, 0E.03 and 0F.03).
 - **Interfaces:** n/a.
 - **Acceptance criteria:**
-  - A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports with non-developer, (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.
+  - A signed-off checklist with every exit criterion linked to evidence: (1) two dogfood reports by Claude through MCP (WP-2J.10, WP-2J.11), (2) a nightly bench run on the reference machines with all timeline/scrub/playback budgets PASS, (3) crash harness 20/20 on all 3 OSes, (4) zero open P0 issues.
   - Any waived item has a named owner and due date.
 - **Tests:** n/a.
 - **Out of scope:** planning of P3.
@@ -2128,8 +2131,8 @@ The research in `docs/research/11-mcp-at-scale.md` and [ADR-0040](../adr/0040-mc
 
 | Exit criterion | WPs |
 |---|---|
-| Dogfood 1: 10-min YouTube video with B-roll by a non-developer | 2J.06 (needs 2A.*, 2E.*, 2F.*, 2G.*, 2H.*), 2J.08 |
-| Dogfood 2: 9:16 short with manual reframe, music and fades | 2J.07 (needs 2B.*, 2C.*, 2H.06, 2E.*), 2J.08 |
+| Dogfood 1: 10-min YouTube video with B-roll by Claude through MCP | 2J.10 (needs 2A.*, 2E.*, 2F.*, 2G.*, 2H.*), 2J.08 |
+| Dogfood 2: 9:16 short with manual reframe, music and fades | 2J.11 (needs 2B.*, 2C.*, 2H.06, 2E.*), 2J.08 |
 | Performance: timeline budget (≥ 55 fps at 5,000 items; open < 2 s; command RTT p95 < 16 ms) | 2A.09, 2J.01, 2J.02, 2J.04, 2J.08 |
 | Performance: scrub budget (p95 < 80 ms proxy/intra, < 150 ms 4K long-GOP) | 2F.01, 2F.02, 2J.03, 2J.04, 2J.08 |
 | Performance: playback budget (1080p60 0 dropped frames / 60 s; A/V < 40 ms) | 2C.04, 2D.02, 2E.02, 2J.03, 2J.04, 2J.09, 2J.08 |
