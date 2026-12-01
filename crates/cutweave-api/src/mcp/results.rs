@@ -710,13 +710,13 @@ pub fn summary(name: &str, read_only: bool, undoable: bool, rev: Rev, output: &V
             .get("checkpoint")
             .and_then(Value::as_str)
             .unwrap_or("saved");
-        let named = match output.get("name").and_then(Value::as_str) {
-            Some(label) => format!(" `{label}`"),
-            None => String::new(),
-        };
+        // The checkpoint's own name is a person's words, and a summary line is the engine
+        // speaking: it carries no wrapper, so a name here would reach an agent as though the
+        // engine had said it (#347, ADR-0028). The id is the engine's own, and
+        // `edit_list_checkpoints` serves the name labelled.
         // error-text: allow a registry command name
         return format!(
-            "{name}: checkpoint {id}{named} at rev {rev}; edit_restore returns to it (the \
+            "{name}: checkpoint {id} at rev {rev}; edit_restore returns to it (the \
              document did not change, so edit_undo would revert an earlier edit)"
         );
     }
@@ -1139,7 +1139,10 @@ mod tests {
         });
         let line = summary(CHECKPOINT, false, false, Rev(7), &saved);
         assert!(line.contains("cp_3"), "{line}");
-        assert!(line.contains("`before-recut`"), "{line}");
+        // The name a person typed stays out of the line: a summary is the engine speaking and
+        // carries no wrapper, so a name here would read as the engine's own (#347).
+        // `edit_list_checkpoints` serves it labelled instead.
+        assert!(!line.contains("before-recut"), "{line}");
         assert!(line.contains("edit_restore returns to it"), "{line}");
         assert!(!line.contains("edit_undo reverts"), "{line}");
         assert!(line.contains("rev 7"), "{line}");

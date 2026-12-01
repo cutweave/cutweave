@@ -2962,16 +2962,22 @@ impl DocState {
             });
         }
         let (authors, unknown) = self.history.authors_since(first_seq, &patch);
+        // Only the transaction ids, never the actors' names. An `Actor::Agent`'s label is free
+        // text of up to 64 characters, chosen by whoever minted the token
+        // (`identity::check_agent_label`), so naming the author here would put a stranger's words
+        // inside a command error, which is what #347 forbids and what the MCP layer cannot label
+        // in a message. The ids are the engine's own and are what a caller can act on.
         let others: Vec<String> = authors
             .iter()
             .filter(|(actor, _)| *actor != ctx.actor())
-            .map(|(actor, txs)| {
-                let txs: Vec<String> = txs.iter().map(ToString::to_string).collect();
-                format!("{actor} ({})", txs.join(", "))
-            })
+            .flat_map(|(_, txs)| txs.iter().map(ToString::to_string))
             .collect();
         if !force && (!others.is_empty() || unknown) {
-            let mut whose = others.join(", ");
+            let mut whose = if others.is_empty() {
+                String::new()
+            } else {
+                format!("other actors ({})", others.join(", "))
+            };
             if unknown {
                 if !whose.is_empty() {
                     whose.push_str(" and ");
