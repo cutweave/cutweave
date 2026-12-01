@@ -101,6 +101,7 @@ Cutweave is an open-source video editor for creators and the AI agents that work
 - **Selected:** `marigold-subtle`, plus a 2px `marigold` outline on clips.
 - **Focus:** a 2px solid `focus-ring` with 1px offset on every interactive element, including timeline clips. Focus is never removed.
 - **Disabled:** `text-disabled`, no hover. Disabled clips and tracks dim to `opacity-disabled`.
+- **Selecting text:** interface text (labels, buttons, menus, headings, readouts) is not selectable, so a double-click or a drag never highlights the chrome. Content a person would copy opts in with `user-select: text`: fields, error messages and their details, file paths, codes and values shown as text.
 - **Borders:** `border-thin` for hairlines and outlines; `border-thick` for selection, focus and the active-tab underline.
 - **Proposed (agent):** dashed `agent` outline, `agent-subtle` fill, diagonal hatch.
 - **Offline media:** `warning` icon plus the word "Offline" on the clip.

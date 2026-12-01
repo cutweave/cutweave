@@ -1586,8 +1586,22 @@ body {
   overflow-y: auto;
   padding-right: var(--space-1);
 }
-.cw-export__preset {
+/* Stacked fields (design/README.md): the body is a `.cw-fields` column, so every select, number
+   and text field is `field-width` wide. Each row keeps the place of a schema form row's reset, so
+   the encoder options under Advanced end at the same edge as the rows above them. */
+.cw-export__body .cw-row__control {
+  padding-inline-end: calc(var(--control-sm) + var(--space-1));
+}
+/* The two deliberate exceptions: the preset (the dialog's main choice, beside its preset buttons)
+   and the output path take the whole row from their label to their buttons. */
+.cw-export__body .cw-row__control:has(> .cw-export__preset, > .cw-export__path) {
   flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.cw-export__preset,
+.cw-export__path {
+  flex: 1 1 0;
+  width: auto;
   min-width: 0;
 }
 .cw-export__hint {
@@ -1643,9 +1657,6 @@ body {
   flex-direction: column;
   gap: var(--space-2);
 }
-.cw-export__time {
-  width: calc(var(--space-12) * 2.5);
-}
 .cw-export__disclosure {
   align-self: flex-start;
 }
@@ -1666,14 +1677,6 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-.cw-export__path {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: calc(var(--space-12) * 7);
-}
-.cw-export__num {
-  width: calc(var(--space-12) * 2);
 }
 .cw-export__progress {
   display: flex;
@@ -1698,8 +1701,23 @@ body {
 .cw-settings__filename {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: var(--space-1);
   min-width: 0;
+}
+/* Settings > Cache and storage: a cache's limit (a stacked field, lined up with the page's other
+   fields) over what it holds now and its Clear button. */
+.cw-settings__cache {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.cw-settings__cacheuse {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* File > Settings…: what the dialog adds around the kit's SettingsLayout and SettingRow. */
@@ -2673,28 +2691,15 @@ body {
   flex-direction: column;
   gap: var(--space-0-5);
 }
-.cw-duck__unitfield {
-  position: relative;
-  display: block;
-}
-.cw-duck__unitfield .cw-field {
+/* Units sit inside the field (TextField `unit`, design/README.md Stacked fields); the field fills
+   the fold-out, and a number field keeps no spin buttons in so narrow a column. */
+.cw-duck__number {
   width: 100%;
-  padding-right: calc(var(--space-6) + var(--space-1));
-  appearance: textfield;
 }
-.cw-duck__unitfield .cw-field::-webkit-inner-spin-button,
-.cw-duck__unitfield .cw-field::-webkit-outer-spin-button {
+.cw-duck__number input::-webkit-inner-spin-button,
+.cw-duck__number input::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
-}
-/* Units sit inside the field (design/README.md, Stacked fields). */
-.cw-duck__unit {
-  position: absolute;
-  top: 50%;
-  right: var(--space-2);
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
 }
 .cw-strip__pan {
   display: flex;

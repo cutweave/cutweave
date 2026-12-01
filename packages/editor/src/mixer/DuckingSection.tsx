@@ -180,26 +180,23 @@ function DuckNumber({
       <label className="caption" htmlFor={id}>
         {label}
       </label>
-      <span className="cw-duck__unitfield">
-        <TextField
-          id={id}
-          numeric
-          type="number"
-          aria-label={name}
-          value={text}
-          min={min}
-          max={max}
-          step={step}
-          onChange={setText}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-          }}
-        />
-        <span className="cw-duck__unit caption" aria-hidden="true">
-          {unit}
-        </span>
-      </span>
+      <TextField
+        id={id}
+        className="cw-duck__number"
+        numeric
+        type="number"
+        unit={unit}
+        aria-label={name}
+        value={text}
+        min={min}
+        max={max}
+        step={step}
+        onChange={setText}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+        }}
+      />
     </div>
   );
 }

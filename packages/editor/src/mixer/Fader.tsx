@@ -145,7 +145,7 @@ export function Fader({
       role="slider"
       tabIndex={disabled ? -1 : 0}
       aria-label={label}
-      aria-orientation={rotary ? undefined : orientation}
+      aria-orientation={orientation === "rotary" ? undefined : orientation}
       aria-disabled={disabled || undefined}
       aria-valuemin={0}
       aria-valuemax={100}
