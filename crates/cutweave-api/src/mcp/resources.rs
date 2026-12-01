@@ -15,6 +15,15 @@
 //!
 //! A frame link is valid for the revision it was made at: reading it re-renders at that time
 //! and fails with a conflict once the document moved on (a frame is not stored).
+//!
+//! # Untrusted text
+//!
+//! The contents of `cutweave://project` and of a timeline page are labelled like a tool result
+//! ([`wrap_untrusted`](crate::mcp::results::wrap_untrusted), which the handler calls before a
+//! page is cut; arch §14, #347). A **resource's own `name` and `title`** are a different
+//! matter: [`timeline_resource`] puts the sequence's name in them, and they are protocol
+//! strings a client reads as metadata, with no field a label could go in. Text a person typed
+//! therefore reaches `resources/list` unlabelled.
 
 use rmcp::model::{Resource, ResourceTemplate};
 use serde_json::{Map, Value, json};

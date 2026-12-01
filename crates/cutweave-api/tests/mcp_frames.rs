@@ -484,7 +484,8 @@ async fn resources_list_and_read() {
             }
         };
         let project = read_json("cutweave://project".into()).await;
-        assert_eq!(project["name"], "Frames");
+        // The resource carries the same labels as a tool result (#347).
+        assert_eq!(project["name"]["text"], "Frames");
         assert!(project["rev"].is_u64());
         assert_eq!(project["sequences"][0]["id"], json!(seq));
         let page = read_json(timeline.clone()).await;

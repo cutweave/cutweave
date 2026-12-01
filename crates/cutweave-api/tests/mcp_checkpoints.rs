@@ -102,7 +102,8 @@ async fn checkpoints_work_as_core_tools_and_through_the_generic_tools() {
             json!({ "steps": [{ "cmd": "edit.checkpoint", "args": { "name": "safe" } }] }),
         )
         .await;
-    assert_eq!(made["steps"][0]["output"]["name"], "safe");
+    // A checkpoint name is text a person typed: labelled (#347).
+    assert_eq!(made["steps"][0]["output"]["name"]["text"], "safe");
     client.ok("item_delete", json!({ "items": [item] })).await;
     assert_ne!(tracks(&client, &sequence).await, before);
     client
@@ -181,7 +182,7 @@ async fn execute_with_checkpoint_saves_one_before_the_batch() {
         assert_eq!(listed[0]["checkpoint"], id.as_str());
         assert_eq!(listed[0]["name"], Value::Null);
         assert_eq!(
-            listed[0]["note"],
+            listed[0]["note"]["text"],
             "Before cutweave_execute: clip.split, item.delete"
         );
         // Later edits, then the restore takes the document back to before the batch.

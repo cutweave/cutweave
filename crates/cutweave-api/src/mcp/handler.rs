@@ -159,6 +159,20 @@ impl CutweaveMcp {
         }
     }
 
+    /// Labels the untrusted text of `command`'s `output` in place (arch §14, §18): the one way
+    /// every agent-facing result of this server is labelled, so a new command or a new field is
+    /// labelled without a call site of its own (#347). Without a registry entry for `command`
+    /// nothing is known to be the engine's, and every string is labelled.
+    fn label_untrusted(&self, command: &str, output: &mut Value) {
+        let unknown = Value::Null;
+        let schema = self
+            .catalog
+            .registry()
+            .get(command)
+            .map_or(&unknown, |entry| &entry.meta.output_schema);
+        results::wrap_untrusted(command, schema, output);
+    }
+
     /// Runs the registry entry `name` for `tool`. `origin` is this server's HTTP origin when
     /// the request came over HTTP: what a picture's resource link points at
     /// ([`visual`]).
@@ -201,7 +215,7 @@ impl CutweaveMcp {
         match blocking(conn, call).await {
             Ok(reply) => {
                 let mut output = reply.output;
-                results::wrap_untrusted(name, &mut output);
+                self.label_untrusted(name, &mut output);
                 let revs = (reply.rev, reply.committed_rev);
                 let Some(size_param) = visual::size_param(name) else {
                     return results::success(
@@ -250,6 +264,9 @@ impl CutweaveMcp {
             };
             let revs = (reply.rev, reply.committed_rev);
             let mut output = reply.output;
+            // Before the picture is taken out and before a note is added: the renderer's notes
+            // quote media errors, the MCP layer's own strings are the engine's (arch §14).
+            self.label_untrusted(frame::COMMAND, &mut output);
             if link {
                 return frame::link(output, &args, revs);
             }
@@ -297,7 +314,7 @@ impl CutweaveMcp {
                 if let Some(steps) = out.get_mut("steps").and_then(Value::as_array_mut) {
                     for (step, result) in batch.steps.iter().zip(steps.iter_mut()) {
                         if let Some(output) = result.get_mut("output") {
-                            results::wrap_untrusted(step.name, output);
+                            self.label_untrusted(step.name, output);
                         }
                     }
                 }
@@ -671,6 +688,9 @@ impl CutweaveMcp {
             Uri::Project => {
                 let reply = self.engine(ctx, uri, "project.info", json!({})).await?;
                 let mut out = reply.output;
+                // A resource is read by the same agent as a tool result, so it carries the same
+                // labels (#347); `rev` is added after, and is the engine's own.
+                self.label_untrusted("project.info", &mut out);
                 out["rev"] = json!(reply.rev);
                 Ok(json_contents(uri, &out))
             }
@@ -683,7 +703,10 @@ impl CutweaveMcp {
                         json!({ "sequence": sequence, "depth": 2 }),
                     )
                     .await?;
-                let page = resources::timeline_page(&reply.output, &sequence, reply.rev.0, cursor)
+                let mut timeline = reply.output;
+                // Labelled before it is paged, so a page's 4 KB count the labels too (#347).
+                self.label_untrusted("timeline.get", &mut timeline);
+                let page = resources::timeline_page(&timeline, &sequence, reply.rev.0, cursor)
                     .map_err(|m| McpError::invalid_params(m, Some(json!({ "uri": uri }))))?;
                 Ok(json_contents(uri, &page))
             }
