@@ -1,0 +1,44 @@
+<!-- @dsCard group="Overlays" height=390 -->
+<div class="cw-demo cw-demo--col cw-w-lg" style="gap:var(--space-2)">
+  <div style="display:flex;align-items:center;box-sizing:border-box;height:var(--toolbar);padding:0 var(--space-2);background:var(--surface-0);border-bottom:var(--border-thin) solid var(--border-subtle)">
+    <div class="cw-menubar" role="menubar" aria-label="Application menu" data-access-keys="">
+      <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+F" data-highlighted=""><span><span class="cw-menubar__key">F</span>ile</span></button>
+      <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+E"><span><span class="cw-menubar__key">E</span>dit</span></button>
+      <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+T"><span><span class="cw-menubar__key">T</span>imeline</span></button>
+      <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+C"><span><span class="cw-menubar__key">C</span>lip</span></button>
+      <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+V"><span><span class="cw-menubar__key">V</span>iew</span></button>
+      <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+H"><span><span class="cw-menubar__key">H</span>elp</span></button>
+    </div>
+  </div>
+  <span class="cw-demo__cap">Alt pressed: File has the keyboard focus and the access letters show</span>
+  <div>
+    <div style="display:flex;align-items:center;box-sizing:border-box;height:var(--toolbar);padding:0 var(--space-2);background:var(--surface-0);border-bottom:var(--border-thin) solid var(--border-subtle)">
+      <div class="cw-menubar" role="menubar" aria-label="Application menu">
+        <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+F" aria-expanded="true" data-state="open"><span><span class="cw-menubar__key">F</span>ile</span></button>
+        <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+E" aria-expanded="false"><span><span class="cw-menubar__key">E</span>dit</span></button>
+        <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+T" aria-expanded="false"><span><span class="cw-menubar__key">T</span>imeline</span></button>
+        <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+C" aria-expanded="false"><span><span class="cw-menubar__key">C</span>lip</span></button>
+        <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+V" aria-expanded="false"><span><span class="cw-menubar__key">V</span>iew</span></button>
+        <button type="button" class="cw-menubar__trigger body" role="menuitem" aria-keyshortcuts="Alt+H" aria-expanded="false"><span><span class="cw-menubar__key">H</span>elp</span></button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:flex-start;gap:var(--space-1);padding:var(--space-1) var(--space-2) 0">
+      <div class="cw-menu cw-w-sm" role="menu" aria-label="File">
+        <button type="button" class="cw-menu__item body" role="menuitem"><span class="cw-menu__label">New project&hellip;</span><span class="cw-menu__kbd numeric">Ctrl+N</span></button>
+        <button type="button" class="cw-menu__item body" role="menuitem"><span class="cw-menu__label">Open project&hellip;</span><span class="cw-menu__kbd numeric">Ctrl+O</span></button>
+        <button type="button" class="cw-menu__item body" role="menuitem" aria-haspopup="menu" aria-expanded="true" data-active="true"><span class="cw-menu__label">Open recent</span><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <div class="cw-menu__sep" role="separator"></div>
+        <button type="button" class="cw-menu__item body" role="menuitem"><span class="cw-menu__label">Save</span><span class="cw-menu__kbd numeric">Ctrl+S</span></button>
+        <button type="button" class="cw-menu__item body" role="menuitem"><span class="cw-menu__label">Save as&hellip;</span><span class="cw-menu__kbd numeric">Ctrl+Shift+S</span></button>
+        <div class="cw-menu__sep" role="separator"></div>
+        <button type="button" class="cw-menu__item body" role="menuitem" disabled><span class="cw-menu__label">Export&hellip;</span><span class="cw-menu__kbd numeric">Ctrl+M</span></button>
+        <div class="cw-menu__sep" role="separator"></div>
+        <button type="button" class="cw-menu__item body" role="menuitem"><span class="cw-menu__label">Exit</span></button>
+      </div>
+      <div class="cw-menu cw-w-sm" role="menu" aria-label="Open recent" style="margin-top:calc(var(--control-md) * 2)">
+        <button type="button" class="cw-menu__item body" role="menuitem"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg><span class="cw-menu__label">Launch teaser.cutweave</span></button>
+        <button type="button" class="cw-menu__item body" role="menuitem"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg><span class="cw-menu__label">Interview cut.cutweave</span></button>
+      </div>
+    </div>
+  </div>
+</div>

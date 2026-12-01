@@ -262,6 +262,31 @@ pub mod dark {
         srgb: [31, 7, 5, 255],
         linear: [0.013702083, 0.0021246888, 0.001517635, 1.0],
     };
+    /// `meter-well`: #0c0c0c
+    pub const METER_WELL: Color = Color {
+        srgb: [12, 12, 12, 255],
+        linear: [0.0036765074, 0.0036765074, 0.0036765074, 1.0],
+    };
+    /// `meter-safe`: #3fbf6a
+    pub const METER_SAFE: Color = Color {
+        srgb: [63, 191, 106, 255],
+        linear: [0.049706567, 0.52099556, 0.14412847, 1.0],
+    };
+    /// `meter-hot`: #e0d23e
+    pub const METER_HOT: Color = Color {
+        srgb: [224, 210, 62, 255],
+        linear: [0.7454042, 0.6444797, 0.048171826, 1.0],
+    };
+    /// `meter-over`: #ee4b44
+    pub const METER_OVER: Color = Color {
+        srgb: [238, 75, 68, 255],
+        linear: [0.8549926, 0.070360094, 0.05780543, 1.0],
+    };
+    /// `meter-peak`: #f2f2f2
+    pub const METER_PEAK: Color = Color {
+        srgb: [242, 242, 242, 255],
+        linear: [0.8879231, 0.8879231, 0.8879231, 1.0],
+    };
     /// `scrim`: #000000b3
     pub const SCRIM: Color = Color {
         srgb: [0, 0, 0, 179],
@@ -331,6 +356,11 @@ pub mod dark {
         ("danger", DANGER),
         ("danger-hover", DANGER_HOVER),
         ("on-danger", ON_DANGER),
+        ("meter-well", METER_WELL),
+        ("meter-safe", METER_SAFE),
+        ("meter-hot", METER_HOT),
+        ("meter-over", METER_OVER),
+        ("meter-peak", METER_PEAK),
         ("scrim", SCRIM),
         ("overlay-guide", OVERLAY_GUIDE),
         ("overlay-guide-shadow", OVERLAY_GUIDE_SHADOW),
@@ -596,6 +626,31 @@ pub mod light {
         srgb: [255, 255, 255, 255],
         linear: [1.0, 1.0, 1.0, 1.0],
     };
+    /// `meter-well`: #0c0c0c
+    pub const METER_WELL: Color = Color {
+        srgb: [12, 12, 12, 255],
+        linear: [0.0036765074, 0.0036765074, 0.0036765074, 1.0],
+    };
+    /// `meter-safe`: #3fbf6a
+    pub const METER_SAFE: Color = Color {
+        srgb: [63, 191, 106, 255],
+        linear: [0.049706567, 0.52099556, 0.14412847, 1.0],
+    };
+    /// `meter-hot`: #e0d23e
+    pub const METER_HOT: Color = Color {
+        srgb: [224, 210, 62, 255],
+        linear: [0.7454042, 0.6444797, 0.048171826, 1.0],
+    };
+    /// `meter-over`: #ee4b44
+    pub const METER_OVER: Color = Color {
+        srgb: [238, 75, 68, 255],
+        linear: [0.8549926, 0.070360094, 0.05780543, 1.0],
+    };
+    /// `meter-peak`: #f2f2f2
+    pub const METER_PEAK: Color = Color {
+        srgb: [242, 242, 242, 255],
+        linear: [0.8879231, 0.8879231, 0.8879231, 1.0],
+    };
     /// `scrim`: #00000066
     pub const SCRIM: Color = Color {
         srgb: [0, 0, 0, 102],
@@ -665,6 +720,11 @@ pub mod light {
         ("danger", DANGER),
         ("danger-hover", DANGER_HOVER),
         ("on-danger", ON_DANGER),
+        ("meter-well", METER_WELL),
+        ("meter-safe", METER_SAFE),
+        ("meter-hot", METER_HOT),
+        ("meter-over", METER_OVER),
+        ("meter-peak", METER_PEAK),
         ("scrim", SCRIM),
         ("overlay-guide", OVERLAY_GUIDE),
         ("overlay-guide-shadow", OVERLAY_GUIDE_SHADOW),

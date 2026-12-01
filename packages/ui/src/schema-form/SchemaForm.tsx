@@ -557,6 +557,8 @@ const FieldView = memo(function FieldView({
           nextLabel={strings.nextKeyframe}
           disabled={keyframe === undefined || keyframe.disabled === true || disabled}
         />
+      ) : hasKeyframes ? (
+        <span className="cw-sf-slot cw-sf-slot--keyframes" aria-hidden="true" />
       ) : null}
       {modified ? (
         <IconButton
@@ -567,7 +569,10 @@ const FieldView = memo(function FieldView({
           disabled={disabled}
           onClick={reset}
         />
-      ) : null}
+      ) : (
+        // The reset's place stays when there is none, so the controls keep one right edge.
+        <span className="cw-sf-slot cw-sf-slot--reset" aria-hidden="true" />
+      )}
     </div>
   );
   if (error === undefined) return row;

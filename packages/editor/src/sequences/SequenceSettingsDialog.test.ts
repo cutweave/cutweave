@@ -6,6 +6,7 @@
 import type { Project, SequenceId } from "@cutweave/protocol";
 import { TooltipProvider } from "@cutweave/ui";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createElement as h } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -76,17 +77,24 @@ const mount = () =>
   render(h(I18nextProvider, { i18n }, h(TooltipProvider, null, h(SequenceSettingsDialog))));
 
 const dialog = () => screen.getByRole("dialog", { name: "Sequence settings" });
-const select = (name: string) => within(dialog()).getByLabelText(name) as HTMLSelectElement;
-const options = (name: string) => [...select(name).options].map((o) => o.textContent);
+/** A Select's trigger: a button named by its choice ("Fill") and the value it shows. */
+const trigger = (name: string) =>
+  within(dialog()).getByRole("button", { name: new RegExp(`^${name} `) });
 /** The words of the chosen option. */
-const chosen = (name: string) => select(name).selectedOptions[0]?.textContent;
+const chosen = (name: string) => trigger(name).querySelector(".cw-select__value")?.textContent;
+/** The options a Select offers: opens it like a person, reads them, closes it again. */
+const options = async (name: string): Promise<Array<string | null>> => {
+  const user = userEvent.setup();
+  await user.click(trigger(name));
+  const names = screen.getAllByRole("menuitemradio").map((o) => o.textContent);
+  await user.keyboard("{Escape}");
+  return names;
+};
+/** Opens a Select and clicks the option. */
 const choose = async (name: string, label: string): Promise<void> => {
-  const field = select(name);
-  const option = [...field.options].find((o) => o.textContent === label);
-  if (option === undefined) throw new Error(`${name} has no ${label}`);
-  await act(async () => {
-    fireEvent.change(field, { target: { value: option.value } });
-  });
+  const user = userEvent.setup();
+  await user.click(trigger(name));
+  await user.click(screen.getByRole("menuitemradio", { name: label }));
 };
 /** The document commands sent, without the transaction's begin and commit. */
 const sent = () =>
@@ -104,14 +112,14 @@ describe("backgroundImages", () => {
 });
 
 describe("SequenceSettingsDialog", () => {
-  it("is closed until asked for, and names the sequence it shows", () => {
+  it("is closed until asked for, and names the sequence it shows", async () => {
     load(withImages());
     mount();
     expect(screen.queryByRole("dialog")).toBeNull();
     act(() => openSequenceSettings(A));
     expect(dialog().textContent).toContain("Main");
     expect(within(dialog()).getByRole("spinbutton", { name: "Width" })).toBeTruthy();
-    expect(options("Reframe clips")).toEqual(["Fit", "Fill", "Keep scale", "None"]);
+    expect(await options("Reframe clips")).toEqual(["Fit", "Fill", "Keep scale", "None"]);
     fireEvent.click(within(dialog()).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -120,7 +128,12 @@ describe("SequenceSettingsDialog", () => {
     load(withImages());
     mount();
     act(() => openSequenceSettings(A));
-    expect(options("Fill")).toEqual(["Color only", "Blurred picture", "Image", "Transparent"]);
+    expect(await options("Fill")).toEqual([
+      "Color only",
+      "Blurred picture",
+      "Image",
+      "Transparent",
+    ]);
     await choose("Fill", "Transparent");
     expect(sent()).toEqual([["sequence.set_background", { sequence: A, kind: "transparent" }]]);
     // An image fill starts with the first picture by name.
@@ -138,9 +151,9 @@ describe("SequenceSettingsDialog", () => {
     load(withImages({ kind: "image", media: "med_b" }));
     mount();
     act(() => openSequenceSettings(A));
-    expect(options("Image")).toEqual(["logo.png", "wall.png"]);
+    expect(await options("Image")).toEqual(["logo.png", "wall.png"]);
     expect(chosen("Image")).toBe("logo.png");
-    expect(options("Fit")).toEqual(["Fill the frame", "Show all of it", "Stretch"]);
+    expect(await options("Fit")).toEqual(["Fill the frame", "Show all of it", "Stretch"]);
     expect(chosen("Fit")).toBe("Fill the frame");
     await choose("Image", "wall.png");
     expect(sent().at(-1)).toEqual([
@@ -158,19 +171,19 @@ describe("SequenceSettingsDialog", () => {
     expect(chosen("Fit")).toBe("Stretch");
   });
 
-  it("without a picture in the bin it says how to get one and offers no image fill", () => {
+  it("without a picture in the bin it says how to get one and offers no image fill", async () => {
     load(sampleProject());
     mount();
     act(() => openSequenceSettings(A));
-    expect(options("Fill")).toEqual(["Color only", "Blurred picture", "Transparent"]);
+    expect(await options("Fill")).toEqual(["Color only", "Blurred picture", "Transparent"]);
     expect(dialog().textContent).toContain("import it into the media bin first");
   });
 
-  it("an image that left the bin stays listed as missing", () => {
+  it("an image that left the bin stays listed as missing", async () => {
     load(withImages({ kind: "image", media: "med_gone" }));
     mount();
     act(() => openSequenceSettings(A));
-    expect(options("Image")).toEqual(["logo.png", "wall.png", "Missing image"]);
+    expect(await options("Image")).toEqual(["logo.png", "wall.png", "Missing image"]);
     expect(chosen("Image")).toBe("Missing image");
   });
 

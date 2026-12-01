@@ -1,0 +1,43 @@
+<!-- @dsCard group="Inputs" height=280 -->
+<div class="cw-demo cw-demo--col cw-w-md">
+  <div class="cw-taginput">
+    <div class="cw-taginput__box">
+      <ul class="cw-taginput__chips" aria-label="Tags">
+        <li class="cw-chip"><span class="cw-chip__label label">b-roll</span><button type="button" class="cw-chip__remove" aria-label="Remove tag b-roll" title="Remove tag b-roll"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+        <li class="cw-chip"><span class="cw-chip__label label">interview</span><button type="button" class="cw-chip__remove" aria-label="Remove tag interview" title="Remove tag interview"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+      </ul>
+      <input type="text" role="combobox" class="cw-taginput__field body" aria-label="Add tag" aria-expanded="false" placeholder="Add tag">
+    </div>
+  </div>
+  <div class="cw-taginput">
+    <div class="cw-taginput__box">
+      <ul class="cw-taginput__chips" aria-label="Tags">
+        <li class="cw-chip"><span class="cw-chip__label label">b-roll</span><button type="button" class="cw-chip__remove" aria-label="Remove tag b-roll"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+        <li class="cw-chip cw-chip--partial" data-partial="true"><span class="cw-chip__label label">interview</span><span class="cw-chip__detail caption">2 of 3</span><button type="button" class="cw-chip__remove" aria-label="Add interview to all" title="Add interview to all"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><button type="button" class="cw-chip__remove" aria-label="Remove tag interview"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+      </ul>
+      <input type="text" role="combobox" class="cw-taginput__field body" aria-label="Add tag" aria-expanded="true" aria-controls="ti-sug" aria-activedescendant="ti-sug-1" value="i">
+    </div>
+    <div id="ti-sug" role="listbox" aria-label="Suggested tags" class="cw-taginput__suggestions">
+      <div id="ti-sug-0" role="option" aria-selected="false" class="cw-taginput__option label">interview</div>
+      <div id="ti-sug-1" role="option" aria-selected="true" class="cw-taginput__option label">night</div>
+      <div id="ti-sug-2" role="option" aria-selected="false" class="cw-taginput__option label">wide shot</div>
+    </div>
+  </div>
+  <div class="cw-taginput">
+    <div class="cw-taginput__box" data-invalid="true">
+      <ul class="cw-taginput__chips" aria-label="Tags">
+        <li class="cw-chip"><span class="cw-chip__label label">b-roll</span><button type="button" class="cw-chip__remove" aria-label="Remove tag b-roll"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+      </ul>
+      <input type="text" role="combobox" class="cw-taginput__field body" aria-label="Add tag" aria-expanded="false" aria-invalid="true" aria-describedby="ti-err" value="harbour-at-night-second-unit-pickup-shots-for-the-teaser-cut-final-v2">
+    </div>
+    <p id="ti-err" class="cw-taginput__error caption" role="alert">Use 64 characters or fewer.</p>
+  </div>
+  <div class="cw-taginput">
+    <div class="cw-taginput__box" data-disabled="true">
+      <ul class="cw-taginput__chips" aria-label="Tags">
+        <li class="cw-chip"><span class="cw-chip__label label">keep</span><button type="button" class="cw-chip__remove" aria-label="Remove tag keep" disabled><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+      </ul>
+      <input type="text" role="combobox" class="cw-taginput__field body" aria-label="Add tag" aria-expanded="false" placeholder="Add tag" disabled>
+    </div>
+  </div>
+</div>

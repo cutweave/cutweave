@@ -5,7 +5,7 @@
 // count-in ends — which is what the engine assumes when it skips the count-in and the latency at
 // the front of the take. That rewind goes first, because a take locks the transport (issue #296).
 // Stopping sends `audio.record_stop`.
-import { MockTransport, type Project, RpcClient, RpcError } from "@cutweave/protocol";
+import { MockTransport, type Project, RpcClient, RpcError, type TrackId } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEngineStore } from "../engine/engineStore.ts";
@@ -96,6 +96,22 @@ describe("recording a voiceover from the toolbar", () => {
     expect(sent(transport, "audio.record_start")).toEqual([
       { sequence: "seq_1", at: AT, count_in: "3s" },
     ]);
+  });
+
+  it("records onto the track the mixer armed, and leaves the choice to the engine otherwise", async () => {
+    const { host, transport, recording } = current;
+    recording.getState().arm("trk_a" as TrackId);
+    host.startVoiceover();
+    await host.settled();
+    expect(sent(transport, "audio.record_start")).toEqual([
+      { sequence: "seq_1", at: AT, track: "trk_a" },
+    ]);
+    // A track that is gone (or not audio) is not sent: the engine picks.
+    const other = setup();
+    other.recording.getState().arm("trk_gone" as TrackId);
+    other.host.startVoiceover();
+    await other.host.settled();
+    expect(sent(other.transport, "audio.record_start")).toEqual([{ sequence: "seq_1", at: AT }]);
   });
 
   it("takes the playhead back by the count-in and plays, so the take lines up", async () => {

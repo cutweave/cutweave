@@ -4,7 +4,7 @@
 // double-click on its pin. Saving sends one `timeline.update_marker` with what changed.
 import type { MarkerId } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
-import { Button, Dialog, TextField } from "@cutweave/ui";
+import { Button, Dialog, Radio, RadioGroup, TextField } from "@cutweave/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { menuServices } from "../menus/defaults.ts";
@@ -94,7 +94,7 @@ export function MarkerDialog({ marker: id }: { readonly marker: string }) {
   return (
     <Dialog
       open
-      className="cw-marker-dialog"
+      className="cw-marker-dialog cw-fields"
       onOpenChange={(open) => {
         if (!open) close();
       }}
@@ -128,23 +128,28 @@ export function MarkerDialog({ marker: id }: { readonly marker: string }) {
         <span className="cw-row__label" id="marker-color">
           {t("contextMenu.dialog.markerColor")}
         </span>
-        <div role="radiogroup" aria-labelledby="marker-color" className="cw-swatches">
+        <RadioGroup
+          aria-labelledby="marker-color"
+          className="cw-swatches"
+          value={color}
+          onValueChange={setPicked}
+        >
           {LABEL_COLORS.map((name) => (
-            <label key={name} className="cw-swatches__item" title={t(LABEL_COLOR_NAME[name])}>
-              <input
-                type="radio"
-                name="marker-color"
-                aria-label={t(LABEL_COLOR_NAME[name])}
-                checked={color === name}
-                onChange={() => setPicked(name)}
-              />
+            <Radio
+              key={name}
+              value={name}
+              bare
+              className="cw-swatches__item"
+              aria-label={t(LABEL_COLOR_NAME[name])}
+              title={t(LABEL_COLOR_NAME[name])}
+            >
               <span
                 className="cw-swatches__chip"
                 style={{ background: `var(${labelColorVar(name)})` }}
               />
-            </label>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       </div>
       <div className="cw-row">
         <label className="cw-row__label" htmlFor="marker-length">

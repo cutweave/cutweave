@@ -37,14 +37,7 @@ function Field({ id, label, initial, unit, autoFocus, ...rest }: FieldProps) {
       <label className="cw-row__label label" htmlFor={id}>
         {label}
       </label>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
-        <TextField ref={ref} id={id} value={value} onChange={setValue} {...rest} />
-        {unit ? (
-          <span className="numeric" style={{ color: "var(--text-muted)" }}>
-            {unit}
-          </span>
-        ) : null}
-      </span>
+      <TextField ref={ref} id={id} value={value} onChange={setValue} unit={unit} {...rest} />
     </div>
   );
 }
@@ -106,11 +99,14 @@ export const ReadOnly = {
   ),
 };
 
+/** The unit sits inside the field, so a column of fields keeps one width. */
 export const WithUnit = {
   render: () => (
-    <div style={col}>
+    <div className="cw-fields" style={col}>
       <Field id="gain" label="Gain" initial="-6.0" unit="dB" numeric />
       <Field id="opacity" label="Opacity" initial="80" unit="%" numeric />
+      <Field id="limit" label="Limit" initial="2" unit="GB" numeric invalid />
+      <Field id="locked" label="Locked" initial="120" unit="ms" numeric disabled />
     </div>
   ),
 };

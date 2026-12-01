@@ -5,7 +5,15 @@
 
 import type { PreferenceKey } from "@cutweave/preferences";
 import { samePreferenceValue } from "@cutweave/preferences";
-import { Button, IconButton, SegmentedControl, SettingRow, Switch, TextField } from "@cutweave/ui";
+import {
+  Button,
+  IconButton,
+  SegmentedControl,
+  Select,
+  SettingRow,
+  Switch,
+  TextField,
+} from "@cutweave/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TKey } from "../i18n/index.ts";
@@ -54,27 +62,26 @@ function NumberControl({
   useEffect(() => setDraft(String(value)), [value]);
   const parsed = draft.trim() === "" ? Number.NaN : Number(draft);
   const valid = Number.isInteger(parsed) && parsed >= min && parsed <= max;
+  // The unit sits inside the field, so the page's fields keep one width (design/README.md).
   return (
-    <>
-      <TextField
-        id={id}
-        type="number"
-        numeric
-        min={min}
-        max={max}
-        aria-label={label}
-        value={draft}
-        disabled={disabled}
-        invalid={!valid}
-        onChange={(text) => {
-          setDraft(text);
-          const next = text.trim() === "" ? Number.NaN : Number(text);
-          if (Number.isInteger(next) && next >= min && next <= max) onCommit(next);
-        }}
-        onBlur={() => setDraft(String(value))}
-      />
-      {unit ? <span className="caption">{unit}</span> : null}
-    </>
+    <TextField
+      id={id}
+      type="number"
+      numeric
+      unit={unit}
+      min={min}
+      max={max}
+      aria-label={label}
+      value={draft}
+      disabled={disabled}
+      invalid={!valid}
+      onChange={(text) => {
+        setDraft(text);
+        const next = text.trim() === "" ? Number.NaN : Number(text);
+        if (Number.isInteger(next) && next >= min && next <= max) onCommit(next);
+      }}
+      onBlur={() => setDraft(String(value))}
+    />
   );
 }
 
@@ -118,22 +125,18 @@ function Control({ spec, id, label, value, disabled, ctx, write }: ControlProps)
       );
     case "select":
       return (
-        <select
+        <Select
           id={id}
-          className="cw-field body"
+          size="sm"
+          aria-label={label}
           value={String(value)}
           disabled={disabled}
-          onChange={(event) => {
-            const option = spec.options.find((o) => String(o.value) === event.target.value);
+          options={spec.options.map((o) => ({ value: String(o.value), label: optionText(t, o) }))}
+          onValueChange={(next) => {
+            const option = spec.options.find((o) => String(o.value) === next);
             if (option !== undefined) write(option.value);
           }}
-        >
-          {spec.options.map((o) => (
-            <option key={String(o.value)} value={String(o.value)}>
-              {optionText(t, o)}
-            </option>
-          ))}
-        </select>
+        />
       );
     case "number":
       return (

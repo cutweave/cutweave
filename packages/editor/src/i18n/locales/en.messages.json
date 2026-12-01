@@ -11677,6 +11677,60 @@
     "message": "S",
     "args": []
   },
+  "mixer.armShort": {
+    "message": "R",
+    "args": []
+  },
+  "mixer.muteTip": {
+    "message": "Mute",
+    "args": []
+  },
+  "mixer.soloTip": {
+    "message": "Solo",
+    "args": []
+  },
+  "mixer.armTip": {
+    "message": "Record the next voiceover here",
+    "args": []
+  },
+  "mixer.arm": {
+    "message": "Record voiceover on {track}",
+    "args": [
+      {
+        "name": "track",
+        "kind": "argument"
+      }
+    ]
+  },
+  "mixer.slot": {
+    "message": "A{n}",
+    "args": [
+      {
+        "name": "n",
+        "kind": "argument"
+      }
+    ]
+  },
+  "mixer.panMarkLeft": {
+    "message": "L",
+    "args": []
+  },
+  "mixer.panMarkRight": {
+    "message": "R",
+    "args": []
+  },
+  "mixer.unitDb": {
+    "message": "dB",
+    "args": []
+  },
+  "mixer.unitMs": {
+    "message": "ms",
+    "args": []
+  },
+  "mixer.loudness": {
+    "message": "Loudness (LUFS)",
+    "args": []
+  },
   "mixer.limiter": {
     "message": "Limiter",
     "args": []
@@ -11699,19 +11753,19 @@
     "args": []
   },
   "mixer.reduction": {
-    "message": "Limiter reduction (dB)",
+    "message": "Limiting (dB)",
     "args": []
   },
   "mixer.lufs.momentary": {
-    "message": "Momentary (LUFS)",
+    "message": "Momentary",
     "args": []
   },
   "mixer.lufs.shortTerm": {
-    "message": "Short-term (LUFS)",
+    "message": "Short-term",
     "args": []
   },
   "mixer.lufs.integrated": {
-    "message": "Integrated (LUFS)",
+    "message": "Integrated",
     "args": []
   },
   "mixer.ducking.role": {
@@ -11751,6 +11805,26 @@
         "kind": "argument"
       }
     ]
+  },
+  "mixer.ducking.tip": {
+    "message": "Duck under the voice tracks",
+    "args": []
+  },
+  "mixer.ducking.settings": {
+    "message": "Ducking settings",
+    "args": []
+  },
+  "mixer.ducking.amountShort": {
+    "message": "Amount",
+    "args": []
+  },
+  "mixer.ducking.attackShort": {
+    "message": "Attack",
+    "args": []
+  },
+  "mixer.ducking.releaseShort": {
+    "message": "Release",
+    "args": []
   },
   "mixer.ducking.section": {
     "message": "Ducking of {track}",

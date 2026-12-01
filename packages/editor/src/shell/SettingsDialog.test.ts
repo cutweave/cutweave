@@ -595,13 +595,18 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
       ),
     );
     expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe("300 KB in use");
-    const limit = within(settings).getByRole("combobox", {
-      name: "Limit for Thumbnails and filmstrips",
-    }) as HTMLSelectElement;
-    expect(limit.value).toBe(String(2 * GB));
+    const limit = within(settings).getByRole("button", {
+      name: "Limit for Thumbnails and filmstrips 2 GB",
+    });
+    // The limit lines up with the page's other fields: it is the design system's Select.
+    expect(limit.classList.contains("cw-select")).toBe(true);
     // Picking another limit writes the machine preference (the runtime sends it to the engine).
-    await user.selectOptions(limit, String(GB));
+    await user.click(limit);
+    await user.click(screen.getByRole("menuitemradio", { name: "1 GB" }));
     expect(prefsStore.getState().values["cache.thumbnails_limit"]).toBe(GB);
+    expect(
+      within(settings).getByRole("button", { name: "Limit for Thumbnails and filmstrips 1 GB" }),
+    ).toBeTruthy();
     expect(current.calls).toContainEqual(["set", "cache.thumbnails_limit", GB]);
     // "Clear thumbnails" empties that cache only.
     await user.click(within(settings).getByRole("button", { name: "Clear thumbnails" }));
@@ -668,18 +673,18 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
     await user.click(within(hw).getByRole("radio", { name: "Off" }));
     expect(prefsStore.getState().values["performance.hw_decode"]).toBe("off");
     expect(current.calls).toContainEqual(["set", "performance.hw_decode", "off"]);
-    const memory = within(settings).getByRole("combobox", {
-      name: "Memory for decoded frames",
-    }) as HTMLSelectElement;
-    expect([...memory.options].map((o) => o.textContent)).toEqual([
+    // Auto (0) is the stored value, and the trigger says so.
+    await user.click(
+      within(settings).getByRole("button", { name: "Memory for decoded frames Auto" }),
+    );
+    expect(screen.getAllByRole("menuitemradio").map((o) => o.textContent)).toEqual([
       "Auto",
       "512 MB",
       "1 GB",
       "2 GB",
       "4 GB",
     ]);
-    expect(memory.value).toBe("0");
-    await user.selectOptions(memory, String(2 * GB));
+    await user.click(screen.getByRole("menuitemradio", { name: "2 GB" }));
     expect(prefsStore.getState().values["performance.frame_memory"]).toBe(2 * GB);
   });
 
@@ -798,7 +803,10 @@ describe("Settings > Export (WP-1M.13)", () => {
 
     await user.click(within(quality).getByRole("radio", { name: "High" }));
     await user.click(within(hw).getByRole("radio", { name: "Off" }));
-    await user.selectOptions(within(settings).getByLabelText("Save exports in"), "chosen");
+    await user.click(
+      within(settings).getByRole("button", { name: "Save exports in Project folder" }),
+    );
+    await user.click(screen.getByRole("menuitemradio", { name: "A folder I choose" }));
     await waitFor(() => expect(prefsStore.getState().values["export.folder"]).toBe("chosen"));
     expect(prefsStore.getState().values["export.quality"]).toBe("high");
     expect(prefsStore.getState().values["export.hw"]).toBe("off");

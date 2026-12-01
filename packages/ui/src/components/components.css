@@ -285,6 +285,8 @@
   color: var(--text-secondary);
 }
 .cw-num__value {
+  /* In a scrubber wider than its content (a stacked field), the value takes the room. */
+  flex-grow: 1;
   min-width: 0;
   width: 7ch;
   padding: 0;
@@ -444,6 +446,108 @@
 .cw-switch:disabled .cw-switch__thumb,
 .cw-switch[aria-checked="true"]:disabled .cw-switch__thumb {
   background: var(--text-disabled);
+}
+
+/* ---------- Checkbox and Radio ---------- */
+/* The real input lies invisibly over the drawn box or dot and reaches past it to `hit-min`, so a
+   pointer, Space, the arrows and a screen reader all meet the platform's own control. */
+.cw-checkbox,
+.cw-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-min);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.cw-checkbox__control,
+.cw-radio__control {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+.cw-checkbox__input,
+.cw-radio__input {
+  position: absolute;
+  inset: calc((var(--icon-md) - var(--hit-min)) / 2);
+  z-index: 1;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.cw-checkbox__box,
+.cw-radio__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-2);
+  border: var(--border-thin) solid var(--border-control);
+  color: var(--on-marigold);
+}
+.cw-checkbox__box {
+  border-radius: var(--radius-xs);
+}
+.cw-radio__dot {
+  border-radius: var(--radius-full);
+}
+.cw-checkbox:where(:hover) .cw-checkbox__box,
+.cw-radio:where(:hover) .cw-radio__dot {
+  background: var(--surface-3);
+}
+.cw-checkbox[data-state="checked"] .cw-checkbox__box,
+.cw-checkbox[data-state="indeterminate"] .cw-checkbox__box,
+.cw-radio[data-state="checked"] .cw-radio__dot {
+  background: var(--marigold);
+  border-color: var(--marigold);
+}
+.cw-checkbox[data-state="checked"]:where(:hover) .cw-checkbox__box,
+.cw-checkbox[data-state="indeterminate"]:where(:hover) .cw-checkbox__box,
+.cw-radio[data-state="checked"]:where(:hover) .cw-radio__dot {
+  background: var(--marigold-hover);
+  border-color: var(--marigold-hover);
+}
+/* The chosen radio's centre. */
+.cw-radio[data-state="checked"] .cw-radio__dot::after {
+  content: "";
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+.cw-checkbox__input:focus-visible + .cw-checkbox__box,
+.cw-radio__input:focus-visible + .cw-radio__dot {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.cw-checkbox[data-disabled="true"],
+.cw-radio[data-disabled="true"] {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+/* Disabled comes last: it wins over checked and hover alike. */
+.cw-checkbox[data-disabled="true"] .cw-checkbox__box,
+.cw-radio[data-disabled="true"] .cw-radio__dot {
+  background: transparent;
+  border-color: var(--border-subtle);
+  color: var(--text-disabled);
+}
+/* A radio drawn by its content alone (a colour swatch): the input covers the whole row. */
+.cw-radio--bare {
+  position: relative;
+  min-height: 0;
+}
+.cw-radio--bare > .cw-radio__input {
+  inset: 0;
+}
+/* A list, one radio a line; a consumer's own class (a row of swatches) lays it out instead. */
+:where(.cw-radiogroup) {
+  display: flex;
+  flex-direction: column;
 }
 
 /* ---------- KeyframeToggle ---------- */
@@ -814,6 +918,66 @@
   background: var(--surface-3);
 }
 
+/* ---------- Select (a choice of one, drawn by the design system) ---------- */
+.cw-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-1-5) 0 var(--space-2);
+  border: var(--border-thin) solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.cw-select--sm {
+  height: var(--control-sm);
+}
+/* Fills its column (a mixer strip, an inspector row). */
+.cw-select--fill {
+  width: 100%;
+}
+.cw-select:hover:not(:disabled),
+.cw-select[data-state="open"] {
+  background: var(--surface-3);
+}
+.cw-select:focus-visible {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.cw-select:disabled {
+  border-color: var(--border-subtle);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.cw-select__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* No option has the value: the placeholder ("Mixed", "Custom") reads as a hint. */
+.cw-select:not(:disabled) .cw-select__value[data-placeholder="true"] {
+  color: var(--text-muted);
+}
+.cw-select svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+.cw-select:disabled svg {
+  color: var(--text-disabled);
+}
+/* The list is as wide as its trigger, and never narrower than half a menu. */
+.cw-select__menu {
+  min-width: max(var(--radix-dropdown-menu-trigger-width), calc(var(--layer-width-sm) / 2));
+}
+
 /* ---------- MenuBar (the in-app application menu of the title bar) ---------- */
 .cw-menubar {
   display: flex;
@@ -901,6 +1065,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--text-muted);
+  /* A dialog's note says what happened, often with a path or an error to copy. */
+  user-select: text;
 }
 
 /* ---------- TextField ---------- */
@@ -951,6 +1117,87 @@
   background: var(--surface-2);
   color: var(--text-disabled);
   cursor: not-allowed;
+}
+/* A field with its unit inside ("120 ms"): the frame is the field, the input fills it. */
+.cw-field--unit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.cw-field--unit:focus-within {
+  outline: var(--border-thick) solid var(--focus-ring);
+  outline-offset: 1px;
+  border-color: var(--marigold);
+}
+.cw-field--unit[data-invalid="true"] {
+  border-color: var(--danger);
+}
+.cw-field--unit[data-readonly="true"] {
+  background: var(--surface-1);
+  border-color: var(--border-subtle);
+}
+.cw-field--unit[data-disabled="true"] {
+  border-color: var(--border-subtle);
+  background: var(--surface-2);
+  cursor: not-allowed;
+}
+.cw-field__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+.cw-field__input.cw-field--numeric {
+  text-align: right;
+}
+.cw-field__input:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.cw-field--unit[data-readonly="true"] .cw-field__input {
+  color: var(--text-secondary);
+}
+.cw-field__unit {
+  flex: none;
+  color: var(--text-muted);
+}
+/* A disabled field's unit stays readable (`text-muted`), as a disabled SettingRow keeps its words:
+   it is a word about the value, not the control, and must pass 4.5:1. */
+/* The browser's spin buttons would sit between the number and its unit. */
+.cw-field__input[type="number"] {
+  appearance: textfield;
+}
+.cw-field__input[type="number"]::-webkit-inner-spin-button,
+.cw-field__input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+/* ---------- Stacked fields (design/README.md, Space, size and shape) ---------- */
+/* In a column of labels and controls, every select, number field and text field is `field-width`
+   wide, so their right edges line up and their units sit inside them. Switches, checkboxes and
+   other controls keep their own size. A SettingRow and a schema form row do this on their own; any
+   other column (a dialog form of `.cw-row`s or InspectorRows) opts in with `.cw-fields`. The
+   selectors carry no specificity, so a deliberate exception's own class (a path that needs the
+   whole row) wins. */
+:where(.cw-fields .cw-row, .cw-fields .cw-row__control, .cw-sf-row)
+  > :where(.cw-select, .cw-field:not(.cw-field--multiline), .cw-num),
+:where(.cw-setting__control) :where(.cw-select, .cw-field:not(.cw-field--multiline), .cw-num) {
+  box-sizing: border-box;
+  width: var(--field-width);
+  min-width: 0;
+}
+/* A Settings row keeps the field whole; its captions wrap instead. A form in a narrow dock may
+   shrink its fields with their labels rather than run past the edge. */
+:where(.cw-setting__control) :where(.cw-select, .cw-field:not(.cw-field--multiline), .cw-num) {
+  flex: none;
+}
+:where(.cw-fields) .cw-row__control {
+  min-width: 0;
 }
 
 /* ---------- SearchField ---------- */
@@ -1348,6 +1595,8 @@
   align-items: center;
   gap: var(--space-1);
   color: var(--danger);
+  /* An export's error is text a person copies into a report. */
+  user-select: text;
 }
 
 /* ---------- Toast ---------- */
@@ -1426,6 +1675,8 @@
 }
 .cw-toast__text {
   color: var(--text-secondary);
+  /* A toast's message can carry an error or a file path to copy (design/README.md, States). */
+  user-select: text;
 }
 .cw-toast__actions {
   display: flex;
@@ -1454,8 +1705,13 @@
   flex-direction: column;
   gap: var(--space-3);
   box-sizing: border-box;
-  width: var(--layer-width-sm);
+  width: var(--nav-width);
   min-height: 0;
+  /* The divider between the page list and the page: the gap is split evenly on its two sides
+     (this padding, then the row's gap). border-default, not border-subtle: on the dialog's
+     surface-2 a subtle hairline all but disappears in the dark theme. */
+  padding-inline-end: var(--space-4);
+  border-inline-end: var(--border-thin) solid var(--border-default);
 }
 .cw-settings__nav {
   display: flex;

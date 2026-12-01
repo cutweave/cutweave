@@ -42,6 +42,7 @@ import {
   workspace,
   xAt,
 } from "./helpers.ts";
+import { expectSelected } from "./select.ts";
 
 const CLIPS = ["h264_1080p60.mp4", "no_audio_stream.mp4", "sintel_trailer_480p.mp4"] as const;
 
@@ -142,7 +143,7 @@ test.describe("F14 export", () => {
       // sequence's size and rate under Advanced.
       await exportButton.click();
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByLabel("Preset", { exact: true })).toHaveValue("h264-mp4-1080p");
+      await expectSelected(dialog, "Preset", "H.264 MP4 1080p");
       await expect(dialog.getByTestId("export-summary")).toContainText(
         "1920 × 1080 · 30 fps · H.264 + AAC · MP4",
       );
