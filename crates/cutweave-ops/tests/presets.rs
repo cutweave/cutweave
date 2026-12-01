@@ -75,10 +75,7 @@ fn export(
 }
 
 fn out_path() -> String {
-    std::env::temp_dir()
-        .join("cutweave-presets-test.mp4")
-        .to_string_lossy()
-        .into_owned()
+    out_path_ext("mp4")
 }
 
 fn mine(id: &str) -> Value {
@@ -541,9 +538,16 @@ fn user_presets_save_list_replace_delete_and_persist() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// An export target in the OS temp folder, named for this process: the folder is shared by every
+/// checkout (#317), so a fixed name would let two runs plan to the same file (#318). No file is
+/// written there — the harness's starter only records the plan — but the planner asks whether the
+/// path is taken, so a stray file at a fixed name would change what these tests see.
 fn out_path_ext(ext: &str) -> String {
     std::env::temp_dir()
-        .join(format!("cutweave-presets-test.{ext}"))
+        .join(format!(
+            "cutweave-presets-test-{}.{ext}",
+            std::process::id()
+        ))
         .to_string_lossy()
         .into_owned()
 }

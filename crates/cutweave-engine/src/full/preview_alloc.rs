@@ -102,11 +102,15 @@ fn keys<T: AnimValue>(a: T, b: T) -> Animatable<T> {
 /// (WP-2C.04): keyframe evaluation and the blend path's backdrop copy allocate nothing either.
 fn fixture() -> (Project, FakeBackend) {
     let dir = std::env::temp_dir();
+    // Named for this process (#318): the temp folder is shared by every checkout (#317). The
+    // `FakeBackend` keys its media by path and creates no file, but a fixed name is the one the
+    // next writer copies, and a stray file at one would be real media to a relink check.
+    let pid = std::process::id();
     let (pa, pb) = (
-        dir.join("cutweave-preview-alloc-a.mp4")
+        dir.join(format!("cutweave-preview-alloc-{pid}-a.mp4"))
             .to_string_lossy()
             .into_owned(),
-        dir.join("cutweave-preview-alloc-b.mp4")
+        dir.join(format!("cutweave-preview-alloc-{pid}-b.mp4"))
             .to_string_lossy()
             .into_owned(),
     );
@@ -406,7 +410,10 @@ fn reverse_playback_frames_come_from_the_read_back_without_heap_allocation() {
 /// an image asset, no duration), and the backend that decodes it.
 fn still_fixture() -> (Project, FakeBackend) {
     let path = std::env::temp_dir()
-        .join("cutweave-preview-alloc-photo.png")
+        .join(format!(
+            "cutweave-preview-alloc-{}-photo.png",
+            std::process::id()
+        ))
         .to_string_lossy()
         .into_owned();
     let backend = FakeBackend::new().with_media(

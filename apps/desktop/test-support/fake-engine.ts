@@ -62,6 +62,8 @@ const ERROR_CODES: Record<number, string> = {
 let project: string | null =
   argValue("--project") ??
   (process.env.FAKE_ENGINE_PROJECT === "three-clips"
+    // temp-names: allow — only reported as the open project's path (title bar, recent projects);
+    // the fake engine never creates it, and a per-process name would show up in those assertions.
     ? path.join(tmpdir(), "cutweave-fake", "three-clips")
     : null);
 let recoveryPending = project !== null && process.env.FAKE_ENGINE_RECOVERY === "1";

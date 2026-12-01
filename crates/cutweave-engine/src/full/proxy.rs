@@ -970,6 +970,7 @@ mod tests {
         let proxies = FullProxies::new(
             &backend,
             Arc::new(CacheDb::open_in_memory().unwrap()),
+            // temp-names: allow — the test only reads the chosen profile; the folder is never made.
             std::env::temp_dir().join("cutweave-proxy-codec-unused"),
             CurrentDoc::default(),
             EngineLink::detached(),

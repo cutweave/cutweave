@@ -55,7 +55,10 @@ fn near(p: [u16; 4], rgb: [u16; 3]) -> bool {
 #[test]
 fn lower_third_renders_frames_0_60_119() {
     let frames = render_frames(LOWER_THIRD_TSX, LOWER_THIRD_PROPS, &[0.0, 60.0, 119.0]);
-    let dir = std::env::temp_dir().join("s4b-render-test");
+    // Named for this process (#318): the frames are written for a human to look at, and the temp
+    // folder is shared by every checkout (#317), so a fixed folder lets two runs write the same
+    // PNG at once — on Windows that is a sharing violation, and the test fails for nothing.
+    let dir = std::env::temp_dir().join(format!("s4b-render-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("tmp");
     for ((png, img, _), f) in frames.iter().zip([0, 60, 119]) {
         assert_eq!((img.width, img.height), (W, H));
