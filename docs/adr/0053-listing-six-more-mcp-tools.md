@@ -24,10 +24,10 @@ WP-2I.06 (#287) built two scripted-agent flows that drive the editor through the
 
 The six are not equal in what the scripted run found.
 
-- **`project_new` and `render_contact_sheet` are the two that blocked the agent.** The listed `project_open` opens a project that exists; with only listed tools an agent starting from nothing cannot create one. #287's own text assumes `render_contact_sheet` is a tool: its scope says "validate visually through `render_contact_sheet` byte counts". ADR-0044 declined to list it because 169 tokens were missing.
+- **`project_new` and `render_contact_sheet` are the two the agent could not find from `tools/list`.** The listed `project_open` opens a project that exists; from the list alone an agent starting from nothing has no way to see how to create one. #287's own text assumes `render_contact_sheet` is a tool: its scope says "validate visually through `render_contact_sheet` byte counts". ADR-0044 declined to list it because 169 tokens were missing.
 - **The other four were merely reachable.** `cutweave_query` worked for `audio.get_levels`, `item.get` and `keyframe.eval`, and `cutweave_execute` for `audio.normalize`. Listing them saves the agent the search and the describe call, and no more.
 
-Two caveats on "blocked". Every test in the repo creates a project with `cutweave_execute{steps:[{cmd:"project.new"}]}`, and `cutweave_search_commands` finds `project.new` and `render.contact_sheet` by a user's words, so both are reachable in two or three calls; what is missing is discovery by an agent that reads only `tools/list`. And no model has yet been run in the loop (WP-2I.09's evaluation ran on the stub engine, which has no renderer, ADR-0044), so none of the call savings below is measured.
+Two caveats on "could not find": neither was unreachable. Every test in the repo creates a project with `cutweave_execute{steps:[{cmd:"project.new"}]}`, and `cutweave_search_commands` finds `project.new` and `render.contact_sheet` by a user's words, so both are reachable in two or three calls; what is missing is discovery by an agent that reads only `tools/list`. And no model has yet been run in the loop (WP-2I.09's evaluation ran on the stub engine, which has no renderer, ADR-0044), so none of the call savings below is measured.
 
 ### What ADR-0039 and ADR-0040 allow
 
@@ -35,7 +35,7 @@ ADR-0039 (Accepted): the standard `/mcp` list stays within **8,000 tokens** (`ce
 
 ### The numbers
 
-From the generated `docs/reference/mcp-core-tools.md` on main (2026-12-01):
+**Measurement basis.** Every figure below is the compact `tools/list` as the full engine serves it: 32 tools, **including `render_frame`**, as ADR-0039 defines the budget. It is not the standard snapshot `crates/cutweave-api/tests/snapshots/mcp__tools_list_standard.snap`, which has 31 tools without `render_frame` and reads about 7,705 tokens (a 222-token difference). From the generated `docs/reference/mcp-core-tools.md` on main (2026-12-01):
 
 | List | Tools | Tokens | Free |
 |---|---|---|---|
@@ -58,6 +58,10 @@ What each promotion costs. Only `render_contact_sheet` is measured (ADR-0044: 1,
 | **The strongest two** | | **about 650** | **about 1,260** |
 
 Against 73 free tokens on the standard list and 632 on the described one, the strongest two need about 575 more on the standard list and about 630 more on the described one (15,368 + 1,260 = 16,628). All six need about 1,460 more on the standard list (9,457), about 2,330 more on the described one (18,328), and two more tool slots than exist (38 of 36).
+
+### Evidence from WP-2I.06 for ADR-0039's "look again" clause
+
+ADR-0039 removed every parameter description from the listed input schemas to stay inside 8,000 tokens, and said the question is looked at again after WP-2I.06, the first scripted run. WP-2I.06 has now run, and it is the first real evidence either way. The strongest piece is #352: an agent passed pixels to `transform.position` because "canvas units" (1.0 is one canvas width or height) is written only in `crates/cutweave-model/src/item.rs:53`, put the picture off the canvas, and the only signal was a black frame (plus the `offscreen` entry in `items_hidden`). That is a concrete cost of the validation-only schemas. It is evidence, not proof: the listed description of `item_set_props` is short and the trap is subtle, so a parameter description might not have prevented it either. #354 (properties missing from `timeline_get`), #355 (a key at the item's end) and #348 (two loudness queries) point the same way: agents lost calls to facts the list does not carry. The same run also found that the discovery cost this ADR is about is paid in calls, not only in tokens, and it did not measure a model's use of the tools (WP-2I.09). Parameter docs are a separate question from which tools are listed; this ADR does not reopen them, but the owner should read the two together, since both compete for the same tokens.
 
 ## Decision drivers
 
@@ -82,11 +86,17 @@ Each tool is a separate question; the funding of whatever is accepted is a furth
 
 **How to fund what is accepted**
 
-A. **Raise the standard budget** (and the described one in step, since the names must match). The strongest two: standard to 8,600 (7,927 + 650 = 8,577 estimated), described to 17,000 (16,628 estimated). All six: standard to about 9,500 and described to about 18,500, and the tool cap from 36 to 38 or more.
-B. **Unlist `view_get` and `view_set`**, 649 tokens together (78 and 571; ADR-0039 option 2, ADR-0041 and ADR-0044 each considered it and did not choose it). That funds the strongest two with about 70 tokens to spare (7,927 - 649 + 650 = 7,928), and the described list too (15,368 - about 1,260 + about 1,260, assuming the two view tools cost the same 1.94 times there). It does not fund anything more: all six this way is about 8,800 tokens and exactly 36 tools. The cost is real: an agent in the app would then show the user something through `cutweave_execute`, and `view_get` is how it learns what the user is looking at.
-C. **Shorten the listings.** The examples cost about 310 tokens in all (ADR-0039) and ADR-0044 found about 95 bytes (24 tokens) of wording that can go without losing a fact. This funds, at best, one of the cheap tools and gives up the one piece of usage documentation in the list.
-D. **List some of them on `/mcp/described` only.** ADR-0040 requires the two lists to have the same tools in the same order, and a test holds them to it; that rule would have to change. It would serve exactly the clients that defer definitions and cost the load-everything clients nothing. Not recommended: it makes the two lists different products.
-E. **Do nothing.** Keep all six in the catalog and improve discovery instead (the keywords of `audio.get_levels` already exist; the server instructions name the namespaces). Free, but then an agent starting from nothing still needs a search to create a project.
+The funding options, with what each spends and what pays for it (standard tokens; the described list is about 1.94 times as much). Token costs of the tools are the estimates in the table above (297 measured for `render_contact_sheet`); free room today is 73 tokens on standard and 632 on described.
+
+| Option | Strongest two (about 650 tokens; 34 of 36 tools) | All six (about 1,530 tokens; 38 tools) | What it costs |
+|---|---|---|---|
+| **A. Raise the budgets** | Standard 8,000 to 8,600 (7,927 + 650 = about 8,577); described 16,000 to 17,000 (15,368 + 1,260 = about 16,628) | Standard to about 9,500, described to about 18,500, and the 36-tool cap to 38 or more | Every session of a client that loads all definitions pays the rise: 8% for two tools, 19% for six |
+| **B. Unlist `view_get` and `view_set`** (78 + 571 = about 648 tokens; ADR-0039 option 2, ADR-0041 and ADR-0044 each declined it) | Fits: 7,927 - 648 + 650 = about 7,929, roughly 70 to spare; the described list likewise (about 1,260 out, about 1,260 in) | Does not fit: about 8,800 tokens, over by about 800, though exactly 36 tools | An in-app agent shows the user things through `cutweave_execute` and loses `view_get` as the way to see what the user is looking at |
+| **C. Trim wording and examples** (examples about 310 tokens; ADR-0044 found about 24 tokens of safe wording) | Not enough: pays for one cheap tool at best | Not enough | Gives up the one piece of usage documentation left in the list |
+| **D. List on `/mcp/described` only** | No cost to load-everything clients; fits the described list only with its own rise | Same | ADR-0040's same-names-and-order rule and its test must change; the two lists become different products |
+| **E. Do nothing** | Free | Free | An agent starting from nothing still needs a search to create a project; discovery is improved by keywords and instructions only |
+
+Any subset works the same way: one tool costs its row of the first table, for example `render_contact_sheet` alone is 297 tokens (standard to about 8,300 under A; under B it fits with about 350 to spare), `project_new` alone about 350.
 
 ## Decision
 
@@ -104,7 +114,7 @@ Not decided here. **Decided by:** the product owner, with one answer per line.
 
 The recommendation, with its reasons:
 
-- **Accept Q1 and Q2.** They are the two that blocked the scripted agent, and Q2's refusal in ADR-0044 was for 169 tokens and was explicitly provisional. Together they cost about 650 tokens, 8% of the standard list, 34 of 36 tools.
+- **Accept Q1 and Q2.** They are the two the scripted agent could not find from the list, and Q2's refusal in ADR-0044 was for 169 tokens and was explicitly provisional. Together they cost about 650 tokens, 8% of the standard list, 34 of 36 tools.
 - **Fund them with option A, a standard budget of 8,600 tokens** (and 17,000 for the described list). Option B takes away what the in-app agent uses to look at the user's screen, which three earlier ADRs declined to do; 8,600 is a rise of 600 tokens, paid only by clients that load everything, which ADR-0040 already named as the audience the budget is for. If the owner wants the budget held at 8,000, option B is the way, and then the two tools cost nothing more.
 - **Leave Q3 to Q6 in the catalog for now.** They were reachable and worked. Adding the four would put the list at about 9,450 tokens and 38 tools, past the cap, and would take the room the P3 to P5 core tools (`text_add` is already waiting on "the next standard-budget change") need. ADR-0040 asked for the first evaluation with a model in the loop before more tokens are spent; if it shows agents stumbling on `audio_normalize` or the loudness pair, Q3 and Q4 are the first to promote, together, since a normalize is verified with a levels query.
 - **Do the sibling bug on `project.new`'s stray sequence first or together with Q1,** so the tool that is listed does not make the first thing an agent does a trap.
