@@ -269,11 +269,14 @@ describe("TransformOverlay", () => {
   it("a corner scales every selected clip by the same factor, one that is off screen too, in one transaction", async () => {
     loadMany();
     mount();
+    // Half the way from the picture's centre (480, 270) to the corner: half size, about the centre.
     down(handle("br"), 960, 540);
-    act(() => moveTo(handle("br"), 480, 270));
+    act(() => moveTo(handle("br"), 720, 405));
     act(() => up(handle("br")));
     await settle();
     expect(propsFor("itm_v")?.props.transform?.scale?.x).toBeCloseTo(0.5, 6);
+    // Nobody moves: the clip under the handle keeps its place too.
+    expect(propsFor("itm_v")?.props.transform?.position).toBeNull();
     const other = propsFor("itm_w")?.props.transform;
     // 2 x 0.5, and about its own anchor: its position is not part of the patch.
     expect(other?.scale?.x).toBeCloseTo(1, 6);
@@ -297,6 +300,62 @@ describe("TransformOverlay", () => {
     await settle();
     expect(propsFor("itm_v")?.props.transform?.rotation).toBeCloseTo(15, 6);
     expect(propsFor("itm_w")?.props.transform?.rotation).toBeCloseTo(25, 6);
+  });
+
+  it("two overlapping clips on screen: the topmost has the handles and a corner scales both about their own anchors", async () => {
+    const project = sampleProject({ itm_v: { start: 0, visual: visual({}) } });
+    const seq = (
+      project.sequences as unknown as Record<
+        string,
+        { track_order: string[]; tracks: Record<string, { items: Record<string, object> }> }
+      >
+    ).seq_1;
+    const trackV = seq?.tracks.trk_v;
+    if (seq === undefined || trackV === undefined) throw new Error("no track");
+    // The upper track's clip, half size and off to one side, overlapping `itm_v` on screen.
+    seq.tracks.trk_up = {
+      ...trackV,
+      id: "trk_up",
+      items: {
+        itm_w: {
+          ...trackV.items.itm_v,
+          id: "itm_w",
+          linked_group: null,
+          visual: visual({
+            transform: {
+              position: { x: 0.2, y: 0.1 },
+              scale: { x: 0.5, y: 0.5 },
+              rotation: 0,
+              anchor: { x: 0.5, y: 0.5 },
+            },
+          }),
+        },
+      },
+    } as never;
+    seq.track_order = ["trk_up", ...seq.track_order];
+    docStore.getState().resync({ rev: 1, committed_rev: 1, project });
+    viewStore.setState({
+      selection: [
+        { kind: "item", id: "itm_v" as never },
+        { kind: "item", id: "itm_w" as never },
+      ],
+    });
+    mount();
+    // The handles are on the upper clip: its bottom-right corner is at ((0.5 + 0.2 + 0.25) * 960, (0.5 + 0.1 + 0.25) * 540) css.
+    const corner = handle("br").style;
+    expect(Number.parseFloat(corner.left) / 100).toBeCloseTo(0.95, 6);
+    down(handle("br"), 0.95 * 960, 0.85 * 540);
+    act(() => moveTo(handle("br"), 0.95 * 960 + 48, 0.85 * 540 + 27));
+    act(() => up(handle("br")));
+    await settle();
+    const lead = propsFor("itm_w")?.props.transform;
+    const other = propsFor("itm_v")?.props.transform;
+    expect(lead?.scale?.x).toBeGreaterThan(0.5);
+    // The same factor for both (itm_v started at 1, itm_w at 0.5), and neither moves.
+    expect(other?.scale?.x).toBeCloseTo((lead?.scale?.x ?? 0) / 0.5, 6);
+    expect(other?.position).toBeNull();
+    expect(lead?.position).toBeNull();
+    expect(engine.names().filter((n) => n === "edit.commit_tx")).toHaveLength(1);
   });
 
   it("crop and anchor stay on the clip under the handles", async () => {

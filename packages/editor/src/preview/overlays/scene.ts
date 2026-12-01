@@ -62,10 +62,12 @@ export function buildScene(
   const canvas: Size = { w, h };
   const picked = new Set(selection.filter((s) => s.kind === "item").map((s) => s.id as string));
   const selected: SceneLayer[] = [];
+  const rank = new Map<string, number>();
   const unseen: UnseenLayer[] = [];
   const others: [number, number, number, number][] = [];
   for (const track of Object.values(sequence.tracks)) {
     if (track.kind !== "video") continue;
+    const trackRank = sequence.track_order.indexOf(track.id);
     for (const item of trackItems(track) as readonly Item[]) {
       const media = project.media[item.media];
       if (media === undefined || media.kind === "audio") continue;
@@ -79,14 +81,20 @@ export function buildScene(
       }
       if (picked.has(item.id)) {
         selected.push({ id: item.id, item, state, display, geom, locked: track.locked });
+        rank.set(item.id, trackRank);
       } else {
         others.push([...geom.bounds]);
       }
     }
   }
-  // The selection's order, so the first selected clip is the one a multi-drag follows.
+  // The topmost picture first (`track_order` runs top to bottom), then the selection's order: the
+  // first is the clip whose handles are drawn, the one a scale or rotate drag follows. The
+  // selection does not record which clip was clicked last, so that is not what picks it.
   const order = selection.filter((s) => s.kind === "item").map((s) => s.id as string);
-  selected.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  selected.sort(
+    (a, b) =>
+      (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) || order.indexOf(a.id) - order.indexOf(b.id),
+  );
   unseen.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return { canvas, playhead, selected, unseen, others };
 }

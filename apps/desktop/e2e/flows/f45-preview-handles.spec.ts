@@ -11,6 +11,7 @@ import { editorCall, expect, test } from "../fixtures.ts";
 import {
   clickClip,
   clipAt,
+  clipBox,
   createProject,
   drag,
   dropCard,
@@ -20,6 +21,7 @@ import {
   importWithButton,
   launchFlowApp,
   layout,
+  mediaCard,
   rulerY,
   sec,
   shortcut,
@@ -217,9 +219,13 @@ test.describe("F45 preview handles", () => {
       const frame = await box.boundingBox();
       if (frame === null) throw new Error("no overlay box");
 
-      // Drag the bottom-right corner to the picture's centre: half size, for both clips.
+      // Drag the bottom-right corner half the way to the picture's centre: half size, for both
+      // clips, each about its own anchor.
       const corner = await centre(page.locator('.cw-xform__handle[data-handle="br"]'));
-      await drag(page, corner, { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 });
+      await drag(page, corner, {
+        x: frame.x + frame.width * 0.75,
+        y: frame.y + frame.height * 0.75,
+      });
       await expect
         .poll(async () => (await placed(page, near)).visual.transform.scale.x)
         .toBeCloseTo(0.5, 1);
@@ -227,13 +233,87 @@ test.describe("F45 preview handles", () => {
         .poll(async () => (await placed(page, far)).visual.transform.scale.x)
         .toBeCloseTo(0.5, 1);
       expect((await placed(page, far)).visual.transform.scale.y).toBeCloseTo(0.5, 1);
-      // Each about its own anchor: the clip that is not under the handle does not move.
+      // Neither moves: each grew about its own anchor.
       expect((await placed(page, far)).visual.transform.position.x).toBe(0);
+      expect((await placed(page, near)).visual.transform.position.x).toBe(0);
+      expect((await placed(page, near)).visual.transform.position.y).toBe(0);
 
       // One Ctrl+Z puts both back.
       await shortcut(app, "Control+Z");
       await expect.poll(async () => (await placed(page, near)).visual.transform.scale.x).toBe(1);
       await expect.poll(async () => (await placed(page, far)).visual.transform.scale.x).toBe(1);
+    } finally {
+      await close();
+      work.remove();
+    }
+  });
+
+  test("with two overlapping clips on screen the top one has the handles and a corner scales both, neither moving", async () => {
+    test.setTimeout(240_000);
+    const work = workspace();
+    const { app, page, close } = await launchFlowApp(work);
+    try {
+      await createProject(app, page, "Handles overlap", work.dir);
+      await importWithButton(app, page, [work.file("interview.mp4"), work.file("broll-city.mp4")]);
+      await editorCaughtUp(page);
+      // Picture in picture: the clip on V2 sits small in the top right corner over the one on V1.
+      await mediaCard(page, "interview.mp4").click();
+      await mediaCard(page, "broll-city.mp4").click({ modifiers: ["Control"] });
+      await mediaCard(page, "broll-city.mp4").click({ button: "right" });
+      await page.getByRole("menu").getByRole("menuitem", { name: "Place side by side" }).click();
+      await expect
+        .poll(async () => (await layout(page)).filter((t) => t.clips.length > 0).length)
+        .toBeGreaterThanOrEqual(2);
+      await editorCaughtUp(page);
+      const g = await timelineGeometry(page);
+      const top = clipAt(g, "V2", 0).id;
+      const bottom = clipAt(g, "V1", 0).id;
+      await clickClip(page, top);
+      const box = clipBox(await timelineGeometry(page), bottom);
+      await page.keyboard.down("Shift");
+      await page.mouse.click(box.x + Math.min(box.w / 2, 60), box.y);
+      await page.keyboard.up("Shift");
+      await page
+        .getByRole("group", { name: "Choose a layout" })
+        .getByRole("button", { name: "Picture in picture, top right" })
+        .click();
+      await expect
+        .poll(async () => (await placed(page, top)).visual.transform.scale.x)
+        .toBeCloseTo(0.3, 3);
+      await editorCaughtUp(page);
+      const before = { top: await placed(page, top), bottom: await placed(page, bottom) };
+
+      // Both are selected and both on screen (the playhead is at 0). Handles are on the top clip.
+      const handle = page.locator('.cw-xform__handle[data-handle="br"]');
+      await expect(handle).toHaveCount(1);
+      const corner = await centre(handle);
+      const frame = await page.locator(".cw-xform").boundingBox();
+      if (frame === null) throw new Error("no overlay box");
+      await drag(page, corner, {
+        x: corner.x + frame.width * 0.1,
+        y: corner.y + frame.height * 0.1,
+      });
+      await expect
+        .poll(async () => (await placed(page, top)).visual.transform.scale.x)
+        .toBeGreaterThan(before.top.visual.transform.scale.x * 1.1);
+      const after = { top: await placed(page, top), bottom: await placed(page, bottom) };
+      const factor = after.top.visual.transform.scale.x / before.top.visual.transform.scale.x;
+      expect(
+        after.bottom.visual.transform.scale.x / before.bottom.visual.transform.scale.x,
+      ).toBeCloseTo(factor, 4);
+      // Neither clip moved: each grew about its own anchor.
+      expect(after.top.visual.transform.position).toEqual(before.top.visual.transform.position);
+      expect(after.bottom.visual.transform.position).toEqual(
+        before.bottom.visual.transform.position,
+      );
+      await shortcut(app, "Control+Z");
+      await expect
+        .poll(async () => (await placed(page, top)).visual.transform.scale.x)
+        .toBeCloseTo(before.top.visual.transform.scale.x, 6);
+      expect((await placed(page, bottom)).visual.transform.scale.x).toBeCloseTo(
+        before.bottom.visual.transform.scale.x,
+        6,
+      );
     } finally {
       await close();
       work.remove();

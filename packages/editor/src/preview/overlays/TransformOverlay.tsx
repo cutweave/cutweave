@@ -53,6 +53,7 @@ import {
   type ScaleHandle,
   scaleDrag,
   scaledBy,
+  scaleFactorAboutAnchor,
 } from "./transformOps.ts";
 
 const HANDLES: readonly ScaleHandle[] = ["tl", "t", "tr", "r", "br", "b", "bl", "l"];
@@ -264,13 +265,26 @@ export function TransformOverlay() {
           p = snap.point;
           found = snap.guides;
         }
-        const out = scaleDrag(first.state, first.geom, d.canvas, d.what.handle, p, e.shiftKey);
+        // One clip: the corner opposite the handle stays put. Several: every clip, the one under the
+        // handle too, grows about its own anchor by the same factor, so none of them moves.
+        const several = d.layers.length + d.unseen.length > 1;
+        if (!several) {
+          const out = scaleDrag(first.state, first.geom, d.canvas, d.what.handle, p, e.shiftKey);
+          patches = [
+            { layer: first, patch: { transform: { scale: out.scale, position: out.position } } },
+          ];
+          break;
+        }
+        const { x: fx, y: fy } = scaleFactorAboutAnchor(
+          first.state,
+          first.geom,
+          d.what.handle,
+          p,
+          e.shiftKey,
+        );
         patches = [
-          { layer: first, patch: { transform: { scale: out.scale, position: out.position } } },
+          { layer: first, patch: { transform: { scale: scaledBy(first.state.scale, fx, fy) } } },
         ];
-        // The same factor for every other picture clip of the selection, each about its own anchor
-        // (so it grows where it stands); only the clip under the handle keeps its far corner fixed.
-        const [fx, fy] = [out.scale.x / first.state.scale.x, out.scale.y / first.state.scale.y];
         for (const other of [...d.layers.slice(1), ...d.unseen])
           patches.push({
             layer: other,
@@ -404,6 +418,9 @@ export function TransformOverlay() {
   if (scene === null || scene.selected.length === 0) return null;
   const { canvas, selected } = scene;
   const single = selected.length === 1 ? selected[0] : undefined;
+  // The handles belong to the topmost selected picture; the box over several moves them together.
+  const lead = selected[0];
+  const cropping = cropMode && single !== undefined;
   const box = unionBounds(selected);
   const name = single?.item.name ?? "";
   const toLocal = (p: Pt): CSSProperties => ({
@@ -427,7 +444,7 @@ export function TransformOverlay() {
       }
       aria-describedby={hintId}
       onKeyDown={onKeyDown}
-      data-mode={cropMode && single !== undefined ? "crop" : "transform"}
+      data-mode={cropping ? "crop" : "transform"}
     >
       <span id={hintId} className="cw-xform__hint">
         {t("preview.overlay.boxHint")}
@@ -462,44 +479,46 @@ export function TransformOverlay() {
         {guides.map((g) => (
           <line key={`${g.axis}${g.at}`} className="cw-xform__guide" {...guideSegment(g, canvas)} />
         ))}
-        {single !== undefined && !cropMode ? <RotateStalk layer={single} zoom={zoom} /> : null}
+        {lead !== undefined && !cropping ? <RotateStalk layer={lead} zoom={zoom} /> : null}
       </svg>
-      {single === undefined || single.locked ? null : (
+      {lead === undefined || lead.locked ? null : (
         <>
           {HANDLES.map((h) => (
             <span
               key={h}
               className="cw-xform__handle"
               data-handle={h}
-              data-kind={cropMode ? "crop" : "scale"}
+              data-kind={cropping ? "crop" : "scale"}
               data-edge={h.length === 1 ? "" : undefined}
               aria-hidden="true"
               style={
                 {
-                  ...toLocal(handlePoint(single, h)),
-                  "--cw-xform-turn": `${single.state.rotation}deg`,
+                  ...toLocal(handlePoint(lead, h)),
+                  "--cw-xform-turn": `${lead.state.rotation}deg`,
                 } as CSSProperties
               }
-              {...dragProps(cropMode ? { kind: "crop", handle: h } : { kind: "scale", handle: h })}
+              {...dragProps(cropping ? { kind: "crop", handle: h } : { kind: "scale", handle: h })}
             />
           ))}
-          {cropMode ? null : (
+          {cropping ? null : (
             <>
               <span
                 className="cw-xform__handle"
                 data-handle="rotate"
                 data-kind="rotate"
                 aria-hidden="true"
-                style={toLocal(rotatePoint(single, zoom))}
+                style={toLocal(rotatePoint(lead, zoom))}
                 {...dragProps({ kind: "rotate" })}
               />
-              <span
-                className="cw-xform__anchor"
-                data-handle="anchor"
-                aria-hidden="true"
-                style={toLocal(single.geom.anchorAt)}
-                {...dragProps({ kind: "anchor" })}
-              />
+              {single === undefined ? null : (
+                <span
+                  className="cw-xform__anchor"
+                  data-handle="anchor"
+                  aria-hidden="true"
+                  style={toLocal(single.geom.anchorAt)}
+                  {...dragProps({ kind: "anchor" })}
+                />
+              )}
             </>
           )}
         </>
