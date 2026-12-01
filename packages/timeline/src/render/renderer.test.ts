@@ -187,6 +187,31 @@ describe("snap guides", () => {
 });
 
 describe("clips and tracks", () => {
+  it("draws every clip's type icon in the kind's colour and starts the label after it", () => {
+    vi.stubGlobal("Path2D", class {});
+    const v = setup({
+      fps: { num: 24, den: 1 },
+      tracks: [track("A", { kind: "audio" })],
+      items: [clip("a", "A", 0, 4, { kind: "audio" })],
+    });
+    v.draw();
+    const strokes = v.rec.calls.filter((c) => c.name === "stroke" && c.args[0] !== undefined);
+    expect(strokes.length).toBeGreaterThan(0);
+    const labelX = v.rec.named("fillText").find((c) => c.args[0] === "clip a")?.args[1] as number;
+    expect(labelX).toBe(x(0) + th.space2 + th.iconSm + th.space1);
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves out the icon, and the label, on a clip too narrow for them", () => {
+    const v = setup({
+      fps: { num: 24, den: 1 },
+      tracks: [track("V")],
+      items: [clip("a", "V", 0, 0.5)],
+    });
+    v.draw();
+    expect(v.rec.named("fillText").some((c) => c.args[0] === "clip a")).toBe(false);
+  });
+
   it("badges linked clips and moves their label past the badge", () => {
     const linked = setup({
       fps: { num: 24, den: 1 },

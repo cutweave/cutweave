@@ -15,6 +15,7 @@ import {
   STILL_DURATION_MAX,
 } from "@cutweave/preferences";
 import { DefaultPresetControl, FileNameControl } from "../export/ExportSettingRows.tsx";
+import { withUnit } from "../i18n/units.ts";
 import { formatWords, parseFormatPreference } from "../project/newSequenceFormat.ts";
 import { type ChoiceOption, registerSettingsPage, type SettingsPageDef } from "./registry.ts";
 import { registerShortcutsPage } from "./shortcuts.tsx";
@@ -309,7 +310,7 @@ const mediaPage: SettingsPageDef = {
         options: IMAGE_SEQUENCE_FPS_CHOICES.map((value) =>
           value === "sequence"
             ? { value, label: "settings.rows.imageSequenceFps.sequence" as const }
-            : { value, text: `${value} fps` },
+            : { value, text: withUnit(value, "fps") },
         ),
       },
     },

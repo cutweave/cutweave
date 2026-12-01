@@ -718,7 +718,7 @@ describe("MediaPanel search, filters and sort", () => {
     await openMenu("Filters");
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Over 5 min" }));
     expect(names()).toEqual([]);
-    await userEvent.click(screen.getByRole("menuitemradio", { name: "10 s to 1 min" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "10 s to 1 min" }));
     expect(names()).toEqual(["beach.mp4"]);
     await userEvent.click(screen.getByRole("menuitemradio", { name: "Any length" }));
     await userEvent.click(

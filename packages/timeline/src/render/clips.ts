@@ -24,6 +24,7 @@ import {
 } from "../layout.ts";
 import type { ItemKind } from "../model.ts";
 import type { Viewport } from "../viewport.ts";
+import { drawGlyph, KIND_ICON } from "./glyphs.ts";
 import { drawTiles, drawWaveforms } from "./media.ts";
 import type { RenderState } from "./state.ts";
 
@@ -232,11 +233,18 @@ function drawBucket(
     }
   }
 
-  drawLabels(s, bucket, cy, band);
+  drawLabels(s, bucket, kind, group, cy, band);
 }
 
 /** Linked badge (a chain of two links) and the label in each clip's label band. */
-function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number): void {
+function drawLabels(
+  s: RenderState,
+  bucket: IndexList,
+  kind: ItemKind,
+  group: number,
+  cy: number,
+  band: number,
+): void {
   const { ctx, f, k } = s;
   const { layout, vp, theme: th } = f;
   const stats = s.stats;
@@ -355,7 +363,18 @@ function drawLabels(s: RenderState, bucket: IndexList, cy: number, band: number)
     if (shown.link !== null) lx += badgeW + th.space1;
     if (shown.layers !== null) lx += layersW + th.space1;
     if (shown.length !== null) lx += layerSide + th.space1;
-    const avail = x + w - th.space2 - lx;
+    let avail = x + w - th.space2 - lx;
+    // The clip's type icon (design/components/TimelineClip): the type is never colour alone. Drawn
+    // on the canvas it is decorative by nature, with no accessibility tree of its own.
+    const iconW = th.iconSm + th.space1;
+    if (avail >= iconW) {
+      const color = group === 2 ? th.agent : th.clip[kind].strong;
+      if (drawGlyph(ctx, s.glyphs, KIND_ICON[kind], lx + th.iconSm / 2, midY, th.iconSm, color)) {
+        stats.drawCalls++;
+      }
+      lx += iconW;
+      avail -= iconW;
+    }
     if (avail < th.space4) continue;
     const text = s.itemLabels.fit(layout, layout.items.length, i, item.label, avail, s.charCaption);
     if (text === "") continue;
