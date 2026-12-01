@@ -1,0 +1,65 @@
+<!-- @dsCard group="Timeline" height=420 -->
+<div class="cw-demo cw-demo--col body" style="padding:0;gap:0">
+  <div class="cw-ruler" aria-hidden="true">
+    <span class="cw-ruler__tick cw-ruler__tick--major" style="--x:var(--space-4)"></span><span class="cw-ruler__label" style="--x:var(--space-4)">00:00:00:00</span>
+    <span class="cw-ruler__tick" style="--x:calc(var(--space-4) + var(--space-12) * 2)"></span>
+    <span class="cw-ruler__tick cw-ruler__tick--major" style="--x:calc(var(--space-4) + var(--space-12) * 4)"></span><span class="cw-ruler__label" style="--x:calc(var(--space-4) + var(--space-12) * 4)">00:00:05:00</span>
+    <span class="cw-ruler__tick" style="--x:calc(var(--space-4) + var(--space-12) * 6)"></span>
+    <span class="cw-ruler__tick cw-ruler__tick--major" style="--x:calc(var(--space-4) + var(--space-12) * 8)"></span><span class="cw-ruler__label" style="--x:calc(var(--space-4) + var(--space-12) * 8)">00:00:10:00</span>
+    <span class="cw-ruler__tick" style="--x:calc(var(--space-4) + var(--space-12) * 10)"></span>
+    <span class="cw-ruler__marker" title="Marker: Good take" style="--x:calc(var(--space-4) + var(--space-12) * 2.5);--marker:var(--label-teal)"></span>
+    <span class="cw-ruler__marker" title="Marker: Fix audio" style="--x:calc(var(--space-4) + var(--space-12) * 5);--marker:var(--label-pink)"></span>
+    <span class="cw-ruler__marker" title="Marker: Music in" style="--x:calc(var(--space-4) + var(--space-12) * 9.5);--marker:var(--label-orange)"></span>
+  </div>
+  <div class="cw-lane">
+    <div class="cw-clip cw-clip--media" role="option" aria-selected="false" tabindex="0" style="--x:var(--space-4);--w:calc(var(--space-12) * 4)">
+      <div class="cw-clip__header" style="background:var(--label-teal)"></div>
+      <div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18"/></svg>take_04.mov</div>
+    </div>
+    <div class="cw-clip cw-clip--media" role="option" aria-selected="false" tabindex="0" style="--x:calc(var(--space-4) + var(--space-12) * 4 + var(--space-1));--w:calc(var(--space-12) * 3)">
+      <div class="cw-clip__header"></div>
+      <div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18"/></svg>broll_02.mp4</div>
+    </div>
+    <div class="cw-clip cw-clip--audio" role="option" aria-selected="false" tabindex="0" style="--x:calc(var(--space-4) + var(--space-12) * 7 + var(--space-2));--w:calc(var(--space-12) * 4)">
+      <div class="cw-clip__header" style="background:var(--label-pink)"></div>
+      <div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>room_tone.wav</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-3);padding:var(--space-4);background:var(--surface-0)">
+    <div class="cw-dialog cw-w-md" role="dialog" aria-modal="true" aria-labelledby="mk-title">
+      <h2 class="cw-dialog__title" id="mk-title">Edit marker</h2>
+      <div class="cw-row">
+        <label class="cw-row__label" for="mk-name">Marker name</label>
+        <input class="cw-field body" id="mk-name" type="text" value="Good take">
+      </div>
+      <div class="cw-row">
+        <span class="cw-row__label" id="mk-color">Marker color</span>
+        <div class="cw-swatches" role="radiogroup" aria-labelledby="mk-color">
+          <label class="cw-swatches__item" title="Red"><input type="radio" name="mk-color" aria-label="Red"><span class="cw-swatches__chip" style="background:var(--label-red)"></span></label>
+          <label class="cw-swatches__item" title="Orange"><input type="radio" name="mk-color" aria-label="Orange"><span class="cw-swatches__chip" style="background:var(--label-orange)"></span></label>
+          <label class="cw-swatches__item" title="Lime"><input type="radio" name="mk-color" aria-label="Lime"><span class="cw-swatches__chip" style="background:var(--label-lime)"></span></label>
+          <label class="cw-swatches__item" title="Green"><input type="radio" name="mk-color" aria-label="Green"><span class="cw-swatches__chip" style="background:var(--label-green)"></span></label>
+          <label class="cw-swatches__item" title="Teal"><input type="radio" name="mk-color" aria-label="Teal" checked><span class="cw-swatches__chip" style="background:var(--label-teal)"></span></label>
+          <label class="cw-swatches__item" title="Blue"><input type="radio" name="mk-color" aria-label="Blue"><span class="cw-swatches__chip" style="background:var(--label-blue)"></span></label>
+          <label class="cw-swatches__item" title="Purple"><input type="radio" name="mk-color" aria-label="Purple"><span class="cw-swatches__chip" style="background:var(--label-purple)"></span></label>
+          <label class="cw-swatches__item" title="Pink"><input type="radio" name="mk-color" aria-label="Pink"><span class="cw-swatches__chip" style="background:var(--label-pink)"></span></label>
+        </div>
+      </div>
+      <div class="cw-dialog__footer">
+        <button class="cw-btn cw-btn--ghost cw-btn--lg">Cancel</button>
+        <button class="cw-btn cw-btn--primary cw-btn--lg">Save</button>
+      </div>
+    </div>
+    <div class="cw-menu" role="menu" aria-label="Color label" style="width:calc(var(--space-12) * 3)">
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">None</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">Red</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">Orange</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">Lime</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">Green</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="true" data-active="true"><span class="cw-menu__check" aria-hidden="true"><svg class="cw-icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cw-menu__label">Teal</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">Blue</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">Purple</span></button>
+      <button class="cw-menu__item cw-menu__item--check" role="menuitemradio" aria-checked="false"><span class="cw-menu__check" aria-hidden="true"></span><span class="cw-menu__label">Pink</span></button>
+    </div>
+  </div>
+</div>

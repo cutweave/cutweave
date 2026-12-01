@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 // WP-2G.04: Settings > Export's default preset and file name pattern.
 import { defaultPreferences } from "@cutweave/preferences";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement as h } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -42,16 +42,22 @@ afterEach(() => {
 describe("Settings > Export", () => {
   it("offers the last one used and the engine's presets, grouped, without the unsupported ones", async () => {
     const { ctx, set } = context();
+    const user = userEvent.setup();
     render(h(DefaultPresetControl, { ctx, id: "p" }));
-    const select = (await screen.findByRole("combobox", {
-      name: "Default preset",
-    })) as HTMLSelectElement;
-    await screen.findByRole("option", { name: "TikTok" });
-    expect(select.value).toBe("");
-    expect(screen.getByRole("option", { name: "The last one used" })).toBeTruthy();
-    expect(screen.queryByRole("option", { name: "GIF" })).toBeNull();
-    await userEvent.selectOptions(select, "tiktok");
-    expect(set).toHaveBeenCalledWith("export.preset", "tiktok");
+    // The stored value is "" (the last one used), and the trigger says so.
+    const trigger = screen.getByRole("button", { name: "Default preset The last one used" });
+    expect(trigger.id).toBe("p");
+    // The engine's presets arrive while the page is open.
+    await waitFor(() => expect(exportStore.getState().presets.status).toBe("ready"));
+    await user.click(trigger);
+    expect(
+      screen.getByRole("menuitemradio", { name: "The last one used" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(screen.getByRole("group", { name: "General" })).toBeTruthy();
+    expect(screen.getByRole("menuitemradio", { name: "TikTok" })).toBeTruthy();
+    expect(screen.queryByRole("menuitemradio", { name: "GIF" })).toBeNull();
+    await user.click(screen.getByRole("menuitemradio", { name: "TikTok" }));
+    expect(set).toHaveBeenCalledExactlyOnceWith("export.preset", "tiktok");
   });
 
   it("saves a valid file name pattern as it is typed and says what it makes", async () => {

@@ -34,7 +34,9 @@ const WRITES: readonly { readonly name: string; readonly pattern: RegExp }[] = [
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) return name === "testing" ? [] : sources(full);
+    // Test fixtures and the Storybook helper seed the stores on purpose; the app never does.
+    if (statSync(full).isDirectory())
+      return name === "testing" || name === "stories" ? [] : sources(full);
     return /\.tsx?$/.test(name) && !/\.(test|stories)\.tsx?$/.test(name) ? [full] : [];
   });
 }

@@ -29,6 +29,7 @@ import {
   snapshot,
   workspace,
 } from "./helpers.ts";
+import { chooseOption, expectSelected } from "./select.ts";
 
 const BOUND = { timeout: 20_000 };
 
@@ -189,19 +190,16 @@ test.describe("F69 sequence tabs, settings and aspect", () => {
         await page.keyboard.type("1000");
         await page.keyboard.press("Enter");
         await expect.poll(async () => (await named(page, "Sequence 2"))?.format.width).toBe(1000);
-        const fill = dialog.getByLabel("Fill", { exact: true });
-        await fill.selectOption({ label: "Transparent" });
+        await chooseOption(dialog, "Fill", "Transparent");
         await expect
           .poll(async () => (await named(page, "Sequence 2"))?.format.background_fill?.kind)
           .toBe("transparent");
-        await fill.selectOption({ label: "Image" });
+        await chooseOption(dialog, "Fill", "Image");
         await expect
           .poll(async () => (await named(page, "Sequence 2"))?.format.background_fill?.kind)
           .toBe("image");
-        await expect(
-          dialog.getByLabel("Image", { exact: true }).locator("option:checked"),
-        ).toHaveText("logo.png");
-        await dialog.getByLabel("Fit", { exact: true }).selectOption({ label: "Show all of it" });
+        await expectSelected(dialog, "Image", "logo.png");
+        await chooseOption(dialog, "Fit", "Show all of it");
         await expect
           .poll(async () => (await named(page, "Sequence 2"))?.format.background_fill?.fit)
           .toBe("contain");

@@ -51,7 +51,7 @@ export function testTheme(): Theme {
     space1_5: 6,
     space2: 8,
     space4: 16,
-    space12: 48,
+    trackHeader: 192,
   };
 }
 

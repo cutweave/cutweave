@@ -118,8 +118,29 @@ async function settings() {
   return screen.getByRole("dialog", { name: "Export video" });
 }
 
+/** The preset picker: the design system's Select, a button named "Preset" and the preset shown. */
 const presetSelect = (dialog: HTMLElement) =>
-  within(dialog).getByLabelText("Preset") as HTMLSelectElement;
+  within(dialog).getByRole("button", { name: /^Preset / });
+/** The picker shows this preset (it is announced as "Preset" and the preset's name). */
+const presetShown = (dialog: HTMLElement, name: string) =>
+  within(dialog).getByRole("button", { name: `Preset ${name}` });
+/** Chooses an option the way a person does: opens the Select, clicks the option. */
+async function choose(
+  user: ReturnType<typeof userEvent.setup>,
+  trigger: HTMLElement,
+  name: string,
+): Promise<void> {
+  await user.click(trigger);
+  await user.click(await screen.findByRole("menuitemradio", { name }));
+}
+/** The open preset list's headings and the presets under each, in order. */
+function presetGroups(): { label: string; options: string[] }[] {
+  const menu = screen.getByRole("menu", { name: "Preset" });
+  return [...menu.querySelectorAll<HTMLElement>('[role="group"][aria-labelledby]')].map((g) => ({
+    label: g.querySelector(".cw-menu__heading")?.textContent ?? "",
+    options: [...g.querySelectorAll('[role="menuitemradio"]')].map((o) => o.textContent ?? ""),
+  }));
+}
 const lastCall = (name: string) =>
   call.mock.calls.filter(([n]) => n === name).at(-1)?.[1] as Record<string, unknown> | undefined;
 
@@ -162,9 +183,10 @@ describe("ExportDialog", () => {
     useProject(exportProject(1080, 1920, 200), { width: 1080, height: 1920, seconds: 200 });
     const user = userEvent.setup();
     const dialog = await openDialog();
-    const groups = [...presetSelect(dialog).querySelectorAll("optgroup")];
+    await user.click(presetSelect(dialog));
+    const groups = presetGroups();
     expect(groups[0]?.label).toBe("For this 9:16 sequence");
-    expect([...(groups[0]?.querySelectorAll("option") ?? [])].map((o) => o.textContent)).toEqual([
+    expect(groups[0]?.options).toEqual([
       "YouTube Shorts",
       "Instagram Reels",
       "TikTok",
@@ -178,10 +200,11 @@ describe("ExportDialog", () => {
       "General",
     ]);
     // GIF is listed, off, saying it is not in this build.
-    const gif = within(dialog).getByRole("option", { name: "GIF (not in this build)" });
-    expect((gif as HTMLOptionElement).disabled).toBe(true);
+    const gif = screen.getByRole("menuitemradio", { name: "GIF (not in this build)" });
+    expect(gif.getAttribute("aria-disabled")).toBe("true");
 
-    await user.selectOptions(presetSelect(dialog), "instagram-reels");
+    await user.click(screen.getByRole("menuitemradio", { name: "Instagram Reels" }));
+    expect(presetShown(dialog, "Instagram Reels")).toBeTruthy();
     const summary = within(dialog).getByTestId("export-summary");
     await waitFor(() =>
       expect(summary.textContent).toContain("1080 × 1920 · 30 fps · H.264 + AAC · MP4"),
@@ -200,7 +223,7 @@ describe("ExportDialog", () => {
     );
 
     // YouTube 1080p on the same sequence says it fits with bars.
-    await user.selectOptions(presetSelect(dialog), "youtube-1080p");
+    await choose(user, presetSelect(dialog), "YouTube 1080p");
     expect(
       await within(dialog).findByText(
         /^Fits with bars: YouTube 1080p is 16:9 and this sequence is 9:16/,
@@ -211,7 +234,7 @@ describe("ExportDialog", () => {
   it("starts at the general preset, the project's folder and the default quality (Settings > Export)", async () => {
     const user = userEvent.setup();
     const dialog = await openDialog();
-    expect(presetSelect(dialog).value).toBe("h264-mp4-1080p");
+    expect(presetShown(dialog, "H.264 MP4 1080p")).toBeTruthy();
     expect(within(dialog).getByLabelText("Save to")).toHaveProperty(
       "value",
       "C:\\p\\Film\\Film.mp4",
@@ -245,7 +268,7 @@ describe("ExportDialog", () => {
     await preferences.set("export.hw", "off");
     const user = userEvent.setup();
     const dialog = await openDialog();
-    await user.selectOptions(presetSelect(dialog), "youtube-4k");
+    await choose(user, presetSelect(dialog), "YouTube 4K");
     await user.click(within(dialog).getByRole("button", { name: "Advanced" }));
     expect(within(dialog).getByText("40 Mb/s, set by the preset")).toBeTruthy();
     expect(within(dialog).getByText("Software only: slower, works on any computer.")).toBeTruthy();
@@ -257,7 +280,7 @@ describe("ExportDialog", () => {
     act(() => exportController().open());
     const again = await settings();
     // The last preset used is where the next export starts.
-    expect(presetSelect(again).value).toBe("youtube-4k");
+    expect(presetShown(again, "YouTube 4K")).toBeTruthy();
     await user.click(within(again).getByRole("button", { name: "Advanced" }));
     await user.clear(within(again).getByLabelText("Width"));
     await user.type(within(again).getByLabelText("Width"), "1921");
@@ -280,7 +303,7 @@ describe("ExportDialog", () => {
   it("gives ProRes its .mov and checks the extension", async () => {
     const user = userEvent.setup();
     const dialog = await openDialog();
-    await user.selectOptions(presetSelect(dialog), "prores-422-hq");
+    await choose(user, presetSelect(dialog), "ProRes 422 HQ");
     const path = within(dialog).getByLabelText("Save to") as HTMLInputElement;
     expect(path.value).toBe("C:\\p\\Film\\Film.mov");
     await user.clear(path);
@@ -358,7 +381,7 @@ describe("ExportDialog", () => {
     const dialog = await openDialog();
     await user.click(within(dialog).getByRole("button", { name: "Advanced" }));
     const form = await within(dialog).findByRole("group", { name: "Encoder settings" });
-    await user.selectOptions(within(form).getByLabelText("Mode"), "CBR");
+    await choose(user, within(form).getByRole("button", { name: /^Mode / }), "CBR");
     call.mockRejectedValueOnce(
       new RpcError(
         "invalid",
@@ -389,7 +412,8 @@ describe("ExportDialog", () => {
   it("asks before replacing a file unless told what to do; Replace sends overwrite", async () => {
     const user = userEvent.setup();
     const dialog = await openDialog();
-    call.mockRejectedValueOnce(new RpcError("invalid", "exists", "/overwrite"));
+    // Only the start is refused: the preset's resolve may run first on a slow machine.
+    refuseStart(new RpcError("invalid", "exists", "/overwrite"));
     await user.click(within(dialog).getByRole("button", { name: "Export" }));
     const replace = await screen.findByRole("dialog", { name: "Replace Film.mp4?" });
     await user.click(within(replace).getByRole("button", { name: "Replace" }));
@@ -398,7 +422,14 @@ describe("ExportDialog", () => {
     act(() => jobStore.getState().applyProgress({ ...running(1, ""), state: "succeeded" }));
     act(() => exportController().open());
     const again = await settings();
-    await user.selectOptions(within(again).getByLabelText("If the file exists"), "rename");
+    await choose(
+      user,
+      within(again).getByRole("button", { name: "If the file exists Ask first" }),
+      "Keep both (add a number)",
+    );
+    expect(
+      within(again).getByRole("button", { name: "If the file exists Keep both (add a number)" }),
+    ).toBeTruthy();
     await user.click(within(again).getByRole("button", { name: "Export" }));
     await waitFor(() => expect(lastCall("export.start")).toMatchObject({ collision: "rename" }));
   });
@@ -523,7 +554,7 @@ describe("ExportDialog", () => {
       expect(item?.getAttribute("data-code")).toBe("TransparentBackground");
       expect(item?.parentElement?.getAttribute("aria-label")).toBe("Platform notes");
       // On every preset without alpha, not only the first.
-      await user.selectOptions(presetSelect(dialog), "prores-422-hq");
+      await choose(user, presetSelect(dialog), "ProRes 422 HQ");
       await waitFor(() => expect(lastCall("export.resolve_preset")?.preset).toBe("prores-422-hq"));
       await within(dialog).findByText(TRANSPARENT);
       // A warning, not a refusal.
@@ -559,7 +590,7 @@ describe("ExportDialog", () => {
       const user = userEvent.setup();
       const dialog = await openDialog();
       await within(dialog).findByText(TRANSPARENT);
-      await user.selectOptions(presetSelect(dialog), "my-alpha");
+      await choose(user, presetSelect(dialog), "My alpha master");
       await waitFor(() => expect(lastCall("export.resolve_preset")?.preset).toBe("my-alpha"));
       await waitFor(() => expect(within(dialog).queryByText(TRANSPARENT)).toBeNull());
     });
@@ -569,7 +600,7 @@ describe("ExportDialog", () => {
     useProject(exportProject(1080, 1920, 200), { width: 1080, height: 1920, seconds: 200 });
     const user = userEvent.setup();
     const dialog = await openDialog();
-    await user.selectOptions(presetSelect(dialog), "instagram-reels");
+    await choose(user, presetSelect(dialog), "Instagram Reels");
     await within(dialog).findByText(/takes videos up to 3:00/);
     await user.click(within(dialog).getByRole("button", { name: "Advanced" }));
     await within(dialog).findByRole("group", { name: "Encoder settings" });
@@ -637,11 +668,12 @@ describe("ExportDialog: presets of your own (WP-2G.04b)", () => {
     expect(saved.video).toMatchObject({ codec: "h264", rate_control: { mode: "crf", crf: 28 } });
 
     // The picker is on the new preset, under "Your presets"; the name row is gone.
-    await waitFor(() => expect(presetSelect(dialog).value).toBe("review-copy"));
-    const mine = presetSelect(dialog).querySelector('optgroup[label="Your presets"]');
-    expect([...(mine?.querySelectorAll("option") ?? [])].map((o) => o.textContent)).toEqual([
+    await waitFor(() => presetShown(dialog, "Review copy"));
+    await user.click(presetSelect(dialog));
+    expect(presetGroups().find((g) => g.label === "Your presets")?.options).toEqual([
       "Review copy",
     ]);
+    await user.keyboard("{Escape}");
     expect(within(dialog).queryByLabelText("Preset name")).toBeNull();
     expect(toastStore.getState().notices.at(-1)?.title).toBe("Preset saved");
     // Exporting now sends the preset by its id, with no changes on top.
@@ -674,7 +706,7 @@ describe("ExportDialog: presets of your own (WP-2G.04b)", () => {
     // Don't save: the row closes and nothing else changed.
     await user.click(within(dialog).getByRole("button", { name: "Don’t save the preset" }));
     expect(within(dialog).queryByLabelText("Preset name")).toBeNull();
-    expect(presetSelect(dialog).value).toBe("h264-mp4-1080p");
+    expect(presetShown(dialog, "H.264 MP4 1080p")).toBeTruthy();
   });
 
   it("deletes a preset of yours, never a built-in one, and Undo brings it back", async () => {
@@ -682,16 +714,18 @@ describe("ExportDialog: presets of your own (WP-2G.04b)", () => {
     const user = userEvent.setup();
     const dialog = await openDialog();
     expect(within(dialog).queryByRole("button", { name: "Delete this preset" })).toBeNull();
-    await user.selectOptions(presetSelect(dialog), "my-review");
+    await choose(user, presetSelect(dialog), "My review copy");
     await user.click(within(dialog).getByRole("button", { name: "Delete this preset" }));
     await waitFor(() => expect(lastCall("export.delete_preset")).toEqual({ id: "my-review" }));
-    await waitFor(() => expect(presetSelect(dialog).value).toBe("h264-mp4-1080p"));
-    expect(presetSelect(dialog).querySelector('optgroup[label="Your presets"]')).toBeNull();
+    await waitFor(() => presetShown(dialog, "H.264 MP4 1080p"));
+    await user.click(presetSelect(dialog));
+    expect(presetGroups().map((g) => g.label)).not.toContain("Your presets");
+    await user.keyboard("{Escape}");
     // The dialog says so and offers Undo (a toast's button is out of reach behind a dialog).
     const gone = await within(dialog).findByTestId("export-preset-deleted");
     expect(gone.textContent).toContain("Deleted your preset “My review copy”.");
     await user.click(within(gone).getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(presetSelect(dialog).value).toBe("my-review"));
+    await waitFor(() => presetShown(dialog, "My review copy"));
     expect(within(dialog).queryByTestId("export-preset-deleted")).toBeNull();
     expect(lastCall("export.save_preset")?.preset).toMatchObject({ id: "my-review" });
   });

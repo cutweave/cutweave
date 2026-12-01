@@ -185,7 +185,10 @@ export interface TimelineHostDeps {
    * The voiceover being recorded (WP-2E.04): the button's busy flag and what a stop forgets.
    * Without it the record button is idle and the commands still work.
    */
-  readonly recording?: StoreApi<Pick<RecordingStore, "live" | "busy" | "setBusy" | "clear">>;
+  readonly recording?: StoreApi<
+    Pick<RecordingStore, "live" | "busy" | "setBusy" | "clear"> &
+      Partial<Pick<RecordingStore, "armed">>
+  >;
   /** Starts playback with a take (`transport.play`); without it recording leaves it alone. */
   readonly play?: () => void;
 }
@@ -1091,6 +1094,14 @@ export class TimelineHost {
     if (recording?.live != null) return;
     const at = this.#deps.view.getState().playhead;
     const lead = (countIn ?? 0) * FLICKS_PER_SECOND;
+    // The track the mixer's R armed, while it is still an audio track of this sequence; else the
+    // engine picks (the first unlocked audio track, or a new one).
+    const armed = recording?.armed ?? null;
+    const track =
+      armed !== null &&
+      this.#deps.doc.getState().project?.sequences[sequence]?.tracks[armed]?.kind === "audio"
+        ? armed
+        : null;
     if (lead > 0) this.#deps.seek?.(Math.max(0, at - lead));
     recording?.setBusy(true);
     this.#oneShot(
@@ -1098,6 +1109,7 @@ export class TimelineHost {
       {
         sequence,
         at,
+        ...(track === null ? {} : { track }),
         ...(countIn === undefined ? {} : { count_in: `${countIn}s` }),
       },
       () => {

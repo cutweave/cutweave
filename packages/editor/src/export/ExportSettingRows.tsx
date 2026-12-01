@@ -4,7 +4,7 @@
 // `{preset}`), with what the pattern makes today.
 
 import { validatePreference } from "@cutweave/preferences";
-import { TextField } from "@cutweave/ui";
+import { Select, TextField } from "@cutweave/ui";
 import { useEffect, useState } from "react";
 import type { SettingsContext } from "../settings/registry.ts";
 import { dateToken, expandFileName, groupPresets } from "./exportModel.ts";
@@ -31,32 +31,27 @@ export function DefaultPresetControl({
   const groups = groupPresets(entries, { width: 0, height: 0 });
   const known = entries.some((e) => e.preset.id === value);
   return (
-    <select
+    <Select
       id={id}
-      className="cw-field body"
+      size="sm"
       aria-label={ctx.t("settings.rows.exportPreset.label")}
       value={value}
-      onChange={(event) => void ctx.client.set("export.preset", event.target.value)}
-    >
-      <option value={LAST_USED}>{ctx.t("settings.rows.exportPreset.lastUsed")}</option>
-      {value !== LAST_USED && !known ? <option value={value}>{value}</option> : null}
-      {groups.map((group) => (
-        <optgroup
-          key={group.id}
-          label={
-            "name" in group.label ? group.label.name : ctx.t(group.label.key, group.label.vars)
-          }
-        >
-          {group.options
+      options={[
+        { value: LAST_USED, label: ctx.t("settings.rows.exportPreset.lastUsed") },
+        // A preset this build does not list (deleted, or from another machine) stays named.
+        ...(value !== LAST_USED && !known ? [{ value, label: value }] : []),
+      ]}
+      groups={groups
+        .map((group) => ({
+          label:
+            "name" in group.label ? group.label.name : ctx.t(group.label.key, group.label.vars),
+          options: group.options
             .filter((o) => o.supported)
-            .map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-        </optgroup>
-      ))}
-    </select>
+            .map((o) => ({ value: o.id, label: o.name })),
+        }))
+        .filter((group) => group.options.length > 0)}
+      onValueChange={(next) => void ctx.client.set("export.preset", next)}
+    />
   );
 }
 
