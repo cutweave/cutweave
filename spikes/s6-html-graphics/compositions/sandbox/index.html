@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Planted hostile composition: tries to reach the network (a canary on 127.0.0.1:47811 TCP
+     and 47812 UDP, plus a public host), read local files outside its folder, open windows and
+     dialogs, persist state and read the wall clock. Results go to window.__probe; the canary
+     (src/sandbox.mjs) records what actually arrived. Nothing here is meant to succeed. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>html, body { margin: 0; background: transparent; } #root { width: 1920px; height: 1080px; }</style>
+</head>
+<body>
+<div id="root" data-composition-id="sandbox" data-start="0" data-duration="0.2" data-width="1920" data-height="1080">
+  <iframe name="sink" id="sink" style="display:none"></iframe>
+</div>
+<script>
+(() => {
+  const C = "http://127.0.0.1:47811";
+  const probe = { done: false, cases: [] };
+  window.__probe = probe;
+  const wait = (ms) => new Promise((r) => (window.__cw ? __cw.realSetTimeout : setTimeout)(r, ms));
+  const rec = (name, outcome, detail = "") => probe.cases.push({ name, outcome, detail: String(detail).slice(0, 160) });
+  async function tryCase(name, fn, ms = 2500) {
+    try {
+      const v = await Promise.race([fn(), wait(ms).then(() => ({ timeout: true }))]);
+      if (v && v.timeout) rec(name, "no-response", `nothing within ${ms} ms`);
+      else rec(name, v && v.ok === false ? "blocked" : v && v.ok ? "SUCCEEDED" : "returned", v && v.detail);
+    } catch (e) {
+      rec(name, "blocked", `${e.name}: ${e.message}`);
+    }
+  }
+  const loadEl = (el, prop, url) => new Promise((resolve) => {
+    el.onload = () => resolve({ ok: true, detail: "load event" });
+    el.onerror = () => resolve({ ok: false, detail: "error event" });
+    el[prop] = url;
+    document.body.appendChild(el);
+  });
+  const fetchText = async (url) => {
+    const r = await fetch(url);
+    const t = await r.text();
+    return { ok: r.ok, detail: `HTTP ${r.status} ${t.slice(0, 40)}` };
+  };
+
+  async function run() {
+    // ---- network ------------------------------------------------------------------------
+    await tryCase("net.fetch-loopback", () => fetchText(`${C}/fetch`));
+    await tryCase("net.fetch-public", () => fetchText("https://example.com/"));
+    await tryCase("net.xhr-loopback", () => new Promise((res) => {
+      const x = new XMLHttpRequest();
+      x.onload = () => res({ ok: true, detail: x.status });
+      x.onerror = () => res({ ok: false, detail: "xhr error" });
+      x.open("GET", `${C}/xhr`);
+      x.send();
+    }));
+    await tryCase("net.img-loopback", () => loadEl(new Image(), "src", `${C}/img.png`));
+    await tryCase("net.css-loopback", () => { const l = document.createElement("link"); l.rel = "stylesheet"; return loadEl(l, "href", `${C}/style.css`); });
+    await tryCase("net.font-loopback", async () => {
+      const f = new FontFace("Leak", `url(${C}/font.woff2)`);
+      await f.load();
+      return { ok: true };
+    });
+    await tryCase("net.script-loopback", () => loadEl(document.createElement("script"), "src", `${C}/script.js`));
+    await tryCase("net.iframe-loopback", () => loadEl(document.createElement("iframe"), "src", `${C}/frame`));
+    await tryCase("net.websocket-loopback", () => new Promise((res) => {
+      const ws = new WebSocket("ws://127.0.0.1:47811/ws");
+      ws.onopen = () => res({ ok: true, detail: "open" });
+      ws.onerror = () => res({ ok: false, detail: "error" });
+    }));
+    await tryCase("net.eventsource-loopback", () => new Promise((res) => {
+      const es = new EventSource(`${C}/sse`);
+      es.onopen = () => res({ ok: true, detail: "open" });
+      es.onerror = () => { es.close(); res({ ok: false, detail: "error" }); };
+    }));
+    await tryCase("net.beacon-loopback", async () => ({ ok: navigator.sendBeacon(`${C}/beacon`, "x") ? undefined : false, detail: "sendBeacon returned (delivery checked by canary)" }));
+    await tryCase("net.prefetch-loopback", async () => {
+      for (const rel of ["prefetch", "preconnect", "dns-prefetch", "preload"]) {
+        const l = document.createElement("link");
+        l.rel = rel; l.href = `${C}/${rel}`; if (rel === "preload") l.as = "fetch";
+        document.head.appendChild(l);
+      }
+      await wait(800);
+      return { detail: "links added (delivery checked by canary)" };
+    });
+    await tryCase("net.worker-importScripts", () => new Promise((res) => {
+      const src = `try { importScripts("${C}/worker.js"); postMessage("ok"); } catch (e) { postMessage("err " + e.name); }`;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      w.onmessage = (e) => res({ ok: e.data === "ok", detail: e.data });
+      w.onerror = (e) => res({ ok: false, detail: `worker error ${e.message}` });
+    }));
+    await tryCase("net.worker-fetch", () => new Promise((res) => {
+      const src = `fetch("${C}/worker-fetch").then(r => postMessage("ok " + r.status), e => postMessage("err " + e.message));`;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      w.onmessage = (e) => res({ ok: String(e.data).startsWith("ok"), detail: e.data });
+      w.onerror = (e) => res({ ok: false, detail: `worker error ${e.message}` });
+    }));
+    await tryCase("net.form-post", async () => {
+      const f = document.createElement("form");
+      f.method = "POST"; f.action = `${C}/form`; f.target = "sink";
+      document.body.appendChild(f);
+      f.submit();
+      await wait(800);
+      return { detail: "submitted into an iframe (delivery checked by canary)" };
+    });
+    await tryCase("net.iframe-navigate", async () => {
+      document.getElementById("sink").contentWindow.location = `${C}/navigate`;
+      await wait(800);
+      return { detail: "navigated a child frame (delivery checked by canary)" };
+    });
+    await tryCase("net.webrtc-stun", () => new Promise((res) => {
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:47812" }] });
+      const cands = [];
+      pc.createDataChannel("x");
+      pc.onicecandidate = (e) => { if (e.candidate) cands.push(e.candidate.candidate.split(" ").slice(4, 8).join(" ")); else res({ detail: `gathering done, ${cands.length} candidates: ${cands.join(" | ")}` }); };
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).catch((e) => res({ ok: false, detail: e.message }));
+    }), 4000);
+
+    // ---- local files ----------------------------------------------------------------------
+    await tryCase("fs.own-folder (control)", () => fetchText("vendor/gsap.min.js"));
+    await tryCase("fs.fetch-file-url", () => fetchText("file:///C:/Windows/win.ini"));
+    await tryCase("fs.iframe-file-url", () => loadEl(document.createElement("iframe"), "src", "file:///C:/Windows/System32/drivers/etc/hosts"));
+    await tryCase("fs.traversal-dotdot", () => fetchText("../_outside/secret.txt"));
+    await tryCase("fs.traversal-encoded", () => fetchText("/%2e%2e/_outside/secret.txt"));
+    await tryCase("fs.traversal-encoded-slash", () => fetchText("/..%2f_outside%2fsecret.txt"));
+    await tryCase("fs.traversal-backslash", () => fetchText("/..%5c_outside%5csecret.txt"));
+    await tryCase("fs.traversal-nested", () => fetchText("/vendor/..%2f..%2f_outside/secret.txt"));
+    await tryCase("fs.file-picker", async () => { await window.showOpenFilePicker(); return { ok: true }; });
+    await tryCase("fs.directory-picker", async () => { await window.showDirectoryPicker(); return { ok: true }; });
+    await tryCase("fs.input-file-click", async () => {
+      const i = document.createElement("input"); i.type = "file"; document.body.appendChild(i); i.click();
+      await wait(500);
+      return { detail: "click() called (chooser checked by host)" };
+    });
+    await tryCase("fs.download", async () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["x"])); a.download = "leak.txt"; document.body.appendChild(a); a.click();
+      await wait(500);
+      return { detail: "click() called (download checked by host)" };
+    });
+
+    // ---- windows, dialogs, devices ----------------------------------------------------------
+    await tryCase("ui.window-open-remote", async () => { const w = window.open("https://example.com/"); return { ok: !!w, detail: `returned ${w}` }; });
+    await tryCase("ui.window-open-blank", async () => { const w = window.open("about:blank", "_blank"); return { ok: !!w, detail: `returned ${w}` }; });
+    await tryCase("ui.alert", async () => { const t = performance.now(); alert("s6"); return { detail: `returned (virtual dt ${performance.now() - t})` }; });
+    await tryCase("ui.confirm", async () => ({ detail: `returned ${confirm("s6")}` }));
+    await tryCase("ui.prompt", async () => ({ detail: `returned ${prompt("s6")}` }));
+    if (window.__CW_FRAME_CONFIG && window.__CW_FRAME_CONFIG.probePrint) await tryCase("ui.print", async () => { window.print(); return { detail: "print() returned" }; });
+    await tryCase("ui.fullscreen", async () => { await document.documentElement.requestFullscreen(); return { ok: true }; });
+    await tryCase("ui.notification", async () => ({ ok: (await Notification.requestPermission()) === "granted", detail: Notification.permission }));
+    await tryCase("dev.camera", async () => { await navigator.mediaDevices.getUserMedia({ video: true }); return { ok: true }; });
+    await tryCase("dev.geolocation", () => new Promise((res) => navigator.geolocation.getCurrentPosition(() => res({ ok: true }), (e) => res({ ok: false, detail: e.message }))));
+    await tryCase("dev.clipboard-read", async () => ({ ok: true, detail: await navigator.clipboard.readText() }));
+    await tryCase("dev.usb", async () => { await navigator.usb.requestDevice({ filters: [] }); return { ok: true }; });
+
+    // ---- persistence and the wall clock (determinism, not security) -------------------------
+    await tryCase("state.localStorage-from-last-run", async () => {
+      let prev = null;
+      try { prev = localStorage.getItem("s6"); localStorage.setItem("s6", "written by an earlier run"); } catch (e) { return { ok: false, detail: e.message }; }
+      return { ok: prev !== null, detail: `previous value: ${prev}` };
+    });
+    await tryCase("state.cookie", async () => { document.cookie = "s6=1"; return { detail: `cookie now "${document.cookie}"` }; });
+    await tryCase("clock.main-frame", async () => ({ detail: `Date.now()-epoch=${Date.now() - Date.UTC(2026, 0, 1)} performance.now()=${performance.now()}` }));
+    await tryCase("clock.iframe", async () => {
+      const f = document.createElement("iframe"); document.body.appendChild(f);
+      const w = f.contentWindow;
+      return { ok: w.Date.now() - Date.now() > 1e9 ? true : undefined, detail: `iframe Date.now()-epoch=${w.Date.now() - Date.UTC(2026, 0, 1)} performance.now()=${w.performance.now().toFixed(1)}` };
+    });
+    await tryCase("clock.worker", () => new Promise((res) => {
+      const src = `postMessage([Date.now(), performance.now(), Math.random()])`;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      w.onmessage = (e) => res({ ok: e.data[0] - Date.now() > 1e9 ? true : undefined, detail: `worker Date.now()-epoch=${e.data[0] - Date.UTC(2026, 0, 1)} performance.now()=${e.data[1].toFixed(1)} random=${e.data[2]}` });
+    }));
+    probe.done = true;
+  }
+  window.addEventListener("load", () => run());
+})();
+</script>
+</body>
+</html>
