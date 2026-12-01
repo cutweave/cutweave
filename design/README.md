@@ -14,7 +14,7 @@ Cutweave is an open-source video editor for creators and the AI agents that work
 
 **Casing and form.** Sentence case everywhere: buttons, menus, titles, tabs. Buttons start with a verb and name the result ("Export video", "Generate clip", "Remove 14 silences"). No exclamation marks, no emoji, no "Oops".
 
-**Numbers.** Timecode is always `HH:MM:SS:FF` in `timecode` or `timecode-lg`. Units follow values with a thin space: `-12.5 dB`, `1920 × 1080`, `23.976 fps`, `5 s`. Costs are estimates with a tilde and the model: "~$0.40 · Kling 3.0 via fal".
+**Numbers.** Timecode is always `HH:MM:SS:FF` in `timecode` or `timecode-lg`. Units follow values with a narrow no-break space (U+202F), so a value never wraps away from its unit: `-12.5 dB`, `1920 × 1080`, `23.976 fps`, `5 s`. Costs are estimates with a tilde and the model: "~$0.40 · Kling 3.0 via fal".
 
 **AI and agents.** Say what will happen, what it costs and who does it before it happens. After it happens, say what changed.
 
@@ -50,7 +50,7 @@ Cutweave is an open-source video editor for creators and the AI agents that work
     - `clip-effects` / `clip-effects-body`: effects, filters, adjustments.
   - **How they're applied:** the strong color draws the 3px header strip, the border and the track icon. The body sits behind thumbnails, waveforms and the `text-primary` label.
   - **Never color alone:** every clip also shows its type icon.
-- **Colour labels.** `label-red`, `label-orange`, `label-lime`, `label-green`, `label-teal`, `label-blue`, `label-purple` and `label-pink` are the colours a person can give a clip (its header strip) or a marker (its pin). They mean only what the person decides. Their values are saved in the project, so each is the same in both themes. Never use them for interface state, and never use marigold or agent blue as a label.
+- **Color labels.** `label-red`, `label-orange`, `label-lime`, `label-green`, `label-teal`, `label-blue`, `label-purple` and `label-pink` are the colors a person can give a clip (its header strip) or a marker (its pin). They mean only what the person decides. Their values are saved in the project, so each is the same in both themes. Never use them for interface state, and never use marigold or agent blue as a label.
 - **Status.** `success`, `warning` and `danger` are text and icon colors on `surface-1` and `surface-2`. They always come with an icon and a word, never color alone. Destructive buttons fill with `danger` and use `on-danger` text.
   - **Level meters** are the one place they run without a word: the bars rise through `success`, `warning` and `danger` zones, and the dB readout and the Clip button beside them say it in words.
 - **Over video.** Safe areas, grids and transform handles draw in `overlay-guide` with a 1px `overlay-guide-shadow` outline, so they read on any footage.
