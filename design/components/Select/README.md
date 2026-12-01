@@ -16,7 +16,9 @@ Inside the trigger: `.cw-select__value` (the current option's label, cut with an
 The list is a `.cw-menu.cw-select__menu`: at least as wide as the trigger and never narrower than half of `layer-width-sm`. Each option is a `.cw-menu__item--check` row with the check slot, so labels line up. The current option's check is `marigold-text`.
 
 **The consumer provides**
-- `value` and `options` (`value`, sentence-case `label`, optional `disabled`).
+- `value` and `options` (`value`, sentence-case `label`, optional `disabled`), and optionally `groups` (a heading over its options, after the ungrouped ones, with a rule between groups).
+- A `placeholder` shown while no option has the value ("Mixed", "Custom"); the list then ticks nothing.
+- An `id` when a `<label htmlFor>` names it: a click on that label opens the list.
 - An `onValueChange` that dispatches the setting's command.
 - An `aria-label` naming the choice with its subject ("A1 role").
 - Optionally `size`, `disabled` and a `className` (`cw-select--fill`).

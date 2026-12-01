@@ -2,7 +2,7 @@
 <div class="cw-demo cw-demo--col cw-w-sm" style="gap:var(--space-2)">
   <div class="cw-row"><label class="cw-row__label label" for="tf-name">Name</label><input id="tf-name" class="cw-field body" type="text" value="Interview A"></div>
   <div class="cw-row"><label class="cw-row__label label" for="tf-mixed">Name</label><input id="tf-mixed" class="cw-field body" type="text" value="" placeholder="Mixed"></div>
-  <div class="cw-row"><label class="cw-row__label label" for="tf-gain">Gain</label><span style="display:inline-flex;align-items:center;gap:var(--space-1)"><input id="tf-gain" class="cw-field cw-field--numeric numeric" type="text" value="-6.0"><span class="numeric" style="color:var(--text-muted)">dB</span></span></div>
+  <div class="cw-row"><label class="cw-row__label label" for="tf-gain">Gain</label><span class="cw-field cw-field--unit" style="width:var(--field-width)"><input id="tf-gain" class="cw-field__input numeric cw-field--numeric" type="text" value="-6.0" aria-describedby="tf-gain-unit"><span id="tf-gain-unit" class="cw-field__unit caption">dB</span></span></div>
   <div class="cw-row"><label class="cw-row__label label" for="tf-start">Start</label><input id="tf-start" class="cw-field cw-field--numeric numeric" type="text" value="00:00:01:00"></div>
   <div class="cw-row"><label class="cw-row__label label" for="tf-bad">Start</label><input id="tf-bad" class="cw-field cw-field--numeric numeric" type="text" value="soon" aria-invalid="true" aria-describedby="tf-bad-note"></div>
   <p id="tf-bad-note" class="cw-note" role="alert" style="margin:0"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>Not a time. Try 00:00:02:00, 2.5s or f:60.</span></p>

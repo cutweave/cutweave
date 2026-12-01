@@ -6,10 +6,10 @@ TextField is a single line of text on `surface-2`: a name, a path, a typed time 
 - Not for a number people drag (NumberScrubber), a bounded value (Slider), a filter (SearchField), several lines (TextArea) or a name edited where it is shown (InlineRename).
 
 **Anatomy**
-`input.cw-field` (`control-sm` tall, `space-2` side padding, `surface-2`, `border-control` outline, `radius-sm`, text `text-primary` in `body`; placeholder `text-muted`). With `numeric` it takes `.cw-field--numeric` and the `numeric` type (mono, tabular digits, right-aligned). A unit sits after the field, outside it, in `numeric` and `text-muted` ("dB", "%"). The label is a `.cw-row__label` beside it or above it; a helper or error line under it is a `.cw-note` with an icon.
+`input.cw-field` (`control-sm` tall, `space-2` side padding, `surface-2`, `border-control` outline, `radius-sm`, text `text-primary` in `body`; placeholder `text-muted`). With `numeric` it takes `.cw-field--numeric` and the `numeric` type (mono, tabular digits, right-aligned). With `unit`, the field becomes a frame (`.cw-field.cw-field--unit`) holding the input (`.cw-field__input`) and the unit inside it at the right (`.cw-field__unit`, `caption`, `text-muted`, "dB", "ms", "GB"), so a column of fields keeps one width; the unit is part of the field's description. The label is a `.cw-row__label` beside it or above it; a helper or error line under it is a `.cw-note` with an icon.
 
 **The consumer provides**
-`value` and `onChange` (every keystroke; the host commits on Enter or blur), a name (`<label htmlFor>` or `aria-label`), and optionally `invalid`, `numeric`, `placeholder`, `disabled`, `readOnly` and any other input attribute. Spell check and autocomplete are off.
+`value` and `onChange` (every keystroke; the host commits on Enter or blur), a name (`<label htmlFor>` or `aria-label`), and optionally `invalid`, `numeric`, `unit`, `placeholder`, `disabled`, `readOnly` and any other input attribute. Spell check and autocomplete are off.
 
 **States**
 Default; hover (`surface-3`); focus-visible (marigold edge plus the `focus-ring`); mixed (a multi-selection shows an empty field with the placeholder "Mixed"); invalid (`danger` edge and `aria-invalid`; the host says why in a note with an icon); read-only (`surface-1`, `border-subtle`, `text-secondary`: the value can be selected and copied); disabled (`border-subtle`, `text-disabled`, no hover).
