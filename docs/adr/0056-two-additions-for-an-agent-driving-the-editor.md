@@ -4,7 +4,7 @@
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issues #353, #354)
 - **Supersedes:** none
-- **Architecture refs:** `docs/01-architecture.md` §5.1 (commands and results), §14 (the MCP surface and its budgets); issues #353, #354, #287; [ADR-0039](0039-the-standard-mcp-tool-list.md) and [ADR-0040](0040-mcp-at-scale.md) (the list budgets), [ADR-0053](0053-listing-six-more-mcp-tools.md) (the current figures), [ADR-0028](0028-described-output-schemas.md) (described output schemas)
+- **Architecture refs:** `docs/01-architecture.md` §5.1 (commands and results), §14 (the MCP surface and its budgets); issues #353, #354, #287; [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) and [ADR-0040](0040-mcp-at-scale.md) (the list budgets), [ADR-0053](0053-listing-six-more-mcp-tools.md) (the current figures), [ADR-0028](0028-mcp-result-schemas.md) (described output schemas)
 
 ## Context
 
