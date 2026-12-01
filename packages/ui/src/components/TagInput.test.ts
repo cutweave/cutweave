@@ -193,6 +193,9 @@ describe("TagInput", () => {
     expect(field().getAttribute("aria-invalid")).toBe("true");
     const described = field().getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(described)?.textContent).toBe("Use 64 characters or fewer.");
-    expect(screen.getByRole("alert").textContent).toBe("Use 64 characters or fewer.");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("Use 64 characters or fewer.");
+    // An icon beside the words, so the danger colour is not the only sign; the words name it.
+    expect(alert.querySelector("svg")?.getAttribute("data-icon")).toBe("circle-alert");
   });
 });

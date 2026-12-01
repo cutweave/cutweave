@@ -791,6 +791,13 @@ textarea,
   gap: var(--space-1);
   min-width: 0;
 }
+/* A problem line: the icon beside its words, so a status never rests on its colour alone. */
+.cw-problem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+}
 .cw-media-note__hint {
   align-self: flex-end;
   color: var(--text-muted);
@@ -1149,6 +1156,7 @@ textarea,
 .cw-record__countdown {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   justify-content: center;
   min-width: var(--control-md);
   padding: 0 var(--space-1);

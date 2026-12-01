@@ -11,7 +11,7 @@
 // The input device, the count-in, monitoring and latency compensation are Settings > Audio
 // (WP-2E.08); until that page exists the button takes the documented default count-in
 // ([`COUNT_IN`]) and leaves the device and the compensation to the engine.
-import { IconButton, ProgressBar, Tooltip } from "@cutweave/ui";
+import { Icon, IconButton, ProgressBar, Tooltip } from "@cutweave/ui";
 import { memo, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useRecordingStore } from "../state/recordingStore.ts";
@@ -33,7 +33,9 @@ const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {
   if (left !== null) {
     return (
       <span className="cw-record__countdown" role="status" aria-live="polite">
-        {left}
+        <Icon name="mic" size="sm" />
+        <span className="cw-visually-hidden">{t("timeline.recordCountdown")} </span>
+        <span>{left}</span>
       </span>
     );
   }
@@ -49,8 +51,9 @@ const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {
         {takeClock(live)}
       </span>
       {live.state === "interrupted" ? (
-        <span className="cw-record__lost" role="alert">
-          {t("timeline.recordLost")}
+        <span className="cw-record__lost cw-problem" role="alert">
+          <Icon name="triangle-alert" size="sm" />
+          <span>{t("timeline.recordLost")}</span>
         </span>
       ) : null}
     </span>
