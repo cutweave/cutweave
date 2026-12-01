@@ -597,6 +597,11 @@ pub struct AnalyzeLoudnessOutput {
 /// its linked sound. Runs as a background `analysis` job labelled `loudness` and waits for it;
 /// a clip measured before (same media content, range, speed, pan) is answered at once from the
 /// cache. Read-only: `audio.normalize` is the command that changes gain.
+///
+/// Every reading here is **before the master gain and limiter**, which is what makes a gain
+/// computed from it absolute. To read the mix as an export would hear it, and so to check that a
+/// `master_gain` normalize met its target, use `audio.get_levels`: after such a normalize the
+/// two queries differ by the master gain that was written.
 #[wire]
 pub struct AnalyzeLoudness {
     /// One clip.
@@ -619,7 +624,7 @@ pub struct AnalyzeLoudness {
 impl Described for AnalyzeLoudness {
     const SPEC: CommandSpec = CommandSpec {
         name: "audio.analyze_loudness",
-        summary: "Measure the integrated loudness (LUFS) and true peak of clips or of the mix, cached",
+        summary: "Measure the integrated loudness (LUFS) and true peak of clips, or of the mix before the master gain, cached",
         kind: EntryKind::Engine,
         undoable: false,
         view: false,
@@ -669,8 +674,8 @@ fn clip_loudness(clip: &Clip, reading: Reading) -> ClipLoudness {
     ClipLoudness {
         item: clip.id,
         media: clip.media,
-        integrated_lufs: reading.levels.lufs_integrated,
-        true_peak_dbtp: reading.levels.true_peak_db,
+        integrated_lufs: reading.levels.integrated_lufs,
+        true_peak_dbtp: reading.levels.true_peak_dbtp,
         loudness_range_lu: reading.levels.loudness_range_lu,
         cached: reading.cached,
     }
@@ -718,8 +723,8 @@ impl EngineCommand for AnalyzeLoudness {
                 sequence: request.sequence,
                 start: request.start,
                 end: request.end,
-                integrated_lufs: reading.levels.lufs_integrated,
-                true_peak_dbtp: reading.levels.true_peak_db,
+                integrated_lufs: reading.levels.integrated_lufs,
+                true_peak_dbtp: reading.levels.true_peak_dbtp,
                 loudness_range_lu: reading.levels.loudness_range_lu,
             }),
         })

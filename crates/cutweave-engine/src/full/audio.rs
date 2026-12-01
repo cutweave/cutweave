@@ -74,13 +74,13 @@ pub struct MasterMeters {
     /// RMS over the window, left and right, dBFS on the AES17 scale (a sine reads its peak).
     pub rms_db: [Option<f64>; 2],
     /// True peak over the window, both channels, dBTP.
-    pub true_peak_db: Option<f64>,
+    pub true_peak_dbtp: Option<f64>,
     /// Momentary loudness (the last 400 ms), LUFS; null until measurable.
     pub lufs_momentary: Option<f64>,
     /// Short-term loudness (the last 3 s), LUFS.
     pub lufs_short_term: Option<f64>,
     /// Integrated loudness since the last seek, LUFS; null below the −70 LUFS gate.
-    pub lufs_integrated: Option<f64>,
+    pub integrated_lufs: Option<f64>,
     /// The deepest gain reduction of the master limiter in the window, dB (0: none).
     pub gr_db: f64,
 }
@@ -125,10 +125,10 @@ impl PlaybackMeters {
             master: MasterMeters {
                 peak_db: frame.peak.map(meter_db),
                 rms_db: frame.rms.map(rms_db),
-                true_peak_db: meter_db(frame.true_peak),
+                true_peak_dbtp: meter_db(frame.true_peak),
                 lufs_momentary: lufs(frame.loudness.momentary),
                 lufs_short_term: lufs(frame.loudness.short_term),
-                lufs_integrated: lufs(frame.loudness.integrated),
+                integrated_lufs: lufs(frame.loudness.integrated),
                 gr_db: meter_db(frame.limiter_gain).map_or(0.0, |db| (-db).max(0.0)),
             },
             buses: frame.buses().iter().map(bus).collect(),

@@ -9,6 +9,8 @@
 //!   new gain), with the true peak under −1 dBTP; one undo puts everything back.
 //! - A target the true-peak ceiling forbids is held back and reported `limited`.
 //! - `master_gain` moves the whole mix to the target through the sequence's master gain.
+//! - After such a normalize `audio.get_levels` reads the target (it mixes as an export does)
+//!   while `audio.analyze_loudness` still reads the mix before the master gain (issue #348).
 //! - Loudness analysis is a job of the `analysis` kind, labelled `loudness`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -191,7 +193,7 @@ fn a_quiet_clip_is_normalized_to_the_target_and_undo_restores_it() {
     let t = TempDir::new("loudness-normalize");
     let (engine, conn, _, video, sound) = start(&t, AMPLITUDE);
     let before = mixed(&conn);
-    let before_lufs = num(&before["lufs_integrated"]);
+    let before_lufs = num(&before["integrated_lufs"]);
     assert!((before_lufs - expected_lufs(f64::from(AMPLITUDE))).abs() < 0.1);
 
     let out = call(
@@ -212,12 +214,12 @@ fn a_quiet_clip_is_normalized_to_the_target_and_undo_restores_it() {
 
     // Measured again on the mixed timeline, which now applies the clip's gain: -14 LUFS.
     let after = mixed(&conn);
-    let after_lufs = num(&after["lufs_integrated"]);
+    let after_lufs = num(&after["integrated_lufs"]);
     assert!(
         (after_lufs + 14.0).abs() <= 0.5,
         "after normalizing the mix reads {after_lufs} LUFS, want -14 +- 0.5"
     );
-    assert!(num(&after["true_peak_db"]) <= -1.0, "{after}");
+    assert!(num(&after["true_peak_dbtp"]) <= -1.0, "{after}");
 
     // Normalizing again changes nothing: the measurement is of the clip at unity.
     let twice = call(
@@ -235,7 +237,7 @@ fn a_quiet_clip_is_normalized_to_the_target_and_undo_restores_it() {
     call(&conn, "edit.undo", json!({})).unwrap();
     let undone = mixed(&conn);
     assert!(
-        (num(&undone["lufs_integrated"]) - before_lufs).abs() < 0.01,
+        (num(&undone["integrated_lufs"]) - before_lufs).abs() < 0.01,
         "{undone}"
     );
     drop(conn);
@@ -258,14 +260,14 @@ fn the_true_peak_ceiling_holds_a_loud_target_back() {
     assert_eq!(out["limited"], json!(true), "{out}");
     assert_eq!(out["items"][0]["limited"], json!(true));
     let after = mixed(&conn);
-    let peak = num(&after["true_peak_db"]);
+    let peak = num(&after["true_peak_dbtp"]);
     assert!(peak <= -1.0, "true peak {peak} passes the -1 dBTP ceiling");
     assert!(
         peak > -1.1,
         "the gain goes right up to the ceiling, not short of it: {peak}"
     );
     assert!(
-        num(&after["lufs_integrated"]) < -1.0 - 0.2,
+        num(&after["integrated_lufs"]) < -1.0 - 0.2,
         "the loudness stops short of the target: {after}"
     );
     drop(conn);
@@ -288,7 +290,7 @@ fn master_gain_moves_the_whole_mix_to_the_target() {
     assert_eq!(master["limited"], json!(false), "{out}");
     // The sequence's master gain now holds it, and an export-style measurement agrees.
     let levels = call(&conn, "audio.get_levels", json!({})).unwrap();
-    let lufs = num(&levels["master"]["lufs_integrated"]);
+    let lufs = num(&levels["master"]["integrated_lufs"]);
     assert!(
         (lufs + 23.0).abs() <= 0.5,
         "the mix reads {lufs} LUFS, want -23 +- 0.5"
@@ -300,6 +302,53 @@ fn master_gain_moves_the_whole_mix_to_the_target() {
     )
     .unwrap();
     assert_eq!(set["changed"], json!(false), "already written: {set}");
+    drop(conn);
+    engine.shutdown();
+}
+
+/// Issue #348: after a `master_gain` normalize the two loudness queries read different numbers,
+/// on purpose. `audio.get_levels` mixes as an export would, with the master gain, so it reports
+/// the target: it is the query that verifies a normalize. `audio.analyze_loudness` measures the
+/// mix before the master gain, so it still reads what the tracks hold, and the two differ by
+/// exactly the master gain that was written. An agent that checks the normalize with
+/// `analyze_loudness` would conclude it did nothing and normalize again.
+#[test]
+fn after_a_master_normalize_get_levels_reports_the_target_and_analysis_reads_before_it() {
+    let t = TempDir::new("loudness-master-queries");
+    let (engine, conn, _, _, _) = start(&t, AMPLITUDE);
+    let before = num(
+        &call(&conn, "audio.analyze_loudness", json!({})).unwrap()["mix"]["integrated_lufs"],
+    );
+
+    let out = call(
+        &conn,
+        "audio.normalize",
+        json!({ "mode": "master_gain", "target": -14 }),
+    )
+    .unwrap();
+    assert_eq!(out["master"]["limited"], json!(false), "{out}");
+    let gain = num(&out["master"]["gain_db"]);
+
+    // The export-side reading: the target.
+    let levels = call(&conn, "audio.get_levels", json!({})).unwrap();
+    let as_exported = num(&levels["master"]["integrated_lufs"]);
+    assert!(
+        (as_exported + 14.0).abs() <= 0.5,
+        "audio.get_levels reads {as_exported} LUFS after the normalize, want -14 +- 0.5"
+    );
+
+    // The analysis side: unchanged, because the master gain is not in it.
+    let again =
+        num(&call(&conn, "audio.analyze_loudness", json!({})).unwrap()["mix"]["integrated_lufs"]);
+    assert!(
+        (again - before).abs() < 0.01,
+        "audio.analyze_loudness moved from {before} to {again} LUFS: it must read before the \
+         master gain"
+    );
+    assert!(
+        (as_exported - (again + gain)).abs() <= 0.5,
+        "the two readings must differ by the master gain of {gain} dB: {again} and {as_exported}"
+    );
     drop(conn);
     engine.shutdown();
 }

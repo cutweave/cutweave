@@ -221,7 +221,7 @@ fn enqueue_waits_while_paused_and_start_resumes_the_queue() {
     assert_eq!(out["jobs"][0]["state"], json!("queued"));
     assert_eq!(out["jobs"][0]["width"], json!(64));
     assert_eq!(out["jobs"][0]["frames"], json!(90));
-    assert_eq!(out["jobs"][0]["rev"], json!(3));
+    assert_eq!(out["jobs"][0]["exported_rev"], json!(3));
     std::thread::sleep(StdDuration::from_millis(50));
     assert_eq!(r.states(), pairs(&[("a.mp4", "queued")]), "paused");
     // export.start adds and resumes.

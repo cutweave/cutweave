@@ -125,7 +125,7 @@ fn the_default_preset_exports_the_whole_sequence_at_1080p() {
     assert_eq!(out["frame_rate"], json!({"num": 30, "den": 1}));
     assert_eq!(out["frames"], json!(150));
     assert_eq!(out["duration"], json!(5 * SEC));
-    assert_eq!(out["rev"], json!(5));
+    assert_eq!(out["exported_rev"], json!(5));
 
     let [plan] = plans.as_slice() else {
         panic!("one plan expected: {plans:?}")

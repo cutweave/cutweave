@@ -1219,9 +1219,9 @@ impl Core {
         let Some(session) = guard.as_ref() else {
             return Err(stopped());
         };
-        let (rev, path) = session.save()?;
+        let (saved_rev, path) = session.save()?;
         self.project_changed();
-        Ok(ProjectSaveOutput { path, rev })
+        Ok(ProjectSaveOutput { path, saved_rev })
     }
 
     pub(crate) fn save_project_as(
@@ -1233,13 +1233,13 @@ impl Core {
             return Err(stopped());
         };
         if current.can_save_as_in_place()? {
-            let rev = current.save_as_in_place(&self.deps, folder)?;
+            let saved_rev = current.save_as_in_place(&self.deps, folder)?;
             self.attach_exports(current, Attach::Carry); // the queue moves with the project
             let status = current.status();
             let path = status.path.clone().unwrap_or_default();
             session::announce_opened(&self.deps, status);
             self.project_changed();
-            return Ok(ProjectSaveOutput { path, rev });
+            return Ok(ProjectSaveOutput { path, saved_rev });
         }
         // Untitled or read-only: write a new project from the committed document and reopen
         // it journaled.
@@ -1262,7 +1262,7 @@ impl Core {
         session::announce_opened(&self.deps, status.clone());
         Ok(ProjectSaveOutput {
             path: document.to_string_lossy().into_owned(),
-            rev: status.saved_rev.unwrap_or(status.rev),
+            saved_rev: status.saved_rev.unwrap_or(status.rev),
         })
     }
 

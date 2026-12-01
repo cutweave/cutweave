@@ -2,6 +2,7 @@
 // The Mixer panel (WP-2E.05): a strip for each audio track and the master, every meter fed one
 // fixed `playback.meters` frame so the bars stand still. Then its parts on their own: the fader
 // (vertical, horizontal, disabled) and a meter.
+import type { MasterMeters } from "@cutweave/protocol";
 import { useTranslation } from "react-i18next";
 import { EditorStory, FixedMeters, showProject, storyProject } from "../stories/EditorStory.tsx";
 import { Fader } from "./Fader.tsx";
@@ -65,12 +66,12 @@ const LEVELS = {
   master: {
     peak_db: [-2.4, -2.9],
     rms_db: [-15.1, -15.6],
-    true_peak_db: -1,
+    true_peak_dbtp: -1,
     lufs_momentary: -13.6,
     lufs_short_term: -14.2,
-    lufs_integrated: -14.9,
+    integrated_lufs: -14.9,
     gr_db: 1.8,
-  },
+  } satisfies MasterMeters,
   buses: [
     { track: "trk_dialogue", peak_db: [0.6, -1.3], rms_db: [-12.4, -13.1], gr_db: 0 },
     { track: "trk_music", peak_db: [-19.5, -20.8], rms_db: [-26.4, -27.2], gr_db: 9.4 },
@@ -84,12 +85,12 @@ const MASTER_ONLY = {
   master: {
     peak_db: [-6.2, -7.4],
     rms_db: [-18.2, -18.6],
-    true_peak_db: -5.8,
+    true_peak_dbtp: -5.8,
     lufs_momentary: -16.1,
     lufs_short_term: -16.4,
-    lufs_integrated: -16.9,
+    integrated_lufs: -16.9,
     gr_db: 0,
-  },
+  } satisfies MasterMeters,
   buses: [],
 };
 

@@ -196,7 +196,7 @@ fn an_untitled_document_is_saved_as_a_project_closed_and_reopened() {
     must(&conn, "project.rename", json!({ "name": "Film 2" }));
     assert!(h.status().unwrap().dirty);
     let saved = must(&conn, "project.save", json!({}));
-    assert_eq!(saved["rev"], h.status().unwrap().rev.0);
+    assert_eq!(saved["saved_rev"], h.status().unwrap().rev.0);
     assert!(!h.status().unwrap().dirty);
 
     // Save-as of a journaled project moves it (with its history) to the new folder.

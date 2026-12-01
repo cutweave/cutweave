@@ -79,6 +79,7 @@ fn event_payload(name: &str, types: &mut Types) -> Option<DataType> {
         "MediaImportProgress" => cutweave_ops::media::MediaImportProgress::definition(types),
         "AudioRecording" => cutweave_ops::audio::AudioRecording::definition(types),
         "AudioOutputMoved" => cutweave_ops::audio::AudioOutputMoved::definition(types),
+        "PlaybackMeters" => cutweave_engine::full::audio::PlaybackMeters::definition(types),
         "PluginChange" => cutweave_plugins::PluginChange::definition(types),
         "MissingPlugin" => cutweave_plugins::MissingPlugin::definition(types),
         "DocPatched" => DocPatched::definition(types),

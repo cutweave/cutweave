@@ -325,13 +325,20 @@ fn engine_event_payload(name: &str) -> &'static str {
         "audio.output_moved" => "AudioOutputMoved",
         "plugin.changed" => "PluginChange",
         "plugin.missing" => "MissingPlugin",
+        "playback.meters" => "PlaybackMeters",
         _ => "unknown",
     }
 }
 
 /// Every engine event, as `(name, summary)`: project file and session events
 /// (`cutweave-engine`), background jobs (`cutweave-jobs`), media analysis and voiceover
-/// recording (`cutweave-ops`).
+/// recording (`cutweave-ops`), and the subsystem events whose payload has a type
+/// (`cutweave-engine`).
+///
+/// A subsystem event is listed once [`engine_event_payload`] names its payload, which is the
+/// same table `ts_gen` generates the payload type from: `engine.degraded`,
+/// `audio.voice_effects` and `media.reverse_slow` still publish ad-hoc JSON, so they have no
+/// type to generate and stay out of the catalog until they get one (#363).
 fn engine_events() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
     cutweave_engine::autosave::PROJECT_EVENTS
         .iter()
@@ -340,6 +347,11 @@ fn engine_events() -> impl Iterator<Item = &'static (&'static str, &'static str)
         .chain(cutweave_ops::media::EVENTS)
         .chain(cutweave_ops::audio::EVENTS)
         .chain(cutweave_plugins::EVENTS)
+        .chain(
+            cutweave_engine::SUBSYSTEM_EVENTS
+                .iter()
+                .filter(|e| engine_event_payload(e.0) != "unknown"),
+        )
 }
 
 /// `schema/events.json`: document events (`cutweave-commands`, source `doc`) joined with engine
