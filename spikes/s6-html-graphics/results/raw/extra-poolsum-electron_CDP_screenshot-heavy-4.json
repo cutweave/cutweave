@@ -1,0 +1,7 @@
+{
+  "renderer": "electron (CDP) screenshot",
+  "comp": "heavy",
+  "processes": 4,
+  "wallS": 27.8,
+  "fps": 5.39
+}

@@ -1,0 +1,233 @@
+[
+  {
+    "comp": "lower-third",
+    "format": "mov",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 20,
+    "fps": 7.48,
+    "bytes": 47749169,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\lower-third-mov-w1.mov",
+    "check": {
+      "frame": 60,
+      "has_alpha": true,
+      "transparent_share": 0.8882,
+      "reference_transparent_share": 0.8882,
+      "alpha_max_diff": 32,
+      "premul_rgb_max_diff": 30,
+      "px_differing_gt_8": 14
+    }
+  },
+  {
+    "comp": "lower-third",
+    "format": "mov",
+    "workers": "4",
+    "exit": 0,
+    "seconds": 15.6,
+    "fps": 9.63,
+    "bytes": 47747863,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\lower-third-mov-w4.mov",
+    "check": {
+      "frame": 60,
+      "has_alpha": true,
+      "transparent_share": 0.8882,
+      "reference_transparent_share": 0.8882,
+      "alpha_max_diff": 33,
+      "premul_rgb_max_diff": 30,
+      "px_differing_gt_8": 14
+    }
+  },
+  {
+    "comp": "lower-third",
+    "format": "png-sequence",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 19.3,
+    "fps": 7.78,
+    "bytes": 20379661,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\lower-third-png-sequence-w1",
+    "frames": 150,
+    "check": {
+      "frame": 60,
+      "has_alpha": true,
+      "transparent_share": 0.8882,
+      "reference_transparent_share": 0.8882,
+      "alpha_max_diff": 31,
+      "premul_rgb_max_diff": 29,
+      "px_differing_gt_8": 13
+    }
+  },
+  {
+    "comp": "lower-third",
+    "format": "webm",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 19,
+    "fps": 7.88,
+    "bytes": 361243,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\lower-third-webm-w1.webm",
+    "check": {
+      "frame": 60,
+      "has_alpha": true,
+      "transparent_share": 0.8883,
+      "reference_transparent_share": 0.8882,
+      "alpha_max_diff": 29,
+      "premul_rgb_max_diff": 65,
+      "px_differing_gt_8": 3618
+    }
+  },
+  {
+    "comp": "chart",
+    "format": "mov",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 18.1,
+    "fps": 8.27,
+    "bytes": 54358097,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\chart-mov-w1.mov",
+    "check": {
+      "frame": 135,
+      "has_alpha": true,
+      "transparent_share": 0.6522,
+      "reference_transparent_share": 0.6522,
+      "alpha_max_diff": 219,
+      "premul_rgb_max_diff": 191,
+      "px_differing_gt_8": 30259
+    }
+  },
+  {
+    "comp": "chart",
+    "format": "mov",
+    "workers": "4",
+    "exit": 0,
+    "seconds": 15.6,
+    "fps": 9.63,
+    "bytes": 54358097,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\chart-mov-w4.mov",
+    "check": {
+      "frame": 135,
+      "has_alpha": true,
+      "transparent_share": 0.6522,
+      "reference_transparent_share": 0.6522,
+      "alpha_max_diff": 219,
+      "premul_rgb_max_diff": 191,
+      "px_differing_gt_8": 30259
+    }
+  },
+  {
+    "comp": "chart",
+    "format": "png-sequence",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 15.9,
+    "fps": 9.44,
+    "bytes": 10197955,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\chart-png-sequence-w1",
+    "frames": 150,
+    "check": {
+      "frame": 135,
+      "has_alpha": true,
+      "transparent_share": 0.6522,
+      "reference_transparent_share": 0.6522,
+      "alpha_max_diff": 219,
+      "premul_rgb_max_diff": 191,
+      "px_differing_gt_8": 30259
+    }
+  },
+  {
+    "comp": "chart",
+    "format": "webm",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 19.3,
+    "fps": 7.76,
+    "bytes": 372115,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\chart-webm-w1.webm",
+    "check": {
+      "frame": 135,
+      "has_alpha": true,
+      "transparent_share": 0.6523,
+      "reference_transparent_share": 0.6522,
+      "alpha_max_diff": 219,
+      "premul_rgb_max_diff": 192,
+      "px_differing_gt_8": 37344
+    }
+  },
+  {
+    "comp": "heavy",
+    "format": "mov",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 79.8,
+    "fps": 1.88,
+    "bytes": 663665282,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\heavy-mov-w1.mov",
+    "check": {
+      "frame": 75,
+      "has_alpha": true,
+      "transparent_share": 0.2178,
+      "reference_transparent_share": 0.1996,
+      "alpha_max_diff": 255,
+      "premul_rgb_max_diff": 255,
+      "px_differing_gt_8": 1677788
+    }
+  },
+  {
+    "comp": "heavy",
+    "format": "mov",
+    "workers": "4",
+    "exit": 0,
+    "seconds": 52.8,
+    "fps": 2.84,
+    "bytes": 667560680,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\heavy-mov-w4.mov",
+    "check": {
+      "frame": 75,
+      "has_alpha": true,
+      "transparent_share": 0.2178,
+      "reference_transparent_share": 0.1996,
+      "alpha_max_diff": 254,
+      "premul_rgb_max_diff": 255,
+      "px_differing_gt_8": 1678340
+    }
+  },
+  {
+    "comp": "heavy",
+    "format": "png-sequence",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 79.2,
+    "fps": 1.89,
+    "bytes": 290569663,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\heavy-png-sequence-w1",
+    "frames": 150,
+    "check": {
+      "frame": 75,
+      "has_alpha": true,
+      "transparent_share": 0.2178,
+      "reference_transparent_share": 0.1996,
+      "alpha_max_diff": 254,
+      "premul_rgb_max_diff": 255,
+      "px_differing_gt_8": 1677823
+    }
+  },
+  {
+    "comp": "heavy",
+    "format": "webm",
+    "workers": "1",
+    "exit": 0,
+    "seconds": 115.2,
+    "fps": 1.3,
+    "bytes": 21931483,
+    "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\heavy-webm-w1.webm",
+    "check": {
+      "frame": 75,
+      "has_alpha": true,
+      "transparent_share": 0.2162,
+      "reference_transparent_share": 0.1996,
+      "alpha_max_diff": 255,
+      "premul_rgb_max_diff": 255,
+      "px_differing_gt_8": 1687635
+    }
+  }
+]

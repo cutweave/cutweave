@@ -1,0 +1,62 @@
+{
+  "renderer": "chrome-headless-shell",
+  "version": "158.0.8127.88",
+  "fastPng": false,
+  "primeTimelines": true,
+  "mode": "screenshot",
+  "scale": 1,
+  "fps": 30,
+  "comp": "sandbox-mem-dom",
+  "gpu": false,
+  "product": "HeadlessChrome/158.0.8127.88",
+  "info": {
+    "id": "sandbox-mem-dom",
+    "width": 1920,
+    "height": 1080,
+    "duration": 1,
+    "timelines": [],
+    "animations": 0,
+    "elements": 7
+  },
+  "coldStartMs": {
+    "browser": 75.1,
+    "ready": 160.7
+  },
+  "memory": {
+    "peak_ws_mb": 2306,
+    "peak_private_mb": 2210.6,
+    "peak_processes": 4,
+    "samples": 11,
+    "killed": {
+      "at_ms": 1191,
+      "private_mb": 2211
+    }
+  },
+  "exit": {
+    "code": 1,
+    "sig": null,
+    "at": 1706.7
+  },
+  "killed": {
+    "reason": "error",
+    "at": 1695.7
+  },
+  "watchdog": {
+    "kind": "memory",
+    "watchdog": "memory",
+    "at_ms": 1191,
+    "private_mb": 2211
+  },
+  "failure": "Error: CDP pipe closed\n    at #onClose (file:///E:/projects/Vidai/.claude/worktrees/agent-a8c175184f0577630/spikes/s6-html-graphics/src/cdp.mjs:23:60)\n    at Socket.<anonymous> (file:///E:/projects/Vidai/.claude/worktrees/agent-a8c175184f0577630/spikes/s6-html-graphics/src/cdp.mjs:15:45)\n    at Socket.emit (node:events:521:24)\n    at Pipe.<anonymous> (node:net:355:12)",
+  "log": {
+    "blocked": [],
+    "dialogs": [],
+    "targets": [],
+    "console": [],
+    "exceptions": [],
+    "csp": [],
+    "downloads": [],
+    "served": 1
+  },
+  "stderrTail": ""
+}

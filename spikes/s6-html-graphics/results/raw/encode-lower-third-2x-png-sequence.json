@@ -1,0 +1,14 @@
+{
+  "comp": "lower-third",
+  "size": "2160p",
+  "codec": "png-sequence (Chrome's PNGs)",
+  "bytes": 55966200,
+  "mb_per_min": 671.6,
+  "encode_s": 0,
+  "encode_fps": null,
+  "decode_fps": 125.6,
+  "png_decode_baseline_s": 1.19,
+  "fidelity": {
+    "lossless": true
+  }
+}

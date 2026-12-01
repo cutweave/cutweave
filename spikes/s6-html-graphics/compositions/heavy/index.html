@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Heavy scene: ~450 animated elements, CSS blur filters, box and text shadows, a
+     backdrop-filter glass panel, gradient-clipped text split per letter, SVG rings with
+     drop shadows. Particle layout uses Math.random, which the frame runtime seeds. GSAP. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+  @font-face { font-family: "Inter"; src: url("vendor/Inter-Variable.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: "Inter", sans-serif; }
+  .p { position: absolute; border-radius: 50%; will-change: transform, opacity; }
+  .glass {
+    position: absolute; left: 360px; top: 300px; width: 1200px; height: 480px; border-radius: 40px;
+    background: rgba(255, 255, 255, 0.10); border: 2px solid rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    box-shadow: 0 40px 120px rgba(10, 8, 30, 0.55), inset 0 2px 0 rgba(255,255,255,0.35);
+  }
+  .title { position: absolute; left: 0; right: 0; top: 380px; text-align: center; font-size: 150px; font-weight: 850; letter-spacing: -3px; }
+  .title span {
+    display: inline-block; background: linear-gradient(180deg, #ffffff 0%, #ffe3a3 55%, #f4b63f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 14px rgba(244, 182, 63, 0.55));
+  }
+  .sub { position: absolute; left: 0; right: 0; top: 590px; text-align: center; font-size: 40px; font-weight: 500;
+         color: rgba(255,255,255,0.88); text-shadow: 0 0 18px rgba(127, 179, 255, 0.9), 0 2px 4px rgba(0,0,0,0.6); }
+  .chip { position: absolute; padding: 6px 14px; border-radius: 12px; font-size: 18px; font-weight: 600; color: #fff;
+          background: rgba(20, 22, 34, 0.55); border: 1px solid rgba(255,255,255,0.25); box-shadow: 0 8px 22px rgba(0,0,0,0.4); white-space: nowrap; }
+  svg.ring { position: absolute; filter: drop-shadow(0 0 12px rgba(127,179,255,0.8)); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="heavy" data-start="0" data-duration="5" data-width="1920" data-height="1080">
+  <div id="particles" class="clip" data-start="0" data-duration="5" data-track-index="0"></div>
+  <svg class="ring clip" id="ring1" data-start="0" data-duration="5" data-track-index="1" width="900" height="900" viewBox="0 0 900 900" style="left:510px;top:90px">
+    <circle cx="450" cy="450" r="420" fill="none" stroke="rgba(127,179,255,0.55)" stroke-width="6" stroke-dasharray="40 22" />
+    <circle cx="450" cy="450" r="380" fill="none" stroke="rgba(244,182,63,0.45)" stroke-width="3" stroke-dasharray="6 14" />
+  </svg>
+  <div class="glass clip" id="glass" data-start="0.3" data-duration="4.7" data-track-index="2"></div>
+  <div class="title clip" id="title" data-start="0.5" data-duration="4.5" data-track-index="3"></div>
+  <div class="sub clip" id="sub" data-start="1.2" data-duration="3.8" data-track-index="4">Rendered frame by frame, over your footage</div>
+  <div id="chips" class="clip" data-start="0" data-duration="5" data-track-index="5"></div>
+</div>
+<script>
+  const root = document.getElementById("particles");
+  const colors = ["127,179,255", "244,182,63", "255,255,255", "255,120,160", "140,255,210"];
+  const N = 320;
+  for (let i = 0; i < N; i++) {
+    const d = document.createElement("div");
+    d.className = "p";
+    const size = 8 + Math.random() * 90;
+    const c = colors[i % colors.length];
+    d.style.width = d.style.height = `${size.toFixed(1)}px`;
+    d.style.left = `${(Math.random() * 1920).toFixed(1)}px`;
+    d.style.top = `${(Math.random() * 1080).toFixed(1)}px`;
+    d.style.background = `radial-gradient(circle, rgba(${c},0.9) 0%, rgba(${c},0.35) 45%, rgba(${c},0) 70%)`;
+    if (i % 3 === 0) d.style.filter = `blur(${(2 + Math.random() * 10).toFixed(1)}px)`;
+    if (i % 7 === 0) d.style.boxShadow = `0 0 ${(10 + Math.random() * 30).toFixed(0)}px rgba(${c},0.6)`;
+    root.appendChild(d);
+  }
+  const title = document.getElementById("title");
+  for (const ch of "MOTION LAYER") {
+    const s = document.createElement("span");
+    s.textContent = ch === " " ? " " : ch;
+    title.appendChild(s);
+  }
+  const chips = document.getElementById("chips");
+  const words = ["wgpu", "flicks", "alpha", "ProRes 4444", "VP9", "CDP", "seek", "props", "cache", "MCP", "GSAP", "SVG"];
+  for (let i = 0; i < 64; i++) {
+    const c = document.createElement("div");
+    c.className = "chip";
+    c.textContent = `${words[i % words.length]} · ${(Math.random() * 100).toFixed(1)}`;
+    c.style.left = `${(40 + Math.random() * 1760).toFixed(0)}px`;
+    c.style.top = `${(30 + Math.random() * 1000).toFixed(0)}px`;
+    chips.appendChild(c);
+  }
+
+  window.__timelines = window.__timelines || {};
+  const tl = gsap.timeline({ paused: true });
+  const ps = gsap.utils.toArray(".p");
+  tl.fromTo(ps, { opacity: 0, scale: 0.2 }, {
+    opacity: () => 0.35 + Math.random() * 0.65, scale: 1, duration: 1.2, ease: "power2.out",
+    stagger: { each: 0.004, from: "random" },
+  }, 0);
+  ps.forEach((p, i) => {
+    tl.to(p, { x: (Math.random() - 0.5) * 240, y: -60 - Math.random() * 220, rotation: Math.random() * 90,
+               duration: 4.6, ease: "sine.inOut" }, 0.2 + (i % 10) * 0.01);
+  });
+  tl.fromTo("#ring1", { rotation: 0, scale: 0.85, opacity: 0 }, { rotation: 120, scale: 1, opacity: 1, duration: 5, ease: "none" }, 0);
+  tl.fromTo("#glass", { opacity: 0, y: 60, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "expo.out" }, 0.3);
+  tl.fromTo("#title span", { opacity: 0, y: 80, rotationX: -80, filter: "blur(12px)" },
+    { opacity: 1, y: 0, rotationX: 0, filter: "blur(0px)", duration: 0.8, ease: "back.out(1.7)", stagger: 0.05 }, 0.5);
+  tl.fromTo("#sub", { opacity: 0, letterSpacing: "12px" }, { opacity: 1, letterSpacing: "0px", duration: 1, ease: "power3.out" }, 1.2);
+  tl.fromTo(".chip", { opacity: 0, scale: 0.6 }, { opacity: 0.9, scale: 1, duration: 0.4, ease: "back.out(2)", stagger: { each: 0.025, from: "random" } }, 1.0);
+  tl.to(".chip", { y: -30, duration: 2.5, ease: "sine.inOut", stagger: { each: 0.01, from: "edges" } }, 2.2);
+  tl.to(["#title", "#sub", "#glass"], { opacity: 0, duration: 0.5, ease: "power2.in" }, 4.5);
+  window.__timelines["heavy"] = tl;
+</script>
+</body>
+</html>

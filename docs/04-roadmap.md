@@ -156,6 +156,7 @@ At about 6 parallel agents, that is roughly 40 weeks of pure execution. Serial d
   - Text animations (in/out/loop) built as compositions; per-glyph, word and line animators.
 - **Plugin loader v0:** `cutweave-plugins` skeleton for *first-party* L0/L1/L1.5 packages, with manifest parsing and a registry. P4 effects build on it, and P6 generalizes it to third-party, WASM and permissions (extend, never replace).
 - **Compositions runtime:** `@cutweave/compose` v1, QuickJS host, inspector from props schema. First-party compositions: lower thirds, titles, callouts, progress bars, subscribe buttons.
+- **HTML motion graphics** ([ADR-0054](adr/0054-html-motion-graphics-in-a-sandboxed-headless-chromium.md), after the compositions runtime): graphics written as web pages, rendered with a transparent background over the video by a sandboxed headless Chromium. Planning: [#388](https://github.com/cutweave/cutweave/issues/388); legal review first: [#389](https://github.com/cutweave/cutweave/issues/389).
 - **Transcripts:**
   - Stt capability with the **first providers: one cloud (e.g. ElevenLabs Scribe or Deepgram) plus local whisper.cpp** as a fallback plugin.
   - Word-level transcript model, speaker labels, transcript panel with search.

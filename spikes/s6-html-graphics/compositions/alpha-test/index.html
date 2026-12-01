@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Alpha calibration (static). Row y = 100 + 140*k: patches of one colour at known opacities,
+     so a straight-alpha PNG keeps the colour at every alpha and a premultiplied one darkens it.
+     Below: white anti-aliased text and a soft white disc on nothing (dark-fringe check), and a
+     white gradient from alpha 0 to 1. Positions are read by analysis/alpha.py. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  @font-face { font-family: "Inter"; src: url("vendor/Inter-Variable.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: "Inter", sans-serif; }
+  .patch { position: absolute; width: 90px; height: 90px; }
+  .txt { position: absolute; left: 100px; top: 560px; font-size: 96px; font-weight: 700; color: #ffffff; white-space: nowrap; }
+  .txt2 { position: absolute; left: 100px; top: 700px; font-size: 28px; font-weight: 400; color: #ffffff; white-space: nowrap; }
+  .disc { position: absolute; left: 1300px; top: 560px; width: 300px; height: 300px; border-radius: 50%;
+          background: radial-gradient(circle, #ffffff 0%, #ffffff 40%, rgba(255,255,255,0) 70%); }
+  .ramp { position: absolute; left: 100px; top: 900px; width: 1720px; height: 80px;
+          background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 100%); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="alpha-test" data-start="0" data-duration="1" data-width="1920" data-height="1080"></div>
+<script>
+  // Opacities chosen to hit 8-bit alpha values exactly: a/255.
+  const alphas = [1, 2, 4, 8, 16, 32, 64, 96, 128, 160, 192, 224, 255];
+  const colours = [[255, 128, 0], [255, 255, 255], [0, 160, 255]];
+  const root = document.getElementById("root");
+  colours.forEach(([r, g, b], k) => {
+    alphas.forEach((a, i) => {
+      const d = document.createElement("div");
+      d.className = "patch";
+      d.style.left = `${100 + i * 130}px`;
+      d.style.top = `${100 + k * 140}px`;
+      d.style.background = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+      root.appendChild(d);
+    });
+  });
+  root.insertAdjacentHTML("beforeend",
+    '<div class="txt">Edge quality Ag 0123</div><div class="txt2">Small text over nothing: 28 px regular, the hardest case for fringes.</div>' +
+    '<div class="disc"></div><div class="ramp"></div>');
+  window.__S6_ALPHA = { alphas, colours };
+</script>
+</body>
+</html>

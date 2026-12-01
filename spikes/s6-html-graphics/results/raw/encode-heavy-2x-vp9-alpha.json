@@ -1,0 +1,19 @@
+{
+  "comp": "heavy",
+  "size": "2160p",
+  "codec": "vp9-alpha",
+  "bytes": 41628909,
+  "mb_per_min": 499.5,
+  "encode_s": 58.43,
+  "encode_fps": 2.6,
+  "decode_fps": 51.1,
+  "png_decode_baseline_s": 2.4,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 49,
+    "alpha_psnr_min_db": 47.14,
+    "premul_rgb_psnr_min_db": 45.87,
+    "premul_rgb_max_err": 93.4,
+    "over_video_psnr_min_db": 46.29
+  }
+}

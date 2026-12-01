@@ -1,0 +1,10 @@
+{
+  "comp": "heavy",
+  "format": "mov",
+  "workers": "4",
+  "exit": 0,
+  "seconds": 52.8,
+  "fps": 2.84,
+  "bytes": 667560680,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\heavy-mov-w4.mov"
+}

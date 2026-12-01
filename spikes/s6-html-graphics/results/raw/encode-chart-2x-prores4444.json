@@ -1,0 +1,19 @@
+{
+  "comp": "chart",
+  "size": "2160p",
+  "codec": "prores4444",
+  "bytes": 149853564,
+  "mb_per_min": 1798.2,
+  "encode_s": 15.3,
+  "encode_fps": 9.8,
+  "decode_fps": 64.3,
+  "png_decode_baseline_s": 1.46,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 1,
+    "alpha_psnr_min_db": 61.36,
+    "premul_rgb_psnr_min_db": 64.07,
+    "premul_rgb_max_err": 3.5,
+    "over_video_psnr_min_db": 69.07
+  }
+}

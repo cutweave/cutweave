@@ -1,0 +1,14 @@
+{
+  "comp": "heavy",
+  "size": "1080p",
+  "codec": "png-sequence (Chrome's PNGs)",
+  "bytes": 292900064,
+  "mb_per_min": 3514.8,
+  "encode_s": 0,
+  "encode_fps": null,
+  "decode_fps": 264.6,
+  "png_decode_baseline_s": 0.57,
+  "fidelity": {
+    "lossless": true
+  }
+}

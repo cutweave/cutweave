@@ -1,0 +1,19 @@
+{
+  "comp": "heavy",
+  "size": "1080p",
+  "codec": "prores4444",
+  "bytes": 676127815,
+  "mb_per_min": 8113.5,
+  "encode_s": 5.03,
+  "encode_fps": 29.8,
+  "decode_fps": 133.2,
+  "png_decode_baseline_s": 0.51,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 1,
+    "alpha_psnr_min_db": 53.83,
+    "premul_rgb_psnr_min_db": 57.87,
+    "premul_rgb_max_err": 3.0,
+    "over_video_psnr_min_db": 61.66
+  }
+}

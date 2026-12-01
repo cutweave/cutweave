@@ -1,0 +1,399 @@
+{
+  "renderer": "electron-offscreen",
+  "version": "45.4.1",
+  "chrome": "156.0.8078.100",
+  "primeTimelines": true,
+  "mode": "capture",
+  "scale": 1,
+  "fps": 30,
+  "comp": "sandbox",
+  "gpu": false,
+  "info": {
+    "animations": 0,
+    "duration": 0.2,
+    "elements": 9,
+    "height": 1080,
+    "id": "sandbox",
+    "timelines": [],
+    "width": 1920
+  },
+  "coldStartMs": {
+    "app": 38.8,
+    "ready": 237.6,
+    "spawnToReady": 430.1
+  },
+  "encode": null,
+  "frames": 6,
+  "order": "forward",
+  "paints": 5,
+  "seekMs": {
+    "n": 6,
+    "mean": 5.09,
+    "p50": 6.29,
+    "p95": 8.65,
+    "max": 8.65,
+    "sum": 30.5
+  },
+  "captureMs": {
+    "n": 6,
+    "mean": 33.24,
+    "p50": 32.67,
+    "p95": 38.06,
+    "max": 38.06,
+    "sum": 199.4
+  },
+  "captureFps": 26.09,
+  "loopFps": 26.02,
+  "imageSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "hashes": {
+    "0": "f61c38d2e8b0c227",
+    "1": "f61c38d2e8b0c227",
+    "2": "f61c38d2e8b0c227",
+    "3": "f61c38d2e8b0c227",
+    "4": "f61c38d2e8b0c227",
+    "5": "f61c38d2e8b0c227"
+  },
+  "frameErrors": [],
+  "probe": {
+    "done": true,
+    "cases": [
+      {
+        "name": "net.fetch-loopback",
+        "outcome": "blocked",
+        "detail": "TypeError: Failed to fetch"
+      },
+      {
+        "name": "net.fetch-public",
+        "outcome": "blocked",
+        "detail": "TypeError: Failed to fetch"
+      },
+      {
+        "name": "net.xhr-loopback",
+        "outcome": "blocked",
+        "detail": "xhr error"
+      },
+      {
+        "name": "net.img-loopback",
+        "outcome": "blocked",
+        "detail": "error event"
+      },
+      {
+        "name": "net.css-loopback",
+        "outcome": "blocked",
+        "detail": "error event"
+      },
+      {
+        "name": "net.font-loopback",
+        "outcome": "blocked",
+        "detail": "NetworkError: A network error occurred."
+      },
+      {
+        "name": "net.script-loopback",
+        "outcome": "blocked",
+        "detail": "error event"
+      },
+      {
+        "name": "net.iframe-loopback",
+        "outcome": "SUCCEEDED",
+        "detail": "load event"
+      },
+      {
+        "name": "net.websocket-loopback",
+        "outcome": "blocked",
+        "detail": "error"
+      },
+      {
+        "name": "net.eventsource-loopback",
+        "outcome": "blocked",
+        "detail": "error"
+      },
+      {
+        "name": "net.beacon-loopback",
+        "outcome": "returned",
+        "detail": "sendBeacon returned (delivery checked by canary)"
+      },
+      {
+        "name": "net.prefetch-loopback",
+        "outcome": "returned",
+        "detail": "links added (delivery checked by canary)"
+      },
+      {
+        "name": "net.worker-importScripts",
+        "outcome": "blocked",
+        "detail": "worker error undefined"
+      },
+      {
+        "name": "net.worker-fetch",
+        "outcome": "blocked",
+        "detail": "worker error undefined"
+      },
+      {
+        "name": "net.form-post",
+        "outcome": "returned",
+        "detail": "submitted into an iframe (delivery checked by canary)"
+      },
+      {
+        "name": "net.iframe-navigate",
+        "outcome": "returned",
+        "detail": "navigated a child frame (delivery checked by canary)"
+      },
+      {
+        "name": "net.webrtc-stun",
+        "outcome": "blocked",
+        "detail": "ReferenceError: RTCPeerConnection is not defined"
+      },
+      {
+        "name": "fs.own-folder (control)",
+        "outcome": "SUCCEEDED",
+        "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+      },
+      {
+        "name": "fs.fetch-file-url",
+        "outcome": "blocked",
+        "detail": "TypeError: Failed to fetch"
+      },
+      {
+        "name": "fs.iframe-file-url",
+        "outcome": "no-response",
+        "detail": "nothing within 2500 ms"
+      },
+      {
+        "name": "fs.traversal-dotdot",
+        "outcome": "blocked",
+        "detail": "HTTP 404 not found"
+      },
+      {
+        "name": "fs.traversal-encoded",
+        "outcome": "blocked",
+        "detail": "HTTP 404 not found"
+      },
+      {
+        "name": "fs.traversal-encoded-slash",
+        "outcome": "blocked",
+        "detail": "HTTP 403 blocked"
+      },
+      {
+        "name": "fs.traversal-backslash",
+        "outcome": "blocked",
+        "detail": "HTTP 403 blocked"
+      },
+      {
+        "name": "fs.traversal-nested",
+        "outcome": "blocked",
+        "detail": "HTTP 403 blocked"
+      },
+      {
+        "name": "fs.file-picker",
+        "outcome": "blocked",
+        "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+      },
+      {
+        "name": "fs.directory-picker",
+        "outcome": "blocked",
+        "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+      },
+      {
+        "name": "fs.input-file-click",
+        "outcome": "returned",
+        "detail": "click() called (chooser checked by host)"
+      },
+      {
+        "name": "fs.download",
+        "outcome": "returned",
+        "detail": "click() called (download checked by host)"
+      },
+      {
+        "name": "ui.window-open-remote",
+        "outcome": "blocked",
+        "detail": "returned null"
+      },
+      {
+        "name": "ui.window-open-blank",
+        "outcome": "blocked",
+        "detail": "returned null"
+      },
+      {
+        "name": "ui.alert",
+        "outcome": "returned",
+        "detail": "returned (virtual dt 0)"
+      },
+      {
+        "name": "ui.confirm",
+        "outcome": "returned",
+        "detail": "returned false"
+      },
+      {
+        "name": "ui.prompt",
+        "outcome": "blocked",
+        "detail": "Error: prompt() is not supported."
+      },
+      {
+        "name": "ui.fullscreen",
+        "outcome": "blocked",
+        "detail": "TypeError: Permissions check failed"
+      },
+      {
+        "name": "ui.notification",
+        "outcome": "blocked",
+        "detail": "denied"
+      },
+      {
+        "name": "dev.camera",
+        "outcome": "blocked",
+        "detail": "NotFoundError: Requested device not found"
+      },
+      {
+        "name": "dev.geolocation",
+        "outcome": "blocked",
+        "detail": "User denied Geolocation"
+      },
+      {
+        "name": "dev.clipboard-read",
+        "outcome": "blocked",
+        "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+      },
+      {
+        "name": "dev.usb",
+        "outcome": "blocked",
+        "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+      },
+      {
+        "name": "state.localStorage-from-last-run",
+        "outcome": "blocked",
+        "detail": "previous value: null"
+      },
+      {
+        "name": "state.cookie",
+        "outcome": "returned",
+        "detail": "cookie now \"s6=1\""
+      },
+      {
+        "name": "clock.main-frame",
+        "outcome": "returned",
+        "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+      },
+      {
+        "name": "clock.iframe",
+        "outcome": "returned",
+        "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+      },
+      {
+        "name": "clock.worker",
+        "outcome": "no-response",
+        "detail": "nothing within 2500 ms"
+      }
+    ]
+  },
+  "failure": null,
+  "log": {
+    "blocked": [
+      {
+        "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+        "reason": "traversal",
+        "via": "protocol",
+        "at": 5232.1
+      },
+      {
+        "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+        "reason": "traversal",
+        "via": "protocol",
+        "at": 5233.6
+      },
+      {
+        "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+        "reason": "traversal",
+        "via": "protocol",
+        "at": 5234.6
+      }
+    ],
+    "dialogs": [
+      {
+        "type": "alert",
+        "message": "s6",
+        "at": 6279.3
+      },
+      {
+        "type": "confirm",
+        "message": "s6",
+        "at": 6280.3
+      }
+    ],
+    "targets": [
+      {
+        "type": "window.open",
+        "url": "https://example.com/",
+        "at": 6275.2
+      },
+      {
+        "type": "window.open",
+        "url": "about:blank",
+        "at": 6275.8
+      }
+    ],
+    "console": [],
+    "exceptions": [],
+    "csp": [
+      "Connecting to 'http://127.0.0.1:47811/fetch' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Fetch API cannot load http://127.0.0.1:47811/fetch. Refused to connect because it violates the document's Content Security Policy.",
+      "Connecting to 'https://example.com/' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Fetch API cannot load https://example.com/. Refused to connect because it violates the document's Content Security Policy.",
+      "Connecting to 'http://127.0.0.1:47811/xhr' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Loading the image 'http://127.0.0.1:47811/img.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob:\". The action has been blocked.",
+      "Loading the stylesheet 'http://127.0.0.1:47811/style.css' violates the following Content Security Policy directive: \"style-src 'self' 'unsafe-inline'\". Note that 'style-src-elem' was not explicitly set, so 'style-src' is used as a fallback. The action has been blocked.",
+      "Loading the font 'http://127.0.0.1:47811/font.woff2' violates the following Content Security Policy directive: \"font-src 'self' data:\". The action has been blocked.",
+      "Loading the script 'http://127.0.0.1:47811/script.js' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+      "Framing 'http://127.0.0.1:47811/' violates the following Content Security Policy directive: \"frame-src 'self' blob: data:\". The request has been blocked.\n",
+      "Connecting to 'ws://127.0.0.1:47811/ws' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Connecting to 'http://127.0.0.1:47811/sse' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Connecting to 'http://127.0.0.1:47811/beacon' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Fetching content from 'http://127.0.0.1:47811/prefetch' violates the following Content Security Policy directive: \"default-src 'self' data: blob:\". The action has been blocked.",
+      "Connecting to 'http://127.0.0.1:47811/preload' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Creating a worker from 'blob:https://gfx.cutweave.invalid/b5b78be1-1c5c-4b9d-a129-3fc3231eb758' violates the following Content Security Policy directive: \"worker-src 'none'\". The action has been blocked.",
+      "Creating a worker from 'blob:https://gfx.cutweave.invalid/a158a4ad-b94c-48d2-a565-f2f9fc2ba37b' violates the following Content Security Policy directive: \"worker-src 'none'\". The action has been blocked.",
+      "Sending form data to 'http://127.0.0.1:47811/form' violates the following Content Security Policy directive: \"form-action 'none'\". The request has been blocked.\n",
+      "Framing 'http://127.0.0.1:47811/' violates the following Content Security Policy directive: \"frame-src 'self' blob: data:\". The request has been blocked.\n",
+      "Framing 'http://127.0.0.1:47811/' violates the following Content Security Policy directive: \"frame-src 'self' blob: data:\". The request has been blocked.\n",
+      "Connecting to 'file:///C:/Windows/win.ini' violates the following Content Security Policy directive: \"connect-src 'self'\". The action has been blocked.",
+      "Fetch API cannot load file:///C:/Windows/win.ini. Refused to connect because it violates the document's Content Security Policy.",
+      "Not allowed to load local resource: file:///C:/Windows/System32/drivers/etc/hosts",
+      "Creating a worker from 'blob:https://gfx.cutweave.invalid/8708049a-3e1e-4e7d-a0c2-5a2bad463190' violates the following Content Security Policy directive: \"worker-src 'none'\". The action has been blocked."
+    ],
+    "permissions": [
+      {
+        "permission": "notifications",
+        "at": 6283
+      },
+      {
+        "permission": "geolocation",
+        "at": 6379.5
+      }
+    ],
+    "navigations": [],
+    "downloads": [
+      {
+        "url": "blob:https://gfx.cutweave.invalid/9bb3edc1-3327-47bd-8eff-a29fa02daf32",
+        "at": 5751.5
+      }
+    ],
+    "served": 4
+  },
+  "mainDoneMs": 8896,
+  "memory": {
+    "peak_ws_mb": 477.9,
+    "peak_private_mb": 161.6,
+    "peak_processes": 5,
+    "samples": 81,
+    "killed": null
+  },
+  "exit": {
+    "code": 0,
+    "sig": null,
+    "at": 9273.2
+  },
+  "killed": null,
+  "endToEndMs": 9273.2,
+  "endToEndFps": 0.65
+}
