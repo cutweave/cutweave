@@ -85,7 +85,8 @@ FULL_GATE_FILES = {
 }
 JS_ROOT_FILES = {
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "biome.json", "biome.jsonc",
-    "tsconfig.json", "tsconfig.base.json", "vitest.config.ts", "scripts/run-vitest.py",
+    "tsconfig.json", "tsconfig.base.json", "vitest.config.ts", "vite-shared.ts",
+    "scripts/run-vitest.py",
 }
 JS_EXTS = {".ts", ".tsx", ".js", ".mjs", ".cjs", ".css", ".json", ".html"}
 
@@ -188,6 +189,9 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         and PurePosixPath(f).suffix in JS_EXTS | {".py"}
         for f in files
     )
+    # A new suite, a new cross-package import or any Vite/Vitest config can break `vitest` run
+    # inside a package without touching the root run (#333).
+    vitest_aliases = js or any(f.startswith("scripts/check-vitest-aliases") for f in files)
     gen = bool(affected & GEN_INPUT_CRATES) or any(
         f.startswith("schema/") or f.startswith("packages/protocol/") or f == "docs/reference/commands.md"
         for f in files
@@ -226,6 +230,8 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
     # or vectors change (`just check` runs them through the xtask tests and `just spec-check`).
     if any(f.startswith("docs/spec/") or f.startswith("xtask/src/fixtures") for f in files):
         steps.append(("just spec-check", "executable specs changed"))
+    if vitest_aliases:
+        steps.append(("just lint-vitest-aliases", "TS/JS sources, a Vite/Vitest config or the lint changed"))
     if js:
         steps += [
             ("pnpm lint", "TS/JS sources or config changed"),

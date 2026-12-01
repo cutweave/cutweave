@@ -16,7 +16,7 @@ setup:
 dev:
     pnpm --filter @cutweave/desktop dev
 
-# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, no-literals lint, unknown-CSS-token lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
+# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, no-literals lint, unknown-CSS-token lint, Vitest alias lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -30,6 +30,7 @@ check:
     just wbs-lint
     just lint-literals
     just lint-css-tokens
+    just lint-vitest-aliases
     pnpm lint
     pnpm lint:i18n
     pnpm i18n:extract --check
@@ -62,6 +63,11 @@ lint-literals:
 lint-css-tokens:
     python -m unittest discover -s scripts -p "test_check_css*"
     python scripts/check-css-tokens.py
+
+# Vitest inside a package resolves its workspace imports: every package whose suites import another workspace package has its own config taking the aliases from vite-shared.ts (self-test first)
+lint-vitest-aliases:
+    python scripts/check-vitest-aliases.py --self-test
+    python scripts/check-vitest-aliases.py
 
 # Storybook build + Playwright visual regression, axe, offline fonts (`just ui-snapshots --update` on Linux rewrites baselines)
 ui-snapshots *args:
