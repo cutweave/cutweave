@@ -125,8 +125,9 @@ impl EngineCommand for ProjectOpen {
 pub struct ProjectSaveOutput {
     /// The project document written.
     pub path: String,
-    /// The committed revision the project file now holds.
-    pub rev: Rev,
+    /// The committed revision the project file now holds (`project.info`'s `saved_rev`); not the
+    /// live revision.
+    pub saved_rev: Rev,
 }
 
 /// Saves the last committed state of the open project to its file (open gestures and
