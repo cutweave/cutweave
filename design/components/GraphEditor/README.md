@@ -10,9 +10,9 @@ GraphEditor draws the animated properties of the selected clips as curves of val
 - **Rulers:** a time ruler `control-sm` tall along the top and a value ruler 64 px (`space-12` + `space-4`) wide on the left, both `surface-1`, with tick labels in `numeric` and `text-muted` (timecode on top; values, or percentages when normalized, on the left).
 - **Grid:** `border-subtle` lines at each tick; the zero line in `border-default`.
 - **Curves:** one stroke per property component at `border-thick`, coloured in order `graph-curve-1` to `graph-curve-8` (their own tokens, 3:1 on `surface-0` in both themes; the `label-*` colours are reserved for what a person chooses); the panel's curve list shows the same colour as a swatch beside each name. A locked curve dims to `opacity-disabled`.
-- **Keys:** `space-2` diamonds, `surface-0` inside and the curve's colour outside; a selected key fills `marigold-text` with an `on-marigold` edge. Too dense to tell apart, only selected keys are drawn.
-- **Handles:** for selected keys with a bezier segment, `marigold-text` arms to `space-1-5` dots (`surface-0` inside).
-- **Playhead:** a 1 px `playhead` line across the ruler and the plot. **Box select:** `marigold-subtle` with a `marigold-text` edge. **Snap guide:** a 1 px `overlay-guide` line while a dragged key snaps.
+- **Keys:** `space-2` diamonds, `surface-0` inside and the curve's colour outside; a selected key fills `marigold-fill` with an `on-marigold` edge. Too dense to tell apart, only selected keys are drawn.
+- **Handles:** for selected keys with a bezier segment, `marigold-fill` arms to `space-1-5` dots (`surface-0` inside).
+- **Playhead:** a 1 px `playhead` line across the ruler and the plot. **Box select:** `marigold-subtle` with a `marigold-fill` edge. **Snap guide:** a 1 px `overlay-guide` line while a dragged key snaps.
 
 **The consumer provides**
 `options` (time units per second and per frame, how to write a time and a value, and an optional snap function), the curves, the key selection, the playhead, the viewport (`null` fits the curves), `normalized`, `tangentMode` (free, aligned, mirrored) and `events` (select, edit, add, nudge, scrub, view and actions). A host that changes them often (the panel) leaves the props out and drives the view directly through `onView`, so new data redraws the canvas without rendering anything. Optionally `labels` for the canvas's name and keyboard help.

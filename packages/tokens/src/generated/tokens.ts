@@ -30,6 +30,7 @@ export const colors = {
     "marigold-hover": "#f6c35f",
     "on-marigold": "#1b1404",
     "marigold-text": "#f2b33d",
+    "marigold-fill": "#f2b33d",
     "marigold-subtle": "#f2b33d24",
     "focus-ring": "#f2b33d",
     "playhead": "#f2b33d",
@@ -99,6 +100,7 @@ export const colors = {
     "marigold-hover": "#f6c35f",
     "on-marigold": "#1b1404",
     "marigold-text": "#8a5800",
+    "marigold-fill": "#ad7600",
     "marigold-subtle": "#f2b33d33",
     "focus-ring": "#8a5800",
     "playhead": "#f2b33d",
@@ -169,6 +171,7 @@ export type ColorTokenName =
   | "marigold-hover"
   | "on-marigold"
   | "marigold-text"
+  | "marigold-fill"
   | "marigold-subtle"
   | "focus-ring"
   | "playhead"

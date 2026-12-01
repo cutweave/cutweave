@@ -1,4 +1,4 @@
-ProgressBar shows how far a job has got: a `marigold-text` fill on a thin `border-control` track, from 0 to 100.
+ProgressBar shows how far a job has got: a `marigold-fill` fill on a thin `border-control` track, from 0 to 100.
 
 **When to use**
 - Inside a JobProgress row (export, generation, transcription, proxy render) and a job Toast.
@@ -6,7 +6,7 @@ ProgressBar shows how far a job has got: a `marigold-text` fill on a thin `borde
 - Not for a task that cannot say how far it is (say what is happening in words instead), a value the person sets (Slider) or a level meter (the mixer's meters have their own zones).
 
 **Anatomy**
-`.cw-bar` (`space-1` tall, `border-control` track, `radius-full`, clips its fill) > `.cw-bar__fill` (`marigold-text`, as wide as `--value`). The bar fills the width it is given; the percent and the time left are text beside it, owned by the host (JobProgress puts the percent in `numeric`).
+`.cw-bar` (`space-1` tall, `border-control` track, `radius-full`, clips its fill) > `.cw-bar__fill` (`marigold-fill`, as wide as `--value`). The bar fills the width it is given; the percent and the time left are text beside it, owned by the host (JobProgress puts the percent in `numeric`).
 
 **The consumer provides**
 `value` (0 to 100; anything outside is clamped and a non-number shows as 0) and `label` (names the bar, usually the job: "Exporting Shorts_final.mp4"). JobProgress turns the fill `danger` for a failed job, with an icon and words beside it.
@@ -23,7 +23,7 @@ None. Progress comes from engine events (`job.progress`), so a job started by an
 **Do**
 - Name the bar after the real job and file.
 - Show the percent as text beside it, in `numeric`.
-- Keep the fill `marigold-text` while the job runs.
+- Keep the fill `marigold-fill` while the job runs.
 
 **Don't**
 - Don't use agent blue for jobs an agent started; the ActorBadge says who.

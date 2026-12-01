@@ -87,7 +87,12 @@ fn classify(name: &str, usage: &str) -> Option<Class> {
     }
     if matches!(
         name,
-        "border-control" | "focus-ring" | "agent" | "scrollbar-thumb" | "scrollbar-thumb-hover"
+        "border-control"
+            | "focus-ring"
+            | "agent"
+            | "scrollbar-thumb"
+            | "scrollbar-thumb-hover"
+            | "marigold-fill"
     ) || name.starts_with("graph-curve-")
         || (name.starts_with("clip-") && !name.ends_with("-body"))
     {

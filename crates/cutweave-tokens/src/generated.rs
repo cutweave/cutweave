@@ -107,6 +107,11 @@ pub mod dark {
         srgb: [242, 179, 61, 255],
         linear: [0.8879231, 0.4507858, 0.046665087, 1.0],
     };
+    /// `marigold-fill`: #f2b33d
+    pub const MARIGOLD_FILL: Color = Color {
+        srgb: [242, 179, 61, 255],
+        linear: [0.8879231, 0.4507858, 0.046665087, 1.0],
+    };
     /// `marigold-subtle`: #f2b33d24
     pub const MARIGOLD_SUBTLE: Color = Color {
         srgb: [242, 179, 61, 36],
@@ -365,6 +370,7 @@ pub mod dark {
         ("marigold-hover", MARIGOLD_HOVER),
         ("on-marigold", ON_MARIGOLD),
         ("marigold-text", MARIGOLD_TEXT),
+        ("marigold-fill", MARIGOLD_FILL),
         ("marigold-subtle", MARIGOLD_SUBTLE),
         ("focus-ring", FOCUS_RING),
         ("playhead", PLAYHEAD),
@@ -518,6 +524,11 @@ pub mod light {
     pub const MARIGOLD_TEXT: Color = Color {
         srgb: [138, 88, 0, 255],
         linear: [0.2541521, 0.09758735, 0.0, 1.0],
+    };
+    /// `marigold-fill`: #ad7600
+    pub const MARIGOLD_FILL: Color = Color {
+        srgb: [173, 118, 0, 255],
+        linear: [0.41788507, 0.18116425, 0.0, 1.0],
     };
     /// `marigold-subtle`: #f2b33d33
     pub const MARIGOLD_SUBTLE: Color = Color {
@@ -777,6 +788,7 @@ pub mod light {
         ("marigold-hover", MARIGOLD_HOVER),
         ("on-marigold", ON_MARIGOLD),
         ("marigold-text", MARIGOLD_TEXT),
+        ("marigold-fill", MARIGOLD_FILL),
         ("marigold-subtle", MARIGOLD_SUBTLE),
         ("focus-ring", FOCUS_RING),
         ("playhead", PLAYHEAD),

@@ -10,7 +10,7 @@ export interface GraphTheme {
   readonly text: string;
   readonly textStrong: string;
   readonly playhead: string;
-  /** Selected keys and their handles: `marigold-text`, the marigold that reads on a light surface. */
+  /** Selected keys and their handles: `marigold-fill`, the marigold that reads on a light canvas. */
   readonly selected: string;
   readonly onSelected: string;
   readonly marquee: string;
@@ -85,7 +85,7 @@ export function readGraphTheme(el: HTMLElement): GraphTheme {
     text: v("--text-muted"),
     textStrong: v("--text-primary"),
     playhead: v("--playhead"),
-    selected: v("--marigold-text"),
+    selected: v("--marigold-fill"),
     onSelected: v("--on-marigold"),
     marquee: v("--marigold-subtle"),
     guide: v("--overlay-guide"),

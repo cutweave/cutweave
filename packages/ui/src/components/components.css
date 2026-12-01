@@ -370,7 +370,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: var(--marigold-text);
+  background: var(--marigold-fill);
   border-radius: inherit;
 }
 .cw-slider__thumb {
@@ -379,7 +379,7 @@
   width: var(--space-3);
   height: var(--space-3);
   background: var(--surface-2);
-  border: var(--border-thick) solid var(--marigold-text);
+  border: var(--border-thick) solid var(--marigold-fill);
   border-radius: var(--radius-full);
 }
 .cw-slider__value {
@@ -1456,7 +1456,7 @@
 .cw-bar__fill {
   width: var(--value, 0%);
   height: 100%;
-  background: var(--marigold-text);
+  background: var(--marigold-fill);
   border-radius: inherit;
 }
 .cw-mono {
