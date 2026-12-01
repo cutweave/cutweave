@@ -37,7 +37,7 @@ use std::sync::Arc;
 
 use cutweave_model::text::{BackgroundMode, Fill, StrokeJoin, StrokeOrder};
 use cutweave_text::fonts::FontDb;
-use cutweave_text::layout::{LayoutBox, LayoutStyle, REFERENCE_HEIGHT, layout};
+use cutweave_text::layout::{LayoutBox, LayoutStyle, layout, reference_scale};
 use cutweave_text::msdf::{GlyphKey, Params};
 
 use crate::hash::Fnv;
@@ -250,7 +250,7 @@ pub fn resolve(
     let text = &*layer.content;
     let style = text.resolved_style();
     let canvas_f = (f64::from(canvas.0), f64::from(canvas.1));
-    let scale = canvas_f.1 / REFERENCE_HEIGHT;
+    let scale = reference_scale(canvas_f);
     let resolved = LayoutStyle::at(&style, layer.time);
     let out = layout(
         fonts,

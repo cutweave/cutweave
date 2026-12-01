@@ -174,7 +174,7 @@ fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
 }
 
 /// Fifteen style combinations, each one title on `SLATE`. Sizes are reference pixels (a
-/// 1080-line canvas), so 240 is an 80 px title on the 360-line golden canvas.
+/// canvas with a 1080 shorter side), so 240 is an 80 px title on the 360-line golden canvas.
 fn combos() -> Vec<(&'static str, Vec<TextLayer>)> {
     let white = Color::rgb(255, 255, 255);
     let red = Color::rgb(230, 40, 60);
@@ -717,4 +717,70 @@ fn a_cold_compositor_and_a_warm_one_draw_the_same_pixels() {
             "a warm atlas differs"
         );
     }
+}
+
+/// Issue #327: text scales by the canvas's shorter side. A 16:9 canvas scales by its height,
+/// exactly as before; a 9:16 one by its width, so a size is the same share of the frame's
+/// shorter side in both. The old rule (height) made 9:16 text 1920/1080 = 1.78x too large.
+#[test]
+fn text_scales_by_the_shorter_side_of_the_canvas() {
+    let fonts = Fonts::bebas();
+    let glyph_size = |w: u32, h: u32| {
+        let l = layer("Ag", style(), 1); // size 160 reference pixels
+        let input = crate::text::resolve(&l, (w, h), (w, h), &fonts.0).expect("a layout");
+        f64::from(input.glyphs[0].size)
+    };
+    // 16:9: shorter side = height = 360, scale 360/1080 = 1/3, unchanged from the height rule.
+    let landscape = glyph_size(640, 360);
+    assert!((landscape - 160.0 / 3.0).abs() < 1e-2, "{landscape}");
+    // 9:16: shorter side = width = 360, the same scale. The height rule gave 160 * 640/1080 = 94.8.
+    let vertical = glyph_size(360, 640);
+    assert!((vertical - 160.0 / 3.0).abs() < 1e-2, "{vertical}");
+    assert!((vertical - landscape).abs() < 1e-2);
+    // A square canvas: either side.
+    assert!((glyph_size(360, 360) - landscape).abs() < 1e-2);
+}
+
+/// Issue #327: a 26-character title in a box 85% of a 1080x1920 canvas wide wrapped to four
+/// lines or more at the old height scale (1.78: 6 lines for a 240 px style in Bebas) and wraps to
+/// fewer now (3), because the scale is 1.0. The box in output pixels is the same in both.
+#[test]
+fn a_vertical_title_wraps_less_than_it_did_at_the_height_scale() {
+    use cutweave_model::text::TextBox;
+    use cutweave_text::layout::{LayoutBox, LayoutStyle, layout, reference_scale};
+
+    let fonts = Fonts::bebas();
+    let mut s = style();
+    s.size = 240.0.into();
+    let resolved = LayoutStyle::at(&s, Time::ZERO);
+    let rich = RichText::plain("Cutweave Shorts Title Test"); // 26 characters
+    let text_box = TextBox {
+        width: Some(0.85),
+        height: None,
+    };
+    let canvas = (1080.0, 1920.0);
+
+    let scale = reference_scale(canvas);
+    assert!((scale - 1.0).abs() < 1e-12, "width 1080 / 1080: {scale}");
+    let now = layout(
+        &fonts.0,
+        &rich,
+        &resolved,
+        LayoutBox::from_model(&text_box, canvas),
+        scale,
+    );
+    // The box is 85% of the canvas width in output pixels at every scale.
+    let box_px = now.text_box.width;
+    assert!((box_px - 0.85 * 1080.0).abs() < 1e-6, "{box_px}");
+
+    // The old rule: scale 1920/1080, the same box in output pixels (0.85 * 1080).
+    let old_scale = 1920.0 / 1080.0;
+    let old_box = LayoutBox {
+        width: Some(0.85 * 1080.0 / old_scale),
+        height: None,
+    };
+    let old = layout(&fonts.0, &rich, &resolved, old_box, old_scale);
+    println!("lines: old {} now {}", old.lines.len(), now.lines.len());
+    assert!(old.lines.len() >= 4, "{}", old.lines.len());
+    assert!(now.lines.len() < old.lines.len(), "{}", now.lines.len());
 }
