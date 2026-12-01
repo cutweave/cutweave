@@ -241,7 +241,7 @@ async fn headless_runs_the_full_engine_and_renders_a_frame() {
         let agent =
             Agent::start(&["--headless", "--allow-root", &root, "--no-log"], revision).await;
         let tools = agent.tools().await;
-        assert_eq!(tools.len(), 32, "{revision:?}");
+        assert_eq!(tools.len(), 33, "{revision:?}");
         assert!(tools.iter().any(|t| t.name == "render_frame"));
         let size = ListSize::of(&tools);
         assert!(STANDARD_BUDGET.fits(size), "{size:?}");
@@ -279,7 +279,7 @@ async fn headless_agents_read_the_cache_status_but_cannot_change_the_caches() {
         let root = dir.path().to_str().unwrap().to_owned();
         let agent =
             Agent::start(&["--headless", "--allow-root", &root, "--no-log"], revision).await;
-        assert_eq!(agent.tools().await.len(), 32, "{revision:?}");
+        assert_eq!(agent.tools().await.len(), 33, "{revision:?}");
         let status = agent
             .ok(
                 "cutweave_execute",
@@ -653,7 +653,7 @@ fn print_tools_prints_each_profiles_list() {
         tools
     };
     let standard = print("standard");
-    assert_eq!(standard.len(), 32);
+    assert_eq!(standard.len(), 33);
     assert!(standard.iter().any(|t| t.name == "render_frame"));
     assert_eq!(print("full"), standard);
     let names = |tools: &[rmcp::model::Tool]| -> Vec<String> {

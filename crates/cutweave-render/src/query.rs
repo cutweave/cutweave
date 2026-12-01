@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The agent-vision queries (arch §14 "seeing without screenshots"): `render.frame` and
 //! `render.contact_sheet`, registered with [`register`] (`readOnlyHint`, `idempotentHint`).
-//! Over MCP `render.frame` is the core tool `render_frame`; `render.contact_sheet` is a catalog
-//! query, reached through `cutweave_query`: listed as a tool of its own it does not fit the
-//! standard list's 8,000 tokens (ADR-0039; the figures are in WP-2I.02's notes).
+//! Over MCP both are core tools, `render_frame` and `render_contact_sheet`: ADR-0044 left the
+//! contact sheet in the catalog for want of 169 tokens, and ADR-0053 lists it with the standard
+//! budget raised to 8,600 tokens (WP-2I.06c).
 //!
 //! # Results
 //!
@@ -135,7 +135,7 @@ pub struct FrameImage {
 #[query(
     name = "render.contact_sheet",
     summary = "Render frames across a time range as one timecode-labelled grid image",
-    mcp = "catalog"
+    mcp = "core"
 )]
 pub struct RenderContactSheet {
     /// Sequence; optional when the project has one.

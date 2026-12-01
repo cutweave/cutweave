@@ -154,7 +154,7 @@ fn every_task_has_a_recorded_session_its_checker_accepts() {
             .session
     };
     let standard = of("split-and-trim").transcript.tools;
-    // The described list: the same tools, larger definitions, within its 16,000 tokens.
+    // The described list: the same tools, larger definitions, within its 17,000 tokens.
     let described = of("set-speed");
     assert_eq!(described.variant, "described");
     assert_eq!(described.transcript.endpoint, "/mcp/described");

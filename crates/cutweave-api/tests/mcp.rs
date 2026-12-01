@@ -102,8 +102,8 @@ async fn current_rev(client: &Client) -> u64 {
 
 /// Acceptance 1: `/mcp` lists exactly the registry's core tools plus the 4 generic tools: 31
 /// since WP-2I.01 listed the P2 core set (`mcp_core.toml`). The core engine has no renderer, so
-/// no `render_frame`: the full engine lists 32 (tests/mcp_frames.rs). Within the standard budget
-/// (R36), on both revisions.
+/// neither `render_frame` nor `render_contact_sheet`: the full engine lists 33
+/// (tests/mcp_frames.rs). Within the standard budget (R36), on both revisions.
 #[tokio::test]
 async fn mcp_lists_the_core_and_generic_tools_within_the_standard_budget() {
     let h = Harness::start(None);
@@ -544,6 +544,9 @@ async fn the_instructions_are_a_map_of_the_catalog_within_4096_characters() {
         for needle in [
             "Describe a command before its first use",
             "Batch related changes through cutweave_execute",
+            // The one call no listed tool gives (ADR-0053: `project_new` stays a catalog
+            // command), so the instructions carry it on every profile.
+            r#"Create a project with cutweave_execute {"steps":[{"cmd":"project.new""#,
             "one undo step",
             "io.cutweave/rev",
             "expected_rev",
@@ -671,7 +674,7 @@ fn documented(param: &Value) -> bool {
 /// Acceptance (part 2): `/mcp/described` lists the same names in the same order as `/mcp`,
 /// with the same descriptions, annotations and hints; every listed parameter has a
 /// description; both lists accept and refuse the same values; and the list fits its own budget
-/// of 16,000 tokens, which `mcp_core.toml` states.
+/// of 17,000 tokens (ADR-0053), which `mcp_core.toml` states.
 #[test]
 fn the_described_profile_is_the_standard_list_with_parameter_docs() {
     let registry = registry();
@@ -1262,8 +1265,9 @@ async fn a_tool_list_change_reaches_both_revisions_and_no_list_moves() {
 // ----- the core tool table (WP-2I.01) -------------------------------------------------------
 
 /// `mcp_core.toml` is the checked-in gate of the list: it names exactly the registry's core
-/// tools (plus `render_frame`, which only the full engine registers: tests/mcp_frames.rs), its
-/// budget is the standard profile's, and the whole planned core set fits the tool count.
+/// tools (plus `render_frame` and `render_contact_sheet`, which only the full engine registers:
+/// tests/mcp_frames.rs), its budget is the standard profile's, and the whole planned core set
+/// fits the tool count.
 #[test]
 fn the_core_table_names_the_registry_core_tools_and_the_budget() {
     let table = CoreTable::get();
@@ -1274,6 +1278,7 @@ fn the_core_table_names_the_registry_core_tools_and_the_budget() {
         .map(|e| e.meta.mcp_tool_name())
         .collect();
     expected.push("render_frame".to_owned());
+    expected.push("render_contact_sheet".to_owned());
     expected.sort();
     let listed: Vec<&str> = table.tools.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(
@@ -1282,15 +1287,9 @@ fn the_core_table_names_the_registry_core_tools_and_the_budget() {
     );
     assert_eq!(table.profiles.standard, *STANDARD_BUDGET);
     // WBS WP-2I.01 planned 31 core tools. ADR-0039 keeps `media_filmstrip` and
-    // `audio_waveform` in the catalog, so the P2 set is 29: the 28 listed and
-    // `render_contact_sheet`, whose command exists (WP-2I.02) and which waits for room in the
-    // standard list.
-    let planned = table.tools.len()
-        + table
-            .pending
-            .iter()
-            .filter(|p| p.name == "render_contact_sheet")
-            .count();
+    // `audio_waveform` in the catalog, and ADR-0053 listed `render_contact_sheet` (and left
+    // `project_new` in the catalog, 665 tokens), so the P2 set is the 29 listed tools.
+    let planned = table.tools.len();
     assert_eq!(planned, 29);
     for catalog_only in ["media_filmstrip", "audio_waveform"] {
         assert!(table.pending.iter().all(|p| p.name != catalog_only));
@@ -1317,9 +1316,13 @@ fn every_core_tool_example_is_valid_under_the_command_schema() {
     let registry = registry();
     let catalog = Catalog::new(Arc::clone(&registry), Profile::Standard);
     for tool in &CoreTable::get().tools {
-        // `render_frame`: tests/mcp_frames.rs, on the full engine.
+        // The render tools: tests/mcp_frames.rs and tests/mcp_visual.rs, on the full engine.
         let Some(entry) = registry.get(&tool.command) else {
-            assert_eq!(tool.name, "render_frame");
+            assert!(
+                ["render_frame", "render_contact_sheet"].contains(&tool.name.as_str()),
+                "{}",
+                tool.name
+            );
             continue;
         };
         let args = example_args(tool);

@@ -1,6 +1,6 @@
 # ADR-0044: Whether `render_contact_sheet` is a listed MCP tool
 
-- **Status:** Accepted (product owner, 2026-11-28)
+- **Status:** Accepted (product owner, 2026-11-28); superseded by ADR-0053 (accepted 2026-12-01), which lists `render_contact_sheet` with the standard budget at 8,600 tokens (WP-2I.06c). This ADR deferred it "until the standard budget is next decided"; that is ADR-0053
 - **Date:** 2026-11-28
 - **Deciders:** Product owner
 - **Supersedes:** none. It applies point 3 of [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) and meets the same budget as [ADR-0041](0041-expected-rev-in-the-listed-tool-schemas.md)

@@ -77,8 +77,9 @@ const BIN: &str = env!("CARGO_BIN_EXE_cutweave");
 const SEC: i64 = 705_600_000;
 
 /// The standard profile's core tools (WP-2I.01, `crates/cutweave-api/mcp_core.toml`), listed
-/// next to the 4 generic ones. `render_frame` is not here: this suite runs the dev-stub engine,
-/// which has no renderer (the full engine lists 32 tools; standard budget, R36).
+/// next to the 4 generic ones. `render_frame` and `render_contact_sheet` are not here: this
+/// suite runs the dev-stub engine, which has no renderer (the full engine lists 33 tools since
+/// ADR-0053 listed the contact sheet; standard budget, R36).
 const CORE_TOOLS: [&str; 27] = [
     "audio_set",
     "clip_set_speed",

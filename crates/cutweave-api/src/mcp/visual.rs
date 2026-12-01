@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Pictures over MCP (WP-2I.02; arch §14 "seeing without screenshots"): `render.contact_sheet`,
-//! `media.filmstrip` and `audio.waveform`, reached through `cutweave_query` (they are catalog
-//! commands: listed as tools they do not fit the standard list's budget, ADR-0039).
+//! `media.filmstrip` and `audio.waveform`. The sheet is the core tool `render_contact_sheet`
+//! since ADR-0053; `media.filmstrip` and `audio.waveform` stay catalog commands, reached through
+//! `cutweave_query` (ADR-0039). The same code shapes the result either way: a tool call and a
+//! `cutweave_query` of the same command go through one dispatch.
 //!
 //! The engine returns each picture as base64 `data` next to its metadata, like `render.frame`.
 //! Over MCP the picture is an **image content block** and the rest is `structuredContent`

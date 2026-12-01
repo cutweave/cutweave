@@ -1,6 +1,7 @@
 # ADR-0040: MCP at scale: two kinds of client, tools shaped by intent, and measuring before the next budget change
 
 - **Status:** Accepted (product owner, 2026-11-27): options 2 and B, yes to all five questions
+- **Amended by:** ADR-0053 (accepted 2026-12-01), which raises the standard budget from 8,000 to 8,600 tokens and the described one from 16,000 to 17,000 and lists `render_contact_sheet` (WP-2I.06c). Its questions 3 and 4 are the ones ADR-0053 answers
 - **Date:** 2026-11-27
 - **Deciders:** Product owner
 - **Supersedes:** none. It narrows [ADR-0039](0039-mcp-tool-list-budget-and-parameter-docs.md) (see question 2) and builds on [ADR-0009](0009-mcp-server.md)

@@ -280,8 +280,9 @@ async fn the_standard_list_fits_the_standard_budget_with_render_frame() {
                 size.tokens()
             );
             if profile == Profile::Standard {
-                // WP-2I.01: the whole core table (`mcp_core.toml`) and the 4 generic tools.
-                assert_eq!(size.tools, 32);
+                // WP-2I.01: the whole core table (`mcp_core.toml`) and the 4 generic
+                // tools. 33 since ADR-0053 listed `render_contact_sheet`.
+                assert_eq!(size.tools, 33);
                 assert!(STANDARD_BUDGET.fits(size), "{size:?}");
                 let table = cutweave_api::mcp::core::CoreTable::get();
                 let listed: Vec<&str> = tools.iter().map(|t| &*t.name).collect();
