@@ -385,13 +385,42 @@ pub fn hint(error: &CmdError) -> &'static str {
     }
 }
 
+/// The command whose summary names the checkpoint it saved and the way back to it.
+const CHECKPOINT: &str = "edit.checkpoint";
+
 /// A one-line summary of a successful engine call.
+///
+/// Only an **undoable** change points at `edit_undo`: a call that changed nothing undoable
+/// (`edit.checkpoint`, `export.start`, `view.set`) leaves the undo stack where it was, so an
+/// agent that followed the generic line undid its own previous edit instead (#350). The
+/// registry's `undoable` flag decides, and `edit.checkpoint` names the checkpoint it saved and
+/// `edit_restore`, which is the way back to it.
 #[must_use]
-pub fn summary(name: &str, read_only: bool, rev: Rev) -> String {
+pub fn summary(name: &str, read_only: bool, undoable: bool, rev: Rev, output: &Value) -> String {
     if read_only {
-        format!("{name}: ok (document at rev {rev})")
-    } else {
+        return format!("{name}: ok (document at rev {rev})");
+    }
+    if name == CHECKPOINT {
+        let id = output
+            .get("checkpoint")
+            .and_then(Value::as_str)
+            .unwrap_or("saved");
+        let named = match output.get("name").and_then(Value::as_str) {
+            Some(label) => format!(" `{label}`"),
+            None => String::new(),
+        };
+        return format!(
+            "{name}: checkpoint {id}{named} at rev {rev}; edit_restore returns to it (the \
+             document did not change, so edit_undo would revert an earlier edit)"
+        );
+    }
+    if undoable {
         format!("{name}: done; document at rev {rev} (edit_undo reverts your last change)")
+    } else {
+        format!(
+            "{name}: done; document at rev {rev} (not undoable: edit_undo would revert an \
+             earlier change)"
+        )
     }
 }
 
@@ -580,6 +609,49 @@ mod tests {
             summary.text
         );
         assert_eq!(soft_lock_hint(&CmdError::internal("x")), None);
+    }
+
+    /// #350: only an undoable change may point at `edit_undo`, and a checkpoint's summary
+    /// names the checkpoint and `edit_restore`.
+    #[test]
+    fn summaries_point_at_the_way_back_the_call_really_has() {
+        let none = json!({});
+        let read = summary("timeline.get", true, false, Rev(4), &none);
+        assert_eq!(read, "timeline.get: ok (document at rev 4)");
+
+        let undoable = summary("clip.split", false, true, Rev(5), &none);
+        assert!(
+            undoable.contains("edit_undo reverts your last change"),
+            "{undoable}"
+        );
+
+        // A change that is not on the undo stack must not promise `edit_undo`.
+        for name in ["export.start", "view.set"] {
+            let line = summary(name, false, false, Rev(6), &none);
+            assert!(line.contains("not undoable"), "{line}");
+            assert!(!line.contains("edit_undo reverts"), "{line}");
+        }
+
+        let saved = json!({
+            "checkpoint": "cp_3",
+            "name": "before-recut",
+            "note": null,
+            "rev": 7,
+            "actor": "agent:copilot",
+            "at": 0,
+        });
+        let line = summary(CHECKPOINT, false, false, Rev(7), &saved);
+        assert!(line.contains("cp_3"), "{line}");
+        assert!(line.contains("`before-recut`"), "{line}");
+        assert!(line.contains("edit_restore returns to it"), "{line}");
+        assert!(!line.contains("edit_undo reverts"), "{line}");
+        assert!(line.contains("rev 7"), "{line}");
+
+        // An unnamed checkpoint still names its id.
+        let only_id = json!({ "checkpoint": "cp_4" });
+        let line = summary(CHECKPOINT, false, false, Rev(7), &only_id);
+        assert!(line.contains("checkpoint cp_4 at rev 7"), "{line}");
+        assert!(!line.contains("``"), "{line}");
     }
 
     #[test]

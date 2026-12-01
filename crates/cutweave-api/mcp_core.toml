@@ -77,7 +77,7 @@ example = '{"item":"itm_…","edge":"end","delta":"-0.5s"}'
 [[tool]]
 name = "edit_checkpoint"
 command = "edit.checkpoint"
-description = "Save a restore point of the document before risky edits; cheap. Returns its id."
+description = "Save a restore point of the document before risky edits; cheap. Returns its id. edit_restore goes back to it; edit_undo does not (nothing in the document changed)."
 example = '{"name":"before-recut"}'
 
 [[tool]]
