@@ -109,6 +109,11 @@ pub struct GetLevelsOutput {
 /// the same levels (without momentary, short-term and range) for every audio track
 /// (post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before
 /// it answers, so a long range takes a while.
+///
+/// This measures the mix **as an export would hear it**, so it is the reading that says whether
+/// a normalize met its target: `audio.analyze_loudness` measures the mix *before* the master
+/// gain and limiter, and after a `master_gain` normalize the two therefore differ by the master
+/// gain that was written.
 #[wire]
 pub struct GetLevels {
     /// Sequence; optional when the project has one.
@@ -129,7 +134,7 @@ pub struct GetLevels {
 impl Described for GetLevels {
     const SPEC: CommandSpec = CommandSpec {
         name: "audio.get_levels",
-        summary: "Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range",
+        summary: "Measure peak, true peak, RMS and LUFS of a sequence's mix as an export hears it (and each track) over a range",
         kind: EntryKind::Engine,
         undoable: false,
         view: false,
