@@ -4,7 +4,7 @@
 // a track with clips on it, confirm removing a media asset clips use. Each sends exactly one
 // command when the person agrees, through the same call every menu choice uses.
 import type { FolderId, MediaId, SequenceId } from "@cutweave/protocol";
-import { Button, Dialog, Icon, Switch, TextField } from "@cutweave/ui";
+import { Button, Dialog, Icon, Radio, RadioGroup, Switch, TextField } from "@cutweave/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { showCompoundClip } from "../compound/actions.ts";
@@ -40,6 +40,9 @@ import {
 } from "../workspace/WorkspaceDialogs.tsx";
 import { menuServices } from "./defaults.ts";
 import { menuDialogStore, useMenuDialog } from "./dialogs.ts";
+
+/** The Move to folder list's value for the bin's top level (a folder id is never this). */
+const TOP_LEVEL = "top";
 
 function RenameClip({ item, name }: { readonly item: string; readonly name: string }) {
   const { t } = useTranslation();
@@ -353,32 +356,27 @@ function MoveTo({
         </>
       }
     >
-      <div
-        role="radiogroup"
+      <RadioGroup
         aria-label={t("mediaBin.folder.moveListLabel")}
         className="cw-movelist"
+        value={target === undefined ? null : (target ?? TOP_LEVEL)}
+        onValueChange={(next) => setTarget(next === TOP_LEVEL ? null : (next as FolderId))}
       >
         {options.map((option) => (
-          <label
-            key={option.id ?? "top"}
+          <Radio
+            key={option.id ?? TOP_LEVEL}
+            value={option.id ?? TOP_LEVEL}
             className="cw-movelist__row"
-            data-disabled={option.ok ? undefined : "true"}
+            disabled={!option.ok}
             style={{
               paddingInlineStart: `calc(var(--space-2) + ${option.depth} * var(--space-4))`,
             }}
           >
-            <input
-              type="radio"
-              name="move-target"
-              disabled={!option.ok}
-              checked={target === option.id}
-              onChange={() => setTarget(option.id)}
-            />
             <Icon name="folder" size="md" />
             <span className="body">{option.label}</span>
-          </label>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
     </Dialog>
   );
 }
@@ -439,40 +437,30 @@ function ReplaceClip({ item }: { readonly item: string }) {
     >
       {choices.length > 0 ? (
         <>
-          <div
-            role="radiogroup"
+          <RadioGroup
             aria-label={t("contextMenu.dialog.replaceClipMedia")}
             className="cw-movelist"
+            value={media ?? null}
+            onValueChange={setMedia}
           >
             {choices.map((card) => (
-              <label key={card.id} className="cw-movelist__row">
-                <input
-                  type="radio"
-                  name="replace-media"
-                  checked={media === card.id}
-                  onChange={() => setMedia(card.id)}
-                />
+              <Radio key={card.id} value={card.id} className="cw-movelist__row">
                 <span className="body">{card.name}</span>
-              </label>
+              </Radio>
             ))}
-          </div>
-          <div
-            role="radiogroup"
+          </RadioGroup>
+          <RadioGroup
             aria-label={t("contextMenu.dialog.replaceMode")}
             className="cw-movelist"
+            value={mode}
+            onValueChange={setMode}
           >
             {REPLACE_MODES.map((option) => (
-              <label key={option} className="cw-movelist__row">
-                <input
-                  type="radio"
-                  name="replace-mode"
-                  checked={mode === option}
-                  onChange={() => setMode(option)}
-                />
+              <Radio key={option} value={option} className="cw-movelist__row">
                 <span className="body">{t(REPLACE_MODE_LABEL[option])}</span>
-              </label>
+              </Radio>
             ))}
-          </div>
+          </RadioGroup>
         </>
       ) : null}
     </Dialog>

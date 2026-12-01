@@ -32,6 +32,7 @@ import {
   toast,
   workspace,
 } from "./helpers.ts";
+import { expectSelected } from "./select.ts";
 
 const FRAMES = 12;
 /** Six levels per channel, 44 apart: a colour survives the compositor and the screen. */
@@ -155,8 +156,7 @@ test.describe("F53 image sequences", () => {
       // Settings > Media and import: a new sequence gets the frame rate of the sequence unless
       // the person picks one.
       const settings = await openSettingsPage(page, app, "Media and import");
-      const rate = settings.getByRole("combobox", { name: "Frame rate for image sequences" });
-      await expect(rate).toHaveValue("sequence");
+      await expectSelected(settings, "Frame rate for image sequences", "The sequence's frame rate");
       await closeSettings(settings);
 
       // Twelve pictures, shot_0001.png to shot_0012.png: picture n carries the number n.

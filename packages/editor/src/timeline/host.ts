@@ -186,7 +186,8 @@ export interface TimelineHostDeps {
    * Without it the record button is idle and the commands still work.
    */
   readonly recording?: StoreApi<
-    Pick<RecordingStore, "live" | "busy" | "setBusy" | "clear"> & Partial<Pick<RecordingStore, "armed">>
+    Pick<RecordingStore, "live" | "busy" | "setBusy" | "clear"> &
+      Partial<Pick<RecordingStore, "armed">>
   >;
   /** Starts playback with a take (`transport.play`); without it recording leaves it alone. */
   readonly play?: () => void;

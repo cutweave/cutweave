@@ -5,7 +5,7 @@
 // command that needs arguments the context cannot answer opens a small form generated from its
 // input schema. A row has its own context menu (`palette.row`). The list and what a row does
 // are `entries.ts`; this file is the view.
-import { Button, Dialog, SearchField, Switch, TextField } from "@cutweave/ui";
+import { Button, Dialog, SearchField, Select, Switch, TextField } from "@cutweave/ui";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -173,21 +173,18 @@ function ArgumentForm({ entry, plan, onRun, onBack }: FormProps) {
     }
     if (f.kind === "select") {
       return (
-        <select
+        <Select
           id={id}
           ref={ref}
-          className="cw-field body"
+          aria-label={f.label}
           value={typeof v === "string" ? v : ""}
           aria-describedby={describedBy || undefined}
-          onChange={(event) => set(f.name, event.target.value)}
-        >
-          <option value="">{t("palette.form.choose")}</option>
-          {f.options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: t("palette.form.choose") },
+            ...f.options.map((o) => ({ value: o.value, label: o.label })),
+          ]}
+          onValueChange={(next) => set(f.name, next)}
+        />
       );
     }
     return (

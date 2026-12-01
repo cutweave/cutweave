@@ -41,6 +41,7 @@ import {
   windowDirty,
   workspace,
 } from "./helpers.ts";
+import { chooseOption, expectSelected, openSelect, selectTrigger } from "./select.ts";
 
 const CLIP = "h264_1080p60.mp4";
 const BOUND = { timeout: 15_000 };
@@ -168,7 +169,9 @@ test.describe("F65 your own export preset, Open file and the notification", () =
     let close = launched.close;
     try {
       const dialog = page.getByRole("dialog", { name: "Export video" });
-      const preset = dialog.getByLabel("Preset", { exact: true });
+      /** The presets under "Your presets" in the open preset list. */
+      const yours = (list: Locator): Locator =>
+        list.getByRole("group", { name: "Your presets", exact: true }).getByRole("menuitemradio");
       await createProject(app, page, "Own", work.dir);
       const os = await stubOs(app);
 
@@ -190,7 +193,7 @@ test.describe("F65 your own export preset, Open file and the notification", () =
       // File > Export…: a preset that writes MOV makes the save dialog offer MOV.
       await chooseMenu(page, app, "File", "Export…");
       await expect(dialog).toBeVisible();
-      await preset.selectOption({ label: "ProRes 422 HQ" });
+      await chooseOption(dialog, "Preset", "ProRes 422 HQ");
       await expect(dialog.getByLabel("Save to")).toHaveValue(/\.mov$/);
       await dialog.getByRole("button", { name: "Choose…" }).click();
       await expect.poll(async () => (await os.saves()).length, BOUND).toBe(1);
@@ -200,7 +203,7 @@ test.describe("F65 your own export preset, Open file and the notification", () =
       await expect(dialog.getByLabel("Save to")).toHaveValue(/Own\.mov$/);
 
       // The general preset at 1280 × 720 and Low quality, saved as "Review copy".
-      await preset.selectOption("h264-mp4-1080p");
+      await chooseOption(dialog, "Preset", "H.264 MP4 1080p");
       await dialog.getByRole("button", { name: "Advanced" }).click();
       await dialog.getByLabel("Width", { exact: true }).fill("1280");
       await dialog.getByLabel("Height", { exact: true }).fill("720");
@@ -222,10 +225,11 @@ test.describe("F65 your own export preset, Open file and the notification", () =
         BOUND,
       );
       await expect(name).toBeHidden();
-      await expect(preset).toHaveValue("review-copy");
-      await expect(preset.locator('optgroup[label="Your presets"] option')).toHaveText([
-        "Review copy",
-      ]);
+      await expectSelected(dialog, "Preset", "Review copy");
+      const list = await openSelect(dialog, "Preset");
+      await expect(yours(list)).toHaveText(["Review copy"]);
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
       await expect(dialog.getByTestId("export-summary")).toContainText("1280 × 720", BOUND);
       await expect(dialog.getByRole("button", { name: "Delete this preset" })).toBeVisible();
       await snapshot(page, info, "own preset chosen");
@@ -279,7 +283,7 @@ test.describe("F65 your own export preset, Open file and the notification", () =
       await shortcut(app, "Control+M");
       await expect(dialog).toBeVisible();
       // The dialog starts at the preset used last: the person's own.
-      await expect(preset).toHaveValue("review-copy");
+      await expectSelected(dialog, "Preset", "Review copy");
       const second = path.join(work.dir, "Own", "quiet.mp4");
       await dialog.getByLabel("Save to").fill(second);
       await dialog.getByRole("button", { name: "Export", exact: true }).click();
@@ -330,19 +334,22 @@ test.describe("F65 your own export preset, Open file and the notification", () =
       // Delete the preset in the dialog; Undo brings it back.
       await shortcut(app, "Control+M");
       await expect(dialog).toBeVisible();
-      await expect(preset).toHaveValue("review-copy");
+      await expectSelected(dialog, "Preset", "Review copy");
       await dialog.getByRole("button", { name: "Delete this preset" }).click();
       const deleted = dialog.getByTestId("export-preset-deleted");
       await expect(deleted).toContainText("Deleted your preset “Review copy”.", BOUND);
-      await expect(preset).toHaveValue("h264-mp4-1080p");
-      await expect(preset.locator('optgroup[label="Your presets"]')).toHaveCount(0);
+      await expectSelected(dialog, "Preset", "H.264 MP4 1080p");
+      const after = await openSelect(dialog, "Preset");
+      await expect(after.getByRole("group", { name: "Your presets", exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(after).toBeHidden();
       await expect(dialog.getByRole("button", { name: "Delete this preset" })).toBeHidden();
       await deleted.getByRole("button", { name: "Undo" }).click();
-      await expect(preset.locator('optgroup[label="Your presets"] option')).toHaveText(
-        ["Review copy"],
-        BOUND,
-      );
-      await expect(preset).toHaveValue("review-copy");
+      await expectSelected(dialog, "Preset", "Review copy", BOUND);
+      const back = await openSelect(dialog, "Preset");
+      await expect(yours(back)).toHaveText(["Review copy"]);
+      await page.keyboard.press("Escape");
+      await expect(back).toBeHidden();
       await expect(deleted).toBeHidden();
 
       // Save, quit and start again on the same profile: the preset is still the person's.
@@ -365,12 +372,15 @@ test.describe("F65 your own export preset, Open file and the notification", () =
       await shortcut(relaunched.app, "Control+M");
       const again = relaunched.page.getByRole("dialog", { name: "Export video" });
       await expect(again).toBeVisible();
-      const kept = again.getByLabel("Preset", { exact: true });
-      await expect(kept.locator('optgroup[label="Your presets"] option')).toHaveText(
-        ["Review copy"],
-        BOUND,
-      );
-      await kept.selectOption("review-copy");
+      // The preset is still under "Your presets": choose it.
+      await expect(selectTrigger(again, "Preset")).toBeVisible(BOUND);
+      const kept = await openSelect(again, "Preset");
+      await expect(
+        kept.getByRole("group", { name: "Your presets", exact: true }).getByRole("menuitemradio"),
+      ).toHaveText(["Review copy"], BOUND);
+      await kept.getByRole("menuitemradio", { name: "Review copy", exact: true }).click();
+      await expect(kept).toBeHidden();
+      await expectSelected(again, "Preset", "Review copy");
       await expect(again.getByTestId("export-summary")).toContainText("1280 × 720", BOUND);
       await snapshot(relaunched.page, info, "preset after relaunch");
       // The queue is the project's: the failed export is still listed, with its code.

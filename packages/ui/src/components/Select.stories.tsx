@@ -80,3 +80,45 @@ export const Open = {
     </div>
   ),
 };
+
+/** Options under headings (the export presets), and a placeholder while no option has the value. */
+export const GroupedAndPlaceholder = {
+  render: () => (
+    <div style={{ ...pad, minHeight: "calc(var(--space-12) * 6)" }}>
+      <div style={row}>
+        <Select
+          aria-label="Blend"
+          size="sm"
+          options={ROLES}
+          value="__mixed"
+          placeholder="Mixed"
+          onValueChange={() => {}}
+        />
+        <Select
+          aria-label="Preset"
+          size="sm"
+          value="tiktok"
+          options={[{ value: "", label: "The last one used" }]}
+          groups={[
+            {
+              label: "Social",
+              options: [
+                { value: "tiktok", label: "TikTok" },
+                { value: "reels", label: "Instagram Reels" },
+              ],
+            },
+            {
+              label: "General",
+              options: [
+                { value: "h264", label: "H.264 1080p" },
+                { value: "gif", label: "GIF (not in this build)", disabled: true },
+              ],
+            },
+          ]}
+          onValueChange={() => {}}
+          defaultOpen
+        />
+      </div>
+    </div>
+  ),
+};

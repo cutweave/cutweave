@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 export { ActorBadge, type ActorBadgeProps, type ActorKind } from "./ActorBadge.tsx";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button.tsx";
+export { Checkbox, type CheckboxProps } from "./Checkbox.tsx";
 export { CostChip, type CostChipProps, formatCost } from "./CostChip.tsx";
 export { Dialog, DialogNote, type DialogNoteProps, type DialogProps } from "./Dialog.tsx";
 export { FilterChip, type FilterChipProps } from "./FilterChip.tsx";
@@ -65,6 +66,7 @@ export {
   usePortalContainer,
 } from "./PortalContainer.ts";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar.tsx";
+export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./RadioGroup.tsx";
 export { RatingStars, type RatingStarsProps } from "./RatingStars.tsx";
 export { SearchField, type SearchFieldProps } from "./SearchField.tsx";
 export {
@@ -72,7 +74,7 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from "./SegmentedControl.tsx";
-export { Select, type SelectOption, type SelectProps } from "./Select.tsx";
+export { Select, type SelectGroup, type SelectOption, type SelectProps } from "./Select.tsx";
 export { SettingRow, type SettingRowProps } from "./SettingRow.tsx";
 export {
   SettingsLayout,
