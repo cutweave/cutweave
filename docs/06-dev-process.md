@@ -29,7 +29,7 @@
 |---|---|
 | `just setup` | Toolchains, pnpm install, FFmpeg bundle, git hooks, test-corpus manifest |
 | `just dev` | Engine (cargo watch) + Electron with Vite HMR, wired to a dev project |
-| `just check` | fmt, clippy `-D warnings`, Biome, `cargo nextest`, vitest, wasm32 check of wasm-safe crates, cargo-deny, schema/codegen snapshot diff, Markdown links. **The full gate** |
+| `just check` | fmt, clippy `-D warnings`, Biome, `cargo nextest`, vitest, wasm32 check of wasm-safe crates, cargo-deny, schema/codegen snapshot diff, no committed `.snap.new`, Markdown links. **The full gate** |
 | `just check-affected` | The same steps restricted to what the change can affect: changed crates plus every crate that depends on them, and TS, docs and schema checks only when relevant. Shared-config changes (root `Cargo.toml`, a lockfile-only change, toolchain, `justfile`) fall back to `just check`. `--dry-run` prints the plan |
 | `just golden [--update --i-know]` | The reference-update guard, then the six golden projects rendered headless by `cutweave render` on the software adapter (WARP on Windows) and compared with that adapter's references (`--adapter key:<set>` or `--all-adapters` for the local GPUs). Needs the FFmpeg bundle. See below |
 | `just bench [--compare main]` | Criterion + engine benchmarks against the §19 budgets |
@@ -38,6 +38,8 @@
 | `just mcp-inspect` | MCP Inspector CLI (version pinned in `scripts/mcp-inspect.py`) against `cutweave mcp --headless` and a headless engine's `/mcp`. Needs Node and the network, so it is not in `just check`; CI runs it on manual dispatch (`mcp-conformance.yml`) |
 | `just corpus` | Fetch the test-media corpus (not committed; checksummed) |
 | `just evals [--client claude\|codex\|…]` | Run Agent Kit eval tasks (Phase 6+) |
+
+**Updating `insta` snapshots.** A failing snapshot test writes a pending `*.snap.new` beside the `.snap`. That file is scratch state and means the test is failing, so it is never committed: it is git-ignored and `just lint-snapshots` (part of `just check`) fails on any tracked one. To resolve it, run the test with `INSTA_UPDATE=always` (or `cargo insta review`), read the diff of the `.snap`, accept it only if the new output is what you intend (otherwise fix the code), then delete the `.snap.new`. The same lint rejects a committed `.snap` carrying an `assertion_line:` header, which only pending snapshots have.
 
 **Updating golden references** ([testdata/golden/README.md](../testdata/golden/README.md)). References are lossless PNGs in Git LFS under `testdata/golden/expected/<adapter>/`, one set per adapter class, and a frame is only compared with its own adapter's set. When a change moves pixels on purpose, rewrite one adapter's set on a machine that has that adapter: `just golden --update --i-know --reason "why"` (WARP; `--adapter key:<set>` for another class). It rewrites only the frames whose pixels changed and appends an entry naming the adapter and the set's content digest to `testdata/golden/UPDATES.md`. Commit the PNGs and the entry together and add the `golden-update` label to the pull request. The guard (`cargo xtask golden --check-refs`, also the first step of every `just golden`) fails on any reference change since the merge base without an entry carrying the set's current digest (so a PNG edited by hand fails even after an update), and the `golden-frames` CI job also fails without the label.
 

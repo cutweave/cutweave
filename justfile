@@ -16,7 +16,7 @@ setup:
 dev:
     pnpm --filter @cutweave/desktop dev
 
-# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, no-literals lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
+# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, no-literals lint, pending-snapshot lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -29,6 +29,7 @@ check:
     cargo xtask tokens --check
     just wbs-lint
     just lint-literals
+    just lint-snapshots
     pnpm lint
     pnpm lint:i18n
     pnpm i18n:extract --check
@@ -56,6 +57,11 @@ wbs-lint:
 lint-literals:
     python scripts/check-no-literals.py --self-test
     python scripts/check-no-literals.py
+
+# No tracked insta `.snap.new` pending snapshots and no `assertion_line:` in a `.snap` (unit tests first)
+lint-snapshots:
+    python -m unittest discover -s scripts -p "test_check_snap*"
+    python scripts/check-snapshots.py
 
 # Storybook build + Playwright visual regression, axe, offline fonts (`just ui-snapshots --update` on Linux rewrites baselines)
 ui-snapshots *args:
