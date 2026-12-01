@@ -195,7 +195,8 @@ pub(crate) fn unlink_orphans(
 /// A partial transform: absent fields keep their value.
 #[wire]
 pub struct TransformPatch {
-    /// Offset of the anchor from the canvas center, in canvas units (+y is down).
+    /// Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the
+    /// center, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).
     #[ui(widget = "vec2", unit = "px", step = 1.0, keyframeable = true)]
     pub position: Option<Vec2>,
     /// Size multiplier per axis (1.0 = aspect-fit); finite and `>= 0`.

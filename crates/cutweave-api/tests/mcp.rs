@@ -781,6 +781,46 @@ fn the_described_profile_is_the_standard_list_with_parameter_docs() {
     );
 }
 
+/// #352: `transform.position` is in canvas units, so an agent that passes pixels puts the
+/// picture far off the canvas. The unit must be in the places an agent reads before the call:
+/// the parameter doc of `/mcp/described` (and so of `cutweave_describe_command`, which serves
+/// the same schema) and `item_set_props`'s own description, which `/mcp` carries too.
+#[test]
+fn item_set_props_says_position_is_in_canvas_units_not_pixels() {
+    let registry = registry();
+    let listed = |profile| {
+        let catalog = Catalog::new(Arc::clone(&registry), profile);
+        let tool = catalog
+            .tools()
+            .iter()
+            .find(|t| t.name.as_ref() == "item_set_props")
+            .cloned();
+        tool.expect("item_set_props is a core tool")
+    };
+
+    // The parameter doc, wherever `TransformPatch` sits in the schema.
+    let described = schema_of(&listed(Profile::Described)).to_string();
+    assert!(
+        described.contains("canvas units, not pixels"),
+        "the position unit is missing from /mcp/described: {described}"
+    );
+
+    // The description, which both lists carry and which the 300-character cap applies to.
+    for profile in [Profile::Standard, Profile::Described] {
+        let tool = listed(profile);
+        let description = tool.description.as_deref().unwrap_or_default();
+        assert!(
+            description.contains("canvas units"),
+            "{profile:?}: {description}"
+        );
+        assert!(
+            description.chars().count() <= 300,
+            "{profile:?}: the listing is {} characters",
+            description.chars().count()
+        );
+    }
+}
+
 /// `/mcp/described` is served on both revisions, as built, and its tools run the same commands.
 #[tokio::test]
 async fn the_described_endpoint_serves_its_list_and_runs_the_same_tools() {
