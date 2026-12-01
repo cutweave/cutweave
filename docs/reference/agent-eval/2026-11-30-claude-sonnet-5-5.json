@@ -1,0 +1,3994 @@
+{
+  "format": 1,
+  "date": "2026-11-30",
+  "model": "claude-sonnet-5-5",
+  "max_turns": 20,
+  "fixture": "P-eval (sha256 fa9c97a61ae5616d46368e917cef040c1de006cf4040a0136d1133e1a3ca3646)",
+  "estimates": "Input and output tokens are the API's own counts (usage). Tokens of tool results and of tool definitions are estimates: bytes of the text or JSON divided by 4, rounded up.",
+  "sessions": [
+    {
+      "task": "split-and-trim",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 0,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 91722,
+        "cache_read_tokens": 71421,
+        "output_tokens": 496,
+        "tool_result_tokens": 2066,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "split-and-trim",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 15925,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1139
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 92,
+              "cache_creation_input_tokens": 585,
+              "cache_read_input_tokens": 15925
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 130,
+              "cache_creation_input_tokens": 2774,
+              "cache_read_input_tokens": 16510
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "clip_split",
+                "input": {
+                  "item": "itm_00000000000d767ea5b84b3e1d426e24",
+                  "at": "29682240000"
+                },
+                "is_error": false,
+                "result_bytes": 571
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 116,
+              "cache_creation_input_tokens": 418,
+              "cache_read_input_tokens": 19284
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "clip_trim",
+                "input": {
+                  "item": "itm_0000000000017e999cdbc20a2319b9cb",
+                  "edge": "end",
+                  "delta": "-5s"
+                },
+                "is_error": false,
+                "result_bytes": 950
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 132,
+              "cache_creation_input_tokens": 587,
+              "cache_read_input_tokens": 19702
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "insert-and-reorder",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "tools_used": 5,
+        "first_calls_valid": 5,
+        "describe_calls": 0,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 93662,
+        "cache_read_tokens": 72906,
+        "output_tokens": 749,
+        "tool_result_tokens": 2061,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "insert-and-reorder",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 49,
+              "cache_creation_input_tokens": 15947,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1151
+              },
+              {
+                "tool": "media_list",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 2063
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 115,
+              "cache_creation_input_tokens": 1723,
+              "cache_read_input_tokens": 15947
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2,
+                  "detail": "concise"
+                },
+                "is_error": false,
+                "result_bytes": 2920
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 329,
+              "cache_creation_input_tokens": 1539,
+              "cache_read_input_tokens": 17670
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_insert",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "track": "trk_000000000002776fb5aceb67356d8dd6",
+                  "media": "med_00000000000778ae8f8f33c837574ab3",
+                  "at": 0,
+                  "mode": "insert"
+                },
+                "is_error": false,
+                "result_bytes": 1063
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 137,
+              "cache_creation_input_tokens": 871,
+              "cache_read_input_tokens": 19209
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "item_move",
+                "input": {
+                  "item": "itm_00000000001174b38699896267ecf6c0",
+                  "start": 84672000000,
+                  "mode": "insert"
+                },
+                "is_error": false,
+                "result_bytes": 1045
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 119,
+              "cache_creation_input_tokens": 664,
+              "cache_read_input_tokens": 20080
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "set-speed",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "tools_used": 3,
+        "first_calls_valid": 3,
+        "describe_calls": 0,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 71240,
+        "cache_read_tokens": 51623,
+        "output_tokens": 253,
+        "tool_result_tokens": 1816,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "set-speed",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 15897,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1124
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 92,
+              "cache_creation_input_tokens": 579,
+              "cache_read_input_tokens": 15897
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 96,
+              "cache_creation_input_tokens": 2774,
+              "cache_read_input_tokens": 16476
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "clip_set_speed",
+                "input": {
+                  "item": "itm_00000000001273cfbb25fc71bda8f9c3",
+                  "speed": "2x"
+                },
+                "is_error": false,
+                "result_bytes": 534
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 39,
+              "cache_creation_input_tokens": 357,
+              "cache_read_input_tokens": 19250
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "add-markers",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 3,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "tools_used": 2,
+        "first_calls_valid": 2,
+        "describe_calls": 0,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 49475,
+        "cache_read_tokens": 32437,
+        "output_tokens": 330,
+        "tool_result_tokens": 381,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "add-markers",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 15929,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1130
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 266,
+              "cache_creation_input_tokens": 579,
+              "cache_read_input_tokens": 15929
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_add_marker",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "t": "12s",
+                  "label": "Review"
+                },
+                "is_error": false,
+                "result_bytes": 196
+              },
+              {
+                "tool": "timeline_add_marker",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "t": "210s",
+                  "label": "Outro"
+                },
+                "is_error": false,
+                "result_bytes": 198
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 38,
+              "cache_creation_input_tokens": 522,
+              "cache_read_input_tokens": 16508
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "fade-audio",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "tools_used": 5,
+        "first_calls_valid": 5,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 99141,
+        "cache_read_tokens": 76366,
+        "output_tokens": 523,
+        "tool_result_tokens": 3449,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "fade-audio",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 15912,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1127
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 148,
+              "cache_creation_input_tokens": 582,
+              "cache_read_input_tokens": 15912
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              },
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "audio.set_fade"
+                },
+                "is_error": false,
+                "result_bytes": 5772
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 133,
+              "cache_creation_input_tokens": 5347,
+              "cache_read_input_tokens": 16494
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "audio_set",
+                "input": {
+                  "items": [
+                    "itm_00000000001876789acbc14e274e560d",
+                    "itm_000000000019703390eaa2e86db2bd39"
+                  ],
+                  "set": {
+                    "kind": "fade",
+                    "in": "0.5s",
+                    "out": "2s"
+                  }
+                },
+                "is_error": false,
+                "result_bytes": 293
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 122,
+              "cache_creation_input_tokens": 278,
+              "cache_read_input_tokens": 21841
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_query",
+                "input": {
+                  "name": "item.get",
+                  "args": {
+                    "item": "itm_000000000019703390eaa2e86db2bd39"
+                  }
+                },
+                "is_error": false,
+                "result_bytes": 999
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 94,
+              "cache_creation_input_tokens": 644,
+              "cache_read_input_tokens": 22119
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "keyframe-move",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 79109,
+        "cache_read_tokens": 55569,
+        "output_tokens": 464,
+        "tool_result_tokens": 4005,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "keyframe-move",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 15935,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1136
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 147,
+              "cache_creation_input_tokens": 585,
+              "cache_read_input_tokens": 15935
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              },
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "keyframe.set"
+                },
+                "is_error": false,
+                "result_bytes": 8873
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 208,
+              "cache_creation_input_tokens": 6594,
+              "cache_read_input_tokens": 16520
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "keyframe_set",
+                "input": {
+                  "item": "itm_00000000001371d8801b3b58a1b148c5",
+                  "prop": "transform.position",
+                  "keys": [
+                    {
+                      "t": "0s",
+                      "value": {
+                        "x": -0.5,
+                        "y": 0
+                      },
+                      "easing": "ease_out"
+                    },
+                    {
+                      "t": "2s",
+                      "value": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 407
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 83,
+              "cache_creation_input_tokens": 416,
+              "cache_read_input_tokens": 23114
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "vertical-format",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 3,
+        "tool_calls": 2,
+        "tool_errors": 0,
+        "tools_used": 2,
+        "first_calls_valid": 2,
+        "describe_calls": 0,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 49223,
+        "cache_read_tokens": 32402,
+        "output_tokens": 276,
+        "tool_result_tokens": 360,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "vertical-format",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 15910,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1142
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 182,
+              "cache_creation_input_tokens": 582,
+              "cache_read_input_tokens": 15910
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "sequence_set_format",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "width": 1080,
+                  "height": 1920,
+                  "reframe": "fit"
+                },
+                "is_error": false,
+                "result_bytes": 295
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 68,
+              "cache_creation_input_tokens": 321,
+              "cache_read_input_tokens": 16492
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "undo-and-checkpoint",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 6,
+        "tool_calls": 6,
+        "tool_errors": 0,
+        "tools_used": 5,
+        "first_calls_valid": 5,
+        "describe_calls": 0,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 107177,
+        "cache_read_tokens": 88270,
+        "output_tokens": 506,
+        "tool_result_tokens": 1254,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "undo-and-checkpoint",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 80,
+              "cache_creation_input_tokens": 15945,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "edit_checkpoint",
+                "input": {
+                  "name": "before-cleanup"
+                },
+                "is_error": false,
+                "result_bytes": 170
+              },
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1154
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 115,
+              "cache_creation_input_tokens": 789,
+              "cache_read_input_tokens": 15945
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2,
+                  "detail": "concise"
+                },
+                "is_error": false,
+                "result_bytes": 2920
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 121,
+              "cache_creation_input_tokens": 1539,
+              "cache_read_input_tokens": 16734
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "item_delete",
+                "input": {
+                  "items": [
+                    "itm_00000000002274049df8cd5c9ea1024c"
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 297
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 73,
+              "cache_creation_input_tokens": 272,
+              "cache_read_input_tokens": 18273
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "item_delete",
+                "input": {
+                  "items": [
+                    "itm_0000000000237dc4823b0d92f5ed67fe"
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 297
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 28,
+              "cache_creation_input_tokens": 228,
+              "cache_read_input_tokens": 18545
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "edit_undo",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 177
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 89,
+              "cache_creation_input_tokens": 120,
+              "cache_read_input_tokens": 18773
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "import-and-place",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 5,
+        "tool_errors": 1,
+        "tools_used": 4,
+        "first_calls_valid": 3,
+        "first_calls_invalid": [
+          "timeline_insert (invalid)"
+        ],
+        "describe_calls": 0,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 90068,
+        "cache_read_tokens": 70479,
+        "output_tokens": 856,
+        "tool_result_tokens": 1426,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "import-and-place",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 132,
+              "cache_creation_input_tokens": 15968,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "media_import",
+                "input": {
+                  "paths": [
+                    "{{imports}}/beach.mp4"
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 461
+              },
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1145
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 115,
+              "cache_creation_input_tokens": 966,
+              "cache_read_input_tokens": 15968
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2,
+                  "detail": "concise"
+                },
+                "is_error": false,
+                "result_bytes": 2920
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 321,
+              "cache_creation_input_tokens": 1539,
+              "cache_read_input_tokens": 16934
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_insert",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "track": "trk_000000000002776fb5aceb67356d8dd6",
+                  "media": "med_0000000000017e999cdbc20a2319b9cb",
+                  "at": 178940160000,
+                  "audio_track": "trk_0000000000037 69dabc3b9f02c92d7c9"
+                },
+                "is_error": true,
+                "error_code": "invalid",
+                "result_bytes": 685
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 222,
+              "cache_creation_input_tokens": 631,
+              "cache_read_input_tokens": 18473
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_insert",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "track": "trk_000000000002776fb5aceb67356d8dd6",
+                  "media": "med_0000000000017e999cdbc20a2319b9cb",
+                  "at": 178940160000,
+                  "audio_track": "trk_000000000003769dabc3b9f02c92d7c9"
+                },
+                "is_error": false,
+                "result_bytes": 491
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 66,
+              "cache_creation_input_tokens": 473,
+              "cache_read_input_tokens": 19104
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "long-tail",
+      "variant": "standard",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 0,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 75094,
+        "cache_read_tokens": 53606,
+        "output_tokens": 296,
+        "tool_result_tokens": 3090,
+        "tool_definition_tokens": 6841,
+        "tool_definition_tokens_in_context": 6841
+      },
+      "transcript": {
+        "format": 1,
+        "task": "long-tail",
+        "variant": "standard",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27363,
+          "upfront_bytes": 27363,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 15897,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1124
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 147,
+              "cache_creation_input_tokens": 579,
+              "cache_read_input_tokens": 15897
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0"
+                },
+                "is_error": false,
+                "result_bytes": 1128
+              },
+              {
+                "tool": "cutweave_search_commands",
+                "input": {
+                  "query": "track mute rename",
+                  "detail": "schema"
+                },
+                "is_error": false,
+                "result_bytes": 9832
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 104,
+              "cache_creation_input_tokens": 4757,
+              "cache_read_input_tokens": 16476
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_execute",
+                "input": {
+                  "steps": [
+                    {
+                      "cmd": "track.set",
+                      "args": {
+                        "track": "trk_00000000000571b69511c8096f900b63",
+                        "muted": true,
+                        "name": "Music"
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 276
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 19,
+              "cache_creation_input_tokens": 245,
+              "cache_read_input_tokens": 21233
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "split-and-trim",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 5,
+        "first_calls_valid": 5,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 1,
+        "input_tokens": 36208,
+        "cache_read_tokens": 21383,
+        "output_tokens": 560,
+        "tool_result_tokens": 6284,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "split-and-trim",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 3504,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1142
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 154,
+              "cache_creation_input_tokens": 585,
+              "cache_read_input_tokens": 3504
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              },
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "names": [
+                    "clip.split",
+                    "clip.trim"
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 16846
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 240,
+              "cache_creation_input_tokens": 9701,
+              "cache_read_input_tokens": 4089
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_execute",
+                "input": {
+                  "steps": [
+                    {
+                      "cmd": "clip.split",
+                      "args": {
+                        "item": "itm_00000000000d767ea5b84b3e1d426e24",
+                        "at": 29682240000
+                      }
+                    },
+                    {
+                      "cmd": "clip.trim",
+                      "args": {
+                        "item": {
+                          "$ref": "steps[0].output.right"
+                        },
+                        "edge": "end",
+                        "delta": "-5s"
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 1543
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 140,
+              "cache_creation_input_tokens": 1025,
+              "cache_read_input_tokens": 13790
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "insert-and-reorder",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 6,
+        "tool_errors": 0,
+        "tools_used": 6,
+        "first_calls_valid": 6,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 1,
+        "batches": 0,
+        "input_tokens": 45729,
+        "cache_read_tokens": 31654,
+        "output_tokens": 786,
+        "tool_result_tokens": 4377,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "insert-and-reorder",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 101,
+              "cache_creation_input_tokens": 3526,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "searches": [
+              {
+                "query": "media list",
+                "found": []
+              }
+            ],
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1154
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 138,
+              "cache_creation_input_tokens": 2521,
+              "cache_read_input_tokens": 3526
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2,
+                  "detail": "concise"
+                },
+                "is_error": false,
+                "result_bytes": 2920
+              },
+              {
+                "tool": "media_list",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 2069
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 309,
+              "cache_creation_input_tokens": 2673,
+              "cache_read_input_tokens": 6047
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_insert",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "track": "trk_000000000002776fb5aceb67356d8dd6",
+                  "media": "med_00000000000778ae8f8f33c837574ab3",
+                  "at": 0,
+                  "mode": "insert"
+                },
+                "is_error": false,
+                "result_bytes": 1063
+              },
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "item.move"
+                },
+                "is_error": false,
+                "result_bytes": 9191
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 135,
+              "cache_creation_input_tokens": 4641,
+              "cache_read_input_tokens": 8720
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_execute",
+                "input": {
+                  "steps": [
+                    {
+                      "cmd": "item.move",
+                      "args": {
+                        "item": "itm_00000000001174b38699896267ecf6c0",
+                        "start": 84672000000,
+                        "mode": "insert"
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 1109
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 103,
+              "cache_creation_input_tokens": 702,
+              "cache_read_input_tokens": 13361
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "set-speed",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 5,
+        "tool_errors": 1,
+        "tools_used": 4,
+        "first_calls_valid": 3,
+        "first_calls_invalid": [
+          "cutweave_describe_command (not_found)"
+        ],
+        "describe_calls": 2,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 37657,
+        "cache_read_tokens": 25953,
+        "output_tokens": 392,
+        "tool_result_tokens": 4495,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "set-speed",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 3476,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1127
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 146,
+              "cache_creation_input_tokens": 579,
+              "cache_read_input_tokens": 3476
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              },
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "clip.speed"
+                },
+                "is_error": true,
+                "error_code": "not_found",
+                "result_bytes": 416
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 59,
+              "cache_creation_input_tokens": 3049,
+              "cache_read_input_tokens": 4055
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "clip.set_speed"
+                },
+                "is_error": false,
+                "result_bytes": 10300
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 113,
+              "cache_creation_input_tokens": 4214,
+              "cache_read_input_tokens": 7104
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "clip_set_speed",
+                "input": {
+                  "item": "itm_00000000001273cfbb25fc71bda8f9c3",
+                  "speed": "2"
+                },
+                "is_error": false,
+                "result_bytes": 534
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 48,
+              "cache_creation_input_tokens": 374,
+              "cache_read_input_tokens": 11318
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "add-markers",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 3,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "tools_used": 3,
+        "first_calls_valid": 3,
+        "describe_calls": 0,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 1,
+        "input_tokens": 39036,
+        "cache_read_tokens": 21068,
+        "output_tokens": 327,
+        "tool_result_tokens": 8502,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "add-markers",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 101,
+              "cache_creation_input_tokens": 3508,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1133
+              },
+              {
+                "tool": "cutweave_search_commands",
+                "input": {
+                  "query": "add marker",
+                  "detail": "schema"
+                },
+                "is_error": false,
+                "result_bytes": 32459
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 174,
+              "cache_creation_input_tokens": 14052,
+              "cache_read_input_tokens": 3508
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_execute",
+                "input": {
+                  "steps": [
+                    {
+                      "cmd": "timeline.add_marker",
+                      "args": {
+                        "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                        "t": "12s",
+                        "label": "Review"
+                      }
+                    },
+                    {
+                      "cmd": "timeline.add_marker",
+                      "args": {
+                        "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                        "t": "210s",
+                        "label": "Outro"
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 416
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 52,
+              "cache_creation_input_tokens": 400,
+              "cache_read_input_tokens": 17560
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "fade-audio",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 26733,
+        "cache_read_tokens": 16984,
+        "output_tokens": 380,
+        "tool_result_tokens": 3217,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "fade-audio",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 3491,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1130
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 148,
+              "cache_creation_input_tokens": 582,
+              "cache_read_input_tokens": 3491
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              },
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "audio.set_fade"
+                },
+                "is_error": false,
+                "result_bytes": 5772
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 133,
+              "cache_creation_input_tokens": 5347,
+              "cache_read_input_tokens": 4073
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_execute",
+                "input": {
+                  "steps": [
+                    {
+                      "cmd": "audio.set_fade",
+                      "args": {
+                        "items": [
+                          "itm_00000000001876789acbc14e274e560d",
+                          "itm_000000000019703390eaa2e86db2bd39"
+                        ],
+                        "in": "0.5s",
+                        "out": "2s"
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 362
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 73,
+              "cache_creation_input_tokens": 319,
+              "cache_read_input_tokens": 9420
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "keyframe-move",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 0,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 41033,
+        "cache_read_tokens": 24105,
+        "output_tokens": 530,
+        "tool_result_tokens": 7302,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "keyframe-move",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 3514,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1139
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 170,
+              "cache_creation_input_tokens": 585,
+              "cache_read_input_tokens": 3514
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              },
+              {
+                "tool": "cutweave_search_commands",
+                "input": {
+                  "query": "keyframe set position",
+                  "detail": "schema"
+                },
+                "is_error": false,
+                "result_bytes": 22058
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 219,
+              "cache_creation_input_tokens": 12393,
+              "cache_read_input_tokens": 4099
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "keyframe_set",
+                "input": {
+                  "item": "itm_00000000001371d8801b3b58a1b148c5",
+                  "prop": "transform.position",
+                  "keys": [
+                    {
+                      "t": 0,
+                      "value": {
+                        "x": -0.5,
+                        "y": 0
+                      }
+                    },
+                    {
+                      "t": "2s",
+                      "value": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 407
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 115,
+              "cache_creation_input_tokens": 426,
+              "cache_read_input_tokens": 16492
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "vertical-format",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 3,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "tools_used": 3,
+        "first_calls_valid": 3,
+        "describe_calls": 0,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 40745,
+        "cache_read_tokens": 21917,
+        "output_tokens": 423,
+        "tool_result_tokens": 9004,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "vertical-format",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 106,
+              "cache_creation_input_tokens": 3489,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1145
+              },
+              {
+                "tool": "cutweave_search_commands",
+                "input": {
+                  "query": "set sequence size resolution",
+                  "detail": "schema"
+                },
+                "is_error": false,
+                "result_bytes": 34576
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 253,
+              "cache_creation_input_tokens": 14939,
+              "cache_read_input_tokens": 3489
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "sequence_set_format",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "width": 1080,
+                  "height": 1920
+                },
+                "is_error": false,
+                "result_bytes": 295
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 64,
+              "cache_creation_input_tokens": 392,
+              "cache_read_input_tokens": 18428
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "undo-and-checkpoint",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 7,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "tools_used": 7,
+        "first_calls_valid": 7,
+        "describe_calls": 1,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 64461,
+        "cache_read_tokens": 52623,
+        "output_tokens": 568,
+        "tool_result_tokens": 4502,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "undo-and-checkpoint",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 106,
+              "cache_creation_input_tokens": 3524,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1157
+              },
+              {
+                "tool": "cutweave_search_commands",
+                "input": {
+                  "query": "checkpoint restore point",
+                  "detail": "schema"
+                },
+                "is_error": false,
+                "result_bytes": 4292
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 146,
+              "cache_creation_input_tokens": 2335,
+              "cache_read_input_tokens": 3524
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "edit_checkpoint",
+                "input": {
+                  "name": "before-cleanup"
+                },
+                "is_error": false,
+                "result_bytes": 170
+              },
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2
+                },
+                "is_error": false,
+                "result_bytes": 5603
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 56,
+              "cache_creation_input_tokens": 2968,
+              "cache_read_input_tokens": 5859
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "item.delete"
+                },
+                "is_error": false,
+                "result_bytes": 6015
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 86,
+              "cache_creation_input_tokens": 2410,
+              "cache_read_input_tokens": 8827
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "item_delete",
+                "input": {
+                  "items": [
+                    "itm_00000000002274049df8cd5c9ea1024c"
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 297
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 73,
+              "cache_creation_input_tokens": 237,
+              "cache_read_input_tokens": 11237
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "item_delete",
+                "input": {
+                  "items": [
+                    "itm_0000000000237dc4823b0d92f5ed67fe"
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 297
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 28,
+              "cache_creation_input_tokens": 228,
+              "cache_read_input_tokens": 11474
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "edit_undo",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 177
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 73,
+              "cache_creation_input_tokens": 120,
+              "cache_read_input_tokens": 11702
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "import-and-place",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "tools_used": 5,
+        "first_calls_valid": 5,
+        "describe_calls": 0,
+        "search_calls": 1,
+        "tool_search_calls": 1,
+        "batches": 0,
+        "input_tokens": 43562,
+        "cache_read_tokens": 31788,
+        "output_tokens": 740,
+        "tool_result_tokens": 2390,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "import-and-place",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 78,
+              "cache_creation_input_tokens": 3547,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1148
+              },
+              {
+                "tool": "cutweave_search_commands",
+                "input": {
+                  "query": "import media file"
+                },
+                "is_error": false,
+                "result_bytes": 4536
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 222,
+              "cache_creation_input_tokens": 2541,
+              "cache_read_input_tokens": 3547
+            },
+            "stop_reason": "tool_use",
+            "searches": [
+              {
+                "query": "media import",
+                "found": []
+              }
+            ],
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "depth": 2,
+                  "detail": "concise"
+                },
+                "is_error": false,
+                "result_bytes": 2920
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 109,
+              "cache_creation_input_tokens": 4818,
+              "cache_read_input_tokens": 6088
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "media_import",
+                "input": {
+                  "paths": [
+                    "{{imports}}/beach.mp4"
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 462
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 264,
+              "cache_creation_input_tokens": 341,
+              "cache_read_input_tokens": 10906
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_insert",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0",
+                  "track": "trk_000000000002776fb5aceb67356d8dd6",
+                  "media": "med_0000000000017e999cdbc20a2319b9cb",
+                  "at": 178940160000,
+                  "mode": "reject"
+                },
+                "is_error": false,
+                "result_bytes": 491
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 67,
+              "cache_creation_input_tokens": 515,
+              "cache_read_input_tokens": 11247
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "long-tail",
+      "variant": "standard",
+      "client": "deferred",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "tools_used": 5,
+        "first_calls_valid": 5,
+        "describe_calls": 1,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 32673,
+        "cache_read_tokens": 23233,
+        "output_tokens": 329,
+        "tool_result_tokens": 3208,
+        "tool_definition_tokens": 6996,
+        "tool_definition_tokens_in_context": 796
+      },
+      "transcript": {
+        "format": 1,
+        "task": "long-tail",
+        "variant": "standard",
+        "client": "deferred",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "/mcp",
+        "tools": {
+          "count": 31,
+          "sent_bytes": 27981,
+          "upfront_bytes": 3182,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 4009,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 26,
+              "cache_creation_input_tokens": 3476,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "project_info",
+                "input": {},
+                "is_error": false,
+                "result_bytes": 1127
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 124,
+              "cache_creation_input_tokens": 579,
+              "cache_read_input_tokens": 3476
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "timeline_get",
+                "input": {
+                  "sequence": "seq_000000000001773a979cb7febb72f4a0"
+                },
+                "is_error": false,
+                "result_bytes": 1128
+              },
+              {
+                "tool": "cutweave_search_commands",
+                "input": {
+                  "query": "track mute rename"
+                },
+                "is_error": false,
+                "result_bytes": 3945
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 55,
+              "cache_creation_input_tokens": 2464,
+              "cache_read_input_tokens": 4055
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_describe_command",
+                "input": {
+                  "name": "track.set"
+                },
+                "is_error": false,
+                "result_bytes": 6355
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 104,
+              "cache_creation_input_tokens": 2664,
+              "cache_read_input_tokens": 6519
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "cutweave_execute",
+                "input": {
+                  "steps": [
+                    {
+                      "cmd": "track.set",
+                      "args": {
+                        "track": "trk_00000000000571b69511c8096f900b63",
+                        "muted": true,
+                        "name": "Music"
+                      }
+                    }
+                  ]
+                },
+                "is_error": false,
+                "result_bytes": 276
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 20,
+              "cache_creation_input_tokens": 245,
+              "cache_read_input_tokens": 9183
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "split-and-trim",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "tools_used": 6,
+        "first_calls_valid": 6,
+        "describe_calls": 2,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 1,
+        "input_tokens": 31671,
+        "cache_read_tokens": 18209,
+        "output_tokens": 639,
+        "tool_result_tokens": 5950,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "split-and-trim",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 53,
+              "cache_creation_input_tokens": 2554,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1143
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 195,
+              "cache_creation_input_tokens": 627,
+              "cache_read_input_tokens": 2554
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+                },
+                "is_error": false,
+                "result_bytes": 5604
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe clip.split"
+                },
+                "is_error": false,
+                "result_bytes": 7043
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe clip.trim"
+                },
+                "is_error": false,
+                "result_bytes": 8534
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 226,
+              "cache_creation_input_tokens": 9293,
+              "cache_read_input_tokens": 3181
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '[{\"cmd\":\"clip.split\",\"args\":{\"item\":\"itm_00000000000d767ea5b84b3e1d426e24\",\"at\":29682240000}},{\"cmd\":\"clip.trim\",\"args\":{\"item\":{\"$ref\":\"steps[0].output.right\"},\"edge\":\"end\",\"delta\":\"-5s\"}}]'"
+                },
+                "is_error": false,
+                "result_bytes": 1475
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 165,
+              "cache_creation_input_tokens": 978,
+              "cache_read_input_tokens": 12474
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "insert-and-reorder",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "tools_used": 7,
+        "first_calls_valid": 7,
+        "describe_calls": 2,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 49073,
+        "cache_read_tokens": 33170,
+        "output_tokens": 739,
+        "tool_result_tokens": 7016,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "insert-and-reorder",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 103,
+              "cache_creation_input_tokens": 2576,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1155
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query media.list"
+                },
+                "is_error": false,
+                "result_bytes": 2072
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 144,
+              "cache_creation_input_tokens": 1814,
+              "cache_read_input_tokens": 2576
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+                },
+                "is_error": false,
+                "result_bytes": 5604
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe timeline.insert"
+                },
+                "is_error": false,
+                "result_bytes": 8868
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 245,
+              "cache_creation_input_tokens": 6580,
+              "cache_read_input_tokens": 4390
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"timeline.insert\",\"args\":{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"track\":\"trk_000000000002776fb5aceb67356d8dd6\",\"media\":\"med_00000000000778ae8f8f33c837574ab3\",\"at\":0,\"mode\":\"insert\"}}'"
+                },
+                "is_error": false,
+                "result_bytes": 1023
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe item.move"
+                },
+                "is_error": false,
+                "result_bytes": 8329
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 136,
+              "cache_creation_input_tokens": 4264,
+              "cache_read_input_tokens": 10970
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"item.move\",\"args\":{\"item\":\"itm_00000000001174b38699896267ecf6c0\",\"start\":84672000000}}'"
+                },
+                "is_error": false,
+                "result_bytes": 1011
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 111,
+              "cache_creation_input_tokens": 657,
+              "cache_read_input_tokens": 15234
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "set-speed",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 6,
+        "tool_errors": 1,
+        "tools_used": 6,
+        "first_calls_valid": 5,
+        "first_calls_invalid": [
+          "cutweave describe:clip.speed (not_found)"
+        ],
+        "describe_calls": 2,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 32466,
+        "cache_read_tokens": 22083,
+        "output_tokens": 461,
+        "tool_result_tokens": 4188,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "set-speed",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 106,
+              "cache_creation_input_tokens": 2526,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1128
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe clip.speed"
+                },
+                "is_error": true,
+                "error_code": "not_found",
+                "result_bytes": 118
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 140,
+              "cache_creation_input_tokens": 770,
+              "cache_read_input_tokens": 2526
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave commands speed"
+                },
+                "is_error": false,
+                "result_bytes": 199
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+                },
+                "is_error": false,
+                "result_bytes": 5604
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 58,
+              "cache_creation_input_tokens": 2950,
+              "cache_read_input_tokens": 3296
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe clip.set_speed"
+                },
+                "is_error": false,
+                "result_bytes": 9207
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 105,
+              "cache_creation_input_tokens": 3769,
+              "cache_read_input_tokens": 6246
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"clip.set_speed\",\"args\":{\"item\":\"itm_00000000001273cfbb25fc71bda8f9c3\",\"speed\":2}}'"
+                },
+                "is_error": false,
+                "result_bytes": 495
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 52,
+              "cache_creation_input_tokens": 356,
+              "cache_read_input_tokens": 10015
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "add-markers",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 1,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 1,
+        "input_tokens": 16386,
+        "cache_read_tokens": 10987,
+        "output_tokens": 388,
+        "tool_result_tokens": 1351,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "add-markers",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 103,
+              "cache_creation_input_tokens": 2558,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1134
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave commands marker"
+                },
+                "is_error": false,
+                "result_bytes": 393
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 59,
+              "cache_creation_input_tokens": 851,
+              "cache_read_input_tokens": 2558
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe timeline.add_marker"
+                },
+                "is_error": false,
+                "result_bytes": 3526
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 176,
+              "cache_creation_input_tokens": 1611,
+              "cache_read_input_tokens": 3409
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '[{\"cmd\":\"timeline.add_marker\",\"args\":{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"t\":\"12s\",\"label\":\"Review\"}},{\"cmd\":\"timeline.add_marker\",\"args\":{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"t\":\"210s\",\"label\":\"Outro\"}}]'"
+                },
+                "is_error": false,
+                "result_bytes": 348
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 50,
+              "cache_creation_input_tokens": 369,
+              "cache_read_input_tokens": 5020
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "fade-audio",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 25349,
+        "cache_read_tokens": 16617,
+        "output_tokens": 450,
+        "tool_result_tokens": 3151,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "fade-audio",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 108,
+              "cache_creation_input_tokens": 2541,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1131
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe audio.set_fade"
+                },
+                "is_error": false,
+                "result_bytes": 5607
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 90,
+              "cache_creation_input_tokens": 3109,
+              "cache_read_input_tokens": 2541
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+                },
+                "is_error": false,
+                "result_bytes": 5604
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 161,
+              "cache_creation_input_tokens": 2776,
+              "cache_read_input_tokens": 5650
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"audio.set_fade\",\"args\":{\"items\":[\"itm_00000000001876789acbc14e274e560d\",\"itm_000000000019703390eaa2e86db2bd39\"],\"in\":\"0.5s\",\"out\":\"2s\"}}'"
+                },
+                "is_error": false,
+                "result_bytes": 259
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 91,
+              "cache_creation_input_tokens": 296,
+              "cache_read_input_tokens": 8426
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "keyframe-move",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 28539,
+        "cache_read_tokens": 18694,
+        "output_tokens": 469,
+        "tool_result_tokens": 3807,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "keyframe-move",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 107,
+              "cache_creation_input_tokens": 2564,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1140
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe keyframe.set"
+                },
+                "is_error": false,
+                "result_bytes": 8112
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 90,
+              "cache_creation_input_tokens": 4113,
+              "cache_read_input_tokens": 2564
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+                },
+                "is_error": false,
+                "result_bytes": 5604
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 190,
+              "cache_creation_input_tokens": 2776,
+              "cache_read_input_tokens": 6677
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"keyframe.set\",\"args\":{\"item\":\"itm_00000000001371d8801b3b58a1b148c5\",\"prop\":\"transform.position\",\"keys\":[{\"t\":0,\"value\":{\"x\":-0.5,\"y\":0}},{\"t\":\"2s\",\"value\":{\"x\":0,\"y\":0}}]}}'"
+                },
+                "is_error": false,
+                "result_bytes": 370
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 82,
+              "cache_creation_input_tokens": 382,
+              "cache_read_input_tokens": 9453
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "vertical-format",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 4,
+        "tool_errors": 0,
+        "tools_used": 4,
+        "first_calls_valid": 4,
+        "describe_calls": 1,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 20177,
+        "cache_read_tokens": 13252,
+        "output_tokens": 443,
+        "tool_result_tokens": 2609,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "vertical-format",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 104,
+              "cache_creation_input_tokens": 2539,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1146
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave commands sequence"
+                },
+                "is_error": false,
+                "result_bytes": 2668
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 58,
+              "cache_creation_input_tokens": 1556,
+              "cache_read_input_tokens": 2539
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe sequence.set_format"
+                },
+                "is_error": false,
+                "result_bytes": 6368
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 168,
+              "cache_creation_input_tokens": 2523,
+              "cache_read_input_tokens": 4095
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"sequence.set_format\",\"args\":{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"width\":1080,\"height\":1920}}'"
+                },
+                "is_error": false,
+                "result_bytes": 251
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 113,
+              "cache_creation_input_tokens": 297,
+              "cache_read_input_tokens": 6618
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "undo-and-checkpoint",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 7,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "tools_used": 6,
+        "first_calls_valid": 6,
+        "describe_calls": 1,
+        "search_calls": 0,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 47402,
+        "cache_read_tokens": 38230,
+        "output_tokens": 685,
+        "tool_result_tokens": 3275,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "undo-and-checkpoint",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 53,
+              "cache_creation_input_tokens": 2574,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1158
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 172,
+              "cache_creation_input_tokens": 639,
+              "cache_read_input_tokens": 2574
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+                },
+                "is_error": false,
+                "result_bytes": 5604
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"edit.checkpoint\",\"args\":{\"name\":\"before-cleanup\"}}'"
+                },
+                "is_error": false,
+                "result_bytes": 130
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 95,
+              "cache_creation_input_tokens": 2977,
+              "cache_read_input_tokens": 3213
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe item.delete"
+                },
+                "is_error": false,
+                "result_bytes": 5541
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 115,
+              "cache_creation_input_tokens": 2306,
+              "cache_read_input_tokens": 6190
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"item.delete\",\"args\":{\"items\":[\"itm_00000000002274049df8cd5c9ea1024c\"]}}'"
+                },
+                "is_error": false,
+                "result_bytes": 261
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 99,
+              "cache_creation_input_tokens": 259,
+              "cache_read_input_tokens": 8496
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"item.delete\",\"args\":{\"items\":[\"itm_0000000000237dc4823b0d92f5ed67fe\"]}}'"
+                },
+                "is_error": false,
+                "result_bytes": 261
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 71,
+              "cache_creation_input_tokens": 247,
+              "cache_read_input_tokens": 8755
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"edit.undo\",\"args\":{}}'"
+                },
+                "is_error": false,
+                "result_bytes": 143
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 80,
+              "cache_creation_input_tokens": 154,
+              "cache_read_input_tokens": 9002
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "import-and-place",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 5,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "tools_used": 7,
+        "first_calls_valid": 7,
+        "describe_calls": 2,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 45949,
+        "cache_read_tokens": 31899,
+        "output_tokens": 749,
+        "tool_result_tokens": 6436,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "import-and-place",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 104,
+              "cache_creation_input_tokens": 2600,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1149
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe media.import"
+                },
+                "is_error": false,
+                "result_bytes": 7231
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 276,
+              "cache_creation_input_tokens": 3301,
+              "cache_read_input_tokens": 2600
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"media.import\",\"args\":{\"paths\":[\"{{imports}}/beach.mp4\"]}}'"
+                },
+                "is_error": false,
+                "result_bytes": 425
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query timeline.get '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"depth\":2}'"
+                },
+                "is_error": false,
+                "result_bytes": 5604
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave commands timeline"
+                },
+                "is_error": false,
+                "result_bytes": 2014
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 92,
+              "cache_creation_input_tokens": 3899,
+              "cache_read_input_tokens": 5901
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe timeline.insert"
+                },
+                "is_error": false,
+                "result_bytes": 8868
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 198,
+              "cache_creation_input_tokens": 3798,
+              "cache_read_input_tokens": 9800
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"timeline.insert\",\"args\":{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\",\"track\":\"trk_000000000002776fb5aceb67356d8dd6\",\"media\":\"med_0000000000017e999cdbc20a2319b9cb\",\"at\":178940160000,\"mode\":\"insert\"}}'"
+                },
+                "is_error": false,
+                "result_bytes": 451
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 79,
+              "cache_creation_input_tokens": 440,
+              "cache_read_input_tokens": 13598
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    },
+    {
+      "task": "long-tail",
+      "variant": "cli-skill",
+      "client": "upfront",
+      "measures": {
+        "success": true,
+        "turns": 4,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "tools_used": 5,
+        "first_calls_valid": 5,
+        "describe_calls": 1,
+        "search_calls": 1,
+        "tool_search_calls": 0,
+        "batches": 0,
+        "input_tokens": 21336,
+        "cache_read_tokens": 13887,
+        "output_tokens": 360,
+        "tool_result_tokens": 2799,
+        "tool_definition_tokens": 125,
+        "tool_definition_tokens_in_context": 125
+      },
+      "transcript": {
+        "format": 1,
+        "task": "long-tail",
+        "variant": "cli-skill",
+        "client": "upfront",
+        "model": "claude-sonnet-5-5",
+        "endpoint": "cli",
+        "tools": {
+          "count": 1,
+          "sent_bytes": 499,
+          "upfront_bytes": 499,
+          "loaded_bytes": 0
+        },
+        "system_bytes": 5675,
+        "turns": [
+          {
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 102,
+              "cache_creation_input_tokens": 2526,
+              "cache_read_input_tokens": 0
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query project.info"
+                },
+                "is_error": false,
+                "result_bytes": 1128
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave commands track"
+                },
+                "is_error": false,
+                "result_bytes": 2964
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 135,
+              "cache_creation_input_tokens": 1594,
+              "cache_read_input_tokens": 2526
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave query track.list '{\"sequence\":\"seq_000000000001773a979cb7febb72f4a0\"}'"
+                },
+                "is_error": false,
+                "result_bytes": 927
+              },
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave describe track.set"
+                },
+                "is_error": false,
+                "result_bytes": 5996
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 102,
+              "cache_creation_input_tokens": 3121,
+              "cache_read_input_tokens": 4120
+            },
+            "stop_reason": "tool_use",
+            "calls": [
+              {
+                "tool": "bash",
+                "input": {
+                  "command": "cutweave exec '{\"cmd\":\"track.set\",\"args\":{\"track\":\"trk_00000000000571b69511c8096f900b63\",\"name\":\"Music\",\"muted\":true}}'"
+                },
+                "is_error": false,
+                "result_bytes": 178
+              }
+            ]
+          },
+          {
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 21,
+              "cache_creation_input_tokens": 198,
+              "cache_read_input_tokens": 7241
+            },
+            "stop_reason": "end_turn",
+            "calls": []
+          }
+        ],
+        "ended": "end_turn"
+      }
+    }
+  ]
+}
