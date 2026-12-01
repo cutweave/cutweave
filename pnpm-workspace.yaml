@@ -5,3 +5,11 @@ packages:
 # esbuild (via Vite/Storybook) only runs a binary self-check in postinstall; not needed.
 allowBuilds:
   esbuild: false
+
+# pnpm must never install silently. Without this, pnpm 12 runs an implicit install the first
+# time a `pnpm --filter` command runs in a worktree that has no `node_modules` — which is the
+# state every fresh worktree starts in. An install in one worktree makes packages briefly
+# unresolvable in its siblings, so it has failed gates that had nothing wrong with them.
+# With this, such a run fails fast with ERR_PNPM_VERIFY_DEPS_BEFORE_RUN and "Run pnpm install",
+# so installing is a step someone schedules rather than something that happens mid-gate.
+verifyDepsBeforeRun: error

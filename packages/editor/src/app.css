@@ -14,6 +14,19 @@ body {
   overflow: hidden;
   background: var(--surface-0);
   color: var(--text-primary);
+  /* A desktop app's interface is not selectable like a web page (issue #330): a double-click,
+     a drag or Ctrl+A on a label, a heading or an empty state selects nothing. It is inherited,
+     so it holds in portaled dialogs and menus too. The opt-ins below are the places a person
+     types or copies. */
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable]:not([contenteditable="false"]),
+.cw-inline-rename,
+.cw-startup-error__detail,
+.cw-queue__error {
+  user-select: text;
 }
 
 .cw-app {
@@ -52,7 +65,6 @@ body {
   background: var(--surface-0);
   border-bottom: var(--border-thin) solid var(--border-subtle);
   -webkit-app-region: drag;
-  user-select: none;
 }
 .cw-topbar
   :is(
@@ -182,7 +194,6 @@ body {
   padding: 0 var(--space-3);
   color: inherit;
   cursor: grab;
-  user-select: none;
 }
 /* Dockview's action areas are plain blocks the full header height: centre what they hold, so
    the close button lines up with the tab titles instead of sitting at the top. */
@@ -351,7 +362,6 @@ body {
   background: var(--surface-2);
   color: var(--text-primary);
   cursor: grab;
-  user-select: none;
 }
 .cw-media__card:hover {
   background: var(--surface-3);
@@ -454,7 +464,6 @@ body {
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   cursor: pointer;
-  user-select: none;
 }
 .cw-binside__row:hover {
   background: var(--surface-3);
