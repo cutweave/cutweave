@@ -17,6 +17,8 @@
 //! cutweave-bench playback|scrub|sync|export [...]
 //!                               the playback benchmarks (WP-2J.03): dropped frames, scrub
 //!                               latency, A/V sync and export speed on the full engine
+//! cutweave-bench validate [...] what one whole-document `Project::violations()` costs (#337),
+//!                               on P-5K and on the variants of it with attached linked pairs
 //! ```
 
 use std::path::PathBuf;
@@ -25,8 +27,8 @@ use std::process::ExitCode;
 use cutweave_bench::probes::{LONG_SESSION, Scale, Workspace, editing, run_all};
 use cutweave_bench::{BenchError, cli, workspace_root};
 
-const USAGE: &str =
-    "usage: cutweave-bench <gen|run|engine|crash|agent-eval|playback|scrub|sync|export> [options]
+const USAGE: &str = "usage: cutweave-bench \
+     <gen|run|engine|crash|agent-eval|playback|scrub|sync|export|validate> [options]
   gen [...]     write fixture projects (`gen --help`)
   run [--smoke] [--with-media] [--long] [--editing] [--out FILE]
                 run the engine suite once and write the result JSON (--long: the editing
@@ -41,7 +43,10 @@ const USAGE: &str =
                 tools; needs ANTHROPIC_API_KEY, never part of the gate (`agent-eval --help`)
   playback|scrub|sync|export [...]
                 the playback benchmarks (WP-2J.03), each with its own result file
-                (`playback --help`)";
+                (`playback --help`)
+  validate [--fixture NAME] [--runs N]
+                time one whole-document `Project::violations()` on the fixtures (#337); no
+                engine, no I/O (`validate --help`)";
 
 fn run(args: &[String]) -> Result<bool, BenchError> {
     let (mut scale, mut with_media, mut out, mut long) = (Scale::full(), false, None, false);
@@ -128,6 +133,14 @@ fn main() -> ExitCode {
                 print!("{report}");
                 passed
             }),
+        Some("validate") if args.iter().any(|a| a == "--help") => {
+            println!("{}", cutweave_bench::validate::USAGE);
+            Ok(true)
+        }
+        Some("validate") => cutweave_bench::validate::command(&args[1..]).map(|report| {
+            print!("{report}");
+            true
+        }),
         Some("playback" | "scrub" | "sync" | "export") if args.iter().any(|a| a == "--help") => {
             println!("{}", cutweave_bench::playback::USAGE);
             Ok(true)

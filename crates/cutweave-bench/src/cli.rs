@@ -11,17 +11,19 @@ use crate::probes::{Outcome, Scale};
 use crate::result::{BenchResult, Budgets, Verdict, table, verdict};
 
 /// Usage of the generator.
-pub const GEN_USAGE: &str = "usage: gen-bench-project [--preset p-400|p-5k|p-short|all]
+pub const GEN_USAGE: &str = "usage: gen-bench-project
+            [--preset p-400|p-5k|p-5k-attached|p-5k-attached-max|p-short|all]
        gen-bench-project --items N --tracks T --keyframes K [--name NAME] [--seed S]
                          [--duration SECS] [--audio-tracks A] [--main-items M]
                          [--size WxH] [--fps F]
   common: [--out DIR] [--with-media] [--check]
 
-Writes seeded benchmark projects (default: all three presets) to DIR (default
-testdata/bench-projects/, git-ignored), one folder each with the project and a
-bench-fixture.json manifest. --with-media also makes the source files with FFmpeg (skipped
-when there is none). --check generates each one twice, compares the document hashes and
-writes nothing.";
+Writes seeded benchmark projects (default, and --preset all: P-400, P-5K and P-short) to DIR
+(default testdata/bench-projects/, git-ignored), one folder each with the project and a
+bench-fixture.json manifest. p-5k-attached and p-5k-attached-max are P-5K with 200 and 1,000
+attached linked pairs, for `cutweave-bench validate` (#337); name one to write it.
+--with-media also makes the source files with FFmpeg (skipped when there is none). --check
+generates each one twice, compares the document hashes and writes nothing.";
 
 /// Parsed generator arguments.
 #[derive(Clone, Debug, PartialEq, Eq)]
