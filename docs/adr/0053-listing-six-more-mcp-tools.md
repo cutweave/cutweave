@@ -96,7 +96,7 @@ The funding options, with what each spends and what pays for it (standard tokens
 | **D. List on `/mcp/described` only** | No cost to load-everything clients; fits the described list only with its own rise | Same | ADR-0040's same-names-and-order rule and its test must change; the two lists become different products |
 | **E. Do nothing** | Free | Free | An agent starting from nothing still needs a search to create a project; discovery is improved by keywords and instructions only |
 
-Any subset works the same way: one tool costs its row of the first table, for example `render_contact_sheet` alone is 297 tokens (standard to about 8,300 under A; under B it fits with about 350 to spare), `project_new` alone about 350.
+Any subset works the same way: one tool costs its row of the first table, for example `render_contact_sheet` alone is 297 tokens (standard to about 8,300 under A; under B it fits with about 420 to spare), `project_new` alone about 350.
 
 ## Decision
 
