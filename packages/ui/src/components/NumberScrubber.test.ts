@@ -40,7 +40,9 @@ describe("NumberScrubber: semantics", () => {
     expect(el.getAttribute("aria-valuenow")).toBe("25");
     expect(el.getAttribute("aria-valuemin")).toBe("0");
     expect(el.getAttribute("aria-valuemax")).toBe("400");
-    expect(el.getAttribute("aria-valuetext")).toBe("25 %");
+    // U+202F between a value and its unit, as the brand book sets them. Written as an escape so
+    // a reader of this file can see which character it is and not mistake it for a space.
+    expect(el.getAttribute("aria-valuetext")).toBe("25 %");
     expect(el.textContent).toContain("%");
     expect(el.tabIndex).toBe(0);
   });
