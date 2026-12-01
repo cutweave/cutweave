@@ -24,7 +24,7 @@
     },
     "details": {
       "type": "object",
-      "description": "Where the numbers come from: the machine (CPU, GPU, memory) and how the run was set up. Never judged."
+      "description": "Where the numbers come from: the machine (CPU, GPU, memory) and how the run was set up. The GPU suites record `gpu` (the adapter the engine actually opened, `requested` = CUTWEAVE_GPU as set, `renders_on`, `degraded`, `adapters_present`, `hw_encoders`) and CI stamps `ci` (runner_os, run_url, event); tools/bench-compare reads those to prove which machine a result came from (WP-2J.04)."
     },
     "metrics": {
       "type": "array",

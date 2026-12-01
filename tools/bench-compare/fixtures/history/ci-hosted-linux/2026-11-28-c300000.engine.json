@@ -1,0 +1,50 @@
+{
+  "machine": "ci-hosted",
+  "commit": "c300000000000000000000000000000000000000",
+  "date": "2026-11-28",
+  "suite": "engine",
+  "toolchain": {
+    "rustc": "rustc 1.100.0",
+    "ffmpeg": null,
+    "wgpu": null,
+    "electron": null
+  },
+  "details": {
+    "ci": {
+      "runner_os": "Linux"
+    },
+    "os": "linux"
+  },
+  "metrics": [
+    {
+      "id": "command_roundtrip_p95_ms",
+      "value": 10.2,
+      "unit": "ms",
+      "samples": 30
+    },
+    {
+      "id": "project_open_1h_ms",
+      "value": 1210.0,
+      "unit": "ms",
+      "samples": 30
+    },
+    {
+      "id": "placement_ripple_p5k_ms",
+      "value": 40.0,
+      "unit": "ms",
+      "samples": 30
+    },
+    {
+      "id": "timeline_get_p400_ms",
+      "value": 8.0,
+      "unit": "ms",
+      "samples": 30
+    },
+    {
+      "id": "command_roundtrip_p50_ms",
+      "value": 4.0,
+      "unit": "ms",
+      "samples": 30
+    }
+  ]
+}

@@ -484,6 +484,45 @@ impl Rig {
         )
     }
 
+    /// What this run's engine actually ran on, for the result's `details.gpu` (WP-2J.04): the
+    /// adapter `media.capabilities` reports once the device has settled (`null` when the engine
+    /// renders on the CPU), what `CUTWEAVE_GPU` asked for, every adapter present, and whether the
+    /// engine degraded. The label in `CUTWEAVE_BENCH_MACHINE` is only a label; this is the
+    /// evidence `tools/bench-compare` checks it against.
+    #[must_use]
+    pub fn machine_record(&self) -> Value {
+        let _ = self.wait_for_device();
+        let caps = self.call("media.capabilities", json!({})).unwrap_or(Value::Null);
+        let hw: Vec<Value> = caps["hw_encode"]
+            .as_array()
+            .map_or_else(Vec::new, |a| a.iter().map(|e| e["implementation"].clone()).collect());
+        let present: Vec<Value> = cutweave_render::gpu::list_adapters()
+            .iter()
+            .map(|a| {
+                json!({
+                    "name": a.name,
+                    "backend": a.backend,
+                    "device_type": a.device_type,
+                    "driver": a.driver,
+                })
+            })
+            .collect();
+        let degraded: Vec<String> = self
+            .handle
+            .degraded()
+            .iter()
+            .map(|(subsystem, reason)| format!("{subsystem}: {reason}"))
+            .collect();
+        json!({
+            "requested": std::env::var("CUTWEAVE_GPU").ok(),
+            "adapter": caps["gpu"].clone(),
+            "renders_on": if self.handle.has_gpu() { "gpu" } else { "cpu" },
+            "degraded": degraded,
+            "adapters_present": present,
+            "hw_encoders": hw,
+        })
+    }
+
     /// Imports `paths` and waits for the analysis jobs (index, thumbnails, waveform), so none
     /// of that work runs while something is measured. Returns the media ids in order.
     pub fn import(&self, paths: &[PathBuf]) -> Result<Vec<Value>, BenchError> {

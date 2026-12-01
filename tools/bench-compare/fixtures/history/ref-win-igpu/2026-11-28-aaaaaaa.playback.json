@@ -1,0 +1,49 @@
+{
+  "machine": "ref-win-igpu",
+  "commit": "aaaaaaa000000000000000000000000000000000",
+  "date": "2026-11-28",
+  "suite": "playback",
+  "toolchain": {
+    "rustc": "rustc 1.100.0",
+    "ffmpeg": null,
+    "wgpu": null,
+    "electron": null
+  },
+  "details": {
+    "gpu": {
+      "requested": "integrated",
+      "adapter": {
+        "name": "AMD Radeon(TM) Graphics",
+        "backend": "vulkan",
+        "device_type": "IntegratedGpu",
+        "software": false
+      },
+      "renders_on": "gpu",
+      "degraded": [],
+      "adapters_present": [],
+      "hw_encoders": [
+        "h264_nvenc"
+      ]
+    }
+  },
+  "metrics": [
+    {
+      "id": "playback_1080p60_dropped_frames",
+      "value": 1650,
+      "unit": "frames",
+      "samples": 3
+    },
+    {
+      "id": "playback_nested3_1080p30_dropped_frames",
+      "value": 0,
+      "unit": "frames",
+      "samples": 3
+    },
+    {
+      "id": "playback_host_jitter_ratio",
+      "value": 1.02,
+      "unit": "x",
+      "samples": 3
+    }
+  ]
+}
