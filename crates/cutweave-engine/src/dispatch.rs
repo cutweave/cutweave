@@ -208,6 +208,7 @@ impl Connection {
     /// through [`call`](Self::call) as before; ask [`is_transport`](Self::is_transport) first.
     pub fn send_transport(&self, call: Call) -> Result<Pending, CmdError> {
         if !self.is_transport(&call.name) {
+            // error-text: allow a registry command name
             return Err(CmdError::unsupported(format!(
                 "`{}` is not a transport command: it is not ordered per client",
                 call.name
@@ -325,11 +326,13 @@ impl Connection {
             });
         }
         if tx.is_some() {
+            // error-text: allow a registry command name
             return Err(CmdError::unsupported(format!(
                 "`{name}` acts on engine state and cannot run inside a transaction"
             )));
         }
         let Some(context) = context else {
+            // error-text: allow a registry command name
             return Err(CmdError::internal(format!(
                 "`{name}` is an engine command without a context"
             )));

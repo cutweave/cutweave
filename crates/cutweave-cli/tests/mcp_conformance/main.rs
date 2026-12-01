@@ -724,7 +724,8 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
     assert!(schema::check(error, &Value::Null).is_ok(), "{error}");
     assert!(schema::check(error, &json!("x")).is_err(), "{error}");
     let info = c.tool("project_info", json!({})).await;
-    assert_eq!(info["name"], "Conformance", "{info}");
+    // Names are labelled text in MCP results (#347).
+    assert_eq!(info["name"]["text"], "Conformance", "{info}");
 
     // media_import -> job_wait / job_status
     let imported = c.tool("media_import", json!({ "paths": clips })).await;
@@ -841,7 +842,7 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
     c.tool("clip_set_speed", json!({ "item": a, "speed": "2x" }))
         .await;
     let checkpoint = c.tool("edit_checkpoint", json!({ "name": "safe" })).await;
-    assert_eq!(checkpoint["name"], "safe", "{checkpoint}");
+    assert_eq!(checkpoint["name"]["text"], "safe", "{checkpoint}");
     let before = c
         .tool("timeline_get", json!({ "sequence": sequence, "depth": 2 }))
         .await;
@@ -925,7 +926,7 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
     c.execute(json!([{ "cmd": "project.save_as", "args": { "path": saved_at } }]))
         .await;
     let opened = c.tool("project_open", json!({ "path": saved_at })).await;
-    assert_eq!(opened["project"]["name"], "Conformance", "{opened}");
+    assert_eq!(opened["project"]["name"]["text"], "Conformance", "{opened}");
 
     // The generic tools.
     let found = session

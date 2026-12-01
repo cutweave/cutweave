@@ -1160,9 +1160,9 @@ impl DocState {
             retry_after_ms,
             holder: Some(t.actor.clone()),
             detail: format!(
-                "{what} is being edited in open {} {} by {} (\"{}\"); {when}; `edit.locks` \
-                 lists who holds what",
-                t.kind, t.id, t.actor, t.label
+                "{what} is being edited in open {} {} by {}; {when}; `edit.locks` lists who \
+                 holds what",
+                t.kind, t.id, t.actor
             ),
         }
     }
@@ -1175,6 +1175,7 @@ impl DocState {
     /// `Conflict{item_in_gesture}` for a change that collides with `t`'s changes at `path`
     /// (the field-level backstop: `t`'s ops no longer apply on top of it).
     fn collides(&self, t: &OpenTx, path: &DocPath) -> CmdError {
+        // error-text: allow a document path (`DocPath`), the engine's own
         self.in_use(t, &format!("`{}`", path.as_str()))
     }
 
@@ -1305,6 +1306,7 @@ impl DocState {
         };
         match (entry.kind(), tx) {
             (EntryKind::Engine, None) => self.run_engine(entry.engine_context(), &call, params),
+            // error-text: allow a registry command name
             (EntryKind::Engine, Some(_)) => Err(CmdError::unsupported(format!(
                 "`{}` acts on engine state and cannot run inside a transaction",
                 call.name
@@ -1391,6 +1393,7 @@ impl DocState {
             rev: self.rev,
             message: message.clone(),
         }));
+        // error-text: allow a registry command name
         CmdError::internal(format!(
             "`{}` panicked and nothing was applied: {message}",
             call.name
@@ -1852,6 +1855,7 @@ impl DocState {
         params: Value,
     ) -> Result<Applied, CmdError> {
         if context != Some(TypeId::of::<DocState>()) {
+            // error-text: allow a registry command name
             return Err(CmdError::unsupported(format!(
                 "`{}` does not run on the document actor",
                 call.name
@@ -2587,6 +2591,7 @@ impl DocState {
         .ok_or_else(|| {
             CmdError::invalid(
                 "",
+                // error-text: allow `dir` is an undo direction, not a folder
                 format!(
                     "nothing to {} for {scope}: no change of theirs is on the {} stack",
                     dir.verb(),
@@ -2676,12 +2681,7 @@ impl DocState {
         } else {
             culprits
                 .iter()
-                .map(|r| {
-                    format!(
-                        "{} in {} (\"{}\", rev {})",
-                        r.actor, r.tx_id, r.label, r.rev
-                    )
-                })
+                .map(|r| format!("{} in {} (rev {})", r.actor, r.tx_id, r.rev))
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -2691,10 +2691,10 @@ impl DocState {
         };
         CmdError::conflict(
             ConflictReason::HistoryTargetModified,
+            // error-text: allow `dir` is an undo direction; the label is gone (#347)
             format!(
-                "cannot {} \"{}\" ({} by {}): `{}` was changed afterwards by {who}; {hint}",
+                "cannot {} the change {} by {}: `{}` was changed afterwards by {who}; {hint}",
                 dir.verb(),
-                target.label,
                 target.tx_id,
                 target.actor,
                 e.path().as_str()
@@ -2719,11 +2719,11 @@ impl DocState {
             None => Ok(()),
             Some(broken) => Err(CmdError::conflict(
                 ConflictReason::HistoryTargetModified,
+                // error-text: allow `dir` is an undo direction; the label is gone (#347)
                 format!(
-                    "cannot {} \"{}\" ({} by {}): with the changes made since, the document \
+                    "cannot {} the change {} by {}: with the changes made since, the document \
                      would become invalid ({broken}); undo those changes first, or edit it by hand",
                     dir.verb(),
-                    target.label,
                     target.tx_id,
                     target.actor
                 ),

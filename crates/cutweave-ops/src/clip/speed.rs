@@ -486,9 +486,9 @@ fn plan_speed(req: &SpeedRequest, doc: &Project, ids: &mut dyn Ids) -> Result<Sp
         } else if delta > 0 {
             for m in group {
                 if let Some(other) = e.blocker(m.track, end, end + delta, Some(m.item.id())) {
-                    let name = e.track_name(m.track);
+                    let on = m.track;
                     e.defer(e.invalid(format!(
-                        "clip `{}` would run into item `{other}` on track `{name}`; pass \
+                        "clip `{}` would run into item `{other}` on track `{on}`; pass \
                          `ripple: true` to move what follows",
                         m.item.id()
                     )));

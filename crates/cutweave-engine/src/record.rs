@@ -449,8 +449,12 @@ impl Recorder for EngineRecorder {
             ));
         };
         let dir = RECORDINGS_DIR.iter().fold(root, |dir, part| dir.join(part));
-        std::fs::create_dir_all(&dir)
-            .map_err(|e| CmdError::internal(format!("cannot create `{}`: {e}", dir.display())))?;
+        // No folder in the message (#347); it is the project's own recordings folder.
+        std::fs::create_dir_all(&dir).map_err(|e| {
+            CmdError::internal(format!(
+                "cannot create the recordings folder of the project: {e}"
+            ))
+        })?;
         let (media_id, path) = self.fresh(&dir)?;
         // An engine on the silent input stays on it even when a device is named: a run told to
         // keep its hands off the hardware (CI, headless MCP) must never open a microphone.

@@ -338,6 +338,7 @@ const LOCKED_BY_RECORDING: [&str; 6] = [
 fn locked_by_recording(name: &str) -> CmdError {
     CmdError::conflict(
         cutweave_commands::ConflictReason::Recording,
+        // error-text: allow a registry command name
         format!(
             "a voiceover is being recorded, so `{name}` is refused until it stops \
              (`audio.record_stop`); playback and the recording carry on"

@@ -674,16 +674,14 @@ impl Session {
         if !at_risk {
             return Ok(());
         }
+        // The project's name is text a person typed, so the detail does not quote it (#347);
+        // `project.info` returns it labelled.
         let detail = if self.project.is_none() {
             format!(
-                "\"{}\" has unsaved changes and no file yet; save it with project.save_as, or {how}",
-                status.name
+                "the project has unsaved changes and no file yet; save it with project.save_as, or {how}"
             )
         } else {
-            format!(
-                "\"{}\" has unsaved changes; save them with project.save, or {how}",
-                status.name
-            )
+            format!("the project has unsaved changes; save them with project.save, or {how}")
         };
         Err(CmdError::conflict(ConflictReason::UnsavedChanges, detail))
     }

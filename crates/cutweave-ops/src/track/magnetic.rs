@@ -85,7 +85,7 @@ fn plan(
             "/track",
             format!(
                 "only a video track can be the main track; `{}` is a {} track",
-                track.name, track.kind
+                track.id, track.kind
             ),
         ));
     }
@@ -114,7 +114,7 @@ fn plan(
             format!(
                 "track `{}` has a gap from {} to {}; a main track is gap-free from 0. \
                  Pass close_gaps to close it",
-                track.name,
+                track.id,
                 describe(from),
                 describe(to)
             ),

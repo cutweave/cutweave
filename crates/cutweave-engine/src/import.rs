@@ -140,10 +140,12 @@ impl OpenTx<'_> {
         params: &impl serde::Serialize,
     ) -> Result<T, CmdError> {
         let params = serde_json::to_value(params)
+            // error-text: allow a registry command name
             .map_err(|e| CmdError::internal(format!("cannot encode {name}: {e}")))?;
         let submit = Submit::new(self.sink.ctx.clone(), name, params).in_tx(self.tx);
         let applied = self.sink.handle.submit(submit).wait()?;
         serde_json::from_value(applied.output)
+            // error-text: allow a registry command name
             .map_err(|e| CmdError::internal(format!("unexpected {name} output: {e}")))
     }
 }

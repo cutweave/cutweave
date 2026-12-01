@@ -176,8 +176,9 @@ impl SoundWriter for EngineSounds {
         let dir = SOUNDS_DIR
             .iter()
             .fold(root.clone(), |dir, part| dir.join(part));
+        // No folder in the message (#347); it is the project's own sounds folder.
         let io = |what: &str, e: &std::io::Error| {
-            CmdError::internal(format!("{what} `{}`: {e}", dir.display()))
+            CmdError::internal(format!("{what} the sounds folder of the project: {e}"))
         };
         std::fs::create_dir_all(&dir).map_err(|e| io("cannot create", &e))?;
         let (media_id, path) = self.fresh(&dir)?;

@@ -149,7 +149,7 @@ fn span_is_free(
                     "item `{}` on track `{}` sits inside the selection's span but is not \
                      selected; add it, or move it out of the way first",
                     other.id(),
-                    track.name
+                    track.id
                 ),
             )
             .with_reason(CompoundReason::SelectionGap));

@@ -25,7 +25,10 @@
 //!   route: they are returned inline. Over stdio there is no HTTP origin to link to, so
 //!   everything is inline.
 //! - **Untrusted text.** The names of the items in a contact sheet's cells are text a person
-//!   typed or a file name: they are labelled `untrusted` ([`results::UNTRUSTED_FIELDS`]).
+//!   typed or a file name, and so are the notes about missing media: the handler labels them
+//!   `untrusted` before the picture is taken out ([`results::wrap_untrusted`]). The MIME type
+//!   and the base64 picture this module reads back are the engine's and stay plain
+//!   ([`results::TRUSTED_FIELDS`], [`results::IMAGE_FIELDS`]).
 
 use std::fmt::Write as _;
 

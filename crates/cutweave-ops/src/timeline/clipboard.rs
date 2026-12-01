@@ -333,7 +333,7 @@ fn destinations(
                 "/track",
                 format!(
                     "track `{}` is not a {:?} track; the pasted items need one at that row",
-                    found.name, t.kind
+                    found.id, t.kind
                 ),
             ));
         }

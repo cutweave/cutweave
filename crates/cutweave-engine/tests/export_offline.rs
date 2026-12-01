@@ -215,13 +215,19 @@ fn missing_media_refuses_the_export_and_allow_offline_exports_the_slate() {
         across_the_cut(&out_path, Some(false)),
     ] {
         match rig.conn.call(Call::new("export.start", params)) {
-            Err(CmdError::Invalid { path, msg, .. }) => {
+            Err(CmdError::Invalid {
+                path, msg, quoted, ..
+            }) => {
                 assert_eq!(path, format!("/media/{}", rig.b));
-                assert!(
-                    msg.starts_with("1 media file is missing: `b.mp4`; "),
-                    "{msg}"
-                );
+                // The name is `quoted`, never in the message (#347).
+                assert!(msg.starts_with("1 media file is missing; "), "{msg}");
+                assert!(!msg.contains("b.mp4"), "{msg}");
                 assert!(msg.contains("allow_offline: true"), "{msg}");
+                assert_eq!(
+                    quoted.first().map(|q| q.text.as_str()),
+                    Some("b.mp4"),
+                    "{quoted:?}"
+                );
             }
             other => panic!("expected Invalid at /media/<id>, got {other:?}"),
         }
@@ -317,10 +323,7 @@ fn a_queued_export_fails_when_its_media_is_gone_by_its_turn() {
     assert_eq!(info.state, JobState::Failed, "{info:?}");
     assert_eq!(info.error_code.as_deref(), Some("media_offline"));
     let error = format!("{info:?}");
-    assert!(
-        error.contains("1 media file is missing: `b.mp4`"),
-        "{error}"
-    );
+    assert!(error.contains("1 media file is missing"), "{error}");
     assert!(!std::path::Path::new(&dir.file("strict.mp4")).exists());
     // The one that allowed it exports the slate.
     let info = wait(conn, &lenient["job_id"], WAIT);

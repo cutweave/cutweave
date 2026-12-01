@@ -317,12 +317,6 @@ impl<'d> Edit<'d> {
     }
 
     /// A track's display name (or its ID if it is gone).
-    pub(crate) fn track_name(&self, track: TrackId) -> String {
-        self.seq
-            .track(&track)
-            .map_or_else(|| track.to_string(), |t| t.name.clone())
-    }
-
     /// The end of a track's last item.
     pub(crate) fn track_end(&self, track: TrackId) -> i64 {
         self.seq.track(&track).map_or(0, |t| t.items.end().flicks())
@@ -748,9 +742,8 @@ impl<'d> Edit<'d> {
             };
             let shifted = shift_items(&mut track.items, theta, f);
             if Some(tid) == mag && !ripple_tracks.contains(&tid) && !shifted.is_empty() {
-                let name = self.track_name(tid);
                 self.defer(self.invalid(format!(
-                    "the main track `{name}` cannot open or close a gap here; edit on the main \
+                    "the main track `{tid}` cannot open or close a gap here; edit on the main \
                      track instead"
                 )));
             }
@@ -931,14 +924,13 @@ impl<'d> Edit<'d> {
             let id = l.item.id();
             let track = dest.get(&id).copied().unwrap_or(l.dest);
             if let Some(other) = self.blocker(track, l.start, l.end(), None) {
-                let name = self.track_name(track);
                 let hint = if mode == PlacementMode::Reject {
                     "; choose a free time or use mode \"new_track\""
                 } else {
                     ""
                 };
                 self.defer(self.invalid(format!(
-                    "item `{id}` would overlap item `{other}` on track `{name}`{hint}"
+                    "item `{id}` would overlap item `{other}` on track `{track}`{hint}"
                 )));
             }
             if l.start < 0 {
@@ -1133,7 +1125,7 @@ impl<'d> Edit<'d> {
                     return Err(self.invalid(format!(
                         "the edit would make item `{}` start before zero on track `{}`",
                         item.id(),
-                        t.name
+                        t.id
                     )));
                 }
                 let reached = furthest.map_or(0, |(end, _)| end);
@@ -1143,14 +1135,14 @@ impl<'d> Edit<'d> {
                     return Err(self.invalid(format!(
                         "the edit would make item `{other}` overlap item `{}` on track `{}`",
                         item.id(),
-                        t.name
+                        t.id
                     )));
                 }
                 if t.magnetic && s > reached {
                     return Err(self.invalid(format!(
                         "the main track `{}` cannot open or close a gap here (from {reached} to \
                          {s} flicks); edit on the main track instead",
-                        t.name
+                        t.id
                     )));
                 }
                 if furthest.is_none_or(|(end, _)| e > end) {

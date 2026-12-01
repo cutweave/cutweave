@@ -33,6 +33,7 @@ check:
     just lint-css-tokens
     just lint-snapshots
     just lint-temp-names
+    just lint-error-text
     pnpm lint
     pnpm lint:i18n
     pnpm i18n:extract --check
@@ -65,6 +66,13 @@ bench-gate-check:
 lint-literals:
     python scripts/check-no-literals.py --self-test
     python scripts/check-no-literals.py
+
+# No command-error message quotes a path or a name from outside the engine (#347): unit tests,
+# planted fixtures, then the repository
+lint-error-text:
+    python -m unittest discover -s scripts -p "test_check_error*"
+    python scripts/check-error-text.py --self-test
+    python scripts/check-error-text.py
 
 # Every var(--token) in CSS/TSX under packages/, apps/, design/ names a generated token or a property declared in the same package (unit tests first)
 lint-css-tokens:

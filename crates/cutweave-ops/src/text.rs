@@ -20,7 +20,8 @@
 //! runs joined, `\n` included), not bytes.
 
 use cutweave_commands::{
-    CmdError, Command, Query, QueryCtx, Registry, RegistryError, Tx, command, query, wire,
+    CmdError, Command, Query, QueryCtx, QuotedText, Registry, RegistryError, Tx, command, query,
+    wire,
 };
 use cutweave_model::{
     Duration, EntityKind, Item, ItemId, MAX_SAFE_FLICKS, Project, Rounding, RunStylePatch,
@@ -234,7 +235,7 @@ impl TextAdd {
                     "the text would overlap item `{}` on track `{}`; choose a free time \
                      or leave `track` out",
                     other.id(),
-                    track.name
+                    track.id
                 ),
             ));
         }
@@ -246,10 +247,8 @@ impl TextAdd {
     fn style_ref(&self) -> Result<TextStyleRef, CmdError> {
         let name = self.style_name.as_deref().unwrap_or("title");
         let base = cutweave_model::text::builtin_style(name).ok_or_else(|| {
-            CmdError::invalid(
-                "/style_name",
-                format!("unknown style `{name}`; use title, subtitle or body"),
-            )
+            CmdError::invalid("/style_name", "unknown style; use title, subtitle or body")
+                .quoting(QuotedText::name(name))
         })?;
         Ok(match &self.style {
             Some(patch) => TextStyleRef::Inline {
@@ -509,10 +508,8 @@ impl TextSetStyle {
     fn style(&self, text: &TextItem) -> Result<TextStyle, CmdError> {
         let base = match &self.style_name {
             Some(name) => cutweave_model::text::builtin_style(name).ok_or_else(|| {
-                CmdError::invalid(
-                    "/style_name",
-                    format!("unknown style `{name}`; use title, subtitle or body"),
-                )
+                CmdError::invalid("/style_name", "unknown style; use title, subtitle or body")
+                    .quoting(QuotedText::name(name))
             })?,
             None => text.resolved_style().into_owned(),
         };

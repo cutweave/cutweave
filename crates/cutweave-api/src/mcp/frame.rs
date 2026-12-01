@@ -106,9 +106,14 @@ fn summary(output: &Value, rev: Rev) -> String {
 }
 
 /// Appends `note` to the result's `notes`.
+///
+/// `notes` is a labelled array by the time this runs — the renderer's notes quote media errors,
+/// so [`results::wrap_untrusted`] labels them — and the note joins it in the same shape, rather
+/// than leaving an array that is wrapped in places and plain in others, which the described
+/// schema cannot say (ADR-0028).
 pub fn add_note(output: &mut Value, note: String) {
     if let Some(notes) = output.get_mut("notes").and_then(Value::as_array_mut) {
-        notes.push(Value::String(note));
+        notes.push(results::untrusted(note));
     }
 }
 

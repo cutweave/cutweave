@@ -200,6 +200,13 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         and PurePosixPath(f).suffix in {".rs", ".ts", ".tsx", ".py"}
         for f in files
     )
+    # Command-error messages must not quote a path or a name from outside the engine (#347): every
+    # CmdError lives under crates/*/src, so any Rust change is scanned (about 2.7 s, no build).
+    error_text = any(
+        (f.startswith("crates/") and f.endswith(".rs"))
+        or f.startswith(("scripts/check-error-text", "scripts/test_check_error_text"))
+        for f in files
+    )
     gen = bool(affected & GEN_INPUT_CRATES) or any(
         f.startswith("schema/") or f.startswith("packages/protocol/") or f == "docs/reference/commands.md"
         for f in files
@@ -236,6 +243,8 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         steps.append(("just lint-literals", "UI sources changed"))
     if temp_names:
         steps.append(("just lint-temp-names", "sources that can name a temp path changed"))
+    if error_text:
+        steps.append(("just lint-error-text", "Rust sources or the error-text lint changed"))
     if md:
         steps.append(("python scripts/check-md-links.py", "Markdown changed"))
     # Cheap and whole-tree (#322): a committed `.snap.new` or a pending-header `.snap` fails here,

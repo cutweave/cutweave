@@ -38,8 +38,8 @@ mod walk;
 use std::{cmp::Ordering, sync::Arc};
 
 use cutweave_commands::{
-    CmdError, Command, EngineCommand, Query, QueryCtx, Registry, RegistryError, Tx, command, query,
-    wire,
+    CmdError, Command, EngineCommand, Query, QueryCtx, QuotedText, Registry, RegistryError, Tx,
+    command, query, wire,
 };
 use cutweave_jobs::JobId;
 use cutweave_model::{
@@ -654,10 +654,9 @@ impl MediaImport {
             let pointer = format!("/paths/{i}");
             check_abs_path(&pointer, path)?;
             if self.paths[..i].contains(path) {
-                return Err(CmdError::invalid(
-                    pointer,
-                    format!("`{path}` is listed twice"),
-                ));
+                return Err(
+                    CmdError::invalid(pointer, "listed twice").quoting(QuotedText::path(path))
+                );
             }
             if let Some(roots) = &policy.allowed_roots
                 && !roots.allows(path)
@@ -665,10 +664,11 @@ impl MediaImport {
                 return Err(CmdError::invalid(
                     pointer,
                     format!(
-                        "`{path}` is outside the folders you may import from (the project folder \
-                         and the folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                        "outside the folders you may import from (the project folder and the \
+                         folders the user allowed); {OUTSIDE_ROOTS_HINT}"
                     ),
-                ));
+                )
+                .quoting(QuotedText::path(path)));
             }
         }
         Ok(())
