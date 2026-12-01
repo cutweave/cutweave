@@ -889,8 +889,8 @@ mod wire {
     use serde::{Deserialize, Serialize};
 
     use super::{
-        Actor, ChangedSince, CmdError, ConflictReason, InvalidReason, ResourceKind, Rev, Scope,
-        StaleRev,
+        Actor, ChangedSince, CmdError, ConflictReason, InvalidReason, QuotedText, ResourceKind,
+        Rev, Scope, StaleRev,
     };
 
     /// A command error: tagged by `code`, with a human `message`.

@@ -2543,7 +2543,10 @@ async fn job_wait_all_waits_for_a_whole_import_in_one_call() {
     let tools = client.service.list_tools(None).await.unwrap().tools;
     assert!(!names(&tools).contains(&"job_wait_all".to_owned()));
     let described = client
-        .ok("cutweave_describe_command", json!({ "name": "job.wait_all" }))
+        .ok(
+            "cutweave_describe_command",
+            json!({ "name": "job.wait_all" }),
+        )
         .await;
     assert_eq!(described["name"], "job.wait_all", "{described}");
 
@@ -2616,6 +2619,9 @@ async fn job_wait_all_waits_for_a_whole_import_in_one_call() {
         .await;
     assert_eq!(e["error"]["code"], "invalid", "{e}");
     assert_eq!(e["error"]["path"], "/args/job_ids", "{e}");
+    client.close().await;
+}
+
 // ----- untrusted text: the labelling gate (#347) --------------------------------------------
 
 /// Commands whose rows in `TRUSTED_FIELDS` this test cannot check, because only the full
