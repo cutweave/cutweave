@@ -1,6 +1,6 @@
 # ADR-0058: A project document is untrusted input
 
-- **Status:** Accepted in principle (product owner, 2026-12-01). The two behaviours the owner chose are Accepted; everything under "Proposed for the build" is **Proposed** and needs a further decision.
+- **Status:** Accepted (product owner, 2026-12-01)
 - **Date:** 2026-12-01
 - **Deciders:** Product owner
 - **Supersedes:** none
@@ -72,7 +72,11 @@ collect paths do not use them.
 **A project document is untrusted input.** It is data the engine validates, not a statement the
 engine believes.
 
-The product owner chose this on 2026-12-01, with two behaviours:
+The product owner chose this on 2026-12-01. Confirmed choices: a project document is untrusted
+input; a project opened from disk gets an import's checks; collect copies only what is inside
+the project or the allowed folders; a document with violations opens read-only for every
+caller; collect asks first and asks every time; and `FontAsset.path_abs` stays, checked like
+media. The two behaviours that follow are the shape of it:
 
 1. **Projects get the same checks as imports when they open.** The validation that guards an import
    runs on a document opened from disk.
@@ -80,9 +84,12 @@ The product owner chose this on 2026-12-01, with two behaviours:
    listed and needs the user's OK.** An out-of-roots reference is not silently copied and not
    silently dropped — it is shown, and the person decides.
 
-Both are Accepted. Everything below is Proposed.
+The product owner settled the four questions the draft left open on the same day, each time
+choosing the recommended option: read-only for every caller, collect asks first, it asks every
+time, and a font's `path_abs` stays and is checked like media. They are recorded under "Owner
+decisions" below and folded into the build below.
 
-## Proposed for the build
+## How it is built
 
 ### 1. Where the load-path check runs (#391)
 
@@ -91,8 +98,9 @@ handed to anything else. A document with violations **opens read-only**, with th
 reported the way a newer-schema document already is, rather than being refused outright: refusing
 loses the person their project, and read-only lets them look at it and save a copy.
 
-Open: whether an agent opening such a document over MCP gets the same read-only treatment or a
-refusal. A read-only project an agent cannot edit may be more confusing than a clear refusal.
+This is the same for every caller: an agent opening such a document over MCP gets the same
+read-only project and the same list of problems, not a refusal. One behaviour is easier to
+describe, and an agent that can read a broken project can help fix it.
 
 ### 2. Collect's source check (#392)
 
@@ -101,8 +109,12 @@ project root, and through `AllowedRoots::allows` for anything outside it. `insid
 `..`, so `path_rel` needs no separate traversal check once it is used.
 
 A source that passes neither is **not** copied and **not** dropped: it goes into an out-of-roots
-list returned with the plan, and collect refuses to run until the caller confirms it — the same
-shape as `allow_offline` on export, which refuses rather than guessing.
+list returned with the plan, and collect copies nothing until the user ticks which of them may
+go in — the same shape as `allow_offline` on export, which refuses rather than guessing.
+
+The confirmation is **not** remembered. Every collect asks again, even for a path confirmed
+before, because a remembered grant is a durable permission of exactly the kind this ADR exists
+to stop being implicit.
 
 ### 3. The font `path_rel` join (#392)
 
@@ -110,9 +122,9 @@ shape as `allow_offline` on export, which refuses rather than guessing.
 `FontAsset` gets the same `AllowedRoots` treatment as media, since nothing distinguishes them: both
 are absolute paths the document chose.
 
-Open: whether `path_abs` on a font should exist at all. A font outside the project with no relative
-path is already fragile, and the pair invites exactly the "try the absolute one first" code that is
-there now.
+`FontAsset.path_abs` stays. It is checked like media rather than removed, because a font file
+outside the project is often a licensed one, and a paid font's file should not travel inside a
+project that is shared — which is precisely what an unchecked collect does with it today.
 
 ### 4. What MCP and the UI show (#393)
 
@@ -125,8 +137,7 @@ agent reads the path as the document's claim and not as something the engine is 
 In the editor the list appears in the collect dialog before it runs, with each path and its folder,
 and the person ticks what may be copied. Nothing is copied from outside the roots without a tick.
 
-Open: whether a confirmed out-of-roots path is remembered for that project, or asked again each
-time. Remembering is kinder and is a durable grant of exactly the kind this ADR is about.
+Each collect asks again; nothing is remembered between runs (see section 2).
 
 ## Consequences
 
@@ -155,9 +166,14 @@ projects portable. Rejected.
 **Refuse to open a document with violations.** Simple and safe, and it loses the person their
 project over a problem they did not cause. Rejected in favour of read-only.
 
-## Open questions for the owner
+## Owner decisions
 
-1. Read-only versus refusal for a document with violations, and whether MCP differs from the UI.
-2. Whether collect refuses until confirmed, or copies what it may and reports the rest.
-3. Whether a confirmed out-of-roots path is remembered per project.
-4. Whether `FontAsset.path_abs` should exist.
+Answered by the product owner on 2026-12-01, the recommended option taken in each case.
+
+1. **Read-only for all.** A document with violations opens read-only with the problems listed,
+   in the app and over MCP alike. No separate refusal for agents.
+2. **Ask first.** Collect lists out-of-roots sources and copies nothing until the user ticks
+   which may go in.
+3. **Ask each time.** No remembered grant; every collect asks again.
+4. **Keep, checked like media.** `FontAsset.path_abs` stays and gets the same `AllowedRoots`
+   check as media, so a paid font's file does not travel inside a shared project.

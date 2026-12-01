@@ -50,6 +50,38 @@ ADR numbers and flow numbers (F-n) collide when parallel agents pick "the next f
   - replace `ADR-00NN` and the file name everywhere on that branch: ADR text, README row, arch §23 row (written `| 0NN |`), WBS, specs, code comments;
   - flows: rename the `F-n` in `docs/user-flows.md`, the spec's title, and any references.
 
+## Assembling a batch: compile after every merge
+A conflict announces itself; an **incompatibility does not**. When one branch changes a shared type
+or a function signature and other branches were written against the old shape, every branch merges
+cleanly and nothing is wrong until something compiles the combination.
+
+**After each merge in a batch, before the next one:**
+```bash
+cargo check --workspace --all-targets
+```
+About a minute per merge once the first one has warmed the cache, and it puts each break next to
+the branch that caused it. Assembling nine branches and compiling once at the end does not: batch C
+reached its gate with **ten errors across five crates**, all from two changes — a new field on
+`CmdError::Invalid` and a new parameter on a shared helper — and each had to be traced back by hand.
+
+**Merge the branch that changes a shared type first**, then compile each later branch against it.
+
+Two more things that batch found:
+- **A test can be stale without failing to compile.** One caller destructured a 2-tuple from a
+  helper that now returns 3; the obvious repair compiled and then failed at runtime, because the
+  branch that grew the tuple had also moved values out of a message and into a labelled field.
+  When a signature change forces an edit in a test, read what the test *asserts*, not just its shape.
+- **A test added while resolving a merge has never been run by a gate.** Run it before you commit
+  it, and say it is unrun when you hand the branch over.
+
+**Before `cargo xtask gen`,** run `cargo test -p cutweave-ops --lib`. It covers the registry rules
+(`registers_without_conflicts`) in seconds, including the 100-character cap on a `CommandSpec`
+summary. `gen` stops at the **first** violation, so finding them that way costs a full round trip
+each.
+
+**Never read an exit code through a pipe.** `cargo build … | tail -5` reports `tail`'s status, so a
+failed build looks clean. Redirect to a file and read `$?`.
+
 ## Other conflicts
 - **WBS text:** keep the merged WP's "as built" lines and any later additions. If a WP landed before a dependency it was planned on, move that piece into the later WP rather than keeping a dependency on finished work.
 - **Docs-only changes carried on a branch with unrelated commits:** `git cherry-pick -x <sha>` instead of merging the branch.
