@@ -147,6 +147,35 @@ tree, rather than three:
   30 Hz RPC notification the editor's mixer consumes rather than an agent-facing result, so it
   carries no agent benefit; it is renamed so that no third spelling survives.
 
+### Further accepted renames (#337)
+
+Two fields were both called `damaged`, for two differently scoped facts about crash recovery, which
+is the ambiguity this ADR's rule exists to prevent. Both are renamed for what they describe.
+
+**`RecoveryAvailable.damaged` → `chain_incomplete`**, and its two further carriers of the same fact,
+`session::RecoveryInfo` and the `project.recovery_available` payload. The scan sets it when the
+journal's records do not run unbroken to its end: a torn tail, a corrupt record, a bad magic, a
+missing header, or a revision gap. A name for any single cause, such as `journal_torn`, would have
+been a smaller version of the same problem, and false for a gap. `chain` is the term the journal
+module already uses for that sequence of records.
+
+**That rename found a defect, not just an ambiguity.** The flag is set by `segment.stop.is_some()`,
+which **includes `StopReason::Truncated`** — so it is true after **every ordinary crash**, because
+the journal always ends mid-write and that last record was never acknowledged. `damaged` was
+therefore not merely vague here but **wrong in the common case**, and the recovery dialog told the
+person so: *"The journal ends with a damaged entry."* The copy moved with the key.
+
+**`ProjectRecoverOutput.damaged` → `records_lost`.** Replay stopped at a record it could not read or
+apply, so that record and everything after it were not restored. A torn tail is excluded, so the
+flag is set only when a record the engine had **acknowledged** was lost. `replay_stopped` was
+rejected for two reasons: replay also stops at a benign torn tail, where the flag is deliberately
+false, so that name would mislead exactly as `damaged` did; and it understates the loss, which is
+the one thing a client must act on. The cause remains in the log and in `ReplayReport::stopped`.
+
+Both follow the rule that a bare name belongs to the live, unqualified thing. Neither fact is the
+unqualified one, so neither keeps the bare word, and no field called `damaged` is left on either
+type.
+
 ### A gap this exposed, which is worth more than the rename
 
 The editor reads the meters payload through an **index-signature cast**, not a generated type:
