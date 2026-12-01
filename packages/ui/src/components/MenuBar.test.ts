@@ -256,3 +256,65 @@ describe("MenuBar choices", () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("MenuBar disabled reasons", () => {
+  const reasoned = () =>
+    h(MenuBar, {
+      "aria-label": "Application menu",
+      menus: [
+        {
+          id: "file",
+          label: "File",
+          items: [
+            {
+              id: "export",
+              label: "Export…",
+              disabled: true,
+              disabledReason: "Add a clip to the timeline first",
+            },
+            { id: "save", label: "Save", disabled: true },
+            {
+              kind: "submenu",
+              id: "recent",
+              label: "Open recent",
+              disabled: true,
+              disabledReason: "Wait for the project to finish opening",
+              items: [],
+            },
+            { id: "delete", label: "Delete", variant: "danger", onSelect: vi.fn() },
+          ],
+        },
+      ],
+    });
+  const describedBy = (row: HTMLElement): string | undefined => {
+    const id = row.querySelector("[aria-describedby]")?.getAttribute("aria-describedby") ?? "";
+    return document.getElementById(id)?.textContent ?? undefined;
+  };
+
+  it("describes a disabled row by its reason, so a screen reader hears why", async () => {
+    const user = userEvent.setup();
+    render(reasoned());
+    await user.click(screen.getByRole("menuitem", { name: "File" }));
+    const exportItem = await screen.findByRole("menuitem", { name: "Export…" });
+    expect(exportItem.getAttribute("aria-disabled")).toBe("true");
+    expect(describedBy(exportItem)).toBe("Add a clip to the timeline first");
+    const recent = screen.getByRole("menuitem", { name: "Open recent" });
+    expect(describedBy(recent)).toBe("Wait for the project to finish opening");
+  });
+
+  it("describes nothing for a disabled row that has no reason, or a row that is on", async () => {
+    const user = userEvent.setup();
+    render(reasoned());
+    await user.click(screen.getByRole("menuitem", { name: "File" }));
+    expect(describedBy(await screen.findByRole("menuitem", { name: "Save" }))).toBeUndefined();
+    expect(describedBy(screen.getByRole("menuitem", { name: "Delete" }))).toBeUndefined();
+  });
+
+  it("draws a danger variant row in the danger style", async () => {
+    const user = userEvent.setup();
+    render(reasoned());
+    await user.click(screen.getByRole("menuitem", { name: "File" }));
+    const row = await screen.findByRole("menuitem", { name: "Delete" });
+    expect(row.className).toContain("cw-menu__item--danger");
+  });
+});

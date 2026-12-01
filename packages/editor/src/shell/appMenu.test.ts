@@ -111,10 +111,11 @@ describe("the application menu (WP-1M.09)", () => {
       Timeline: ["Add track…", "Add marker [M]"],
       Clip: [
         "Split at playhead [S]",
-        "Delete [Delete]",
         "---",
         "Compound clip [Alt+G]",
         "Break apart [Alt+Shift+G]",
+        "---",
+        "Delete [Delete]",
       ],
       Help: ["About Cutweave"],
     });
@@ -187,6 +188,52 @@ describe("the application menu (WP-1M.09)", () => {
     expect(isEnabled(recovering, "save")).toBe(false);
     expect(isEnabled(recovering, "saveAs")).toBe(false);
     expect(isEnabled(buildAppMenu(state({ desktop: false }), t), "quit")).toBe(false);
+  });
+
+  it("gives every off item its reason, and none to an item that is on", () => {
+    for (const over of [
+      {},
+      { live: false },
+      { readOnly: true },
+      { recovering: true },
+      { desktop: false },
+      { canUndo: false },
+    ]) {
+      const entries = buildAppMenu(state(over), t).flatMap((m) => m.items);
+      for (const entry of entries) {
+        if (entry.kind === "separator" || entry.kind === "panels" || entry.kind === "workspace") {
+          continue;
+        }
+        const name = `${entry.label} ${JSON.stringify(over)}`;
+        if (entry.enabled) expect(entry.reason, name).toBeUndefined();
+        else expect(entry.reason?.trim(), name).toBeTruthy();
+      }
+    }
+    const named = (menus: readonly AppMenu[], label: string) =>
+      menus.flatMap((m) => m.items).find((e) => "label" in e && e.label.startsWith(label));
+    const reason = (over: Partial<AppMenuState>, label: string) => {
+      const entry = named(buildAppMenu(state(over), t), label);
+      return entry !== undefined && "reason" in entry ? entry.reason : undefined;
+    };
+    expect(reason({ live: false }, "Save")).toBe(
+      "Wait for the project to finish opening or saving",
+    );
+    expect(reason({ readOnly: true }, "Save")).toBe("The project is read-only");
+    expect(reason({ readOnly: true }, "Delete")).toBe("The project is read-only");
+    expect(reason({ recovering: true }, "Save as")).toBe(
+      "Restore or discard the recovered changes first",
+    );
+    expect(reason({}, "Export")).toBe("Add a clip to the timeline first");
+    expect(reason({ canRedo: false }, "Redo")).toBe("Nothing to redo");
+    expect(reason({ desktop: false }, "Exit")).toBe("Only in the desktop app");
+    expect(reason({}, "Save")).toBeUndefined();
+  });
+
+  it("draws a destructive catalog command in the danger style, and only that one", () => {
+    const entries = buildAppMenu(state(), t).flatMap((m) => m.items);
+    const registry = entries.filter((e) => e.kind === "registry");
+    expect(registry.find((e) => e.id === "item.delete")).toMatchObject({ danger: true });
+    expect(registry.find((e) => e.id === "clip.split")?.danger).toBeUndefined();
   });
 
   it("labels chords with Ctrl, and Cmd on macOS", () => {

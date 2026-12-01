@@ -30,6 +30,7 @@ import {
   type MenuSeparator,
   menuGutters,
   menuItemClass,
+  ReasonedLabel,
 } from "./Menu.tsx";
 
 /** A nested list (File > Open recent). */
@@ -39,6 +40,8 @@ export interface MenuBarSubmenu {
   label: string;
   icon?: IconName | undefined;
   disabled?: boolean | undefined;
+  /** Shown, and read by a screen reader, while the row is disabled: "Wait for the project to open". */
+  disabledReason?: string | undefined;
   items: readonly (MenuItem | MenuSeparator)[];
 }
 
@@ -114,7 +117,10 @@ function Entries({
             ) : gutters.icon ? (
               <MenuGutter />
             ) : null}
-            <span className="cw-menu__label">{entry.label}</span>
+            <ReasonedLabel
+              text={entry.label}
+              reason={entry.disabled ? entry.disabledReason : undefined}
+            />
             <Icon name="chevron-right" size="md" />
           </RadixMenubar.SubTrigger>
           <RadixMenubar.Portal>

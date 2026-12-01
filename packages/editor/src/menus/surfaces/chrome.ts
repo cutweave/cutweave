@@ -63,7 +63,7 @@ const onCustomWorkspace = (): boolean => !isBuiltinWorkspace(viewStore.getState(
 export const CHROME_WORKSPACE: MenuSurfaceDef = {
   id: "chrome.workspace",
   name: () => ({ key: "contextMenu.name.workspace" }),
-  groups: ["layout"],
+  groups: ["layout", "remove"],
   rows: [
     {
       id: "reset-this",
@@ -84,8 +84,8 @@ export const CHROME_WORKSPACE: MenuSurfaceDef = {
     },
     {
       command: "workspace.delete_workspace",
-      group: "layout",
-      order: 4,
+      group: "remove",
+      order: 0,
       enabledIf: onCustomWorkspace,
       reason: "contextMenu.reason.builtinWorkspace",
     },
