@@ -795,7 +795,10 @@ fn unknown_jobs_are_not_found_and_bad_ids_invalid() {
         ("job.status", json!({"id": unknown})),
         ("job.cancel", json!({"id": unknown})),
         ("job.wait", json!({"job_id": unknown, "timeout_ms": 0})),
-        ("job.wait_all", json!({"job_ids": [unknown], "timeout_ms": 0})),
+        (
+            "job.wait_all",
+            json!({"job_ids": [unknown], "timeout_ms": 0}),
+        ),
     ] {
         match j.job(name, params) {
             Err(CmdError::NotFound { kind, id }) => {
@@ -828,7 +831,11 @@ fn job_wait_timeouts_default_and_cap() {
     assert_eq!(all(None).timeout(), Duration::from_secs(30));
     assert_eq!(all(Some(600_000)).timeout(), Duration::from_secs(60));
     assert_eq!(all(Some(0)).timeout(), Duration::ZERO);
-    assert_eq!(all(None).detail(), Detail::Concise, "concise is the default");
+    assert_eq!(
+        all(None).detail(),
+        Detail::Concise,
+        "concise is the default"
+    );
 }
 
 // ----- job.wait_all --------------------------------------------------------------------------
@@ -903,7 +910,10 @@ fn wait_all_keeps_waiting_when_a_job_fails_and_reports_both_in_a_concise_result(
         .unwrap();
     assert_eq!(all["total"], 2, "{all}");
     assert_eq!(all["succeeded"], 0, "{all}");
-    assert_eq!(all["failed"], 2, "the failing index and the stage it blocked");
+    assert_eq!(
+        all["failed"], 2,
+        "the failing index and the stage it blocked"
+    );
     assert_eq!(all["pending"], 0, "{all}");
     assert_eq!(all["all_done"], true, "{all}");
     // Concise keeps what did not succeed, so the errors come back without another call.
@@ -915,7 +925,10 @@ fn wait_all_keeps_waiting_when_a_job_fails_and_reports_both_in_a_concise_result(
         listed[1]["error"].as_str().unwrap().starts_with("skipped"),
         "{all}"
     );
-    assert!(ran.lock().unwrap().is_empty(), "the blocked stage never ran");
+    assert!(
+        ran.lock().unwrap().is_empty(),
+        "the blocked stage never ran"
+    );
 }
 
 /// The timeout is one deadline for the whole call: it returns with what is still pending, and
@@ -950,7 +963,11 @@ fn wait_all_returns_what_is_pending_when_the_one_deadline_passes() {
     let now = j
         .job("job.wait_all", json!({ "job_ids": jobs, "timeout_ms": 0 }))
         .unwrap();
-    assert!(t.elapsed() < Duration::from_millis(100), "{:?}", t.elapsed());
+    assert!(
+        t.elapsed() < Duration::from_millis(100),
+        "{:?}",
+        t.elapsed()
+    );
     assert_eq!(now["pending"], 2, "{now}");
 
     for job in &jobs {

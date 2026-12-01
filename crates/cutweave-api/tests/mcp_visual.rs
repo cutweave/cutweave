@@ -668,10 +668,7 @@ async fn the_visual_commands_are_found_described_and_kept_out_of_the_list() {
     let through_query = query(&client, "render.contact_sheet", args.clone()).await;
     let as_tool = client.call("render_contact_sheet", args.clone()).await;
     assert_ne!(as_tool.is_error, Some(true), "{as_tool:?}");
-    assert_eq!(
-        as_tool.structured_content,
-        through_query.structured_content
-    );
+    assert_eq!(as_tool.structured_content, through_query.structured_content);
     assert_eq!(image(&as_tool), image(&through_query));
     let stdio = h.stdio(Revision::Stateful).await;
     let over_stdio = stdio.call("render_contact_sheet", args).await;

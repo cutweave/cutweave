@@ -723,10 +723,8 @@ fn included_keys(item: &TimelineItem) -> usize {
         }
         n += key_count(&v.opacity);
         if let Some(c) = &v.crop {
-            n += key_count(&c.left)
-                + key_count(&c.top)
-                + key_count(&c.right)
-                + key_count(&c.bottom);
+            n +=
+                key_count(&c.left) + key_count(&c.top) + key_count(&c.right) + key_count(&c.bottom);
         }
         if let Some(f) = &v.flip {
             n += key_count(&f.horizontal) + key_count(&f.vertical);

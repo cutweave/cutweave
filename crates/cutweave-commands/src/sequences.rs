@@ -138,7 +138,9 @@ mod tests {
         let doc = doc_with([seq(1, "Sequence 1"), seq(2, "Short")]);
         let id = SequenceId::from_u128(2);
         assert_eq!(
-            one_sequence(&doc, Some(id), "/sequence", "export").unwrap().0,
+            one_sequence(&doc, Some(id), "/sequence", "export")
+                .unwrap()
+                .0,
             id
         );
         let missing = SequenceId::from_u128(9);
@@ -177,7 +179,10 @@ mod tests {
         assert!(msg.contains(&SequenceId::from_u128(2).to_string()), "{msg}");
 
         // The names reach the caller labelled, in the order of the ids, and never in the prose.
-        assert!(!msg.contains("Sequence 1"), "a name is in the message: {msg}");
+        assert!(
+            !msg.contains("Sequence 1"),
+            "a name is in the message: {msg}"
+        );
         assert!(!msg.contains("Short"), "a name is in the message: {msg}");
         let CmdError::Invalid { quoted, .. } = &err else {
             panic!("an Invalid was expected: {err}")

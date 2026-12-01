@@ -316,9 +316,8 @@ fn master_gain_moves_the_whole_mix_to_the_target() {
 fn after_a_master_normalize_get_levels_reports_the_target_and_analysis_reads_before_it() {
     let t = TempDir::new("loudness-master-queries");
     let (engine, conn, _, _, _) = start(&t, AMPLITUDE);
-    let before = num(
-        &call(&conn, "audio.analyze_loudness", json!({})).unwrap()["mix"]["integrated_lufs"],
-    );
+    let before =
+        num(&call(&conn, "audio.analyze_loudness", json!({})).unwrap()["mix"]["integrated_lufs"]);
 
     let out = call(
         &conn,

@@ -145,7 +145,10 @@ async fn scripted_edit(h: &Harness, agent: &Client) {
         )
         .await;
     assert_eq!(waited["all_done"], true, "{waited}");
-    assert_eq!(waited["total"], imported["job_ids"].as_array().unwrap().len());
+    assert_eq!(
+        waited["total"],
+        imported["job_ids"].as_array().unwrap().len()
+    );
     assert_eq!(waited["jobs"], json!([]), "concise: nothing to report");
     let inserted = agent
         .ok(
