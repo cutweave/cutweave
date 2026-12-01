@@ -3,18 +3,31 @@
 // window and the engine at once: fault injection, a forced kill of the process tree), relaunch.
 // Opening the project offers the unsaved edits back: Restore brings them, Discard keeps the
 // project as last saved.
+//
+// The last test is about an engine that exited *in order* rather than dying: closing a project
+// saves nothing and leaves unsaved work in the journal for the next open to offer
+// (`ProjectStore::close`, project_io/mod.rs), which is the promise the "Save changes to …?"
+// dialog already makes in words ("they stay in the recovery journal and can be offered the next
+// time you open this project"). A crash cannot show that, because a killed engine runs no close
+// at all; and the recovery after a close reached by a *command* is F10's. What was never shown in
+// the app is a close reached by an engine's own shutdown, which is what #343 leaves work to.
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
 import type { ElectronApplication, Page } from "@playwright/test";
-import { expect, killTree, quitApp, test } from "../fixtures.ts";
+import { editorCall, expect, killTree, quitApp, test } from "../fixtures.ts";
 import {
   chooseMenu,
   clickClip,
   clipAt,
+  cliBin,
   createProject,
   dirtyDot,
   dropCard,
   editorCaughtUp,
   freeMainTrack,
+  hasCli,
   hasRealEngine,
   importWithButton,
   inspector,
@@ -37,6 +50,8 @@ import {
   workspace,
 } from "./helpers.ts";
 
+const run = promisify(execFile);
+
 /** The whole app dies at once, as in a power cut or a crash: nothing gets to save or ask. */
 async function crash(app: ElectronApplication): Promise<void> {
   const child = app.process();
@@ -47,6 +62,33 @@ async function crash(app: ElectronApplication): Promise<void> {
   killTree(child.pid);
   await exited;
 }
+
+/**
+ * One edit through a one-shot `cutweave` engine of its own, which then exits in order. Without
+ * `--save` it "leaves its changes in the journal only" (`cutweave exec --save`'s own help), so
+ * this is a real, supported way to leave journaled work behind with nothing to race: the engine
+ * exits through `Engine::shutdown` → `Session::close` → `ProjectStore::close`, the same close
+ * the app's own quit drives through `supervisor.stop()` (stdin EOF, launch.rs).
+ */
+async function editWithAnEngineThatExits(
+  home: string,
+  folder: string,
+  name: string,
+): Promise<unknown> {
+  // Dev stub media in the CLI's own environment would make it spawn an engine of its own.
+  const { CUTWEAVE_DEV_STUB_MEDIA: _stub, ...inherited } = process.env;
+  const env = { ...inherited, HOME: home, USERPROFILE: home };
+  const step = JSON.stringify({ cmd: "project.rename", args: { name } });
+  const { stdout } = await run(cliBin, ["exec", "--project", folder, step], {
+    env,
+    timeout: 60_000,
+  });
+  return JSON.parse(stdout) as unknown;
+}
+
+/** The project name in the document on disk (what was last saved). */
+const nameOnDisk = (doc: string): string =>
+  (JSON.parse(readFileSync(doc, "utf8")) as { meta: { name: string } }).meta.name;
 
 /** Media and clips the editor shows for the open project. */
 async function contents(page: Page) {
@@ -177,6 +219,74 @@ test.describe("F12 app crash and recovery", () => {
         await exited;
       } finally {
         await quitApp(second.app, second.page, "discard", second.mainLog);
+        await second.close();
+      }
+    } finally {
+      work.remove();
+      removeDir(home);
+    }
+  });
+
+  // An engine that exits in order, rather than dying, keeps unsaved work for the next open. The
+  // one-shot `cutweave` engine is the honest way to stage that: no fault injection, no hook and
+  // nothing to race (#343 leaves work behind in exactly this state, but only in a window too
+  // narrow to drive from a test, so the edit is left here by an engine whose exit is the point).
+  test("an engine that exits without saving leaves the edit for the next open to offer", async () => {
+    const info = test.info();
+    test.skip(!hasCli, "the cutweave CLI is not built (cargo build -p cutweave-cli)");
+    const work = workspace();
+    const home = profileDir();
+    try {
+      // Saved, with one media file in the document and nothing unsaved. The app then quits in
+      // order, so the project is free for another engine to open.
+      const first = await launchFlowApp(work, home);
+      const doc = projectDoc(work.dir, "Kept");
+      await createProject(first.app, first.page, "Kept", work.dir);
+      await importWithButton(first.app, first.page, [work.file("interview.mp4")]);
+      await shortcut(first.app, "Control+S");
+      await expect(dirtyDot(first.page)).toBeHidden();
+      await expect.poll(() => windowDirty(first.app)).toBe(false);
+      expect(nameOnDisk(doc)).toBe("Kept");
+      await quitApp(first.app, first.page, "discard", first.mainLog);
+      await first.close();
+      await waitProfileFree(home);
+
+      // One edit in an engine of its own, which exits without saving it.
+      await editWithAnEngineThatExits(
+        home,
+        path.join(work.dir, "Kept"),
+        "Renamed in a one-shot engine",
+      );
+      expect(nameOnDisk(doc)).toBe("Kept"); // the file is still what was last saved
+
+      // The app opens the project again: the dialog offers that one edit, and Restore brings it.
+      const second = await launchFlowApp(work, home);
+      try {
+        await openRecent(second.page, "Kept.cutweave");
+        const recovery = recoveryDialog(second.page);
+        await expect(recovery.dialog).toBeVisible();
+        await expect(recovery.dialog).toContainText("Cutweave closed before Kept was saved.");
+        await expect(recovery.dialog).toContainText("1 edit");
+        await snapshot(second.page, info, "recovery offered after an engine exited without saving");
+        await recovery.restore.click();
+        await expect(recovery.dialog).toBeHidden();
+        // The exact wording of the notice today; `projectUi.recovered` has no singular form, so
+        // one edit reads as "1 unsaved edits". Asserted as it is, so fixing the plural shows up
+        // here rather than passing unnoticed.
+        await expect(toast(second.page, "Changes restored")).toContainText(
+          "1 unsaved edits are back.",
+        );
+
+        // What the person gets: the edit, as unsaved work they can now keep or drop.
+        await expect
+          .poll(async () => (await editorCall<{ name: string }>(second.page, "project.info")).name)
+          .toBe("Renamed in a one-shot engine");
+        await expect(dirtyDot(second.page)).toBeVisible();
+        await expect.poll(() => windowDirty(second.app)).toBe(true);
+        expect(await mediaCards(second.page).count()).toBe(1); // the saved import is still there
+        expect(nameOnDisk(doc)).toBe("Kept"); // and nothing is written until they save
+        await snapshot(second.page, info, "the edit restored");
+      } finally {
         await second.close();
       }
     } finally {
