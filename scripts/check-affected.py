@@ -188,6 +188,13 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         and PurePosixPath(f).suffix in JS_EXTS | {".py"}
         for f in files
     )
+    # Command-error messages must not quote a path or a name from outside the engine (#347): every
+    # CmdError lives under crates/*/src, so any Rust change is scanned (about 2.7 s, no build).
+    error_text = any(
+        (f.startswith("crates/") and f.endswith(".rs"))
+        or f.startswith(("scripts/check-error-text", "scripts/test_check_error_text"))
+        for f in files
+    )
     gen = bool(affected & GEN_INPUT_CRATES) or any(
         f.startswith("schema/") or f.startswith("packages/protocol/") or f == "docs/reference/commands.md"
         for f in files
@@ -220,6 +227,8 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         steps.append(("just wbs-lint", "WBS docs or scripts changed"))
     if literals:
         steps.append(("just lint-literals", "UI sources changed"))
+    if error_text:
+        steps.append(("just lint-error-text", "Rust sources or the error-text lint changed"))
     if md:
         steps.append(("python scripts/check-md-links.py", "Markdown changed"))
     # The executable specs (WP-2A.01, WP-2C.01): their checkers run whenever a spec, its fixtures
