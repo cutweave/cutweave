@@ -29,9 +29,7 @@ use cutweave_commands::{
     CmdError, DocSnapshot, EngineCommand, Registry, RegistryError, Rev, command, wire,
 };
 use cutweave_jobs::JobId;
-use cutweave_model::{
-    Duration, EntityKind, FrameRate, Project, Rounding, Sequence, SequenceId, Time,
-};
+use cutweave_model::{Duration, FrameRate, Project, Rounding, Sequence, SequenceId, Time};
 
 pub mod advanced;
 pub mod encoders;
@@ -495,29 +493,10 @@ pub struct ExportCtx {
 
 // ----- validation ------------------------------------------------------------------------------
 
-/// The sequence named by `id`, or the project's only sequence.
+/// The sequence named by `id`, or the project's only sequence
+/// ([`cutweave_commands::one_sequence`], #349).
 fn resolve_sequence(doc: &Project, id: Option<SequenceId>) -> Result<&Sequence, CmdError> {
-    if let Some(id) = id {
-        return doc
-            .sequences
-            .get(&id)
-            .ok_or_else(|| CmdError::not_found(EntityKind::Sequence, id));
-    }
-    let mut all = doc.sequences.values();
-    match (all.next(), all.next()) {
-        (Some(s), None) => Ok(s),
-        (None, _) => Err(CmdError::invalid(
-            "/sequence",
-            "the project has no sequence to export",
-        )),
-        (Some(_), Some(_)) => Err(CmdError::invalid(
-            "/sequence",
-            format!(
-                "the project has {} sequences; name the one to export",
-                doc.sequences.len()
-            ),
-        )),
-    }
+    cutweave_commands::one_sequence(doc, id, "/sequence", "export").map(|(_, seq)| seq)
 }
 
 /// `n` rounded down to an even number, at least 2.

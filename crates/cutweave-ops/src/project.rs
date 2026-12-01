@@ -75,6 +75,10 @@ pub struct ProjectNewOutput {
 /// with a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project
 /// already has media or sequences, or if a setting is given both in `settings` and as its own
 /// param.
+///
+/// The sequence it makes is an ordinary sequence named "Sequence 1": a caller that then creates
+/// one of its own has two, and `sequence.delete` removes the one it does not want. The "name
+/// one" errors of the render and export commands say so too (#349).
 #[command(
     name = "project.new",
     menu = "File/New",

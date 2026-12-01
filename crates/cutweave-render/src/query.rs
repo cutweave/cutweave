@@ -45,8 +45,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use cutweave_commands::{CmdError, Query, QueryCtx, Registry, RegistryError, Rev, query, wire};
 use cutweave_model::{
-    EntityKind, FrameRate, ItemId, Project, Rounding, Sequence, SequenceId, Time, TimeInput,
-    Timecode, TrackId, TrackKind,
+    FrameRate, ItemId, Project, Rounding, Sequence, SequenceId, Time, TimeInput, Timecode, TrackId,
+    TrackKind,
 };
 
 use crate::encode::{
@@ -366,33 +366,14 @@ impl FrameBackend for ReferenceBackend {
     }
 }
 
-/// The sequence named by `id`, or the project's only sequence.
+/// The sequence named by `id`, or the project's only sequence. `verb` is what the caller does
+/// with it, for the messages ([`cutweave_commands::one_sequence`], #349).
 fn resolve_sequence(
     doc: &Project,
     id: Option<SequenceId>,
+    verb: &str,
 ) -> Result<(SequenceId, &Sequence), CmdError> {
-    if let Some(id) = id {
-        return doc
-            .sequences
-            .get(&id)
-            .map(|s| (id, s))
-            .ok_or_else(|| CmdError::not_found(EntityKind::Sequence, id));
-    }
-    let mut all = doc.sequences.iter();
-    match (all.next(), all.next()) {
-        (Some((id, s)), None) => Ok((*id, s)),
-        (None, _) => Err(CmdError::invalid(
-            "/sequence",
-            "the project has no sequence",
-        )),
-        (Some(_), Some(_)) => Err(CmdError::invalid(
-            "/sequence",
-            format!(
-                "the project has {} sequences; name one",
-                doc.sequences.len()
-            ),
-        )),
-    }
+    cutweave_commands::one_sequence(doc, id, "/sequence", verb)
 }
 
 fn resolve_time(input: TimeInput, rate: FrameRate, path: &str) -> Result<Time, CmdError> {
@@ -504,7 +485,7 @@ pub fn render_full_frame(
     sequence: SequenceId,
     t: Time,
 ) -> Result<Image, CmdError> {
-    let (id, seq) = resolve_sequence(doc, Some(sequence))?;
+    let (id, seq) = resolve_sequence(doc, Some(sequence), "take a frame of")?;
     let size = (seq.format.width, seq.format.height);
     Ok(shoot(backend, doc, id, t, size, Quality::FULL)?.image)
 }
@@ -516,7 +497,7 @@ pub fn render_frame(
     params: &RenderFrame,
 ) -> Result<FrameImage, CmdError> {
     let doc = ctx.doc();
-    let (seq_id, seq) = resolve_sequence(doc, params.sequence)?;
+    let (seq_id, seq) = resolve_sequence(doc, params.sequence, "take a frame of")?;
     let rate = seq.format.frame_rate;
     let t = resolve_time(params.t, rate, "/t")?;
     let max_size = in_range(
@@ -743,7 +724,7 @@ pub fn compose_contact_sheet(
     params: &RenderContactSheet,
 ) -> Result<ComposedSheet, CmdError> {
     let doc = ctx.doc();
-    let (seq_id, seq) = resolve_sequence(doc, params.sequence)?;
+    let (seq_id, seq) = resolve_sequence(doc, params.sequence, "make a contact sheet of")?;
     let rate = seq.format.frame_rate;
     let max_size = in_range(
         params.max_size,
