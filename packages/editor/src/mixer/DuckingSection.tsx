@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The ducking section of a mixer strip (WP-2E.06): what the track is for (its role), the one-click
-// "Duck" that pulls it down under every voice track, and, once it has a ducker, what ducks it, how
-// far and how fast, with the gain reduction as it happens. Every change is one named undo step
-// like the rest of the strip; the reduction readout follows `playback.meters` without a render,
-// like the meters (it writes text on the animation frame after a frame, and is not subscribed
-// while the section is not mounted).
+// The ducking controls of a mixer strip (WP-2E.06): what the track is for (its role), the
+// one-click "Duck" that pulls it down under every voice track, and, once it has a ducker, what
+// ducks it, how far and how fast, with the gain reduction as it happens. Every change is one named
+// undo step like the rest of the strip; the reduction readout follows `playback.meters` without a
+// render, like the meters (it writes text on the animation frame after a frame, and is not
+// subscribed while the strip is not mounted).
+//
+// The role is the design system's Select. The settings fold open from the button beside Duck,
+// over the strip's fader, inside the strip (so a mixer that scrolls sideways never cuts them off).
 import type { Track, TrackId } from "@cutweave/protocol";
-import { useEffect, useRef } from "react";
+import { Checkbox, Icon, Select, TextField, Tooltip } from "@cutweave/ui";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { framesOf } from "../shell/windows.ts";
 import { useDocStore } from "../state/docStore.ts";
@@ -43,12 +47,6 @@ export function DuckingSection({ track }: { readonly track: Track }) {
     void audioEditor().run(history, name, (rpc, tx) =>
       rpc.call("audio.set_ducking", { track: track.id, ...change }, { tx }),
     );
-  const number =
-    (field: "reduction_db" | "attack_ms" | "release_ms", history: string) =>
-    (event: { currentTarget: HTMLInputElement }): void => {
-      const value = Number.parseFloat(event.currentTarget.value);
-      if (Number.isFinite(value) && value !== ducking?.[field]) set(history, { [field]: value });
-    };
   const toggleSource = (source: TrackId, on: boolean): void => {
     const now = ducking?.sources ?? [];
     const next = on
@@ -58,91 +56,149 @@ export function DuckingSection({ track }: { readonly track: Track }) {
   };
 
   return (
-    <div className="cw-duck">
-      <select
-        className="cw-duck__role label"
+    <>
+      <Select
+        size="sm"
+        className="cw-select--fill"
         aria-label={t("mixer.ducking.role", { track: name })}
         value={role}
-        onChange={(e) => {
-          // Read now: the select is controlled and has gone back to the old role by the time
-          // the engine is called.
-          const next = e.target.value as Role;
+        options={ROLES.map((r) => ({ value: r, label: roleLabel[r] }))}
+        onValueChange={(next) =>
           void audioEditor().run(t("mixer.history.role"), name, (rpc, tx) =>
             rpc.call("track.set_role", { track: track.id, role: next }, { tx }),
-          );
+          )
+        }
+      />
+      <div className="cw-duck">
+        <Tooltip label={t("mixer.ducking.tip")}>
+          <button
+            type="button"
+            className="cw-mixer__toggle cw-duck__toggle label"
+            aria-pressed={ducking?.enabled === true}
+            aria-label={t("mixer.ducking.buttonLabel", { track: name })}
+            onClick={() => {
+              if (ducking === null) {
+                void audioEditor().run(t("mixer.history.duck"), name, (rpc, tx) =>
+                  rpc.call("audio.auto_duck", { track: track.id }, { tx }),
+                );
+              } else {
+                set(t(ducking.enabled ? "mixer.history.unduck" : "mixer.history.reenable"), {
+                  enabled: !ducking.enabled,
+                });
+              }
+            }}
+          >
+            {t("mixer.ducking.button")}
+          </button>
+        </Tooltip>
+        {ducking === null ? null : <Reduction track={track} />}
+        {ducking === null ? null : (
+          <details className="cw-duck__more">
+            <Tooltip label={t("mixer.ducking.settings")}>
+              <summary className="cw-duck__summary">
+                <Icon name="sliders-horizontal" size="sm" />
+                <span className="cw-visually-hidden">
+                  {t("mixer.ducking.section", { track: name })}
+                </span>
+              </summary>
+            </Tooltip>
+            <fieldset className="cw-duck__panel">
+              <legend className="cw-duck__legend caption">{t("mixer.ducking.sources")}</legend>
+              <Sources track={track} chosen={ducking.sources ?? []} onToggle={toggleSource} />
+              <DuckNumber
+                label={t("mixer.ducking.amountShort")}
+                name={t("mixer.ducking.amount")}
+                unit={t("mixer.unitDb")}
+                value={ducking.reduction_db}
+                min={-60}
+                max={0}
+                step={1}
+                onCommit={(v) => set(t("mixer.history.duckAmount"), { reduction_db: v })}
+              />
+              <DuckNumber
+                label={t("mixer.ducking.attackShort")}
+                name={t("mixer.ducking.attack")}
+                unit={t("mixer.unitMs")}
+                value={ducking.attack_ms}
+                min={0}
+                max={2000}
+                step={10}
+                onCommit={(v) => set(t("mixer.history.duckAttack"), { attack_ms: v })}
+              />
+              <DuckNumber
+                label={t("mixer.ducking.releaseShort")}
+                name={t("mixer.ducking.release")}
+                unit={t("mixer.unitMs")}
+                value={ducking.release_ms}
+                min={0}
+                max={5000}
+                step={50}
+                onCommit={(v) => set(t("mixer.history.duckRelease"), { release_ms: v })}
+              />
+            </fieldset>
+          </details>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * One number of the ducker: its short name over the field, the unit inside the field, and the
+ * full name ("Amount (dB)") for screen readers. Typed and sent when the field is left or on Enter,
+ * once, and only when it changed.
+ */
+function DuckNumber({
+  label,
+  name,
+  unit,
+  value,
+  min,
+  max,
+  step,
+  onCommit,
+}: {
+  readonly label: string;
+  readonly name: string;
+  readonly unit: string;
+  /** The setting now; absent when the engine has not said. */
+  readonly value: number | undefined;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly onCommit: (value: number) => void;
+}) {
+  const id = useId();
+  const shown = value === undefined ? "" : String(value);
+  const [text, setText] = useState(shown);
+  useEffect(() => setText(shown), [shown]);
+  const commit = (): void => {
+    const next = Number.parseFloat(text);
+    if (Number.isFinite(next) && next !== value) onCommit(next);
+    else setText(shown);
+  };
+  return (
+    <div className="cw-duck__field">
+      <label className="caption" htmlFor={id}>
+        {label}
+      </label>
+      <TextField
+        id={id}
+        className="cw-duck__number"
+        numeric
+        type="number"
+        unit={unit}
+        aria-label={name}
+        value={text}
+        min={min}
+        max={max}
+        step={step}
+        onChange={setText}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
         }}
-      >
-        {ROLES.map((r) => (
-          <option key={r} value={r}>
-            {roleLabel[r]}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        className="cw-mixer__toggle label"
-        aria-pressed={ducking?.enabled === true}
-        aria-label={t("mixer.ducking.buttonLabel", { track: name })}
-        onClick={() => {
-          if (ducking === null) {
-            void audioEditor().run(t("mixer.history.duck"), name, (rpc, tx) =>
-              rpc.call("audio.auto_duck", { track: track.id }, { tx }),
-            );
-          } else {
-            set(t(ducking.enabled ? "mixer.history.unduck" : "mixer.history.reenable"), {
-              enabled: !ducking.enabled,
-            });
-          }
-        }}
-      >
-        {t("mixer.ducking.button")}
-      </button>
-      {ducking === null ? null : (
-        <details className="cw-duck__more">
-          <summary className="caption">{t("mixer.ducking.section", { track: name })}</summary>
-          <fieldset className="cw-duck__field">
-            <legend className="caption">{t("mixer.ducking.sources")}</legend>
-            <Sources track={track} chosen={ducking.sources ?? []} onToggle={toggleSource} />
-          </fieldset>
-          <label className="cw-duck__field caption">
-            {t("mixer.ducking.amount")}
-            <input
-              type="number"
-              min={-60}
-              max={0}
-              step={1}
-              key={`r${ducking.reduction_db}`}
-              defaultValue={ducking.reduction_db}
-              onBlur={number("reduction_db", t("mixer.history.duckAmount"))}
-            />
-          </label>
-          <label className="cw-duck__field caption">
-            {t("mixer.ducking.attack")}
-            <input
-              type="number"
-              min={0}
-              max={2000}
-              step={10}
-              key={`a${ducking.attack_ms}`}
-              defaultValue={ducking.attack_ms}
-              onBlur={number("attack_ms", t("mixer.history.duckAttack"))}
-            />
-          </label>
-          <label className="cw-duck__field caption">
-            {t("mixer.ducking.release")}
-            <input
-              type="number"
-              min={0}
-              max={5000}
-              step={50}
-              key={`l${ducking.release_ms}`}
-              defaultValue={ducking.release_ms}
-              onBlur={number("release_ms", t("mixer.history.duckRelease"))}
-            />
-          </label>
-        </details>
-      )}
-      {ducking === null ? null : <Reduction track={track} />}
+      />
     </div>
   );
 }
@@ -150,7 +206,7 @@ export function DuckingSection({ track }: { readonly track: Track }) {
 /** The ducker's gain reduction now, in dB, written as text on the frame after a meter frame. */
 function Reduction({ track }: { readonly track: Track }) {
   const { t } = useTranslation();
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = root.current;
     const cell = el?.querySelector<HTMLElement>("[data-cell]");
@@ -175,15 +231,15 @@ function Reduction({ track }: { readonly track: Track }) {
   }, [track.id]);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled readout, not a form group
-    <div
+    <span
       className="cw-duck__reduction"
       ref={root}
       role="group"
       aria-label={t("mixer.ducking.reductionLabel", { track: track.name })}
     >
-      <span className="caption">{t("mixer.ducking.reduction")}</span>
+      <span className="cw-visually-hidden">{t("mixer.ducking.reduction")}</span>
       <span className="numeric" data-cell="reduction" />
-    </div>
+    </span>
   );
 }
 
@@ -206,14 +262,13 @@ function Sources({
   return (
     <>
       {others.map((o) => (
-        <label key={o.id} className="cw-duck__source caption">
-          <input
-            type="checkbox"
-            checked={chosen.includes(o.id)}
-            onChange={(e) => onToggle(o.id, e.target.checked)}
-          />
-          {o.name}
-        </label>
+        <Checkbox
+          key={o.id}
+          className="cw-duck__source"
+          checked={chosen.includes(o.id)}
+          onCheckedChange={(on) => onToggle(o.id, on)}
+          label={o.name}
+        />
       ))}
     </>
   );

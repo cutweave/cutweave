@@ -5,7 +5,7 @@ SettingRow is one setting in the Settings dialog: its name and one-line descript
 - Not for the inspector (use `InspectorRow`: compact, no description) and not for a dialog's form fields (use the `.cw-row` pattern).
 
 **Anatomy**
-`.cw-setting` > `.cw-setting__text` (`.cw-setting__label` in `label`, `text-primary`; `.cw-setting__description` in `caption`, `text-muted`; optional `.cw-setting__note` in `caption`, `text-secondary`), `.cw-setting__control` (the control, at most half the row wide) and `.cw-setting__reset` (a fixed `control-sm` slot that holds the reset `IconButton`, so controls line up whether or not it shows). A `border-subtle` rule separates rows.
+`.cw-setting` > `.cw-setting__text` (`.cw-setting__label` in `label`, `text-primary`; `.cw-setting__description` in `caption`, `text-muted`; optional `.cw-setting__note` in `caption`, `text-secondary`), `.cw-setting__control` (the control: a select, number or text field is `field-width` wide with its unit inside, so every row's control ends on one edge; a switch keeps its size) and `.cw-setting__reset` (a fixed `control-sm` slot that holds the reset `IconButton`, so controls line up whether or not it shows). A `border-subtle` rule separates rows.
 
 **The consumer provides**
 `id` (also the prefix of the label's and description's ids), `label`, a one-line `description`, `htmlFor` when the control is an input (a click on the label then reaches it) or an `aria-label` on a control that has none (a segmented control), `modified` and `onReset` (the value differs from its default), and optionally `note` (the condition: "Needs the engine", "Applies at the next start"), `disabled`, `highlighted` and, for a search, `labelContent` and `descriptionContent` with the match marked.

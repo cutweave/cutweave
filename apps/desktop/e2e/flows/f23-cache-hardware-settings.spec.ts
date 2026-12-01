@@ -31,6 +31,7 @@ import {
   snapshot,
   workspace,
 } from "./helpers.ts";
+import { chooseOption, expectSelected } from "./select.ts";
 
 const HEVC = "hevc_10bit_sdr.mp4";
 const PHONE = "vfr_phone_rotated90.mp4";
@@ -96,12 +97,8 @@ test.describe("F23 cache and hardware settings", () => {
       );
       await expect(usage(settings, "thumbnails")).toContainText("in use", { timeout: 60_000 });
       await expect(usage(settings, "waveforms")).toContainText("in use", { timeout: 60_000 });
-      await expect(
-        settings.getByRole("combobox", { name: "Limit for Thumbnails and filmstrips" }),
-      ).toHaveValue(String(2 * GIB));
-      await expect(settings.getByRole("combobox", { name: "Limit for Waveforms" })).toHaveValue(
-        String(512 * 1024 * 1024),
-      );
+      await expectSelected(settings, "Limit for Thumbnails and filmstrips", "2 GB");
+      await expectSelected(settings, "Limit for Waveforms", "512 MB");
       await snapshot(page, info, "cache and storage");
 
       // Clear thumbnails: their usage drops to zero; the waveforms are not touched. The import's
@@ -160,9 +157,7 @@ test.describe("F23 cache and hardware settings", () => {
       await expect(radio(hardware, "Auto")).toHaveAttribute("aria-checked", "true");
       await radio(hardware, "Off").click();
       await expect(radio(hardware, "Off")).toHaveAttribute("aria-checked", "true");
-      await settings
-        .getByRole("combobox", { name: "Memory for decoded frames" })
-        .selectOption(String(2 * GIB));
+      await chooseOption(settings, "Memory for decoded frames", "2 GB");
       await expect
         .poll(async () => (await editorCall<CacheStatus>(page, "media.cache_status")).decode_hw)
         .toBe("off");
@@ -213,9 +208,7 @@ test.describe("F23 cache and hardware settings", () => {
         await expect(
           radio(settings.getByRole("radiogroup", { name: "Hardware decoding" }), "Off"),
         ).toHaveAttribute("aria-checked", "true");
-        await expect(
-          settings.getByRole("combobox", { name: "Memory for decoded frames" }),
-        ).toHaveValue(String(2 * GIB));
+        await expectSelected(settings, "Memory for decoded frames", "2 GB");
         await closeSettings(settings);
       } finally {
         await second.close();

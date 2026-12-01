@@ -32,8 +32,14 @@ and propose a split.
 - `git commit -s`, conventional commits, NO AI attribution trailer; commit early (the machine has restarted before).
 - No GitHub Actions (never trigger them, never edit workflows unless that is the task).
 - Gate through the GPU lock: `python scripts/gpu-lock.py -- just check-affected --base <sha>`
-  (only GPU steps wait). Run `pnpm install --offline --frozen-lockfile` in the worktree first.
+  (only GPU steps wait). Run `pnpm install --offline --frozen-lockfile` in the worktree first,
+  and only while no gate is running: ask the integrator for the window. An install in a sibling
+  worktree mid-gate makes packages briefly unresolvable, and pnpm installs on its own the first
+  time a `pnpm` command runs in a worktree without `node_modules`.
   Add `just ui-snapshots` if `packages/ui` changes.
+- UI work: `packages/ui` components only, never native `<select>`, radio or checkbox. A stacked
+  label-and-control column shares one control width. Attach a screenshot path to the hand-over
+  so the owner sees it before it lands.
 - User flows (ADR-0018): drive them like a person and wait for visible state with **bounded**
   waits (`toPass({ timeout })`, no endless retries). Never sleep. Quit with `quitApp`. When
   debugging, rerun the single test (`just e2e-flows -g "<name>"`), not the suite.

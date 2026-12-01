@@ -609,6 +609,64 @@ describe("renaming and creating", () => {
   });
 });
 
+describe("Move to… (the design system's radios)", () => {
+  it("lists the top level and the folders as radios; Move sends the chosen one", async () => {
+    load(project());
+    connect();
+    view();
+    menuDialogStore.getState().open({ kind: "move-to", media: ["med_4"], folders: [] });
+    const dialog = await screen.findByRole("dialog", { name: "Move to" });
+    const list = within(dialog).getByRole("radiogroup", { name: "Folders" });
+    const radios = within(list).getAllByRole("radio") as HTMLInputElement[];
+    expect(radios.map((r) => r.closest("label")?.textContent)).toEqual([
+      "Media",
+      "B-roll",
+      "Empty",
+      "Interviews",
+      "Day 1",
+    ]);
+    // Nothing is chosen yet, and the folder the clip is in cannot be.
+    expect(radios.some((r) => r.checked)).toBe(false);
+    expect(within(list).getByRole("radio", { name: "Interviews" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    const move = within(dialog).getByRole("button", { name: "Move" });
+    expect(move.hasAttribute("disabled")).toBe(true);
+    // The top level is a choice like the folders: it moves the clip out of every folder.
+    await userEvent.click(within(list).getByText("Media"));
+    expect((within(list).getByRole("radio", { name: "Media" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    await userEvent.click(move);
+    expect(call).toHaveBeenCalledWith("media.move", {
+      media: ["med_4"],
+      to: null,
+      on_conflict: "rename",
+    });
+  });
+
+  it("moves into the folder chosen with the arrow keys", async () => {
+    load(project());
+    connect();
+    view();
+    menuDialogStore.getState().open({ kind: "move-to", media: ["med_1"], folders: [] });
+    const dialog = await screen.findByRole("dialog", { name: "Move to" });
+    const list = within(dialog).getByRole("radiogroup", { name: "Folders" });
+    // med_1 is at the top level already: the first radio a person can choose is B-roll.
+    await userEvent.click(within(list).getByRole("radio", { name: "B-roll" }));
+    await userEvent.keyboard("{ArrowDown}");
+    expect((within(list).getByRole("radio", { name: "Empty" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Move" }));
+    expect(call).toHaveBeenCalledWith("media.move", {
+      media: ["med_1"],
+      to: EMPTY,
+      on_conflict: "rename",
+    });
+  });
+});
+
 describe("folders accessibility", () => {
   it("has no axe violations with folder tiles, the breadcrumb, search results and the delete dialog", async () => {
     load(project(["med_5"]));

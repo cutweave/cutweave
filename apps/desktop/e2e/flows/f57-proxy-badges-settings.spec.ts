@@ -29,6 +29,7 @@ import {
   snapshot,
   workspace,
 } from "./helpers.ts";
+import { chooseOption, expectSelected } from "./select.ts";
 
 const CLIP = "h264_4k30_longgop.mp4";
 const GIB = 1024 ** 3;
@@ -79,13 +80,11 @@ test.describe("F57 proxies in the bin and in Settings", () => {
       let settings = await openSettingsPage(page, app, "Media and import");
       const policy = settings.getByRole("radiogroup", { name: "Proxies for new projects" });
       await expect(radio(policy, "Auto")).toHaveAttribute("aria-checked", "true");
-      await expect(settings.getByRole("combobox", { name: "Proxy size" })).toHaveValue("960");
+      await expectSelected(settings, "Proxy size", "960p");
       await settings.getByRole("tab", { name: "Cache and storage" }).click();
-      await expect(settings.getByRole("combobox", { name: "Limit for Proxies" })).toHaveValue(
-        String(50 * GIB),
-      );
+      await expectSelected(settings, "Limit for Proxies", "50 GB");
       await settings.getByRole("tab", { name: "Performance and hardware" }).click();
-      await expect(settings.getByRole("combobox", { name: "Proxy jobs at once" })).toHaveValue("2");
+      await expectSelected(settings, "Proxy jobs at once", "2");
       await closeSettings(settings);
 
       // Import the 4K clip: its card says a proxy is on the way, how far it is, then "Proxy".
@@ -142,14 +141,12 @@ test.describe("F57 proxies in the bin and in Settings", () => {
       // Settings: a larger proxy cache, one proxy job at a time, proxies for all video in new
       // projects. The engine has the machine values at once.
       settings = await openSettingsPage(page, app, "Cache and storage");
-      await settings
-        .getByRole("combobox", { name: "Limit for Proxies" })
-        .selectOption(String(100 * GIB));
+      await chooseOption(settings, "Limit for Proxies", "100 GB");
       await expect
         .poll(async () => proxyLimit(await editorCall<CacheStatus>(page, "media.cache_status")))
         .toBe(100 * GIB);
       await settings.getByRole("tab", { name: "Performance and hardware" }).click();
-      await settings.getByRole("combobox", { name: "Proxy jobs at once" }).selectOption("1");
+      await chooseOption(settings, "Proxy jobs at once", "1");
       await expect
         .poll(async () => (await editorCall<CacheStatus>(page, "media.cache_status")).proxy_jobs)
         .toBe(1);
@@ -185,13 +182,9 @@ test.describe("F57 proxies in the bin and in Settings", () => {
           ),
         ).toHaveAttribute("aria-checked", "true");
         await settings.getByRole("tab", { name: "Cache and storage" }).click();
-        await expect(settings.getByRole("combobox", { name: "Limit for Proxies" })).toHaveValue(
-          String(100 * GIB),
-        );
+        await expectSelected(settings, "Limit for Proxies", "100 GB");
         await settings.getByRole("tab", { name: "Performance and hardware" }).click();
-        await expect(settings.getByRole("combobox", { name: "Proxy jobs at once" })).toHaveValue(
-          "1",
-        );
+        await expectSelected(settings, "Proxy jobs at once", "1");
         await closeSettings(settings);
 
         // The project opens with its proxy still there, and it keeps the policy it was made

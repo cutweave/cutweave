@@ -14,7 +14,7 @@ import { type ItemLanes, KEY_COLLAPSE_PX, type KeyframeLane, laneRowHeight } fro
 
 const th = testTheme();
 const s = (sec: number): number => Math.round(sec * F);
-const HEADER = 4 * th.space12;
+const HEADER = th.trackHeader;
 const ROW = laneRowHeight(th);
 const METRICS = {
   sizes: { sm: th.trackSm, md: th.trackMd, lg: th.trackLg },

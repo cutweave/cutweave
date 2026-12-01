@@ -33,6 +33,7 @@ import {
   workspace,
   xAt,
 } from "./helpers.ts";
+import { chooseOption, expectSelected } from "./select.ts";
 
 type Rgb = readonly [number, number, number];
 
@@ -221,13 +222,12 @@ test.describe("F67 background fill", () => {
       const surface = page.locator(".cw-preview__surface");
       await expect(surface).toHaveAttribute("data-path", /^(gpu|jpeg)$/, BOUND);
       await expect.poll(() => look(page), { timeout: 30_000 }).toBe("photo");
-      const fill = panel.getByLabel("Fill");
-      await expect(fill.locator("option:checked")).toHaveText("Color only");
+      await expectSelected(panel, "Fill", "Color only");
       await expect(panel.getByRole("slider", { name: "Blur" })).toBeHidden();
       await snapshot(page, info, "black bars");
 
       // Blurred picture: the whole frame is lit, the bars a dimmer copy of the photo's colour.
-      await fill.selectOption({ label: "Blurred picture" });
+      await chooseOption(panel, "Fill", "Blurred picture");
       await expect
         .poll(async () => (await background(page)).background_fill, BOUND)
         .toEqual({ kind: "blur", source: "below", radius: 0.05, dim: 0.25 });
@@ -270,7 +270,7 @@ test.describe("F67 background fill", () => {
 
       // Color only: the fill is gone from the document and the bars are black.
       await editorCaughtUp(page);
-      await fill.selectOption({ label: "Color only" });
+      await chooseOption(panel, "Fill", "Color only");
       await expect
         .poll(async () => (await background(page)).background_fill ?? null, BOUND)
         .toBeNull();
@@ -292,7 +292,7 @@ test.describe("F67 background fill", () => {
 
       // Transparent: the document has it, and Export says what an MP4 will show instead. It is
       // a warning among the notes: Export stays possible.
-      await fill.selectOption({ label: "Transparent" });
+      await chooseOption(panel, "Fill", "Transparent");
       await expect
         .poll(async () => (await background(page)).background_fill, BOUND)
         .toEqual({ kind: "transparent" });

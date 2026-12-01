@@ -21,9 +21,12 @@
 .cw-sf-row {
   gap: var(--space-1);
 }
+/* In a dock too narrow for the label and a field-width control, both give way: the label wraps
+   between its words but never gets narrower than its longest one, so it never runs under the
+   field. */
 .cw-sf-row > .cw-row__label {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: min-content;
   margin-right: auto;
 }
 .cw-sf-row > .cw-row__label + * {
@@ -105,30 +108,42 @@
   color: var(--text-muted);
 }
 
-/* Select: a native <select> in the field style. */
-.cw-sf-select {
+/* Stacked fields (design/README.md): a select, number or text field is `field-width` wide (the
+   rule is in components.css), and so is a control made of a few (an angle, a colour, a font), so
+   every row's control ends at one right edge. A pair (vec2, tuple) needs more and is the deliberate
+   exception; with keyframes beside it, it takes a line of its own. */
+.cw-sf-row > :is(.cw-sf-angle, .cw-sf-color, .cw-sf-font) {
   box-sizing: border-box;
-  height: var(--control-sm);
+  width: var(--field-width);
+}
+/* A pair never gets narrower than its two fields: in a narrow dock the keyframe group and the reset
+   wrap under it (a stacked row wraps) instead of covering its second field, which a pointer could
+   then no longer drag. */
+.cw-sf-row > :is(.cw-sf-vec2, .cw-sf-tuple) {
+  min-width: min-content;
+}
+.cw-sf-angle > .cw-num,
+.cw-sf-color > .cw-field,
+.cw-sf-font > .cw-field {
+  flex: 1 1 0;
   min-width: 0;
-  max-width: 100%;
-  padding: 0 var(--space-2);
-  background: var(--surface-2);
-  border: var(--border-thin) solid var(--border-control);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
 }
-.cw-sf-select:hover {
-  background: var(--surface-3);
+/* The alpha is at most "100": it leaves the hex field its room. */
+.cw-sf-color > .cw-num .cw-num__value {
+  width: 3ch;
 }
-.cw-sf-select:focus-visible {
-  outline: var(--border-thick) solid var(--focus-ring);
-  outline-offset: 1px;
-  border-color: var(--marigold);
+
+/* The keyframe group and the reset keep their places when a row has neither, so the controls
+   before them line up. The group centres its diamond: it stays put when previous and next come. */
+.cw-sf-row > .cw-kfgroup,
+.cw-sf-slot--keyframes {
+  flex: none;
+  justify-content: center;
+  width: calc(var(--control-sm) * 3 + var(--space-0-5) * 2);
 }
-.cw-sf-select:disabled {
-  border-color: var(--border-subtle);
-  color: var(--text-disabled);
-  cursor: not-allowed;
+.cw-sf-slot--reset {
+  flex: none;
+  width: var(--control-sm);
 }
 
 .cw-sf-textarea {
@@ -160,9 +175,6 @@
 }
 .cw-sf-swatch:disabled {
   cursor: not-allowed;
-}
-.cw-sf-color .cw-field {
-  width: 11ch;
 }
 
 /* Angle dial: a ring with a needle. */
@@ -225,4 +237,8 @@
 
 .cw-sf-unsupported {
   color: var(--text-muted);
+}
+/* The raw value of a field the form cannot draw: shown to be copied. */
+.cw-sf-unsupported code {
+  user-select: text;
 }

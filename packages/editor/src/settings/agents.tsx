@@ -7,7 +7,7 @@
 // (`project.set_allowed_roots`, UI credential only), and preferences are main's.
 
 import { CLIENT_PROFILES, type ClientProfile } from "@cutweave/preferences";
-import { ActorBadge, Button, IconButton, StatusChip } from "@cutweave/ui";
+import { ActorBadge, Button, IconButton, Select, StatusChip } from "@cutweave/ui";
 import { useEffect, useState } from "react";
 import { agentLabel } from "../agents/agentNames.ts";
 import { agentsStore, useAgents } from "../agents/agentsStore.ts";
@@ -177,21 +177,13 @@ function ConnectClient({ ctx }: { ctx: SettingsContext }) {
   };
   return (
     <div className="cw-agents__connect">
-      <select
-        className="cw-field body"
+      <Select
+        size="sm"
         aria-label={ctx.t("settings.rows.connectClient.clientLabel")}
         value={client}
-        onChange={(event) => {
-          const next = AGENT_CLIENTS.find((c) => c === event.target.value);
-          if (next !== undefined) setClient(next);
-        }}
-      >
-        {AGENT_CLIENTS.map((c) => (
-          <option key={c} value={c}>
-            {clientName(c)}
-          </option>
-        ))}
-      </select>
+        options={AGENT_CLIENTS.map((c) => ({ value: c, label: clientName(c) }))}
+        onValueChange={setClient}
+      />
       <figure
         className="cw-agents__setup"
         aria-label={ctx.t("settings.rows.connectClient.setupLabel", {

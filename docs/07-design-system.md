@@ -9,9 +9,9 @@
 |---|---|---|
 | Brand book (principles, voice, color, type, space, motion, icons, logo) | [`design/README.md`](../design/README.md) | Usage rules that name tokens. Read this before building any UI |
 | Tokens (both themes) | [`design/tokens.json`](../design/tokens.json) | **The single source of truth.** Colors, type styles, spacing, radius, shadow, size, z-index, duration, easing |
-| Generated CSS (preview) | [`design/tokens.css`](../design/tokens.css) | Made by `design/scripts/tokens_to_css.py`. WP-0K.01 replaces it with the full pipeline |
+| Generated CSS (preview) | [`design/tokens.css`](../design/tokens.css) | Made by `cargo xtask tokens`, with the app's `packages/ui/src/tokens/` CSS, the TS constants and the Rust crate. Never edit it by hand |
 | Logo | [`design/assets/logos/`](../design/assets/logos/) | Mark in marigold and ink. v0, to be refined by a designer before 1.0 |
-| Component specs (30) | [`design/components/`](../design/components/) (mirrored in the artifact): live previews, `bundle.css` reference styles, per-component guidelines | The React implementations live in `packages/ui` (WP-0K.03/0K.04 and owning epics) |
+| Component specs (57) | [`design/components/`](../design/components/) (mirrored in the artifact): live previews, `bundle.css` reference styles, per-component guidelines | The React implementations live in `packages/ui` (WP-0K.03/0K.04 and owning epics) |
 
 ## Design decisions (summary)
 
