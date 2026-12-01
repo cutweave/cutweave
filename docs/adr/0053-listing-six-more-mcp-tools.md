@@ -47,7 +47,7 @@ What each promotion costs. Only `render_contact_sheet` is measured (ADR-0044: 1,
 
 | Tool | Parameters | Standard list, tokens | Described list, about 1.94x |
 |---|---|---|---|
-| `project_new` | 6 (`name`, `format`, `still_duration`, `proxy_policy`, `settings`, `main_magnetic`; two are nested objects) | about 350 (300 to 450) | about 680 |
+| `project_new` | 6 (`name`, `format`, `still_duration`, `proxy_policy`, `settings`, `main_magnetic`; two are nested objects) | **665 (measured 2026-12-01; estimated about 350)** | **1,853 (measured)** |
 | `render_contact_sheet` | 9 | 297 (measured) | about 580 |
 | `audio_normalize` | 10 (two enums) | about 300 | about 580 |
 | `keyframe_eval` | 7 (`prop` is a property enum) | about 300 (250 to 400) | about 580 |
@@ -101,9 +101,13 @@ Any subset works the same way: one tool costs its row of the first table, for ex
 
 Accepted by the product owner on 2026-12-01, as recommended. Confirmed choices: **list `project_new` and `render_contact_sheet`; keep `audio_normalize`, `audio_get_levels`, `item_get` and `keyframe_eval` in the catalog for now; pay for it with option A, raising the standard budget from 8,000 to 8,600 tokens and the described budget from 16,000 to 17,000; the 36-tool cap stays (34 of 36 used).**
 
+**Amended 2026-12-01, after measurement: `project_new` is *not* listed.** When the listings were built for WP-2I.06c (#357), `project_new` measured **665 tokens (2,658 bytes)** against this ADR's estimate of about 350 — its `settings` parameter alone is 1,322 bytes of lean schema, and `format` another 404. Listing both tools would have reached about **8,890 tokens against the 8,600 agreed here, some 290 over**, and about 17,800 against 17,000 on the described list. Shown the measured figures, the product owner answered **"Contact sheet only"**: `render_contact_sheet` is listed, `project_new` stays unlisted and reachable through `cutweave_execute`, the budgets stay at 8,600 and 17,000 (contact sheet alone fits both with room, at about 8,225 and 16,000), and `project_new` is to be revisited with the P3 tool additions. The MCP server instructions gain a one-line hint that a project is created with `cutweave_execute` `project.new`; the instructions are not part of the tool-list budget (`ListSize::of` measures `{"tools": …}` only), though they have their own 4,096-character cap where Claude Code truncates them.
+
+**Why the estimate was wrong, which is the lesson worth keeping:** it was made by analogy on *parameter count*, and that badly understates a command whose parameters are nested objects. `project.new` has six parameters but two of them are whole patch types, and its raw input schema is 7,760 bytes — larger than any tool then listed. Estimating a listing by counting parameters is not safe; the figures in the table below are superseded by measurement wherever the two disagree.
+
 | Q | Question | Cost, standard list | Answer |
 |---|---|---|---|
-| 1 | List `project_new`? | about 350 tokens | **Yes** |
+| 1 | List `project_new`? | **665 tokens (measured; estimated about 350)** | **No** — amended 2026-12-01, see above |
 | 2 | List `render_contact_sheet`? | 297 tokens | **Yes** |
 | 3 | List `audio_normalize`? | about 300 tokens | Not now |
 | 4 | List `audio_get_levels`? | about 170 tokens | Not now |
@@ -141,7 +145,8 @@ The reasons, as put to the owner:
 **Follow-ups**
 
 - Implementation: the work package filed for this decision (WP-2I.06c). For each tool, its command's attribute becomes `mcp = "core"`, a `[[tool]]` entry with description and example goes into `crates/cutweave-api/mcp_core.toml`, `[[pending]]` loses `render_contact_sheet`, `[profiles]` carries the new figures, and the snapshots and `docs/reference/mcp-core-tools.md` are regenerated (`cargo xtask gen`). ADR-0044 is marked superseded for `render_contact_sheet`, and arch §14 and §23 are updated by the integrator.
-- Measure the real size of each of the six listings when the list is next built, and replace the estimates in this ADR's table.
+- Measure the real size of each of the six listings when the list is next built, and replace the estimates in this ADR's table. **Done for `project_new` on 2026-12-01 (665 tokens, not about 350), which is what changed the decision; the other four estimates stand unmeasured and should be treated as unreliable for the same reason — they were made by parameter count, and `audio_normalize` and `keyframe_eval` also take nested or enum-heavy parameters.**
+- Revisit listing `project_new` with the P3 tool additions, as the owner directed on 2026-12-01. Until then a project is created through `cutweave_execute` `project.new`, and the server instructions say so.
 - WP-2I.06b (the deferred three-OS and nightly runs) and WP-2I.09 (the evaluation with a model in the loop) are where the call savings would first be measured.
 
 **Pass criteria** (after acceptance): the `tools/list` snapshots and the generated reference match the registry; `[profiles]` carries the accepted figures and CI fails when a list leaves them; the standard and described lists have the same names in the same order; each accepted tool is only its command (same input schema, result and errors); a test calls each accepted tool over MCP on both transports.
