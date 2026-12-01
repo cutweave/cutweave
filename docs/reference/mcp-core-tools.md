@@ -4,11 +4,11 @@
 
 The tools an agent sees in `tools/list` on `/mcp` (the standard profile; arch §14). Generated from the core tool table, `crates/cutweave-api/mcp_core.toml`, and the command registry.
 
-- **Listed:** 32 tools (28 core and the 4 generic ones), 31707 bytes, about 7927 tokens (`ceil(bytes / 4)`). The budget is 36 tools and 8000 tokens. Every profile's budget is in the table's `[profiles]`, and only there.
-- **`/mcp/minimal`** (`--profile minimal`): 10 tools of 12, about 1959 tokens of 3000.
-- **`/mcp/full`** (`--profile full`): 32 tools of 36, about 7927 tokens of 8000.
-- **`/mcp/described`** (`--profile described`): 32 tools of 36, about 15368 tokens of 16000.
-- **Server instructions:** 3829 characters of at most 4096: a map of the command namespaces, how to find, describe and run a command, batches, the revision and undo. Built from the registry and the `[[namespace]]` lines of the core tool table.
+- **Listed:** 33 tools (29 core and the 4 generic ones), 33177 bytes, about 8295 tokens (`ceil(bytes / 4)`). The budget is 36 tools and 8600 tokens. Every profile's budget is in the table's `[profiles]`, and only there.
+- **`/mcp/minimal`** (`--profile minimal`): 10 tools of 12, about 1998 tokens of 3000.
+- **`/mcp/full`** (`--profile full`): 33 tools of 36, about 8295 tokens of 8600.
+- **`/mcp/described`** (`--profile described`): 33 tools of 36, about 16250 tokens of 17000.
+- **Server instructions:** 3963 characters of at most 4096: a map of the command namespaces, how to find, describe and run a command, batches, the revision and undo. Built from the registry and the `[[namespace]]` lines of the core tool table.
 - **Loaded at the start:** `project_info`, `timeline_get`, `cutweave_search_commands`, `cutweave_describe_command`, `cutweave_execute` carry `_meta` `"anthropic/alwaysLoad": true`, which asks a client that defers tool definitions (Claude Code's tool search) to load them at the start. They are what an agent needs before it can search; other clients ignore the key. Marked **always** below.
 - **Names:** a tool is named after its command with `.` replaced by `_` (`clip.split` is `clip_split`). A core tool is only that command: the same input schema, result and errors as over JSON-RPC and the CLI.
 - **Descriptions:** the text below followed by `E.g.` and the example, at most 300 characters. In an example `…` stands for the 32 hex digits of an id.
@@ -31,19 +31,20 @@ The tools an agent sees in `tools/list` on `/mcp` (the standard profile; arch §
 | `export_start` | `export.start` | destructive | Export a sequence to a video file as a background job; returns job_id for job_wait. Presets: export.list_presets. | `{"path":"C:/out/cut.mp4","preset":"youtube-1080p"}` |
 | `item_delete` | `item.delete` | destructive | Delete items and their linked partners; the main track closes up, other tracks keep the gap. | `{"items":["itm_…"]}` |
 | `item_move` | `item.move` | - | Move items to a time (`start`) or by `delta`, and/or to another track (`to_track`). Linked partners follow. | `{"item":"itm_…","start":"6s"}` |
-| `item_set_props` | `item.set_props` | idempotent | Set some of an item's properties: name, enabled, opacity, audio gain and pan, transform, crop, flip, blend mode. The rest stay. | `{"item":"itm_…","props":{"opacity":0.5,"transform":{"scale":{"x":1.2,"y":1.2}}}}` |
+| `item_set_props` | `item.set_props` | idempotent | Set some of an item's properties: name, enabled, opacity, audio gain and pan, transform, crop, flip, blend mode. The rest stay. transform.position: canvas units, 1.0 = one canvas width. | `{"item":"itm_…","props":{"opacity":0.5,"transform":{"position":{"x":0.25,"y":0}}}}` |
 | `job_status` | `job.status` | read-only, idempotent | Get a background job's state, progress and error (media analysis, export). | `{"id":"job_…"}` |
 | `job_wait` | `job.wait` | read-only, idempotent | Wait for a background job to finish, at most timeout_ms (max 60000); returns its state. Call again while it is running. | `{"job_id":"job_…","timeout_ms":30000}` |
-| `keyframe_set` | `keyframe.set` | idempotent | Animate one property of an item: add or replace keys at sequence times (`at`) or item times (`t`), with an easing to the next key. | `{"item":"itm_…","prop":"opacity","keys":[{"at":"6s","value":0,"easing":"ease_out"},{"at":"8s","value":1}]}` |
-| `media_import` | `media.import` | idempotent | Import media files by absolute path. Returns media_ids at once; analysis runs as jobs (job_ids) that job_wait waits for. | `{"paths":["C:/footage/a.mp4"]}` |
+| `keyframe_set` | `keyframe.set` | idempotent | Animate one property of an item: add or replace keys at sequence times (`at`) or item times (`t`), with an easing to the next key. Item end is exclusive: last frame is `f:N-1`. | `{"item":"itm_…","prop":"opacity","keys":[{"at":"6s","value":0,"easing":"ease_out"},{"at":"8s","value":1}]}` |
+| `media_import` | `media.import` | idempotent | Import media files by absolute path. Returns media_ids at once; analysis runs as jobs (job_ids); cutweave_query job.wait_all waits for them all. | `{"paths":["C:/footage/a.mp4"]}` |
 | `media_list` | `media.list` | read-only, idempotent | List the project's media with ids, kinds and durations; filter, sort and page. | `{"filter":{"kinds":["video"],"used":false},"limit":20}` |
 | `project_info` | `project.info` | read-only, idempotent, **always** | Get the project's name, default format and its sequences with their ids. Start here. | `{}` |
 | `project_open` | `project.open` | destructive | Open a project folder or .cutweave file; the current project closes. Fails if that would lose unsaved changes. | `{"path":"C:/projects/trip"}` |
+| `render_contact_sheet` | `render.contact_sheet` | read-only, idempotent | See a stretch of the edit as a grid of frames in one image, with the time and the items each cell shows; `count`, `every` or `at` picks the frames. Not usable inside cutweave_execute. | `{"columns":4,"count":12}` |
 | `render_frame` | `render.frame` | read-only, idempotent | See the frame at a time: returns an image (JPEG, 768 px by default) and the items on screen. Not usable inside cutweave_execute. | `{"t":"2.5s"}` |
 | `sequence_create` | `sequence.create` | - | Add a sequence from an aspect preset ("16:9", "9:16", "1:1", ...) or an explicit format; `main_magnetic: true` makes V1 the magnetic main track; returns its id and tracks. | `{"name":"Short","preset":"9:16"}` |
 | `sequence_set_format` | `sequence.set_format` | destructive, idempotent | Change a sequence's size, frame rate, sample rate or background; `reframe` says how items adapt to a new size. | `{"sequence":"seq_…","width":1080,"height":1920}` |
 | `timeline_add_marker` | `timeline.add_marker` | - | Add a marker at a time of a sequence, or on one of its items (`item`; then `t` is from the item's start). `duration` makes it a range. | `{"sequence":"seq_…","t":"12s","label":"Cut here"}` |
-| `timeline_get` | `timeline.get` | read-only, idempotent, **always** | Read a sequence: depth 0 summary, 1 tracks with counts (default), 2 items with ids and times. Page a long one with `range`, `limit` and `cursor`; `detail` "concise" is half the size. | `{"sequence":"seq_…","depth":2,"limit":50}` |
+| `timeline_get` | `timeline.get` | read-only, idempotent, **always** | Read a sequence: depth 0 summary, 1 tracks with counts (default), 2 items with ids and times. Page a long one with `range`, `limit` and `cursor`; `detail` "concise" is half the size. `include` adds props not at their default. | `{"sequence":"seq_…","depth":2,"limit":50,"include":["visual"]}` |
 | `timeline_insert` | `timeline.insert` | - | Place a media clip on a track at a time; video with sound also gets a linked audio clip. Returns the new clip ids. | `{"sequence":"seq_…","track":"trk_…","media":"med_…","at":"0s"}` |
 | `track_add` | `track.add` | - | Add an empty track to a sequence; returns its id. | `{"sequence":"seq_…","kind":"video"}` |
 | `view_get` | `view.get` | idempotent | Read what the user sees in the app: playhead, selection, zoom, active sequence, source in/out marks. | `{}` |
@@ -66,8 +67,7 @@ Planned core tools. Until they are listed, a command that exists is reached thro
 
 | Tool | Arrives with |
 |---|---|
-| `render_contact_sheet` | room in the standard list (ADR-0039); the command exists: cutweave_query render.contact_sheet |
-| `text_add` | the standard list is at 7,873 of 8,000 tokens; decided at the next standard-budget change (ADR-0040/0041/0044). The command exists (R37): cutweave_execute text.add |
+| `text_add` | room in the standard list, which ADR-0053 spent on render_contact_sheet; decided at the next standard-budget change (ADR-0040/0041/0044/0053). The command exists (R37): cutweave_execute text.add |
 | `caption_generate` | P3-P5 |
 | `effect_add` | P3-P5 |
 | `transition_add` | P3-P5 |

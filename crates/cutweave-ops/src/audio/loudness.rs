@@ -624,7 +624,7 @@ pub struct AnalyzeLoudness {
 impl Described for AnalyzeLoudness {
     const SPEC: CommandSpec = CommandSpec {
         name: "audio.analyze_loudness",
-        summary: "Measure the integrated loudness (LUFS) and true peak of clips, or of the mix before the master gain, cached",
+        summary: "Measure integrated loudness (LUFS) and true peak of clips, or the pre-master mix; cached",
         kind: EntryKind::Engine,
         undoable: false,
         view: false,

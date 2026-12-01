@@ -134,7 +134,7 @@ pub struct GetLevels {
 impl Described for GetLevels {
     const SPEC: CommandSpec = CommandSpec {
         name: "audio.get_levels",
-        summary: "Measure peak, true peak, RMS and LUFS of a sequence's mix as an export hears it (and each track) over a range",
+        summary: "Measure peak, true peak, RMS and LUFS of a sequence's mix and each track over a range, as exported",
         kind: EntryKind::Engine,
         undoable: false,
         view: false,

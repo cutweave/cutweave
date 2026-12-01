@@ -508,9 +508,11 @@ pub enum CmdError {
         kind: ResourceKind,
         /// Its ID.
         id: String,
-        /// The actor holding a soft lock (`agent:<label>`, `user`, …).
+        /// The actor that opened the other connection's transaction (`agent:<label>`, `user`,
+        /// …). None for a locked track.
         by: Option<String>,
-        /// The transaction holding a soft lock.
+        /// The other connection's open transaction (the same id as `id`, whose `kind` is then
+        /// `transaction`). None for a locked track.
         tx: Option<String>,
     },
     /// The request conflicts with the current state (stale revision, reused `request_id`,
@@ -739,7 +741,7 @@ impl CmdError {
         ("not_found", "An ID or command name does not exist"),
         (
             "locked",
-            "The target is locked (a locked track, or soft-locked by another transaction)",
+            "The target is locked (a locked track, or another connection's open transaction)",
         ),
         (
             "conflict",
@@ -914,10 +916,12 @@ mod wire {
             kind: ResourceKind,
             /// Its ID.
             id: String,
-            /// The actor holding a soft lock.
+            /// The actor that opened the other connection's transaction; none for a locked
+            /// track.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             by: Option<String>,
-            /// The transaction holding a soft lock.
+            /// The other connection's open transaction (the same id as `id`); none for a locked
+            /// track.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             tx: Option<String>,
             /// Human message.

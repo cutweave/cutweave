@@ -154,7 +154,12 @@ mod tests {
     fn an_empty_project_says_so() {
         let doc = Project::new("Test");
         let err = one_sequence(&doc, None, "/sequence", "export").unwrap_err();
-        assert_eq!(err.message(), "the project has no sequence to export");
+        // `message()` is the Display form, so it carries the pointer prefix the agent reads
+        // alongside the sentence. Asserting the whole string keeps both halves honest.
+        assert_eq!(
+            err.message(),
+            "invalid value at `/sequence`: the project has no sequence to export"
+        );
     }
 
     /// The refusal an agent reads after `project.new` and one `sequence.create` (#349): both

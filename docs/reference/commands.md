@@ -2,17 +2,17 @@
 
 # Command reference
 
-Every command and query the engine registers (203 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (204 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
 | Namespace | Command | Summary | Flags | MCP |
 |---|---|---|---|---|
-| audio | `audio.analyze_loudness` | Measure the integrated loudness (LUFS) and true peak of clips or of the mix, cached | engine, read-only, idempotent | catalog |
+| audio | `audio.analyze_loudness` | Measure integrated loudness (LUFS) and true peak of clips, or the pre-master mix; cached | engine, read-only, idempotent | catalog |
 | audio | `audio.auto_duck` | Duck a track under every voice-role track with the default settings | command, undoable, idempotent | catalog |
 | audio | `audio.extract` | Put the sound of a picture clip on an audio track as its own clip | command, undoable | catalog |
 | audio | `audio.get_duck_curve` | The gain reduction a track's ducking applies over a range, as breakpoints | engine, read-only, idempotent | catalog |
-| audio | `audio.get_levels` | Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range | engine, read-only, idempotent | catalog |
+| audio | `audio.get_levels` | Measure peak, true peak, RMS and LUFS of a sequence's mix and each track over a range, as exported | engine, read-only, idempotent | catalog |
 | audio | `audio.list_devices` | List the inputs a voiceover can be recorded from and the outputs the sound can play on | engine, read-only, idempotent | catalog |
 | audio | `audio.list_voice_effects` | List the voice effects and their parameters (ranges, defaults, inspector hints) | query | catalog |
 | audio | `audio.normalize` | Set clip or master gain so the loudness meets a LUFS target without passing the true-peak ceiling | engine, undoable, idempotent | catalog |
@@ -89,6 +89,7 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | job | `job.list` | List background jobs, newest first (filter by media, state or kind) | engine, read-only, idempotent | catalog |
 | job | `job.status` | Get a background job's state, progress and error (analysis, export) | engine, read-only, idempotent | core |
 | job | `job.wait` | Wait up to timeout_ms (max 60 s) for a background job to finish; returns its state | engine, read-only, idempotent | core |
+| job | `job.wait_all` | Wait up to timeout_ms (max 60 s) for all the jobs you name; returns what is pending or failed | engine, read-only, idempotent | catalog |
 | keyframe | `keyframe.clear` | Remove all keys of a property, keeping one value | command, undoable, destructive, idempotent | catalog |
 | keyframe | `keyframe.copy` | Copy keys of an item into a clipboard payload | query | catalog |
 | keyframe | `keyframe.delete` | Delete keys of an item's properties | command, undoable, destructive | catalog |
