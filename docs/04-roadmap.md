@@ -27,7 +27,7 @@ gantt
 |---|---|---|---|
 | **M0 — Go/No-Go** | P0 | team | Spikes passed; stack ADRs accepted |
 | **M1 — Skeleton** | P1 | team | Import → cut → export, from the UI *and* from an MCP agent |
-| **M2 — Dogfood** | P2 | team + friends | Edit a real 10-min YouTube video and a 9:16 short |
+| **M2 — Dogfood** | P2 | Claude through MCP; the owner reviews | Edit a real 10-min YouTube video and a 9:16 short |
 | **M3 — Public Alpha** | P3 | early adopters | Captioned short from talking-head footage in < 5 min |
 | **M4 — Creative parity** | P4 | alpha | CapCut-class effects, transitions, filters, color and masks |
 | **M5 — AI Studio** | P5 | alpha | Leading models integrated; AI features end-to-end |
@@ -139,7 +139,7 @@ At about 6 parallel agents, that is roughly 40 weeks of pure execution. Serial d
 - **MCP:** core tool set complete for editing (~30 tools), `render_contact_sheet`, `media_filmstrip`, `audio_waveform`, checkpoints, `expected_rev`, tool profiles.
 - **Performance:** benchmark suite in CI against architecture §19 budgets (timeline, scrub, playback, command RTT).
 
-**Exit (M2):** two dogfood edits are completed by a non-developer: a 10-min multi-cam-free YouTube video with B-roll, and a 9:16 short with manual reframe, music and fades. Performance budgets for timeline, scrub and playback are met on reference machines. No data loss across 20 forced crashes.
+**Exit (M2):** two dogfood edits are completed by Claude through MCP alone (product owner, 2026-12-01): a 10-min multi-cam-free YouTube video with B-roll, and a 9:16 short with manual reframe, music and fades. Performance budgets for timeline, scrub and playback are met on reference machines. No data loss across 20 forced crashes.
 
 ---
 
