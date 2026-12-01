@@ -84,7 +84,7 @@ The suggested transient check (a gunshot with its muzzle flash) was not needed: 
 
 ## Time and tool calls
 
-From the transcript. Wall time includes Claude's own thinking between calls. **The `broll` row holds a 35-minute pause** (21:46 to 22:21 UTC, the coordinator stopped heavy work for another session's gate; only the outro caption and the drift markers were done in it), so the active editing time is about **26 minutes**.
+From the transcript. Wall time includes Claude's own thinking between calls. **The `broll` row holds a 35-minute pause** (21:46 to 22:21 UTC, the coordinator stopped heavy work for another session's gate; only the outro caption and the drift markers were done in it, and the session sat idle for 33 minutes), so the active editing time, without that idle gap, is about **28 minutes**.
 
 | Phase | Wall time | Tool calls | Waits (`job_wait`) | Errors | Server time |
 |---|---|---|---|---|---|
@@ -99,7 +99,7 @@ From the transcript. Wall time includes Claude's own thinking between calls. **T
 | loudness | 9.9 min | 6 | 0 | 1 | 549 s |
 | export (with the preset check) | 4.1 min | 2 | 3 | 0 | 163 s |
 | verify | 3.8 min | 1 | 0 | 0 | 0 s |
-| **Total** | **61.0 min (about 26 active)** | **94** | **14** | **2** | |
+| **Total** | **61.0 min (about 28 active)** | **94** | **14** | **2** | |
 
 The two errors: a contact sheet asked for a frame past the end (friction 5), and a call my relay sent with empty arguments (my quoting, not the engine). Server time is dominated by the two mix measurements (275 s each, friction 4) and the export (163 s).
 
