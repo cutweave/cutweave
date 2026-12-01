@@ -8,6 +8,7 @@
 export class CloseGuard {
   #dirty = false;
   #confirmed = false;
+  #released = false;
 
   /** Whether the editor last reported unsaved changes. */
   get dirty(): boolean {
@@ -29,6 +30,22 @@ export class CloseGuard {
   reset(): void {
     this.#dirty = false;
     this.#confirmed = false;
+    // `#released` is deliberately not cleared: a quit that is past its point of no return stays
+    // past it, whatever window state follows.
+  }
+
+  /**
+   * Quitting has passed its point of no return (issue #343): the engine is on its way out and
+   * the windows are closing. The guard holds nothing from here, because an answer is no longer
+   * possible: settling unsaved changes means a `project.close` on the engine, and an editor
+   * asked after the engine has stopped waits for an answer that never comes — the window stays
+   * open, the quit stays cancelled, and the app hangs until something kills it. Whether the
+   * editor's dirty flag arrives before or after this moment is a race the editor cannot win
+   * (the engine announces it from its autosave poll), so the decision is taken once, while
+   * there is still an engine to settle against, and never revisited.
+   */
+  releaseForQuit(): void {
+    this.#released = true;
   }
 
   /**
@@ -36,6 +53,6 @@ export class CloseGuard {
    * crashed or destroyed renderer.
    */
   holds(rendererAlive: boolean): boolean {
-    return this.#dirty && !this.#confirmed && rendererAlive;
+    return this.#dirty && !this.#confirmed && rendererAlive && !this.#released;
   }
 }
