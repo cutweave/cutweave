@@ -27,7 +27,7 @@ const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {
   const left = countdown(live);
   if (left !== null) {
     return (
-      <span className="cw-record__countdown" role="status" aria-live="polite">
+      <span className="cw-record__countdown timecode" role="status" aria-live="polite">
         {left}
       </span>
     );
@@ -40,7 +40,11 @@ const RecordingStatus = memo(function RecordingStatus(): ReactElement | null {
         className="cw-record__meter"
       />
       {/* `timer` is the role for a count that runs: it carries the name of the number. */}
-      <span className="cw-record__clock" role="timer" aria-label={t("timeline.recordElapsed")}>
+      <span
+        className="cw-record__clock numeric"
+        role="timer"
+        aria-label={t("timeline.recordElapsed")}
+      >
         {takeClock(live)}
       </span>
       {live.state === "interrupted" ? (

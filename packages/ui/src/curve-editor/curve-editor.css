@@ -61,7 +61,7 @@
 }
 .cw-curve__line {
   fill: none;
-  stroke: var(--marigold);
+  stroke: var(--marigold-fill);
   stroke-width: var(--border-thick);
   stroke-linecap: round;
   stroke-linejoin: round;

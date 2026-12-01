@@ -36,6 +36,7 @@ Cutweave is an open-source video editor for creators and the AI agents that work
 - **Brand.**
   - `marigold` fills primary buttons and draws the `playhead`, with `on-marigold` for text on it.
   - On panels, marigold text and icons use `marigold-text`, which darkens in the light theme.
+  - Marks and filled areas on panels (slider and progress fills, the angle needle, graph-editor selection) use `marigold-fill`, a lighter amber than `marigold-text` that still reaches 3:1 on the light surfaces. Words and glyphs use `marigold-text`; fills and strokes use `marigold-fill`.
   - Selected rows and tiles get `marigold-subtle` behind `text-primary`, plus a marigold edge.
 - **Agent.**
   - `agent` marks AI-generated media, agent proposals and the copilot. Use `agent-text` for agent wording, and `agent` fill with `on-agent` for the Accept-proposal action.

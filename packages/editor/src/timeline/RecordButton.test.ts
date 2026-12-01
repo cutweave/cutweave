@@ -4,6 +4,8 @@
 // button goes through the host (which sends the commands); everything it shows comes from the
 // `audio.recording` events the engine sends while a take runs.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { AudioRecording } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
 import { act, cleanup, render, screen } from "@testing-library/react";
@@ -15,6 +17,7 @@ import { prefsStore } from "../prefs/prefsStore.ts";
 import { recordingStore } from "../state/recordingStore.ts";
 import type { TimelineHost } from "./host.ts";
 import { RecordButton } from "./RecordButton.tsx";
+import { levelPercent } from "./recordingDisplay.ts";
 
 afterEach(() => {
   cleanup();
@@ -132,5 +135,26 @@ describe("the record button", () => {
     act(() => recordingStore.getState().apply(event({ state: "stopped" })));
     expect(button().getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("progressbar")).toBe(null);
+  });
+});
+
+describe("the input meter's zones", () => {
+  const css = readFileSync(join(import.meta.dirname, "../app.css"), "utf8");
+  const fill = css.slice(css.indexOf(".cw-record__meter .cw-bar__fill"));
+  const stops = (token: string): number[] =>
+    [...fill.matchAll(new RegExp(String.raw`var\(--${token}\) (\d+)%? (\d+)%`, "g"))]
+      .slice(0, 1)
+      .flatMap((m) => [Number(m[1]), Number(m[2])]);
+  const level = (db: number): number => levelPercent(event({ level: [db, null] }));
+
+  it("switches from safe to hot at -18 dBFS and from hot to over at -6 dBFS", () => {
+    // The scale is -60 to 0 dBFS, linear: -18 is 70 % of the bar and -6 is 90 %.
+    expect(level(-18)).toBe(70);
+    expect(level(-6)).toBe(90);
+    expect(level(-60)).toBe(0);
+    expect(level(0)).toBe(100);
+    expect(stops("meter-safe")).toEqual([0, 70]);
+    expect(stops("meter-hot")).toEqual([70, 90]);
+    expect(stops("meter-over")).toEqual([90, 100]);
   });
 });

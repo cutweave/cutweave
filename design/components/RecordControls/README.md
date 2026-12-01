@@ -10,11 +10,11 @@ RecordControls is the Timeline toolbar's voiceover recorder: a record button, th
   - While a take runs it is pressed (`aria-pressed`): the pressed-toggle `marigold-subtle` fill and `marigold-text` icon.
   - Its name and tooltip become "Stop recording".
 - `.cw-record__countdown`: during the count-in, the whole seconds still to wait (3, 2, 1).
-  - `danger`, mono with tabular figures, at the toolbar's body size.
+  - `danger`, set in `timecode` (mono, tabular figures), at the toolbar's body size.
   - At least `control-md` wide.
 - `.cw-record__status`: after the count-in, three parts `space-1-5` apart.
-  - `.cw-bar.cw-record__meter`: a `ProgressBar` a third of `layer-width-sm` wide, `marigold` fill on `border-control`. It shows the louder input channel from -60 dBFS (empty) to full scale (full).
-  - `.cw-record__clock`: how long the take is, as `m:ss` counting up, in `text-secondary` mono. It is not a timecode: a take has no frame grid of its own.
+  - `.cw-bar.cw-record__meter`: a `ProgressBar` a third of `layer-width-sm` wide, drawn as a level meter: `meter-well` with a `border-default` edge, and a fill in `meter-safe` below -18 dBFS, `meter-hot` to -6 and `meter-over` above. It shows the louder input channel from -60 dBFS (empty) to full scale (full).
+  - `.cw-record__clock`: how long the take is, as `m:ss` counting up, in `text-secondary`, set in `numeric`. It is not a timecode: a take has no frame grid of its own.
   - `.cw-record__lost`: "The microphone stopped" in `warning`, when the input was interrupted.
 - Everything sits in the toolbar's row of buttons and wraps with them in a narrow Timeline.
 
