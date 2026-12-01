@@ -1510,8 +1510,13 @@
   flex-direction: column;
   gap: var(--space-3);
   box-sizing: border-box;
-  width: var(--layer-width-sm);
+  width: var(--nav-width);
   min-height: 0;
+  /* The divider between the page list and the page: the gap is split evenly on its two sides
+     (this padding, then the row's gap). border-default, not border-subtle: on the dialog's
+     surface-2 a subtle hairline all but disappears in the dark theme. */
+  padding-inline-end: var(--space-4);
+  border-inline-end: var(--border-thin) solid var(--border-default);
 }
 .cw-settings__nav {
   display: flex;

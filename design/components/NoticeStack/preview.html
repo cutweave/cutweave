@@ -1,0 +1,45 @@
+<!-- @dsCard group="Feedback" height=470 -->
+<div class="cw-demo cw-demo--col body" style="padding:0;gap:0;background:var(--surface-0)">
+  <div class="cw-banner" role="status">
+    <span class="cw-banner__text">
+      <span class="body-strong">Read-only project</span>
+      <span class="body">This project was saved by a newer version of Cutweave, so editing is off. Use Save as to keep an editable copy.</span>
+    </span>
+    <button class="cw-btn">Save as&hellip;</button>
+  </div>
+  <div style="position:relative;height:calc(var(--space-12) * 6.5);background:var(--surface-preview)">
+    <ol class="cw-toast-viewport cw-toast-viewport--editor" aria-label="Notifications" tabindex="-1" style="position:absolute">
+      <li class="cw-toast" data-tone="success" data-actionable="false">
+        <svg class="cw-icon cw-toast__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        <div class="cw-toast__main">
+          <span class="cw-toast__title body-strong">Engine restarted &mdash; recovered</span>
+          <span class="cw-toast__text body">3 unsaved changes restored from film.cutweave.</span>
+        </div>
+        <button class="cw-iconbtn cw-iconbtn--sm" aria-label="Dismiss"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </li>
+      <li class="cw-toast" data-tone="agent" data-actionable="false">
+        <svg class="cw-icon cw-toast__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+        <div class="cw-toast__main">
+          <span class="cw-toast__title body-strong">Clip not moved</span>
+          <span class="cw-toast__text body">In use by Claude. Try again when they finish. (item_in_gesture)</span>
+        </div>
+        <button class="cw-iconbtn cw-iconbtn--sm" aria-label="Dismiss"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </li>
+      <li class="cw-toast" data-tone="warning" data-actionable="true">
+        <svg class="cw-icon cw-toast__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <div class="cw-toast__main">
+          <span class="cw-toast__title body-strong">Engine restarted</span>
+          <span class="cw-toast__text body">Changes to the untitled project were not kept. Save it to a project folder so a restart can restore them.</span>
+        </div>
+        <button class="cw-iconbtn cw-iconbtn--sm" aria-label="Dismiss"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </li>
+    </ol>
+  </div>
+  <div class="cw-lane">
+    <div class="cw-clip cw-clip--media" role="option" aria-selected="false" tabindex="0" style="--x:var(--space-4);--w:calc(var(--space-12) * 9)">
+      <div class="cw-clip__header"></div>
+      <div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18"/></svg>interview_A.mov</div>
+    </div>
+  </div>
+  <span class="cw-demo__cap" style="padding:var(--space-2) var(--space-4)">The stack hangs from the top right of the preview, newest last, three at most; the timeline below stays clear. The first two go by themselves and let clicks through; the warning waits.</span>
+</div>

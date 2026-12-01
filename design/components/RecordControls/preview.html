@@ -1,0 +1,46 @@
+<!-- @dsCard group="Audio" height=350 -->
+<div class="cw-demo cw-demo--col body" style="align-items:flex-start;gap:var(--space-3)">
+  <span class="cw-demo__cap">Idle</span>
+  <div class="cw-toolbar" role="toolbar" aria-label="Timeline tools">
+    <button class="cw-iconbtn" aria-label="Add marker"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg></button>
+    <span class="cw-toolbar__sep" role="separator"></span>
+    <button class="cw-iconbtn" aria-label="Record a voiceover" aria-pressed="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+    <span class="cw-toolbar__sep" role="separator"></span>
+    <button class="cw-iconbtn" aria-label="Snapping" aria-pressed="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4M12 15l4 4"/></svg></button>
+  </div>
+  <span class="cw-demo__cap">Count-in</span>
+  <div class="cw-toolbar" role="toolbar" aria-label="Timeline tools">
+    <button class="cw-iconbtn" aria-label="Add marker"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg></button>
+    <span class="cw-toolbar__sep" role="separator"></span>
+    <button class="cw-iconbtn" aria-label="Stop recording" aria-pressed="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+    <span class="cw-record__countdown" role="status" aria-live="polite">3</span>
+    <span class="cw-toolbar__sep" role="separator"></span>
+    <button class="cw-iconbtn" aria-label="Snapping" aria-pressed="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4M12 15l4 4"/></svg></button>
+  </div>
+  <span class="cw-demo__cap">Recording</span>
+  <div class="cw-toolbar" role="toolbar" aria-label="Timeline tools">
+    <button class="cw-iconbtn" aria-label="Add marker"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg></button>
+    <span class="cw-toolbar__sep" role="separator"></span>
+    <button class="cw-iconbtn" aria-label="Stop recording" aria-pressed="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+    <span class="cw-record__status">
+      <div class="cw-bar cw-record__meter" role="progressbar" aria-label="Input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62" style="--value:62%"><div class="cw-bar__fill"></div></div>
+      <span class="cw-record__clock" role="timer" aria-label="Recorded so far">0:12</span>
+    </span>
+    <span class="cw-toolbar__sep" role="separator"></span>
+    <button class="cw-iconbtn" aria-label="Snapping" aria-pressed="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4M12 15l4 4"/></svg></button>
+  </div>
+  <span class="cw-demo__cap">Interrupted, and disabled (no sequence shown)</span>
+  <div style="display:flex;flex-wrap:wrap;gap:var(--space-3)">
+    <div class="cw-toolbar" role="toolbar" aria-label="Timeline tools">
+      <button class="cw-iconbtn" aria-label="Stop recording" aria-pressed="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+      <span class="cw-record__status">
+        <div class="cw-bar cw-record__meter" role="progressbar" aria-label="Input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="--value:0%"><div class="cw-bar__fill"></div></div>
+        <span class="cw-record__clock" role="timer" aria-label="Recorded so far">0:37</span>
+        <span class="cw-record__lost" role="alert">The microphone stopped</span>
+      </span>
+    </div>
+    <div class="cw-toolbar" role="toolbar" aria-label="Timeline tools">
+      <button class="cw-iconbtn" aria-label="Record a voiceover" aria-pressed="false" disabled><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+    </div>
+  </div>
+</div>
