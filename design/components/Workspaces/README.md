@@ -12,11 +12,11 @@ Workspaces is the title bar's way to switch panel layouts: the Short-form and Lo
   - Reset layout: an `IconButton` `sm` with `refresh-cw`.
 - **The trigger.** It says where the person is:
   - While a built-in shows, it is an `IconButton` `sm` with `layout-grid` and the tooltip "Workspaces".
-  - While one of the person's own shows, it is a ghost `sm` `Button` with `layout-grid` and that workspace's name, and the segmented control has no value.
+  - While one of the person's own shows, it is a ghost `sm` `Button` with `layout-grid` and that workspace's name, and the segmented control has no value. The button has no `aria-label` of its own, so its accessible name is the visible workspace name (WCAG 2.5.3).
 - **The menu.** A dropdown `Menu` named "Workspaces":
   - When the person has saved any: the heading "Your workspaces" (`.cw-menu__heading`, type: label, `text-muted`), one radio row per saved workspace (checked: the one showing), then a separator.
   - "Save layout as…" with `plus`.
-  - While a saved one shows: "Rename “Colour and audio”…" and "Delete “Colour and audio”…", the danger row with `trash-2`.
+  - "Rename “Colour and audio”…" and, after a separator, "Delete “Colour and audio”…", the danger row with `trash-2`. While Short-form or Long-form shows they read "Rename workspace…" and "Delete workspace…" and are off, with the reason below (disable, never hide).
 - **Save layout as… dialog.**
   - Title, and a `cw-note` description: "Keeps the panels as they are now as a workspace you can switch to. It is kept on this computer, and in each project that uses it."
   - One `.cw-row` with the name field (placeholder "Colour and audio", at most 40 characters). A problem appears beside the field as a `caption` with `role="alert"`, and the field takes its `danger` edge (`aria-invalid`).
@@ -45,8 +45,7 @@ Workspaces is the title bar's way to switch panel layouts: the Short-form and Lo
   - Typing again clears a problem that came from a try.
 - **Gone meanwhile.** If the workspace being renamed or deleted disappears (another window, a reset), its dialog closes.
 - The built-ins cannot be renamed or deleted:
-  - In the title-bar menu those rows are left out.
-  - In the group's context menu they are off, with the reason "Short-form and Long-form stay as they are. Save a layout of your own first."
+  - In the title-bar menu and in the group's context menu those rows are listed but off, with the reason "Short-form and Long-form stay as they are. Save a layout of your own first."
 
 **Keyboard & accessibility**
 - The switcher is a radio group named "Workspace"; the arrows move between its two options.

@@ -517,8 +517,8 @@ const clipRows: readonly MenuRow[] = [
   },
   {
     command: "item.delete",
-    group: "edit",
-    order: 1,
+    group: "remove",
+    order: 0,
     when: "!track.locked",
     reason: LOCKED,
     args: (ctx) => ({ items: ctx.ids }),
@@ -526,8 +526,8 @@ const clipRows: readonly MenuRow[] = [
   {
     // WP-2A.10: delete and close the gap (the magnetic track closes it on its own).
     command: "timeline.ripple_delete",
-    group: "edit",
-    order: 2,
+    group: "remove",
+    order: 1,
     when: "!track.locked",
     reason: LOCKED,
     args: (ctx) => ({ items: ctx.ids }),
@@ -535,7 +535,7 @@ const clipRows: readonly MenuRow[] = [
   {
     command: "timeline.replace_clip",
     group: "edit",
-    order: 3,
+    order: 1,
     enabledIf: canReplace,
     reason: replaceReason,
   },
@@ -716,7 +716,20 @@ const clipName = (target: MenuTarget) =>
 export const TIMELINE_CLIP: MenuSurfaceDef = {
   id: "timeline.clip",
   name: clipName,
-  groups: ["edit", "clipboard", "speed", "link", "compound", "layout", "state", "reveal"],
+  // Danger goes last, after a separator (the brand book's Menu rule): `remove` follows every
+  // other first-party group; plugin rows come after it as their own trailing group.
+  groups: [
+    "edit",
+    "clipboard",
+    "speed",
+    "link",
+    "compound",
+    "layout",
+    "state",
+    "reveal",
+    "audio",
+    "remove",
+  ],
   selection: clipSelection,
   keys: clipKeys,
   rows: clipRows,
@@ -1094,14 +1107,14 @@ const flagRow = (
   id: string,
   order: number,
   flag: "muted" | "solo" | "hidden" | "locked",
-  on: LabelSpec,
-  off: LabelSpec,
+  label: LabelSpec,
 ): MenuRow => ({
   id,
   command: "track.set",
   group: "flags",
   order,
-  label: (ctx) => (trackOf(ctx)?.[flag] === true ? off : on),
+  // The label stays and the check shows the state (brand book: Menu > Checked).
+  label,
   checked: (ctx) => trackOf(ctx)?.[flag] === true,
   args: trackSet((track) => ({ [flag]: track?.[flag] !== true })),
 });
@@ -1167,34 +1180,10 @@ export const TIMELINE_TRACK: MenuSurfaceDef = {
   }),
   rows: [
     { command: "timeline.rename_track", group: "name", order: 0 },
-    flagRow(
-      "mute",
-      0,
-      "muted",
-      { key: "contextMenu.item.muteTrack" },
-      { key: "contextMenu.item.unmuteTrack" },
-    ),
-    flagRow(
-      "solo",
-      1,
-      "solo",
-      { key: "contextMenu.item.soloTrack" },
-      { key: "contextMenu.item.unsoloTrack" },
-    ),
-    flagRow(
-      "hide",
-      2,
-      "hidden",
-      { key: "contextMenu.item.hideTrack" },
-      { key: "contextMenu.item.showTrack" },
-    ),
-    flagRow(
-      "lock",
-      3,
-      "locked",
-      { key: "contextMenu.item.lockTrack" },
-      { key: "contextMenu.item.unlockTrack" },
-    ),
+    flagRow("mute", 0, "muted", { key: "contextMenu.item.muteTrack" }),
+    flagRow("solo", 1, "solo", { key: "contextMenu.item.soloTrack" }),
+    flagRow("hide", 2, "hidden", { key: "contextMenu.item.hideTrack" }),
+    flagRow("lock", 3, "locked", { key: "contextMenu.item.lockTrack" }),
     {
       // WP-2A.02: the magnetic main track (one per sequence; video tracks).
       id: "magnetic",

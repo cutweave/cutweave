@@ -207,7 +207,7 @@ test.describe("F38 ripple, roll, slip and slide", () => {
         ]);
       await editorCaughtUp(page);
 
-      // V1's header menu: Lock. A ripple drag on it is then refused, with a toast; Unlock.
+      // V1's header menu: Lock. A ripple drag on it is then refused, with a toast; Unlock (the same row, checked).
       await canvas.focus();
       await page.keyboard.press("b");
       g = await timelineGeometry(page);
@@ -225,7 +225,7 @@ test.describe("F38 ripple, roll, slip and slide", () => {
         [14, 10],
       ]);
       await page.mouse.click(header.x, header.y, { button: "right" });
-      await trackMenu.getByRole("menuitemcheckbox", { name: /^Unlock/ }).click();
+      await trackMenu.getByRole("menuitemcheckbox", { name: /^Lock/ }).click();
       await expect(page.getByRole("button", { name: "Lock track V1" })).toBeVisible();
     } finally {
       await close();

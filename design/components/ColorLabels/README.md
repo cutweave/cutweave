@@ -22,7 +22,7 @@ ColorLabels are the eight colours a person can give a clip or a marker, picked f
 
 **States**
 - **Swatch:** default, hover (pointer cursor), checked, focus-visible.
-- **Marker with no colour.** The swatch row shows none checked, and the canvas draws the marker in `marigold`.
+- **Marker with no colour.** The swatch row shows none checked, and the canvas draws the marker in `text-secondary` (marigold is the playhead, the one "here").
 - **Clip menu rows:**
   - Off on a locked track, with the reason "Track is locked".
   - The colour goes to the target clips and their linked partners together.

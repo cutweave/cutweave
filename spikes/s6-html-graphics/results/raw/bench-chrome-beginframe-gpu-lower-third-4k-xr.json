@@ -1,0 +1,87 @@
+{
+  "renderer": "chrome-headless-shell",
+  "version": "158.0.8127.88",
+  "fastPng": false,
+  "primeTimelines": true,
+  "mode": "beginframe",
+  "scale": 2,
+  "fps": 30,
+  "comp": "lower-third",
+  "gpu": true,
+  "product": "HeadlessChrome/158.0.8127.88",
+  "info": {
+    "id": "lower-third",
+    "width": 1920,
+    "height": 1080,
+    "duration": 5,
+    "timelines": [
+      "lower-third"
+    ],
+    "animations": 0,
+    "elements": 15
+  },
+  "coldStartMs": {
+    "browser": 74.8,
+    "ready": 301.4
+  },
+  "frames": 10,
+  "order": "forward",
+  "seekMs": {
+    "n": 10,
+    "mean": 3.15,
+    "p50": 3.48,
+    "p95": 5.23,
+    "max": 5.23,
+    "sum": 31.5
+  },
+  "captureMs": {
+    "n": 10,
+    "mean": 196.9,
+    "p50": 202.16,
+    "p95": 231.01,
+    "max": 231.01,
+    "sum": 1969
+  },
+  "captureFps": 5,
+  "loopFps": 4.97,
+  "endToEndMs": 2312.8,
+  "endToEndFps": 4.32,
+  "encode": null,
+  "hashes": {
+    "0": "1a6dfd2abe354fad",
+    "15": "346d474df0acf714",
+    "30": "ff32e73fa3fcf036",
+    "45": "509d627439742c38",
+    "60": "f0796737edf24f42",
+    "75": "fca86479c218126f",
+    "90": "cc559189f9c29490",
+    "105": "cc559189f9c29490",
+    "120": "cc559189f9c29490",
+    "135": "abf62a310b33f691"
+  },
+  "frameErrors": [],
+  "memory": {
+    "peak_ws_mb": 325.9,
+    "peak_private_mb": 158.2,
+    "peak_processes": 4,
+    "samples": 20,
+    "killed": null
+  },
+  "exit": {
+    "code": 0,
+    "sig": null,
+    "at": 2348.5
+  },
+  "killed": null,
+  "failure": null,
+  "log": {
+    "blocked": [],
+    "dialogs": [],
+    "targets": [],
+    "console": [],
+    "exceptions": [],
+    "csp": [],
+    "downloads": [],
+    "served": 3
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "renderer": "electron-cdp",
+  "version": "electron-45.4.1",
+  "fastPng": false,
+  "primeTimelines": true,
+  "mode": "screenshot",
+  "scale": 1,
+  "fps": 30,
+  "comp": "sandbox-loop",
+  "gpu": false,
+  "product": "Chrome/156.0.8078.100",
+  "info": {
+    "id": "sandbox-loop",
+    "width": 1920,
+    "height": 1080,
+    "duration": 1,
+    "timelines": [],
+    "animations": 0,
+    "elements": 7
+  },
+  "coldStartMs": {
+    "browser": 428.3,
+    "ready": 1967.7
+  },
+  "watchdog": {
+    "kind": "time",
+    "frame": 5,
+    "at": 4390.2
+  },
+  "memory": {
+    "peak_ws_mb": 376,
+    "peak_private_mb": 174.4,
+    "peak_processes": 4,
+    "samples": 26,
+    "killed": null
+  },
+  "exit": {
+    "code": 1,
+    "sig": null,
+    "at": 4789.8
+  },
+  "killed": {
+    "reason": "frame-timeout",
+    "at": 4391.5
+  },
+  "failure": "Error: timeout: renderFrame(5) after 2000 ms\n    at Timeout.<anonymous> (file:///E:/projects/Vidai/.claude/worktrees/agent-a8c175184f0577630/spikes/s6-html-graphics/src/cdp.mjs:77:47)\n    at listOnTimeout (node:internal/timers:635:17)\n    at process.processTimers (node:internal/timers:571:7)",
+  "log": {
+    "blocked": [],
+    "dialogs": [],
+    "targets": [],
+    "console": [],
+    "exceptions": [],
+    "csp": [],
+    "downloads": [],
+    "served": 1
+  },
+  "stderrTail": ""
+}

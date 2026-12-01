@@ -1,0 +1,10 @@
+{
+  "comp": "lower-third",
+  "format": "png-sequence",
+  "workers": "1",
+  "exit": 0,
+  "seconds": 19.3,
+  "fps": 7.78,
+  "bytes": 20379661,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\lower-third-png-sequence-w1"
+}

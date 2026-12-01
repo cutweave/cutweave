@@ -30,6 +30,7 @@ const take = (event: Partial<AudioRecording>): AudioRecording => ({
 
 const COUNTING_IN = take({ state: "count_in", level: [-31.5, -33], count_in_left: sec(1.6) });
 const RECORDING = take({ level: [-11.5, -13.2], duration: sec(83.4) });
+const LOUD = take({ level: [-3.5, -5.2], duration: sec(21) });
 const INTERRUPTED = take({ state: "interrupted", duration: sec(47.2) });
 
 function Recorder({ live }: { readonly live: boolean }) {
@@ -64,6 +65,9 @@ export const CountIn = recorder(COUNTING_IN);
 
 /** Recording: the button stops the take, the meter shows the input, the clock its length. */
 export const Recording = recorder(RECORDING);
+
+/** A loud take: the bar runs through the safe, hot and over zones of the meter tokens. */
+export const Loud = recorder(LOUD);
 
 /** The microphone went away mid-take: the file keeps what was captured, and the bar says so. */
 export const MicrophoneLost = recorder(INTERRUPTED);

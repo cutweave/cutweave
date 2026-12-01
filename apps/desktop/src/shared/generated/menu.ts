@@ -84,10 +84,11 @@ export const NATIVE_MENUS: readonly NativeMenu[] = [
     label: "Clip",
     lines: [
       { command: "clip.split", label: "Split at playhead" },
-      { command: "item.delete", label: "Delete" },
       { separator: "clip-compound" },
       { command: "compound.create", label: "Compound clip" },
       { command: "compound.break_apart", label: "Break apart" },
+      { separator: "clip-delete" },
+      { command: "item.delete", label: "Delete" },
     ],
   },
   {

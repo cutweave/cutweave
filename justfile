@@ -120,11 +120,10 @@ bridge *args:
 wasm *args:
     node packages/protocol/wasm/build.ts {{args}}
 
-# Playwright + Electron flows
-e2e:
-    @echo "e2e: not implemented yet (arrives in Phase 1)"
+# The whole desktop Playwright suite (security, fuses, bridge, preview, resync, supervisor, smoke, export dialog, and the user flows): the same run as `just e2e-flows`
+e2e *args: (e2e-flows args)
 
-# The user-flow suite (ADR-0018, docs/user-flows.md): builds the engine (with FFmpeg when the bundle is set up, so the real-media flows F13, F14 and F17 run; without it they skip), the CLI, the preview addon and the app, then drives it like a person (`just e2e-flows -g F8` runs one flow). On Windows the app runs on a separate desktop, so its windows never take your keyboard or mouse (scripts/hidden-desktop.py); CUTWEAVE_E2E_VISIBLE=1 shows them
+# The user-flow suite (ADR-0018, docs/user-flows.md): builds the engine (with FFmpeg when the bundle is set up, so the real-media flows F13, F14 and F17 run; without it they skip), the CLI, the preview addon and the app, then drives it like a person (`just e2e-flows -g F8` runs one flow). It also runs the specs beside the flows in apps/desktop/e2e (security, fuses, bridge, preview, resync, supervisor, smoke, export dialog); the m1 specs belong to `just m1-gate`. On Windows the app runs on a separate desktop, so its windows never take your keyboard or mouse (scripts/hidden-desktop.py); CUTWEAVE_E2E_VISIBLE=1 shows them
 e2e-flows *args: e2e-build
     { . scripts/ffmpeg/env.sh 2>/dev/null || true; } && python scripts/hidden-desktop.py -- pnpm --filter @cutweave/desktop e2e:flows {{args}}
 
@@ -132,7 +131,7 @@ e2e-flows *args: e2e-build
 e2e-build:
     if . scripts/ffmpeg/env.sh 2>/dev/null; then cargo build -p cutweave-engine --bin cutweave-engine-serve --features ffmpeg; else echo "e2e-flows: no FFmpeg bundle (just ffmpeg-fetch): the engine is built without FFmpeg and the real-media flows skip"; cargo build -p cutweave-engine --bin cutweave-engine-serve; fi
     cargo build -p cutweave-cli --bin cutweave
-    pnpm --filter @cutweave/desktop build:bridge
+    pnpm --filter @cutweave/desktop build:bridge --fixture
     pnpm --filter @cutweave/desktop build:node
     pnpm --filter @cutweave/desktop build:renderer
 

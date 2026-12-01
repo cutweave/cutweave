@@ -67,7 +67,14 @@
     "newSequence": "New sequence",
     "sequenceSettings": "Sequence settings…",
     "nextSequence": "Next sequence",
-    "previousSequence": "Previous sequence"
+    "previousSequence": "Previous sequence",
+    "reason": {
+      "notReady": "Wait for the project to finish opening or saving",
+      "recovering": "Restore or discard the recovered changes first",
+      "emptyTimeline": "Add a clip to the timeline first",
+      "desktopOnly": "Only in the desktop app",
+      "unavailable": "Not available for the current selection"
+    }
   },
   "saveStatus": {
     "saved": "All changes saved",
@@ -360,7 +367,7 @@
       },
       "dropFrame": {
         "label": "Drop-frame timecode",
-        "description": "At 29.97 and 59.94 fps, show drop-frame timecode (with a semicolon), which keeps pace with the clock.",
+        "description": "At 29.97 and 59.94 fps, show drop-frame timecode (with a semicolon), which keeps pace with the clock.",
         "keywords": "drop frame, timecode, 29.97, 59.94, ntsc, semicolon, non-drop"
       },
       "sequenceFormat": {
@@ -368,7 +375,7 @@
         "description": "The frame size, frame rate, audio sample rate and background a new project's sequences start with. To set it, choose \"Use as defaults for new projects\" in File > Project settings….",
         "keywords": "format, resolution, size, frame rate, fps, vertical, sequence, default, new project",
         "button": "Use Cutweave's format",
-        "none": "Cutweave's format: 1920 × 1080 at 30 fps"
+        "none": "Cutweave's format: 1920 × 1080 at 30 fps"
       },
       "qualityPlaying": {
         "label": "Preview quality while playing",
@@ -415,9 +422,9 @@
       },
       "interval": {
         "label": "Save at least every",
-        "description": "While you edit. Cutweave also saves 2 s after your last change.",
+        "description": "While you edit. Cutweave also saves 2 s after your last change.",
         "keywords": "autosave, automatic, interval, how often, frequency, time",
-        "s30": "30 s",
+        "s30": "30 s",
         "m1": "1 min",
         "m2": "2 min",
         "m5": "5 min"
@@ -544,7 +551,7 @@
       },
       "frameMemory": {
         "label": "Memory for decoded frames",
-        "description": "How much memory the preview may use to keep frames it has already decoded. Auto uses the smaller of 1 GB and a quarter of this computer's memory.",
+        "description": "How much memory the preview may use to keep frames it has already decoded. Auto uses the smaller of 1 GB and a quarter of this computer's memory.",
         "keywords": "ram, memory, frame cache, preview, playback, scrub, performance",
         "auto": "Auto"
       },
@@ -655,7 +662,7 @@
       },
       "proxyPolicy": {
         "label": "Proxies for new projects",
-        "description": "Which video gets a proxy in a new project. Auto makes one for H.264 and HEVC video that is slow to scrub: larger than 1920 pixels, faster than 60 fps, or 10-bit HEVC.",
+        "description": "Which video gets a proxy in a new project. Auto makes one for H.264 and HEVC video that is slow to scrub: larger than 1920 pixels, faster than 60 fps, or 10-bit HEVC.",
         "keywords": "proxy proxies policy automatic new project scrub",
         "off": "Off",
         "auto": "Auto",
@@ -1125,7 +1132,7 @@
       "imageSequence": "Image sequence"
     },
     "card": {
-      "fps": "{fps} fps",
+      "fps": "{fps} fps",
       "play": "Play {name}",
       "pause": "Pause {name}",
       "used": "Used",
@@ -1153,8 +1160,8 @@
       "kindHeading": "Kind",
       "durationHeading": "Length",
       "durationAny": "Any length",
-      "under10s": "Under 10 s",
-      "10sTo1m": "10 s to 1 min",
+      "under10s": "Under 10 s",
+      "10sTo1m": "10 s to 1 min",
       "1To5m": "1 to 5 min",
       "over5m": "Over 5 min",
       "useHeading": "Use",
@@ -1284,7 +1291,7 @@
       "cancel": "Cancel",
       "working": "Importing an image sequence",
       "doneTitle": "Image sequence imported",
-      "doneBody": "{count} pictures at {fps} fps.",
+      "doneBody": "{count} pictures at {fps} fps.",
       "duplicate": "This sequence was in the project already.",
       "gapsTitle": "Some pictures are missing",
       "gapsOne": "1 number in the run has no file. It shows the picture before it.",
@@ -1466,7 +1473,7 @@
       "platform": "Safe zone for",
       "platformNone": "Generic only",
       "pixelRatio": "Zoom and pixel ratio",
-      "pixelReadout": "Zoom {zoom} % ({ratio} sequence px per screen px)",
+      "pixelReadout": "Zoom {zoom} % ({ratio} sequence px per screen px)",
       "history": {
         "move": "Move clip in the picture",
         "scale": "Scale clip",
@@ -1499,11 +1506,11 @@
     },
     "reducedTitle": "Reduced preview",
     "reduced": {
-      "forced": "CUTWEAVE_PREVIEW=jpeg is set, so frames arrive as still images at up to 15 fps.",
-      "webgpu": "WebGPU is not available here, so frames arrive as still images at up to 15 fps.",
-      "noAddon": "The fast preview bridge did not load, so frames arrive as still images at up to 15 fps.",
-      "noRing": "This engine does not stream preview frames, so they arrive as still images at up to 15 fps.",
-      "ring": "The preview stream stopped, so frames arrive as still images at up to 15 fps."
+      "forced": "CUTWEAVE_PREVIEW=jpeg is set, so frames arrive as still images at up to 15 fps.",
+      "webgpu": "WebGPU is not available here, so frames arrive as still images at up to 15 fps.",
+      "noAddon": "The fast preview bridge did not load, so frames arrive as still images at up to 15 fps.",
+      "noRing": "This engine does not stream preview frames, so they arrive as still images at up to 15 fps.",
+      "ring": "The preview stream stopped, so frames arrive as still images at up to 15 fps."
     },
     "noFramesTitle": "No preview frames",
     "noFramesBody": "The engine sent no frame for the playhead. You can still edit and move the playhead.",
@@ -1524,7 +1531,7 @@
     "pause": "Pause",
     "unmute": "Unmute",
     "volume": "Volume",
-    "volumeValue": "{value} %",
+    "volumeValue": "{value} %",
     "qualityValue": "Preview quality: {quality}",
     "quality": {
       "auto": "Auto",
@@ -1599,7 +1606,7 @@
       "frameRate": "Frame rate",
       "video": "Video",
       "audioStream": "Audio",
-      "audioValue": "{rate} Hz, {channels} ch",
+      "audioValue": "{rate} Hz, {channels} ch",
       "path": "File",
       "preview": {
         "picture": "Preview of {name}",
@@ -1712,7 +1719,7 @@
       "blur": "Blur",
       "dim": "Dim",
       "reframe": "Reframe clips",
-      "rateValue": "{fps} fps",
+      "rateValue": "{fps} fps",
       "widthName": "width",
       "heightName": "height",
       "frameRateName": "frame rate",
@@ -2044,9 +2051,9 @@
     "formLabel": "Project settings",
     "close": "Close",
     "useAsDefaults": "Use as defaults for new projects",
-    "defaultsSaved": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
-    "defaultsSavedWithoutFormat": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
-    "formatValue": "{width} × {height} at {fps} fps",
+    "defaultsSaved": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "defaultsSavedWithoutFormat": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "formatValue": "{width} × {height} at {fps} fps",
     "defaultsFailed": "The defaults could not be saved.",
     "refused": "The change was not made.",
     "noProject": "Open or create a project to change its settings.",
@@ -2063,7 +2070,7 @@
     "options": {
       "rec709": "Rec. 709"
     },
-    "hz": "{rate} Hz",
+    "hz": "{rate} Hz",
     "seconds": "s"
   },
   "timeline": {
@@ -2085,6 +2092,7 @@
     "recordStop": "Stop recording",
     "recordLevel": "Input level",
     "recordElapsed": "Recorded so far",
+    "recordCountdown": "Recording starts in",
     "recordLost": "The microphone stopped",
     "history": {
       "move": "Move clip",
@@ -2218,7 +2226,7 @@
     "summary": {
       "label": "What the file will be",
       "size": "{width} × {height}",
-      "fps": "{fps} fps",
+      "fps": "{fps} fps",
       "length": "Length {length}",
       "about": "about {size}",
       "upTo": "up to about {size}",
@@ -2229,7 +2237,7 @@
       "aspect": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
       "duration": "{platform} takes videos up to {limit}; this export is {length}. You can still export it.",
       "size": "The file would be about {size}; {platform} takes files up to {limit}.",
-      "fps": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
+      "fps": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
       "software": "An advanced setting needs the software encoder, so this export does not use the hardware one.",
       "transparent": "The sequence's background is transparent, but this format has no alpha channel, so the background will be black in the file. To keep it transparent, export ProRes 4444 with the pixel format yuva444p10le (a preset of your own)."
     },
@@ -2353,7 +2361,7 @@
       "title": "Exporting {name}",
       "label": "Export progress",
       "starting": "Starting…",
-      "fps": "{fps} fps",
+      "fps": "{fps} fps",
       "eta": "about {eta} left",
       "estimate": "The file will be about {size}.",
       "hint": "You can hide this and keep editing. The export continues.",
@@ -2516,7 +2524,7 @@
       "emptyField": "The field is empty",
       "trackLocked": "Track is locked",
       "noFade": "There is no fade here",
-      "volumeAtZero": "The volume is already 0 dB",
+      "volumeAtZero": "The volume is already 0 dB",
       "oneClip": "Select one clip",
       "oneAtATime": "Select one item",
       "playheadOutside": "The playhead is not inside the clip",
@@ -2757,7 +2765,6 @@
       "muteTrack": "Mute",
       "unmuteTrack": "Unmute",
       "soloTrack": "Solo",
-      "unsoloTrack": "Unsolo",
       "hideTrack": "Hide",
       "showTrack": "Show",
       "lockTrack": "Lock",
@@ -2822,10 +2829,10 @@
       "curveEqualPower": "Equal power",
       "curveSCurve": "S-curve",
       "removeFade": "Remove fade",
-      "resetClipVolume": "Reset to 0 dB",
+      "resetClipVolume": "Reset to 0 dB",
       "addVolumePoint": "Add point here",
       "deleteVolumePoint": "Delete point",
-      "resetLevel": "Reset to 0 dB",
+      "resetLevel": "Reset to 0 dB",
       "interpolation": "Interpolation",
       "easingLinear": "Linear",
       "easingHold": "Hold",
@@ -3096,7 +3103,7 @@
     "panCentre": "Centre",
     "panLeft": "{n} L",
     "panRight": "{n} R",
-    "db": "{db} dB",
+    "db": "{db} dB",
     "mute": "Mute {track}",
     "solo": "Solo {track}",
     "muteShort": "M",
@@ -3170,10 +3177,10 @@
   "audioLine": {
     "volume": "Volume of {clip}",
     "point": "Volume point {n} of {count}, {clip}",
-    "db": "{db} dB",
+    "db": "{db} dB",
     "fadeIn": "Fade in of {clip}",
     "fadeOut": "Fade out of {clip}",
-    "fadeLength": "{seconds} s",
+    "fadeLength": "{seconds} s",
     "normalized": "Normalized",
     "sessionOnly": "Shows what was normalized in this editing session. It is not saved with the project, so it is gone after a restart. The clip keeps its gain.",
     "limited": "Limited",

@@ -25,11 +25,36 @@ import type { TimelineHost } from "./host.ts";
 import { lanesLaidStore } from "./keyframes.ts";
 import { trackDropStore } from "./trackDrag.ts";
 
-/** The header toggles in the order the canvas draws them (`HEADER_TOGGLES`). */
+/**
+ * The header toggles in the order the canvas draws them (`HEADER_TOGGLES`).
+ *
+ * The labels are whole catalogue keys rather than a stem the code joins to a prefix: a key built
+ * by interpolation is invisible to the i18n checker, which then reads these four as unused and
+ * would have them deleted. Writing them out also drops the `as TKey` cast the interpolated form
+ * needed, so a missing key is a type error instead of a miss at runtime.
+ */
 const TOGGLES = [
-  { flag: "lock", field: "locked", icon: "lock", on: "lockTrack", off: "unlockTrack" },
-  { flag: "mute", field: "muted", icon: "volume-x", on: "muteTrack", off: "unmuteTrack" },
-  { flag: "hide", field: "hidden", icon: "eye-off", on: "hideTrack", off: "showTrack" },
+  {
+    flag: "lock",
+    field: "locked",
+    icon: "lock",
+    on: "contextMenu.item.lockTrack",
+    off: "contextMenu.item.unlockTrack",
+  },
+  {
+    flag: "mute",
+    field: "muted",
+    icon: "volume-x",
+    on: "contextMenu.item.muteTrack",
+    off: "contextMenu.item.unmuteTrack",
+  },
+  {
+    flag: "hide",
+    field: "hidden",
+    icon: "eye-off",
+    on: "contextMenu.item.hideTrack",
+    off: "contextMenu.item.showTrack",
+  },
 ] as const;
 
 /** Length tokens the canvas lays its headers out with, in CSS px. */
@@ -117,7 +142,7 @@ const HeaderToggles = memo(function HeaderToggles({
     <div className="cw-timeline__toggles" data-track={trackId} style={{ left, top }}>
       {TOGGLES.map((toggle) => {
         const on = flags[toggle.field];
-        const label = t(`contextMenu.item.${on ? toggle.off : toggle.on}` as TKey);
+        const label = t(on ? toggle.off : toggle.on);
         return (
           <Tooltip key={toggle.flag} label={label}>
             <IconButton

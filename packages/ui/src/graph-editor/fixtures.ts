@@ -140,7 +140,7 @@ export function fixtureTheme(): GraphTheme {
     onSelected: "var(--on-marigold)",
     marquee: "var(--marigold-subtle)",
     guide: "var(--overlay-guide)",
-    curves: ["var(--label-blue)", "var(--label-orange)", "var(--label-green)"],
+    curves: ["var(--graph-curve-1)", "var(--graph-curve-2)", "var(--graph-curve-3)"],
     font: "var(--font-mono)",
     fontPx: 12,
     dimmed: 0.5,

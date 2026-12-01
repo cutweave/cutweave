@@ -7466,7 +7466,7 @@
       "title": "Text model, commands & queries",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 53
+        "line": 54
       },
       "phase": "P3",
       "epic": "3A",
@@ -7516,7 +7516,7 @@
       "title": "Font manager & bundled font set",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 71
+        "line": 72
       },
       "phase": "P3",
       "epic": "3A",
@@ -7545,7 +7545,7 @@
       "title": "Shaping & rich-text layout",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 89
+        "line": 90
       },
       "phase": "P3",
       "epic": "3A",
@@ -7581,7 +7581,7 @@
       "title": "MSDF glyph atlas",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 112
+        "line": 113
       },
       "phase": "P3",
       "epic": "3A",
@@ -7615,7 +7615,7 @@
       "title": "Text render pass (fill, outline, shadow, glow, gradient, box)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 135
+        "line": 136
       },
       "phase": "P3",
       "epic": "3A",
@@ -7649,7 +7649,7 @@
       "title": "Vector/colour glyph fallback & text golden + perf suite",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 156
+        "line": 157
       },
       "phase": "P3",
       "epic": "3A",
@@ -7678,7 +7678,7 @@
       "title": "Text UI: add, inspector, on-canvas editing",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 167
+        "line": 168
       },
       "phase": "P3",
       "epic": "3A",
@@ -7745,7 +7745,7 @@
       "title": "`cutweave-plugins` v0 skeleton (manifest, discovery, contribution registry)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 184
+        "line": 185
       },
       "phase": "P3",
       "epic": "3B",
@@ -7788,7 +7788,7 @@
       "title": "`@cutweave/compose` scene API v1",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 202
+        "line": 203
       },
       "phase": "P3",
       "epic": "3B",
@@ -7818,7 +7818,7 @@
       "title": "`cutweave-compose`: oxc transpile + QuickJS sandbox runtime",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 213
+        "line": 214
       },
       "phase": "P3",
       "epic": "3B",
@@ -7851,7 +7851,7 @@
       "title": "Scene-graph rendering in `cutweave-render`",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 224
+        "line": 225
       },
       "phase": "P3",
       "epic": "3B",
@@ -7887,7 +7887,7 @@
       "title": "Composition packaging, instances, commands & props inspector",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 235
+        "line": 236
       },
       "phase": "P3",
       "epic": "3B",
@@ -7937,7 +7937,7 @@
       "title": "Compositions batch A: lower thirds ×8 + titles ×6",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 246
+        "line": 247
       },
       "phase": "P3",
       "epic": "3B",
@@ -7968,7 +7968,7 @@
       "title": "Compositions batch B: callouts ×6, progress bars ×4, CTA ×4",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 257
+        "line": 258
       },
       "phase": "P3",
       "epic": "3B",
@@ -7999,7 +7999,7 @@
       "title": "Text animator framework (per-glyph / word / line)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 272
+        "line": 273
       },
       "phase": "P3",
       "epic": "3C",
@@ -8034,7 +8034,7 @@
       "title": "Text animation binding (in / out / loop), commands & picker UI",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 283
+        "line": 284
       },
       "phase": "P3",
       "epic": "3C",
@@ -8067,7 +8067,7 @@
       "title": "Text animations pack: IN ×10",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 294
+        "line": 295
       },
       "phase": "P3",
       "epic": "3C",
@@ -8096,7 +8096,7 @@
       "title": "Text animations pack: OUT ×8 + LOOP ×6",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 305
+        "line": 306
       },
       "phase": "P3",
       "epic": "3C",
@@ -8125,7 +8125,7 @@
       "title": "Text presets: L0 format, commands & pack of 30",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 316
+        "line": 317
       },
       "phase": "P3",
       "epic": "3C",
@@ -8158,7 +8158,7 @@
       "title": "Transcript model, queries & commands",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 331
+        "line": 332
       },
       "phase": "P3",
       "epic": "3D",
@@ -8199,7 +8199,7 @@
       "title": "Minimal AI-gateway slice in `cutweave-ai` (Stt only) — **E5A foundation**",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 342
+        "line": 343
       },
       "phase": "P3",
       "epic": "3D",
@@ -8249,7 +8249,7 @@
       "title": "Cloud Stt provider: ElevenLabs Scribe adapter",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 353
+        "line": 354
       },
       "phase": "P3",
       "epic": "3D",
@@ -8280,7 +8280,7 @@
       "title": "Local Stt provider: whisper.cpp + model manager (minimal)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 364
+        "line": 365
       },
       "phase": "P3",
       "epic": "3D",
@@ -8311,7 +8311,7 @@
       "title": "`transcript.generate`: audio prep, chunking, normalisation, job command",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 375
+        "line": 376
       },
       "phase": "P3",
       "epic": "3D",
@@ -8356,7 +8356,7 @@
       "title": "Transcript panel UI & AI-provider settings",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 386
+        "line": 387
       },
       "phase": "P3",
       "epic": "3D",
@@ -8405,7 +8405,7 @@
       "title": "Caption model, time mapping & commands",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 403
+        "line": 404
       },
       "phase": "P3",
       "epic": "3E",
@@ -8455,7 +8455,7 @@
       "title": "Caption chunking engine",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 414
+        "line": 415
       },
       "phase": "P3",
       "epic": "3E",
@@ -8484,7 +8484,7 @@
       "title": "Caption style package format & per-word context",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 425
+        "line": 426
       },
       "phase": "P3",
       "epic": "3E",
@@ -8519,7 +8519,7 @@
       "title": "Caption renderer (word states, karaoke, pop/bounce, backgrounds)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 436
+        "line": 437
       },
       "phase": "P3",
       "epic": "3E",
@@ -8552,7 +8552,7 @@
       "title": "Emoji emphasis (keyword → emoji)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 447
+        "line": 448
       },
       "phase": "P3",
       "epic": "3E",
@@ -8583,7 +8583,7 @@
       "title": "Caption styles batch A: active-word highlight ×7",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 458
+        "line": 459
       },
       "phase": "P3",
       "epic": "3E",
@@ -8614,7 +8614,7 @@
       "title": "Caption styles batch B: karaoke & sweep ×7",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 469
+        "line": 470
       },
       "phase": "P3",
       "epic": "3E",
@@ -8645,7 +8645,7 @@
       "title": "Caption styles batch C: pop, bounce & kinetic ×7",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 480
+        "line": 481
       },
       "phase": "P3",
       "epic": "3E",
@@ -8676,7 +8676,7 @@
       "title": "Caption styles batch D: boxes, cinematic, creator ×7",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 491
+        "line": 492
       },
       "phase": "P3",
       "epic": "3E",
@@ -8709,7 +8709,7 @@
       "title": "Caption style gallery design review (human gate)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 502
+        "line": 503
       },
       "phase": "P3",
       "epic": "3E",
@@ -8744,7 +8744,7 @@
       "title": "Captions panel UI",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 513
+        "line": 514
       },
       "phase": "P3",
       "epic": "3E",
@@ -8797,7 +8797,7 @@
       "title": "SRT / VTT / ASS import & export",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 526
+        "line": 527
       },
       "phase": "P3",
       "epic": "3E",
@@ -8826,7 +8826,7 @@
       "title": "Export integration: burn-in vs sidecar, bilingual layout, safe zones",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 537
+        "line": 538
       },
       "phase": "P3",
       "epic": "3E",
@@ -8865,7 +8865,7 @@
       "title": "`timeline.ripple_delete_ranges` and `timeline.reorder`",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 552
+        "line": 553
       },
       "phase": "P3",
       "epic": "3F",
@@ -8916,7 +8916,7 @@
       "title": "Transcript ↔ timeline projection & word-edit commands",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 563
+        "line": 564
       },
       "phase": "P3",
       "epic": "3F",
@@ -8949,7 +8949,7 @@
       "title": "Transcript editing UI",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 574
+        "line": 575
       },
       "phase": "P3",
       "epic": "3F",
@@ -8980,7 +8980,7 @@
       "title": "Silence & filler detection and removal commands",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 586
+        "line": 587
       },
       "phase": "P3",
       "epic": "3F",
@@ -9021,7 +9021,7 @@
       "title": "Clean-up review UI (silences & fillers)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 597
+        "line": 598
       },
       "phase": "P3",
       "epic": "3F",
@@ -9052,7 +9052,7 @@
       "title": "L0 asset pack loader, library backend & licence CI",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 612
+        "line": 613
       },
       "phase": "P3",
       "epic": "3G",
@@ -9091,7 +9091,7 @@
       "title": "Sticker, overlay & emoji support in the engine",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 623
+        "line": 624
       },
       "phase": "P3",
       "epic": "3G",
@@ -9132,7 +9132,7 @@
       "title": "Sticker & overlay content (original artwork), ≥ 60 items",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 634
+        "line": 635
       },
       "phase": "P3",
       "epic": "3G",
@@ -9163,7 +9163,7 @@
       "title": "Music & SFX starter library (curation, human-reviewed)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 645
+        "line": 646
       },
       "phase": "P3",
       "epic": "3G",
@@ -9192,7 +9192,7 @@
       "title": "Library UI: Audio, Stickers, Emoji tabs",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 656
+        "line": 657
       },
       "phase": "P3",
       "epic": "3G",
@@ -9241,7 +9241,7 @@
       "title": "MCP tools for captions & transcripts",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 672
+        "line": 673
       },
       "phase": "P3",
       "epic": "3H",
@@ -9290,7 +9290,7 @@
       "title": "MCP resources & vision aids for captions",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 683
+        "line": 684
       },
       "phase": "P3",
       "epic": "3H",
@@ -9321,7 +9321,7 @@
       "title": "Skills: `captions-and-styling` and `transcript-editing`",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 694
+        "line": 695
       },
       "phase": "P3",
       "epic": "3H",
@@ -9350,7 +9350,7 @@
       "title": "Skill `reframe-and-aspect` + 3 MCP prompts",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 705
+        "line": 706
       },
       "phase": "P3",
       "epic": "3H",
@@ -9386,7 +9386,7 @@
       "title": "Scripted-agent e2e & LLM-in-the-loop run (exit criterion #2)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 716
+        "line": 717
       },
       "phase": "P3",
       "epic": "3H",
@@ -9427,7 +9427,7 @@
       "title": "Alpha installers for Windows, macOS, Linux",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 731
+        "line": 732
       },
       "phase": "P3",
       "epic": "3I",
@@ -9463,7 +9463,7 @@
       "title": "First-run experience, sample content & alpha docs",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 742
+        "line": 743
       },
       "phase": "P3",
       "epic": "3I",
@@ -9496,7 +9496,7 @@
       "title": "Installer smoke tests & exit-criterion automation",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 754
+        "line": 755
       },
       "phase": "P3",
       "epic": "3I",
@@ -9527,7 +9527,7 @@
       "title": "Usability gate: < 5-minute short from a 3-min talking-head clip (human)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 765
+        "line": 766
       },
       "phase": "P3",
       "epic": "3I",
@@ -9564,7 +9564,7 @@
       "title": "Opt-in, self-hosted, privacy-preserving crash reporting (ships with Public Alpha)",
       "source": {
         "file": "docs/wbs/P3-text-captions.md",
-        "line": 776
+        "line": 777
       },
       "phase": "P3",
       "epic": "3I",

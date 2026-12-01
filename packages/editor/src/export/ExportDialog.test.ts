@@ -207,7 +207,7 @@ describe("ExportDialog", () => {
     expect(presetShown(dialog, "Instagram Reels")).toBeTruthy();
     const summary = within(dialog).getByTestId("export-summary");
     await waitFor(() =>
-      expect(summary.textContent).toContain("1080 × 1920 · 30 fps · H.264 + AAC · MP4"),
+      expect(summary.textContent).toContain("1080 × 1920 · 30 fps · H.264 + AAC · MP4"),
     );
     expect(summary.textContent).toContain("Length 00:03:20:00");
     expect(summary.textContent).toContain("about");

@@ -164,7 +164,7 @@ describe("controls report edits", () => {
     const calls: Call[] = [];
     render(h(Harness, { schema, initial, calls }));
     const gain = screen.getByRole("spinbutton", { name: "Gain" });
-    expect(gain.getAttribute("aria-valuetext")).toBe("0 dB");
+    expect(gain.getAttribute("aria-valuetext")).toBe("0\u202fdB");
     gain.focus();
     await userEvent.keyboard("{ArrowUp}");
     expect(calls).toEqual([{ path: "gain", value: 0.5, meta: {} }]);

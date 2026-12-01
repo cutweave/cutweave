@@ -33,10 +33,11 @@
     "timeline": [{ "command": "track.add" }, { "command": "timeline.add_marker" }],
     "clip": [
       { "command": "clip.split" },
-      { "command": "item.delete" },
       { "separator": "clip-compound" },
       { "command": "compound.create" },
-      { "command": "compound.break_apart" }
+      { "command": "compound.break_apart" },
+      { "separator": "clip-delete" },
+      { "command": "item.delete" }
     ],
     "view": [
       { "panels": true },

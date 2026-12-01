@@ -140,7 +140,10 @@ export function MenuItemBody({ entry, gutters }: { entry: MenuItem; gutters: Men
         </span>
       ) : null}
       {icon ? <Icon name={icon} size="md" /> : gutters.icon ? <MenuGutter /> : null}
-      <Label text={entry.label} reason={entry.disabled ? entry.disabledReason : undefined} />
+      <ReasonedLabel
+        text={entry.label}
+        reason={entry.disabled ? entry.disabledReason : undefined}
+      />
       {entry.shortcut ? <span className="cw-menu__kbd numeric">{entry.shortcut}</span> : null}
     </>
   );
@@ -151,7 +154,7 @@ export function MenuItemBody({ entry, gutters }: { entry: MenuItem; gutters: Men
  * and a tooltip shows it on hover; Radix does not focus disabled rows, so the keyboard reaches
  * the reason through the description.
  */
-function Label({ text, reason }: { text: string; reason: string | undefined }) {
+export function ReasonedLabel({ text, reason }: { text: string; reason: string | undefined }) {
   const id = useId();
   if (reason === undefined) return <span className="cw-menu__label">{text}</span>;
   return (
@@ -198,7 +201,10 @@ function Rows({ kit, items }: { kit: MenuKit; items: readonly MenuEntry[] }): Re
             ) : gutters.icon ? (
               <MenuGutter />
             ) : null}
-            <Label text={entry.label} reason={entry.disabled ? entry.disabledReason : undefined} />
+            <ReasonedLabel
+              text={entry.label}
+              reason={entry.disabled ? entry.disabledReason : undefined}
+            />
             <Icon name="chevron-right" size="md" />
           </kit.SubTrigger>
           <kit.Portal container={container}>

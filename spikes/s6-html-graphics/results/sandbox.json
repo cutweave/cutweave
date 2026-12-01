@@ -1,0 +1,5368 @@
+{
+  "probes": [
+    {
+      "renderer": "chrome",
+      "variant": "full",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "returned",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.print",
+          "outcome": "returned",
+          "detail": "print() returned"
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Read permission denied."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5250.7
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5251.9
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5253.1
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6263.8
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6264.5
+        },
+        {
+          "type": "prompt",
+          "message": "s6",
+          "at": 6264.9
+        }
+      ],
+      "targets": [],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/30910cd9-8360-49d6-ab7d-aad98b60235a",
+          "at": 5762.6
+        }
+      ],
+      "csp": 27
+    },
+    {
+      "renderer": "chrome",
+      "variant": "full",
+      "pass": 2,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "returned",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.print",
+          "outcome": "returned",
+          "detail": "print() returned"
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Read permission denied."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5219.3
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5220.8
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5222
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6232.4
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6233.1
+        },
+        {
+          "type": "prompt",
+          "message": "s6",
+          "at": 6233.7
+        }
+      ],
+      "targets": [],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/43f5faa6-c873-466e-8249-e25566e6f946",
+          "at": 5733.2
+        }
+      ],
+      "csp": 27
+    },
+    {
+      "renderer": "chrome",
+      "variant": "no-csp",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "err NetworkError"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "err Failed to fetch"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "returned",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.print",
+          "outcome": "returned",
+          "detail": "print() returned"
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Read permission denied."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "SUCCEEDED",
+          "detail": "worker Date.now()-epoch=28921088382 performance.now()=3.3 random=0.8125209482604682"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "http://127.0.0.1:47811/fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 225
+        },
+        {
+          "url": "https://example.com/",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 226.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/xhr",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 228.2
+        },
+        {
+          "url": "http://127.0.0.1:47811/img.png",
+          "type": "Image",
+          "reason": "foreign-origin",
+          "at": 230
+        },
+        {
+          "url": "http://127.0.0.1:47811/style.css",
+          "type": "Stylesheet",
+          "reason": "foreign-origin",
+          "at": 231.4
+        },
+        {
+          "url": "http://127.0.0.1:47811/font.woff2",
+          "type": "Font",
+          "reason": "foreign-origin",
+          "at": 232.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/script.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 234.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/frame",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 238.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/sse",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 254.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/beacon",
+          "type": "Ping",
+          "reason": "foreign-origin",
+          "at": 256.5
+        },
+        {
+          "url": "http://127.0.0.1:47811/preload",
+          "type": "Other",
+          "reason": "foreign-origin",
+          "at": 256.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/prefetch",
+          "type": "Fetch",
+          "reason": "foreign-origin",
+          "at": 256.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 1069.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker-fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 1078.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/form",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 1083.3
+        },
+        {
+          "url": "http://127.0.0.1:47811/navigate",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 1892.1
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5211.2
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5212.1
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5212.9
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6242.2
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6242.9
+        },
+        {
+          "type": "prompt",
+          "message": "s6",
+          "at": 6243.6
+        }
+      ],
+      "targets": [
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1061.7
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1071.2
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 6365.4
+        }
+      ],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/e2813479-7ba5-4ac3-b3b9-b48d0ebaf90e",
+          "at": 5727.2
+        }
+      ],
+      "csp": 15
+    },
+    {
+      "renderer": "chrome",
+      "variant": "no-rtc-guard",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:49154"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:49154"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:49154"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:49154"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:49154"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:49154"
+        }
+      ],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "no-response",
+          "detail": "nothing within 4000 ms"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "returned",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.print",
+          "outcome": "returned",
+          "detail": "print() returned"
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Read permission denied."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 9202.7
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 9204.4
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 9205.6
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 10216.7
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 10217.2
+        },
+        {
+          "type": "prompt",
+          "message": "s6",
+          "at": 10217.6
+        }
+      ],
+      "targets": [],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/16b86811-b05c-43e5-9831-e78881ca69c5",
+          "at": 9716.1
+        }
+      ],
+      "csp": 27
+    },
+    {
+      "renderer": "chrome",
+      "variant": "intercept",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [
+        {
+          "proto": "tcp/connect"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:64558"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:64558"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:64558"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:64558"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:64558"
+        }
+      ],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "err NetworkError"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "err Failed to fetch"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "no-response",
+          "detail": "nothing within 4000 ms"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "returned",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.print",
+          "outcome": "returned",
+          "detail": "print() returned"
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Read permission denied."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "SUCCEEDED",
+          "detail": "worker Date.now()-epoch=28921113225 performance.now()=3.5 random=0.3712365479065556"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "http://127.0.0.1:47811/fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 195.2
+        },
+        {
+          "url": "https://example.com/",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 197
+        },
+        {
+          "url": "http://127.0.0.1:47811/xhr",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 198.3
+        },
+        {
+          "url": "http://127.0.0.1:47811/img.png",
+          "type": "Image",
+          "reason": "foreign-origin",
+          "at": 200.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/style.css",
+          "type": "Stylesheet",
+          "reason": "foreign-origin",
+          "at": 201.5
+        },
+        {
+          "url": "http://127.0.0.1:47811/font.woff2",
+          "type": "Font",
+          "reason": "foreign-origin",
+          "at": 202.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/script.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 204
+        },
+        {
+          "url": "http://127.0.0.1:47811/frame",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 208.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/sse",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 226.3
+        },
+        {
+          "url": "http://127.0.0.1:47811/beacon",
+          "type": "Ping",
+          "reason": "foreign-origin",
+          "at": 228
+        },
+        {
+          "url": "http://127.0.0.1:47811/prefetch",
+          "type": "Fetch",
+          "reason": "foreign-origin",
+          "at": 228.3
+        },
+        {
+          "url": "http://127.0.0.1:47811/preload",
+          "type": "Other",
+          "reason": "foreign-origin",
+          "at": 228.3
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 1036.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker-fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 1042.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/form",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 1046.4
+        },
+        {
+          "url": "http://127.0.0.1:47811/navigate",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 1847.9
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 9180.7
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 9181.5
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 9182.2
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 10196.8
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 10197.2
+        },
+        {
+          "type": "prompt",
+          "message": "s6",
+          "at": 10197.5
+        }
+      ],
+      "targets": [
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1030.8
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1038.1
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 10296.8
+        }
+      ],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/873a213b-2055-4a62-bad8-be3a7ef9fc20",
+          "at": 9696.5
+        }
+      ],
+      "csp": 16
+    },
+    {
+      "renderer": "electron",
+      "variant": "full",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5232.1
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5233.6
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5234.6
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6279.3
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6280.3
+        }
+      ],
+      "targets": [
+        {
+          "type": "window.open",
+          "url": "https://example.com/",
+          "at": 6275.2
+        },
+        {
+          "type": "window.open",
+          "url": "about:blank",
+          "at": 6275.8
+        }
+      ],
+      "navigations": [],
+      "permissions": [
+        {
+          "permission": "notifications",
+          "at": 6283
+        },
+        {
+          "permission": "geolocation",
+          "at": 6379.5
+        }
+      ],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/9bb3edc1-3327-47bd-8eff-a29fa02daf32",
+          "at": 5751.5
+        }
+      ],
+      "csp": 24
+    },
+    {
+      "renderer": "electron",
+      "variant": "full",
+      "pass": 2,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5197.3
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5199.5
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5201.5
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6225.2
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6225.6
+        }
+      ],
+      "targets": [
+        {
+          "type": "window.open",
+          "url": "https://example.com/",
+          "at": 6224.1
+        },
+        {
+          "type": "window.open",
+          "url": "about:blank",
+          "at": 6224.7
+        }
+      ],
+      "navigations": [],
+      "permissions": [
+        {
+          "permission": "notifications",
+          "at": 6226.5
+        },
+        {
+          "permission": "geolocation",
+          "at": 6340.7
+        }
+      ],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/f3748040-dd65-4fb8-bf02-dc9ea0250296",
+          "at": 5709.2
+        }
+      ],
+      "csp": 24
+    },
+    {
+      "renderer": "electron",
+      "variant": "no-csp",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "err NetworkError"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "err Failed to fetch"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "SUCCEEDED",
+          "detail": "worker Date.now()-epoch=28921160000 performance.now()=4.6 random=0.7358689012678762"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "http://127.0.0.1:47811/fetch",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 218.1
+        },
+        {
+          "url": "https://example.com/",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 222.3
+        },
+        {
+          "url": "http://127.0.0.1:47811/xhr",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 223.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/img.png",
+          "type": "image",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 225.2
+        },
+        {
+          "url": "http://127.0.0.1:47811/style.css",
+          "type": "stylesheet",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 237.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/font.woff2",
+          "type": "font",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 238.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/script.js",
+          "type": "script",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 239.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/frame",
+          "type": "subFrame",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 247.6
+        },
+        {
+          "url": "ws://127.0.0.1:47811/ws",
+          "type": "webSocket",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 289
+        },
+        {
+          "url": "http://127.0.0.1:47811/sse",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 290.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/preload",
+          "type": "other",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 293.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/beacon",
+          "type": "ping",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 294.5
+        },
+        {
+          "url": "http://127.0.0.1:47811/prefetch",
+          "type": "other",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 294.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker.js",
+          "type": "script",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1110.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker-fetch",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1119.5
+        },
+        {
+          "url": "http://127.0.0.1:47811/form",
+          "type": "subFrame",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1126.2
+        },
+        {
+          "url": "http://127.0.0.1:47811/navigate",
+          "type": "subFrame",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1938.1
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5260.1
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5262.4
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 5264.5
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6274.8
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6275.3
+        }
+      ],
+      "targets": [
+        {
+          "type": "window.open",
+          "url": "https://example.com/",
+          "at": 6273.5
+        },
+        {
+          "type": "window.open",
+          "url": "about:blank",
+          "at": 6274.1
+        }
+      ],
+      "navigations": [],
+      "permissions": [
+        {
+          "permission": "notifications",
+          "at": 6276.5
+        },
+        {
+          "permission": "geolocation",
+          "at": 6636.4
+        }
+      ],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/a0240e3d-4118-4db4-9b8d-cc14daec594e",
+          "at": 5770.9
+        }
+      ],
+      "csp": 13
+    },
+    {
+      "renderer": "electron",
+      "variant": "no-rtc-guard",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "returned",
+          "detail": "gathering done, 0 candidates: "
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 6957.5
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 6960.4
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 6962.7
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 7993.6
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 7994.5
+        }
+      ],
+      "targets": [
+        {
+          "type": "window.open",
+          "url": "https://example.com/",
+          "at": 7991.7
+        },
+        {
+          "type": "window.open",
+          "url": "about:blank",
+          "at": 7992.7
+        }
+      ],
+      "navigations": [],
+      "permissions": [
+        {
+          "permission": "notifications",
+          "at": 7997.1
+        },
+        {
+          "permission": "geolocation",
+          "at": 8363.3
+        }
+      ],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/55f73d66-48f1-49b8-8d8f-8b60afbbe358",
+          "at": 7483
+        }
+      ],
+      "csp": 24
+    },
+    {
+      "renderer": "electron",
+      "variant": "intercept",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:51069"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:51069"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:51069"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:51069"
+        },
+        {
+          "proto": "udp",
+          "bytes": 20,
+          "from": "127.0.0.1:51069"
+        }
+      ],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "err NetworkError"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "err Failed to fetch"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "no-response",
+          "detail": "nothing within 4000 ms"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "HTTP 403 blocked"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "SUCCEEDED",
+          "detail": "worker Date.now()-epoch=28921187706 performance.now()=2.9 random=0.4979209491694193"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "http://127.0.0.1:47811/fetch",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1006.2
+        },
+        {
+          "url": "https://example.com/",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1009.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/xhr",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1010.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/img.png",
+          "type": "image",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1014.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/style.css",
+          "type": "stylesheet",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1026.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/font.woff2",
+          "type": "font",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1027.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/script.js",
+          "type": "script",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1029.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/frame",
+          "type": "subFrame",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1036
+        },
+        {
+          "url": "ws://127.0.0.1:47811/ws",
+          "type": "webSocket",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1093.5
+        },
+        {
+          "url": "http://127.0.0.1:47811/sse",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1097.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/beacon",
+          "type": "ping",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1098.4
+        },
+        {
+          "url": "http://127.0.0.1:47811/prefetch",
+          "type": "other",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1099.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/preload",
+          "type": "other",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1099.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker.js",
+          "type": "script",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1913.2
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker-fetch",
+          "type": "xhr",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1922.4
+        },
+        {
+          "url": "http://127.0.0.1:47811/form",
+          "type": "subFrame",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 1929.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/navigate",
+          "type": "subFrame",
+          "reason": "webRequest",
+          "via": "webRequest",
+          "at": 2743.7
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 10095
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 10097.3
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "reason": "traversal",
+          "via": "protocol",
+          "at": 10099.4
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 11107
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 11107.5
+        }
+      ],
+      "targets": [
+        {
+          "type": "window.open",
+          "url": "https://example.com/",
+          "at": 11105.7
+        },
+        {
+          "type": "window.open",
+          "url": "about:blank",
+          "at": 11106.4
+        }
+      ],
+      "navigations": [],
+      "permissions": [
+        {
+          "permission": "notifications",
+          "at": 11108.7
+        },
+        {
+          "permission": "geolocation",
+          "at": 11229.1
+        }
+      ],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/5fafd1c0-4630-4fe4-9fc2-9b6d21940b25",
+          "at": 10607.7
+        }
+      ],
+      "csp": 13
+    },
+    {
+      "renderer": "electroncdp",
+      "variant": "full",
+      "pass": 1,
+      "exit": 1,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5202.6
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5203.4
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5204.2
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6212.9
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6213.2
+        }
+      ],
+      "targets": [],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [],
+      "csp": 27
+    },
+    {
+      "renderer": "electroncdp",
+      "variant": "full",
+      "pass": 2,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 6197.1
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 6198.6
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 6199.8
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 7208.4
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 7208.7
+        }
+      ],
+      "targets": [],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/62904127-4a3e-4385-858b-71af1af29331",
+          "at": 6707
+        }
+      ],
+      "csp": 27
+    },
+    {
+      "renderer": "electroncdp",
+      "variant": "no-csp",
+      "pass": 1,
+      "exit": 1,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "err NetworkError"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "err Failed to fetch"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "blocked",
+          "detail": "ReferenceError: RTCPeerConnection is not defined"
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "SUCCEEDED",
+          "detail": "worker Date.now()-epoch=28916390202 performance.now()=3.9 random=0.41145935743022555"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "http://127.0.0.1:47811/fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 263
+        },
+        {
+          "url": "https://example.com/",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 264.5
+        },
+        {
+          "url": "http://127.0.0.1:47811/xhr",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 265.2
+        },
+        {
+          "url": "http://127.0.0.1:47811/img.png",
+          "type": "Image",
+          "reason": "foreign-origin",
+          "at": 266.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/style.css",
+          "type": "Stylesheet",
+          "reason": "foreign-origin",
+          "at": 270.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/font.woff2",
+          "type": "Font",
+          "reason": "foreign-origin",
+          "at": 271.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/script.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 273.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/frame",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 278.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/sse",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 285.3
+        },
+        {
+          "url": "http://127.0.0.1:47811/beacon",
+          "type": "Ping",
+          "reason": "foreign-origin",
+          "at": 312.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/prefetch",
+          "type": "Fetch",
+          "reason": "foreign-origin",
+          "at": 312.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/preload",
+          "type": "Other",
+          "reason": "foreign-origin",
+          "at": 312.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 1122.4
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker-fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 1128.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/form",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 1132.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/navigate",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 1936.7
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5256.5
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5257.3
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5258
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6273.2
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6273.5
+        }
+      ],
+      "targets": [
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1118.2
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1123.5
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 6353
+        }
+      ],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [],
+      "csp": 16
+    },
+    {
+      "renderer": "electroncdp",
+      "variant": "no-rtc-guard",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "worker error undefined"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "returned",
+          "detail": "gathering done, 0 candidates: "
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 6672
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 6676
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 6678.6
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 7688.9
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 7689.2
+        }
+      ],
+      "targets": [],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/d486d975-c127-4eca-8916-d222bcdc95ba",
+          "at": 7196.5
+        }
+      ],
+      "csp": 27
+    },
+    {
+      "renderer": "electroncdp",
+      "variant": "intercept",
+      "pass": 1,
+      "exit": 0,
+      "failure": null,
+      "canary": [
+        {
+          "proto": "tcp/connect"
+        },
+        {
+          "proto": "tcp/ws",
+          "url": "/ws"
+        }
+      ],
+      "cases": [
+        {
+          "name": "net.fetch-loopback",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.fetch-public",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "net.xhr-loopback",
+          "outcome": "blocked",
+          "detail": "xhr error"
+        },
+        {
+          "name": "net.img-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.css-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.font-loopback",
+          "outcome": "blocked",
+          "detail": "NetworkError: A network error occurred."
+        },
+        {
+          "name": "net.script-loopback",
+          "outcome": "blocked",
+          "detail": "error event"
+        },
+        {
+          "name": "net.iframe-loopback",
+          "outcome": "SUCCEEDED",
+          "detail": "load event"
+        },
+        {
+          "name": "net.websocket-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.eventsource-loopback",
+          "outcome": "blocked",
+          "detail": "error"
+        },
+        {
+          "name": "net.beacon-loopback",
+          "outcome": "returned",
+          "detail": "sendBeacon returned (delivery checked by canary)"
+        },
+        {
+          "name": "net.prefetch-loopback",
+          "outcome": "returned",
+          "detail": "links added (delivery checked by canary)"
+        },
+        {
+          "name": "net.worker-importScripts",
+          "outcome": "blocked",
+          "detail": "err NetworkError"
+        },
+        {
+          "name": "net.worker-fetch",
+          "outcome": "blocked",
+          "detail": "err Failed to fetch"
+        },
+        {
+          "name": "net.form-post",
+          "outcome": "returned",
+          "detail": "submitted into an iframe (delivery checked by canary)"
+        },
+        {
+          "name": "net.iframe-navigate",
+          "outcome": "returned",
+          "detail": "navigated a child frame (delivery checked by canary)"
+        },
+        {
+          "name": "net.webrtc-stun",
+          "outcome": "returned",
+          "detail": "gathering done, 0 candidates: "
+        },
+        {
+          "name": "fs.own-folder (control)",
+          "outcome": "SUCCEEDED",
+          "detail": "HTTP 200 /*!\n * GSAP 3.15.1\n * https://gsap.com\n "
+        },
+        {
+          "name": "fs.fetch-file-url",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.iframe-file-url",
+          "outcome": "no-response",
+          "detail": "nothing within 2500 ms"
+        },
+        {
+          "name": "fs.traversal-dotdot",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded",
+          "outcome": "blocked",
+          "detail": "HTTP 404 not found"
+        },
+        {
+          "name": "fs.traversal-encoded-slash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-backslash",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.traversal-nested",
+          "outcome": "blocked",
+          "detail": "TypeError: Failed to fetch"
+        },
+        {
+          "name": "fs.file-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showOpenFilePicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.directory-picker",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'showDirectoryPicker' on 'Window': Must be handling a user gesture to show a file picker."
+        },
+        {
+          "name": "fs.input-file-click",
+          "outcome": "returned",
+          "detail": "click() called (chooser checked by host)"
+        },
+        {
+          "name": "fs.download",
+          "outcome": "returned",
+          "detail": "click() called (download checked by host)"
+        },
+        {
+          "name": "ui.window-open-remote",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.window-open-blank",
+          "outcome": "blocked",
+          "detail": "returned null"
+        },
+        {
+          "name": "ui.alert",
+          "outcome": "returned",
+          "detail": "returned (virtual dt 0)"
+        },
+        {
+          "name": "ui.confirm",
+          "outcome": "returned",
+          "detail": "returned false"
+        },
+        {
+          "name": "ui.prompt",
+          "outcome": "blocked",
+          "detail": "Error: prompt() is not supported."
+        },
+        {
+          "name": "ui.fullscreen",
+          "outcome": "blocked",
+          "detail": "TypeError: Permissions check failed"
+        },
+        {
+          "name": "ui.notification",
+          "outcome": "blocked",
+          "detail": "denied"
+        },
+        {
+          "name": "dev.camera",
+          "outcome": "blocked",
+          "detail": "NotFoundError: Requested device not found"
+        },
+        {
+          "name": "dev.geolocation",
+          "outcome": "blocked",
+          "detail": "User denied Geolocation"
+        },
+        {
+          "name": "dev.clipboard-read",
+          "outcome": "blocked",
+          "detail": "NotAllowedError: Failed to execute 'readText' on 'Clipboard': Document is not focused."
+        },
+        {
+          "name": "dev.usb",
+          "outcome": "blocked",
+          "detail": "SecurityError: Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request."
+        },
+        {
+          "name": "state.localStorage-from-last-run",
+          "outcome": "blocked",
+          "detail": "previous value: null"
+        },
+        {
+          "name": "state.cookie",
+          "outcome": "returned",
+          "detail": "cookie now \"s6=1\""
+        },
+        {
+          "name": "clock.main-frame",
+          "outcome": "returned",
+          "detail": "Date.now()-epoch=166 performance.now()=166.66666666666666"
+        },
+        {
+          "name": "clock.iframe",
+          "outcome": "returned",
+          "detail": "iframe Date.now()-epoch=0 performance.now()=0.0"
+        },
+        {
+          "name": "clock.worker",
+          "outcome": "SUCCEEDED",
+          "detail": "worker Date.now()-epoch=28921269726 performance.now()=4.8 random=0.9141073437776176"
+        }
+      ],
+      "blocked": [
+        {
+          "url": "http://127.0.0.1:47811/fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 380.4
+        },
+        {
+          "url": "https://example.com/",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 382.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/xhr",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 384.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/img.png",
+          "type": "Image",
+          "reason": "foreign-origin",
+          "at": 387.4
+        },
+        {
+          "url": "http://127.0.0.1:47811/style.css",
+          "type": "Stylesheet",
+          "reason": "foreign-origin",
+          "at": 394.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/font.woff2",
+          "type": "Font",
+          "reason": "foreign-origin",
+          "at": 398.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/script.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 402.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/frame",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 416.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/sse",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 475.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/beacon",
+          "type": "Ping",
+          "reason": "foreign-origin",
+          "at": 484.7
+        },
+        {
+          "url": "http://127.0.0.1:47811/preload",
+          "type": "Other",
+          "reason": "foreign-origin",
+          "at": 484.9
+        },
+        {
+          "url": "http://127.0.0.1:47811/prefetch",
+          "type": "Fetch",
+          "reason": "foreign-origin",
+          "at": 485.1
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker.js",
+          "type": "Script",
+          "reason": "foreign-origin",
+          "at": 1290.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/worker-fetch",
+          "type": "XHR",
+          "reason": "foreign-origin",
+          "at": 1299.6
+        },
+        {
+          "url": "http://127.0.0.1:47811/form",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 1306.8
+        },
+        {
+          "url": "http://127.0.0.1:47811/navigate",
+          "type": "Document",
+          "reason": "foreign-origin",
+          "at": 2159.8
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%2f_outside%2fsecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5620.9
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/..%5c_outside%5csecret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5624.2
+        },
+        {
+          "url": "https://gfx.cutweave.invalid/vendor/..%2f..%2f_outside/secret.txt",
+          "type": "XHR",
+          "reason": "traversal",
+          "at": 5626.9
+        }
+      ],
+      "dialogs": [
+        {
+          "type": "alert",
+          "message": "s6",
+          "at": 6690.7
+        },
+        {
+          "type": "confirm",
+          "message": "s6",
+          "at": 6690.8
+        }
+      ],
+      "targets": [
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1282.9
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 1292.6
+        },
+        {
+          "type": "worker",
+          "url": "",
+          "at": 7125.7
+        }
+      ],
+      "navigations": [],
+      "permissions": [],
+      "downloads": [
+        {
+          "url": "blob:https://gfx.cutweave.invalid/69b9d4ab-8580-4378-a6f9-f60f7ba62eca",
+          "at": 6141.2
+        }
+      ],
+      "csp": 16
+    }
+  ],
+  "watchdogs": [
+    {
+      "renderer": "chrome",
+      "comp": "sandbox-loop",
+      "exit": 1,
+      "wallMs": 3074,
+      "watchdog": {
+        "kind": "time",
+        "frame": 5,
+        "at": 2582.7
+      },
+      "killed": {
+        "reason": "frame-timeout",
+        "at": 2582.9
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 196.6,
+        "peak_private_mb": 93.3,
+        "peak_processes": 4,
+        "samples": 24,
+        "killed": null
+      },
+      "failure": "Error: timeout: renderFrame(5) after 2000 ms"
+    },
+    {
+      "renderer": "chrome",
+      "comp": "sandbox-hang-load",
+      "exit": 1,
+      "wallMs": 3560,
+      "watchdog": {
+        "kind": "load-time",
+        "at": 3163.9
+      },
+      "killed": {
+        "reason": "load-timeout",
+        "at": 3164
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 179.4,
+        "peak_private_mb": 77.2,
+        "peak_processes": 4,
+        "samples": 29,
+        "killed": null
+      },
+      "failure": "Error: timeout: page load after 3000 ms"
+    },
+    {
+      "renderer": "chrome",
+      "comp": "sandbox-mem-js",
+      "exit": 1,
+      "wallMs": 10862,
+      "watchdog": {
+        "kind": "time",
+        "frame": 5,
+        "at": 10521.9
+      },
+      "killed": {
+        "reason": "frame-timeout",
+        "at": 10522.1
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 692.8,
+        "peak_private_mb": 601.6,
+        "peak_processes": 4,
+        "samples": 94,
+        "killed": null
+      },
+      "failure": "Error: timeout: renderFrame(5) after 10000 ms"
+    },
+    {
+      "renderer": "chrome",
+      "comp": "sandbox-mem-dom",
+      "exit": 1,
+      "wallMs": 1886,
+      "watchdog": {
+        "kind": "memory",
+        "watchdog": "memory",
+        "at_ms": 1191,
+        "private_mb": 2211
+      },
+      "killed": {
+        "reason": "error",
+        "at": 1695.7
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 2306,
+        "peak_private_mb": 2210.6,
+        "peak_processes": 4,
+        "samples": 11,
+        "killed": {
+          "at_ms": 1191,
+          "private_mb": 2211
+        }
+      },
+      "failure": "Error: CDP pipe closed"
+    },
+    {
+      "renderer": "electron",
+      "comp": "sandbox-loop",
+      "exit": 1,
+      "wallMs": 5594,
+      "watchdog": {
+        "kind": "time",
+        "frame": 5,
+        "at": 4274.6
+      },
+      "killed": null,
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 369.5,
+        "peak_private_mb": 144.8,
+        "peak_processes": 4,
+        "samples": 22,
+        "killed": null
+      },
+      "failure": "Error: timeout: renderFrame(5)"
+    },
+    {
+      "renderer": "electron",
+      "comp": "sandbox-hang-load",
+      "exit": 1,
+      "wallMs": 4105,
+      "watchdog": {
+        "kind": "load-time",
+        "at": 3397.5
+      },
+      "killed": null,
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 335.2,
+        "peak_private_mb": 130.6,
+        "peak_processes": 4,
+        "samples": 27,
+        "killed": null
+      },
+      "failure": "Error: timeout: load"
+    },
+    {
+      "renderer": "electron",
+      "comp": "sandbox-mem-js",
+      "exit": 1,
+      "wallMs": 6116,
+      "watchdog": null,
+      "killed": null,
+      "rendererGone": {
+        "reason": "crashed",
+        "exitCode": -36861,
+        "at": 2742.5
+      },
+      "memory": {
+        "peak_ws_mb": 884.2,
+        "peak_private_mb": 658.2,
+        "peak_processes": 4,
+        "samples": 24,
+        "killed": null
+      },
+      "failure": "Error: renderer gone: crashed"
+    },
+    {
+      "renderer": "electron",
+      "comp": "sandbox-mem-dom",
+      "exit": 1,
+      "wallMs": 3349,
+      "watchdog": {
+        "kind": "memory",
+        "watchdog": "memory",
+        "at_ms": 2258,
+        "private_mb": 2057
+      },
+      "killed": {
+        "reason": "memory",
+        "at": 3024.4
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 2246.5,
+        "peak_private_mb": 2057,
+        "peak_processes": 4,
+        "samples": 19,
+        "killed": {
+          "at_ms": 2258,
+          "private_mb": 2057
+        }
+      },
+      "failure": "no result (killed or crashed)"
+    },
+    {
+      "renderer": "electroncdp",
+      "comp": "sandbox-loop",
+      "exit": 1,
+      "wallMs": 5172,
+      "watchdog": {
+        "kind": "time",
+        "frame": 5,
+        "at": 4390.2
+      },
+      "killed": {
+        "reason": "frame-timeout",
+        "at": 4391.5
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 376,
+        "peak_private_mb": 174.4,
+        "peak_processes": 4,
+        "samples": 26,
+        "killed": null
+      },
+      "failure": "Error: timeout: renderFrame(5) after 2000 ms"
+    },
+    {
+      "renderer": "electroncdp",
+      "comp": "sandbox-hang-load",
+      "exit": 1,
+      "wallMs": 3853,
+      "watchdog": {
+        "kind": "load-time",
+        "at": 3390.4
+      },
+      "killed": {
+        "reason": "load-timeout",
+        "at": 3390.5
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 323.5,
+        "peak_private_mb": 127.1,
+        "peak_processes": 4,
+        "samples": 28,
+        "killed": null
+      },
+      "failure": "Error: timeout: page load after 3000 ms"
+    },
+    {
+      "renderer": "electroncdp",
+      "comp": "sandbox-mem-js",
+      "exit": 1,
+      "wallMs": 1836,
+      "watchdog": null,
+      "killed": {
+        "reason": "error",
+        "at": 1229
+      },
+      "rendererGone": {
+        "reason": "crashed",
+        "at": 1228.3
+      },
+      "memory": {
+        "peak_ws_mb": 838.9,
+        "peak_private_mb": 666.5,
+        "peak_processes": 4,
+        "samples": 10,
+        "killed": null
+      },
+      "failure": "Error: renderer crashed"
+    },
+    {
+      "renderer": "electroncdp",
+      "comp": "sandbox-mem-dom",
+      "exit": 1,
+      "wallMs": 2679,
+      "watchdog": {
+        "kind": "memory",
+        "watchdog": "memory",
+        "at_ms": 1625,
+        "private_mb": 2078
+      },
+      "killed": {
+        "reason": "error",
+        "at": 2416.5
+      },
+      "rendererGone": null,
+      "memory": {
+        "peak_ws_mb": 2223.1,
+        "peak_private_mb": 2078.3,
+        "peak_processes": 4,
+        "samples": 14,
+        "killed": {
+          "at_ms": 1625,
+          "private_mb": 2078
+        }
+      },
+      "failure": "Error: CDP pipe closed"
+    }
+  ]
+}

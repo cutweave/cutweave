@@ -1,0 +1,19 @@
+{
+  "comp": "heavy",
+  "size": "2160p",
+  "codec": "ffv1",
+  "bytes": 823749563,
+  "mb_per_min": 9885.0,
+  "encode_s": 8.07,
+  "encode_fps": 18.6,
+  "decode_fps": 26.4,
+  "png_decode_baseline_s": 2.03,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 0,
+    "alpha_psnr_min_db": 99.0,
+    "premul_rgb_psnr_min_db": 99.0,
+    "premul_rgb_max_err": 0.0,
+    "over_video_psnr_min_db": 99.0
+  }
+}

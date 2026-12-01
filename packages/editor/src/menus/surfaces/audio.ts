@@ -158,18 +158,14 @@ const isMaster = (ctx: MenuContext): boolean =>
   (ctx.target.data as FaderData | undefined)?.master === true;
 const trackOf = (ctx: MenuContext) => trackFact(ctx.ids[0] ?? "")?.track;
 
-const flagRow = (
-  flag: "muted" | "solo",
-  on: LabelSpec,
-  off: LabelSpec,
-  order: number,
-): MenuRow => ({
+const flagRow = (flag: "muted" | "solo", label: LabelSpec, order: number): MenuRow => ({
   id: flag,
   command: "track.set",
   group: "flags",
   order,
   visibleIf: (ctx) => !isMaster(ctx),
-  label: (ctx) => (trackOf(ctx)?.[flag] === true ? off : on),
+  // The label stays and the check shows the state (brand book: Menu > Checked).
+  label,
   checked: (ctx) => trackOf(ctx)?.[flag] === true,
   args: (ctx) => ({ track: ctx.ids[0], [flag]: trackOf(ctx)?.[flag] !== true }),
 });
@@ -200,17 +196,7 @@ export const MIXER_FADER: MenuSurfaceDef = {
       visibleIf: isMaster,
       args: (ctx) => ({ sequence: ctx.ids[0], gain: 0 }),
     },
-    flagRow(
-      "muted",
-      { key: "contextMenu.item.muteTrack" },
-      { key: "contextMenu.item.unmuteTrack" },
-      0,
-    ),
-    flagRow(
-      "solo",
-      { key: "contextMenu.item.soloTrack" },
-      { key: "contextMenu.item.unsoloTrack" },
-      1,
-    ),
+    flagRow("muted", { key: "contextMenu.item.muteTrack" }, 0),
+    flagRow("solo", { key: "contextMenu.item.soloTrack" }, 1),
   ],
 };

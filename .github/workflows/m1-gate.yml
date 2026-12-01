@@ -66,6 +66,23 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
+      # Electron 45 has no install script: pnpm leaves node_modules/electron without its binary and
+      # the zip is fetched by apps/desktop/scripts/ensure-electron.ts. Cache @electron/get's download
+      # folder (pointed at the runner temp dir through `electron_config_cache`) and fetch here, so
+      # the gate's own step 0 finds the binary in place and the timed run has no network fetch. The
+      # key carries the exact Electron version from apps/desktop/package.json, so a bump misses.
+      - name: Electron download cache path and version
+        id: electron
+        run: |
+          echo "electron_config_cache=$RUNNER_TEMP/electron-cache" >> "$GITHUB_ENV"
+          echo "path=$RUNNER_TEMP/electron-cache" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "require('./apps/desktop/package.json').devDependencies.electron")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.electron.outputs.path }}
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron.outputs.version }}
+      - name: Electron binary
+        run: node apps/desktop/scripts/ensure-electron.ts
       - name: FFmpeg bundle
         env:
           GH_TOKEN: ${{ github.token }}

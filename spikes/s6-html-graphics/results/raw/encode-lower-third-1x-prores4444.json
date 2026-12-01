@@ -1,0 +1,19 @@
+{
+  "comp": "lower-third",
+  "size": "1080p",
+  "codec": "prores4444",
+  "bytes": 46863429,
+  "mb_per_min": 562.4,
+  "encode_s": 3.57,
+  "encode_fps": 42.1,
+  "decode_fps": 218.5,
+  "png_decode_baseline_s": 0.34,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 1,
+    "alpha_psnr_min_db": 60.96,
+    "premul_rgb_psnr_min_db": 68.66,
+    "premul_rgb_max_err": 2.9,
+    "over_video_psnr_min_db": 68.17
+  }
+}

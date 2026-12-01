@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { engineStore } from "../engine/engineStore.ts";
 import type { TKey } from "../i18n/index.ts";
+import { withUnit } from "../i18n/units.ts";
 import { AudioSection } from "../inspector/AudioSection.tsx";
 import { selectInspectedClips, selectSelectedMedia } from "../inspector/clips.ts";
 import { InspectorEditor } from "../inspector/editor.ts";
@@ -496,7 +497,7 @@ function MediaInfo({ media }: { readonly media: MediaAsset }) {
           )}
           {rate === null ? null : (
             <InspectorRow label={t("inspector.media.frameRate")}>
-              <span className="numeric">{`${rate} fps`}</span>
+              <span className="numeric">{withUnit(rate, "fps")}</span>
             </InspectorRow>
           )}
           {video?.codec == null ? null : (

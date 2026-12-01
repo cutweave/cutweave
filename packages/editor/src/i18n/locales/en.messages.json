@@ -264,6 +264,26 @@
     "message": "Previous sequence",
     "args": []
   },
+  "menu.reason.notReady": {
+    "message": "Wait for the project to finish opening or saving",
+    "args": []
+  },
+  "menu.reason.recovering": {
+    "message": "Restore or discard the recovered changes first",
+    "args": []
+  },
+  "menu.reason.emptyTimeline": {
+    "message": "Add a clip to the timeline first",
+    "args": []
+  },
+  "menu.reason.desktopOnly": {
+    "message": "Only in the desktop app",
+    "args": []
+  },
+  "menu.reason.unavailable": {
+    "message": "Not available for the current selection",
+    "args": []
+  },
   "saveStatus.saved": {
     "message": "All changes saved",
     "args": []
@@ -1145,7 +1165,7 @@
     "args": []
   },
   "settings.rows.dropFrame.description": {
-    "message": "At 29.97 and 59.94 fps, show drop-frame timecode (with a semicolon), which keeps pace with the clock.",
+    "message": "At 29.97 and 59.94 fps, show drop-frame timecode (with a semicolon), which keeps pace with the clock.",
     "args": []
   },
   "settings.rows.dropFrame.keywords": {
@@ -1169,7 +1189,7 @@
     "args": []
   },
   "settings.rows.sequenceFormat.none": {
-    "message": "Cutweave's format: 1920 × 1080 at 30 fps",
+    "message": "Cutweave's format: 1920 × 1080 at 30 fps",
     "args": []
   },
   "settings.rows.qualityPlaying.label": {
@@ -1285,7 +1305,7 @@
     "args": []
   },
   "settings.rows.interval.description": {
-    "message": "While you edit. Cutweave also saves 2 s after your last change.",
+    "message": "While you edit. Cutweave also saves 2 s after your last change.",
     "args": []
   },
   "settings.rows.interval.keywords": {
@@ -1293,7 +1313,7 @@
     "args": []
   },
   "settings.rows.interval.s30": {
-    "message": "30 s",
+    "message": "30 s",
     "args": []
   },
   "settings.rows.interval.m1": {
@@ -1659,7 +1679,7 @@
     "args": []
   },
   "settings.rows.frameMemory.description": {
-    "message": "How much memory the preview may use to keep frames it has already decoded. Auto uses the smaller of 1 GB and a quarter of this computer's memory.",
+    "message": "How much memory the preview may use to keep frames it has already decoded. Auto uses the smaller of 1 GB and a quarter of this computer's memory.",
     "args": []
   },
   "settings.rows.frameMemory.keywords": {
@@ -2032,7 +2052,7 @@
     "args": []
   },
   "settings.rows.proxyPolicy.description": {
-    "message": "Which video gets a proxy in a new project. Auto makes one for H.264 and HEVC video that is slow to scrub: larger than 1920 pixels, faster than 60 fps, or 10-bit HEVC.",
+    "message": "Which video gets a proxy in a new project. Auto makes one for H.264 and HEVC video that is slow to scrub: larger than 1920 pixels, faster than 60 fps, or 10-bit HEVC.",
     "args": []
   },
   "settings.rows.proxyPolicy.keywords": {
@@ -3640,7 +3660,7 @@
     "args": []
   },
   "mediaBin.card.fps": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -3776,11 +3796,11 @@
     "args": []
   },
   "mediaBin.filters.under10s": {
-    "message": "Under 10 s",
+    "message": "Under 10 s",
     "args": []
   },
   "mediaBin.filters.10sTo1m": {
-    "message": "10 s to 1 min",
+    "message": "10 s to 1 min",
     "args": []
   },
   "mediaBin.filters.1To5m": {
@@ -4426,7 +4446,7 @@
     "args": []
   },
   "mediaBin.sequence.doneBody": {
-    "message": "{count} pictures at {fps} fps.",
+    "message": "{count} pictures at {fps} fps.",
     "args": [
       {
         "name": "count",
@@ -5272,7 +5292,7 @@
     "args": []
   },
   "preview.overlay.pixelReadout": {
-    "message": "Zoom {zoom} % ({ratio} sequence px per screen px)",
+    "message": "Zoom {zoom} % ({ratio} sequence px per screen px)",
     "args": [
       {
         "name": "ratio",
@@ -5420,23 +5440,23 @@
     "args": []
   },
   "preview.reduced.forced": {
-    "message": "CUTWEAVE_PREVIEW=jpeg is set, so frames arrive as still images at up to 15 fps.",
+    "message": "CUTWEAVE_PREVIEW=jpeg is set, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.webgpu": {
-    "message": "WebGPU is not available here, so frames arrive as still images at up to 15 fps.",
+    "message": "WebGPU is not available here, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.noAddon": {
-    "message": "The fast preview bridge did not load, so frames arrive as still images at up to 15 fps.",
+    "message": "The fast preview bridge did not load, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.noRing": {
-    "message": "This engine does not stream preview frames, so they arrive as still images at up to 15 fps.",
+    "message": "This engine does not stream preview frames, so they arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.reduced.ring": {
-    "message": "The preview stream stopped, so frames arrive as still images at up to 15 fps.",
+    "message": "The preview stream stopped, so frames arrive as still images at up to 15 fps.",
     "args": []
   },
   "preview.noFramesTitle": {
@@ -5508,7 +5528,7 @@
     "args": []
   },
   "transport.volumeValue": {
-    "message": "{value} %",
+    "message": "{value} %",
     "args": [
       {
         "name": "value",
@@ -5803,7 +5823,7 @@
     "args": []
   },
   "inspector.media.audioValue": {
-    "message": "{rate} Hz, {channels} ch",
+    "message": "{rate} Hz, {channels} ch",
     "args": [
       {
         "name": "channels",
@@ -6196,7 +6216,7 @@
     "args": []
   },
   "inspector.sequence.rateValue": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -7556,7 +7576,7 @@
     "args": []
   },
   "projectSettings.defaultsSaved": {
-    "message": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "message": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
     "args": [
       {
         "name": "format",
@@ -7573,7 +7593,7 @@
     ]
   },
   "projectSettings.defaultsSavedWithoutFormat": {
-    "message": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
+    "message": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
     "args": [
       {
         "name": "proxies",
@@ -7586,7 +7606,7 @@
     ]
   },
   "projectSettings.formatValue": {
-    "message": "{width} × {height} at {fps} fps",
+    "message": "{width} × {height} at {fps} fps",
     "args": [
       {
         "name": "fps",
@@ -7643,7 +7663,7 @@
     "args": []
   },
   "projectSettings.hz": {
-    "message": "{rate} Hz",
+    "message": "{rate} Hz",
     "args": [
       {
         "name": "rate",
@@ -7735,6 +7755,10 @@
   },
   "timeline.recordElapsed": {
     "message": "Recorded so far",
+    "args": []
+  },
+  "timeline.recordCountdown": {
+    "message": "Recording starts in",
     "args": []
   },
   "timeline.recordLost": {
@@ -8235,7 +8259,7 @@
     ]
   },
   "export.summary.fps": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -8338,7 +8362,7 @@
     ]
   },
   "export.warnings.fps": {
-    "message": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
+    "message": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
     "args": [
       {
         "name": "fps",
@@ -8865,7 +8889,7 @@
     "args": []
   },
   "export.progress.fps": {
-    "message": "{fps} fps",
+    "message": "{fps} fps",
     "args": [
       {
         "name": "fps",
@@ -9509,7 +9533,7 @@
     "args": []
   },
   "contextMenu.reason.volumeAtZero": {
-    "message": "The volume is already 0 dB",
+    "message": "The volume is already 0 dB",
     "args": []
   },
   "contextMenu.reason.oneClip": {
@@ -10568,10 +10592,6 @@
     "message": "Solo",
     "args": []
   },
-  "contextMenu.item.unsoloTrack": {
-    "message": "Unsolo",
-    "args": []
-  },
   "contextMenu.item.hideTrack": {
     "message": "Hide",
     "args": []
@@ -10838,7 +10858,7 @@
     "args": []
   },
   "contextMenu.item.resetClipVolume": {
-    "message": "Reset to 0 dB",
+    "message": "Reset to 0 dB",
     "args": []
   },
   "contextMenu.item.addVolumePoint": {
@@ -10850,7 +10870,7 @@
     "args": []
   },
   "contextMenu.item.resetLevel": {
-    "message": "Reset to 0 dB",
+    "message": "Reset to 0 dB",
     "args": []
   },
   "contextMenu.item.interpolation": {
@@ -11840,7 +11860,7 @@
     ]
   },
   "mixer.db": {
-    "message": "{db} dB",
+    "message": "{db} dB",
     "args": [
       {
         "name": "db",
@@ -12179,7 +12199,7 @@
     ]
   },
   "audioLine.db": {
-    "message": "{db} dB",
+    "message": "{db} dB",
     "args": [
       {
         "name": "db",
@@ -12206,7 +12226,7 @@
     ]
   },
   "audioLine.fadeLength": {
-    "message": "{seconds} s",
+    "message": "{seconds} s",
     "args": [
       {
         "name": "seconds",
