@@ -146,7 +146,7 @@ jobs:
       - name: Test corpus (small tier)
         run: |
           . scripts/ffmpeg/env.sh
-          export PATH="$FFMPEG_DIR/bin:$PATH"
+          if [ "$RUNNER_OS" != Windows ]; then export PATH="$FFMPEG_DIR/bin:$PATH"; fi
           ffmpeg -hide_banner -version
           just corpus --tier small
       - name: Build the engine and the test
@@ -200,13 +200,16 @@ jobs:
       # A debug build: the crash point `commit-abort` uses the engine's CUTWEAVE_TEST_CRASH_AFTER,
       # which only debug builds have (a release build kills instead and says so in the table).
       - name: Build the harness
+        id: build
         run: cargo build -p cutweave-bench
       - name: Self-test (a lost acknowledged edit must be caught)
         run: |
           mkdir -p "$CRASH_OUT"
           seed=$(( GITHUB_RUN_ID % 1000000007 ))
           target/debug/cutweave-bench crash --self-test --seed "$seed" --quiet | tee "$CRASH_OUT/self-test.txt"
+      # Run even when the self-test failed: the matrices are the evidence either way.
       - name: Three consecutive runs of 20 crashes
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           mkdir -p "$CRASH_OUT"
           failed=0
