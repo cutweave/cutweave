@@ -224,7 +224,10 @@ def plan(files: list[str]) -> tuple[list[tuple[str, str]], str]:
         why = f"changed {', '.join(sorted(changed_crates))} (+{len(affected) - len(changed_crates)} dependents)"
         steps += [
             ("cargo fmt --all --check", "Rust sources changed"),
-            (f"cargo clippy {pkgs} --all-targets -- -D warnings", why),
+            # Workspace-wide, not just the affected set (#304): code that compiles or constructs what
+            # a change touched (a derive crate, xtask, a parity test's literals) breaks without being
+            # in that set. Lints and compilation are cheap next to the test suites.
+            ("cargo clippy --workspace --all-targets -- -D warnings", f"{why}; every crate, for the code that consumes it"),
             (f"cargo nextest run {pkgs} --no-tests=pass", why),
         ]
         doc_pkgs = sorted(affected & libs)
