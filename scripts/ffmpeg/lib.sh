@@ -170,13 +170,17 @@ cw_extract() {
 cw_untar() {
   local archive="$1" dir="$2"
   shift 2
+  local msys="${MSYS:-}"
   if [ "${CW_OS:-}" = windows ]; then
     archive="$(cygpath -u "$archive")"
     dir="$(cygpath -u "$dir")"
+    # MSYS2's default symlink mode copies the target, so a link that comes before its target in
+    # the archive cannot be made (soxr's inst-check-soxr-lsr). Shortcut-style links always can.
+    msys="${msys:+$msys }winsymlinks:lnk"
   fi
   case "$archive" in
-    *.zst) zstd -dc "$archive" | tar -xf - -C "$dir" "$@" ;;
-    *) tar -xf "$archive" -C "$dir" "$@" ;;
+    *.zst) zstd -dc "$archive" | MSYS="$msys" tar -xf - -C "$dir" "$@" ;;
+    *) MSYS="$msys" tar -xf "$archive" -C "$dir" "$@" ;;
   esac
 }
 
