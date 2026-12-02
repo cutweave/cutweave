@@ -31,7 +31,7 @@ use cutweave_ops::media::{
 };
 use engine_support::{
     TempDir, drain, empty_project, engine_threads, engine_threads_left, headless, must,
-    new_document, oneshot, wait_for,
+    new_document, oneshot, settle_threads, thread_count, wait_for,
 };
 use serde_json::json;
 
@@ -69,26 +69,30 @@ fn assert_engine_threads_end(wait: Duration) -> bool {
 }
 
 /// Acceptance 1: a headless core engine opens a fixture project, runs a command and shuts down
-/// with the run-file gone, the lock released and every thread it named gone.
+/// with the run-file gone, the lock released and its threads gone.
 ///
-/// "Every thread it named" is every thread that carries one of the engine's names (#370). This
-/// test used to want the process's thread count within 2 of a baseline taken moments before. That
-/// count includes threads the engine neither starts nor joins, so it measured a loaded machine
-/// against itself, and a window wide enough to ignore those would hide a leak of one or two
-/// engine threads. A named thread is the engine's to end, so the check is that none is left.
+/// What "its threads gone" means depends on what the platform can tell (#370):
 ///
-/// What it does not see: a leaked thread without one of those names (the font scan in
-/// `cutweave-text` starts one), and anything on macOS, where names cannot be read and the check
-/// does not run. [`a_named_thread_left_running_fails_the_leak_check`] shows that it sees a named
-/// one.
+/// - **Windows and Linux** read thread names, so no thread that carries one of the engine's
+///   (`cutweave-…`, `cw-…`) may be left. A process-wide count includes threads the engine neither
+///   starts nor joins, and a window wide enough to ignore those would hide a leak of one or two.
+///   A leaked thread without such a name is not seen (the font scan in `cutweave-text` starts
+///   one); [`a_named_thread_left_running_fails_the_leak_check`] shows that a named one is.
+/// - **macOS** cannot read names, so it keeps the earlier check: after a warm-up engine, the
+///   process's thread count returns to within 2 of its baseline.
 ///
-/// The census is of the whole process, so this relies on nextest running each test in a process
-/// of its own, as the old count did.
+/// Both look at the whole process, so they rely on nextest running each test in its own.
 #[test]
 fn headless_engine_opens_a_project_runs_a_command_and_shuts_down_cleanly() {
     let t = TempDir::new("lifecycle");
     let folder = empty_project(t.path(), "Lifecycle");
     assert_eq!(engine_threads().unwrap_or_default(), Vec::<String>::new());
+    // Without names: warm up once, so lazily created process resources (OS thread pools, tracing
+    // callsites) exist before the baseline is taken.
+    let baseline = engine_threads().is_none().then(|| {
+        Engine::start(headless(t.path())).unwrap().shutdown();
+        thread_count()
+    });
 
     let engine = Engine::start(headless(t.path())).unwrap();
     let run_file = engine.run_file_path().unwrap().to_path_buf();
@@ -140,8 +144,15 @@ fn headless_engine_opens_a_project_runs_a_command_and_shuts_down_cleanly() {
         Some(2)
     );
     drop(reopened);
-    if !assert_engine_threads_end(THREADS_END) {
-        println!("thread names cannot be read on this platform: the leak check did not run");
+    if let Some(baseline) = baseline {
+        let after = settle_threads(baseline, 2);
+        println!("threads: baseline {baseline}, after shutdown {after}");
+        assert!(
+            after <= baseline + 2 && after + 2 >= baseline,
+            "thread count {after} is not within 2 of the baseline {baseline}"
+        );
+    } else {
+        assert!(assert_engine_threads_end(THREADS_END));
     }
     // The handle outlives the engine but refuses work.
     assert!(handle.connect(&agent("cli")).is_err());
