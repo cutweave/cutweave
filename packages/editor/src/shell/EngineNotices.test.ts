@@ -144,14 +144,9 @@ describe("engine notices", () => {
  * a warning that waits for the person.
  */
 describe("the restart notice after a recovery", () => {
-  const LOST =
-    "Some edits could not be read, so they are missing. Everything before them is back.";
+  const LOST = "Some edits could not be read, so they are missing. Everything before them is back.";
 
-  function restarted(recovery: {
-    applied: number;
-    records_lost: boolean;
-    invalid?: number;
-  }): void {
+  function restarted(recovery: { applied: number; records_lost: boolean; invalid?: number }): void {
     act(() =>
       engineStore.setState({
         notice: { id: 7, recovery: { project: "/w/film/film.cutweave", ...recovery } },

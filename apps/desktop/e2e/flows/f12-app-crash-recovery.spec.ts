@@ -90,9 +90,12 @@ test.describe("F12 app crash and recovery", () => {
       await snapshot(second.page, info, "recovery offered");
       await recovery.restore.click();
       await expect(recovery.dialog).toBeHidden();
-      await expect(toast(second.page, "Changes restored")).toContainText(
-        "3 unsaved edits are back.",
-      );
+      // All three came back sound, so the toast is a success (#394): a warning would mean edits
+      // are missing or the project needs a look. One locator for both, as a success goes by
+      // itself after a few seconds.
+      await expect(
+        toast(second.page, "Changes restored").and(second.page.locator('[data-tone="success"]')),
+      ).toContainText("3 unsaved edits are back.");
       // Back as they were, ids included, and still unsaved.
       expect(await sequence(second.page)).toEqual(edited);
       expect(await contents(second.page)).toEqual({

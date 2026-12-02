@@ -68,9 +68,7 @@ describe("the toast after Restore", () => {
 
   it("says one edit in the singular", async () => {
     const toast = await restore({ applied: 1, records_lost: false, invalid: 0 });
-    expect(toast?.message).toBe(
-      "1 unsaved edit is back. It is not saved to the project file yet.",
-    );
+    expect(toast?.message).toBe("1 unsaved edit is back. It is not saved to the project file yet.");
   });
 
   // #394: the field was typed and never read, so a restore that lost records read as a success.
@@ -93,10 +91,8 @@ describe("the toast after Restore", () => {
       message: `${BACK} ${LOOK_TWO}`,
     });
     expect(toast?.duration).toBeUndefined();
-    const one = await (async () => {
-      toastStore.getState().clear();
-      return restore({ applied: 3, records_lost: false, invalid: 1 });
-    })();
+    toastStore.getState().clear();
+    const one = await restore({ applied: 3, records_lost: false, invalid: 1 });
     expect(one?.message).toBe(
       `${BACK} One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.`,
     );

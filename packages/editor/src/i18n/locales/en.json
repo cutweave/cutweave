@@ -1949,9 +1949,14 @@
     },
     "recovered": {
       "title": "Changes restored",
-      "body": "{count} unsaved edits are back. They are not saved to the project file yet.",
+      "noneTitle": "Changes not restored",
+      "body": "{count, plural, =0 {The project is as you last saved it.} one {# unsaved edit is back. It is not saved to the project file yet.} other {# unsaved edits are back. They are not saved to the project file yet.}}",
+      "recordsLost": "Some edits could not be read, so they are missing. Everything before them is back.",
+      "noneRead": "None of the unsaved edits could be read, so they are missing.",
       "invalid": "{count} of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
-      "invalidOne": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can."
+      "invalidOne": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+      "invalidAfterLoss": "{count} of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can.",
+      "invalidOneAfterLoss": "One of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can."
     },
     "migratedTitle": "Project updated",
     "migrated": "{name} was converted from format {from}. Saving writes the new format.",
@@ -2196,9 +2201,10 @@
     },
     "restarted": {
       "recoveredTitle": "Engine restarted — recovered",
+      "notRecoveredTitle": "Engine restarted — not recovered",
       "applied": "{count, plural, one {# unsaved change} other {# unsaved changes}} restored from {project}.",
       "nothingToRestore": "{project} is as you left it.",
-      "recordsLost": "Some edits could not be read, so they are missing. Everything before them is back.",
+      "asSaved": "{project} is as you last saved it.",
       "untitledTitle": "Engine restarted",
       "untitled": "Changes to the untitled project were not kept. Save it to a project folder so a restart can restore them."
     },

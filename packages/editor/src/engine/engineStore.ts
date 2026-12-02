@@ -9,6 +9,12 @@ export interface EngineRecoveryView {
   readonly applied: number;
   /** Replay stopped at a record it could not read or apply, losing it and everything after. */
   readonly records_lost: boolean;
+  /**
+   * Restored transactions that left the project breaking a model invariant (ADR-0057): nothing
+   * was lost, but the project is worth looking over. Absent from an engine built before the
+   * field existed. Main's status carries it as is, so `runtime.ts` passes it through untouched.
+   */
+  readonly invalid?: number;
 }
 
 /**

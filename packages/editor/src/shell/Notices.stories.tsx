@@ -6,11 +6,13 @@
 import { ToastProvider } from "@cutweave/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { engineStore } from "../engine/engineStore.ts";
+import { type EngineRecoveryView, engineStore } from "../engine/engineStore.ts";
 import { i18n } from "../i18n/index.ts";
+import { restoredNotice } from "../session/recoveryReport.ts";
 import { sessionStore } from "../session/sessionStore.ts";
 import { type Notice, toastStore } from "../state/toastStore.ts";
 import { connectEngine, EditorStory } from "../stories/EditorStory.tsx";
+import { translator } from "../timeline/errors.ts";
 import { EngineNotices, EngineStatusChip } from "./EngineNotices.tsx";
 import { ReadOnlyBanner } from "./ProjectDialogs.tsx";
 import { TOAST_VIEWPORT_CLASS, Toasts } from "./Toasts.tsx";
@@ -20,6 +22,7 @@ export default {
 };
 
 const noop = (): void => {};
+const t = translator(i18n.t);
 
 /**
  * A notice that goes by itself would leave the story half-way through its exit: every notice
@@ -101,15 +104,29 @@ export const ExportJobs = showNotices(() => [
  * nothing was: that is what `records_lost` is for.
  */
 export const ChangesRestoredWithInvariantBreak = showNotices(() => [
-  {
-    id: 6,
-    tone: "warning",
-    title: i18n.t("projectUi.recovered.title"),
-    message: `${i18n.t("projectUi.recovered.body", { count: "12" })} ${i18n.t(
-      "projectUi.recovered.invalid",
-      { count: "2" },
-    )}`,
-  },
+  { id: 6, ...restoredNotice(t, { applied: 12, records_lost: false, invalid: 2 }) },
+]);
+
+/**
+ * Restore brought the unsaved edits back up to a record it could not read (#394): the notice
+ * says the ones after it are missing, in the words the restart notice uses, and it is a warning
+ * that waits to be read.
+ */
+export const ChangesRestoredWithRecordsLost = showNotices(() => [
+  { id: 7, ...restoredNotice(t, { applied: 12, records_lost: true, invalid: 0 }) },
+]);
+
+/**
+ * Both at once: some edits are missing and one of those that came back broke an invariant. The
+ * caveat drops "nothing is lost", which the sentence before it would contradict.
+ */
+export const ChangesRestoredWithRecordsLostAndInvariantBreak = showNotices(() => [
+  { id: 8, ...restoredNotice(t, { applied: 12, records_lost: true, invalid: 1 }) },
+]);
+
+/** Not one unsaved edit could be read: the title does not say "restored". */
+export const ChangesNotRestored = showNotices(() => [
+  { id: 9, ...restoredNotice(t, { applied: 0, records_lost: true, invalid: 0 }) },
 ]);
 
 function restartedUntitled(): void {
@@ -118,8 +135,8 @@ function restartedUntitled(): void {
 
 /**
  * The engine restarted with no project open, so nothing was journaled: the notice says so and
- * stays until it is read. (When a project's changes are restored, the notice goes by itself after
- * a few seconds, so that one has no still story.)
+ * stays until it is read. (When a project's changes all came back sound, the notice goes by itself
+ * after a few seconds, so that one has no still story; the ones below wait to be read.)
  */
 export const EngineRestarted = {
   render: () => (
@@ -130,6 +147,51 @@ export const EngineRestarted = {
     </EditorStory>
   ),
 };
+
+/** The restart notice after main restored `film.cutweave` with this outcome. */
+const restarted = (recovery: Omit<EngineRecoveryView, "project">) => ({
+  render: () => (
+    <EditorStory
+      seed={() =>
+        engineStore.setState({
+          notice: { id: 1, recovery: { project: "/w/film/film.cutweave", ...recovery } },
+        })
+      }
+    >
+      <Notices>
+        <EngineNotices />
+      </Notices>
+    </EditorStory>
+  ),
+});
+
+/**
+ * The engine restarted and main restored the project up to a record it could not read (#397):
+ * the notice says the rest are missing, and it is a warning that waits to be read rather than
+ * going by itself as it does when everything came back.
+ */
+export const EngineRestartedWithRecordsLost = restarted({
+  applied: 12,
+  records_lost: true,
+  invalid: 0,
+});
+
+/**
+ * The engine restarted and some of the restored edits broke an invariant (#397, ADR-0057): the
+ * notice gives the same caveat as the toast after Restore and waits to be read.
+ */
+export const EngineRestartedWithInvariantBreak = restarted({
+  applied: 12,
+  records_lost: false,
+  invalid: 2,
+});
+
+/** The engine restarted and not one unsaved edit could be read: the title does not say "recovered". */
+export const EngineRestartedNotRecovered = restarted({
+  applied: 0,
+  records_lost: true,
+  invalid: 0,
+});
 
 function schemaMismatch(): void {
   engineStore.setState({ blocked: { kind: "schema-mismatch", engineVersion: "0.9.2" } });
