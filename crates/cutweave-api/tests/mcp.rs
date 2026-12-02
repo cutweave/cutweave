@@ -3264,3 +3264,85 @@ async fn media_list_filters_and_sorts_over_mcp() {
         agent.close().await;
     }
 }
+
+/// What a recorder killed between two checkpoints leaves at `path`: a 32-bit float mono WAV at
+/// 48 kHz holding 4,800 frames, whose header declares the 2,400 of its last checkpoint.
+fn crashed_take(path: &std::path::Path) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let declared: u32 = 2_400 * 4;
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + declared).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16_u32.to_le_bytes());
+    bytes.extend_from_slice(&3_u16.to_le_bytes()); // IEEE float
+    bytes.extend_from_slice(&1_u16.to_le_bytes()); // mono
+    bytes.extend_from_slice(&48_000_u32.to_le_bytes());
+    bytes.extend_from_slice(&(48_000_u32 * 4).to_le_bytes());
+    bytes.extend_from_slice(&4_u16.to_le_bytes());
+    bytes.extend_from_slice(&32_u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&declared.to_le_bytes());
+    for _ in 0..4_800 {
+        bytes.extend_from_slice(&0.25_f32.to_le_bytes());
+    }
+    std::fs::write(path, bytes).unwrap();
+}
+
+/// Issue #380, ADR-0060: an agent that opens a project sees the voiceover takes a crash left
+/// in it, as the app does, and takes one in with the import every file goes through (no
+/// command of its own). The path is text from outside the engine, so it is labelled (#347).
+#[tokio::test]
+async fn an_agent_sees_a_take_a_crash_left_and_imports_it() {
+    let h = Harness::start(None);
+    let client = h.client(Profile::Standard, Revision::Stateless).await;
+    let folder = mcp_support::takes_project(&h.dir);
+    cutweave_engine::project_io::ProjectStore::create(
+        &folder,
+        &cutweave_model::Project::new("Takes"),
+    )
+    .unwrap()
+    .close()
+    .unwrap();
+    let take = mcp_support::take_file(&h.dir);
+    crashed_take(&take);
+    let path = take.to_string_lossy().into_owned();
+    let open = json!({ "path": folder.to_string_lossy() });
+
+    let opened = client.ok("project_open", open.clone()).await;
+    let takes = opened["project"]["orphaned_takes"]
+        .as_array()
+        .expect("the take is listed")
+        .clone();
+    assert_eq!(takes.len(), 1, "{opened}");
+    assert_eq!(takes[0]["path"], json!({ "untrusted": true, "text": path }));
+    assert_eq!(takes[0]["path_rel"]["untrusted"], true, "{opened}");
+    // Every frame, not only the checkpoint's: the open repaired the header.
+    assert_eq!(takes[0]["duration"], json!(SEC / 10), "{opened}");
+    assert_eq!(takes[0]["size"], 44 + 4_800 * 4);
+    // What the app reads from the engine, but for the labels.
+    let engine = serde_json::to_value(h.engine.handle().status().unwrap()).unwrap();
+    let mut seen = opened["project"].clone();
+    unwrap_untrusted(&mut seen);
+    assert_eq!(seen, engine);
+
+    // The import every file goes through, with the path as given.
+    let imported = client
+        .ok("media_import", json!({ "paths": [path] }))
+        .await;
+    assert_eq!(imported["failed"], json!([]), "{imported}");
+    assert_eq!(imported["media"][0]["duplicate"], false, "{imported}");
+    // Asked again, and after a save and another open: nothing left to offer.
+    let again = client.ok("project_open", open.clone()).await;
+    assert!(again["project"].get("orphaned_takes").is_none(), "{again}");
+    let setup = h.direct("setup");
+    must(&setup, "project.save", json!({}));
+    must(&setup, "project.close", json!({}));
+    let reopened = client.ok("project_open", open).await;
+    assert!(
+        reopened["project"].get("orphaned_takes").is_none(),
+        "{reopened}"
+    );
+    assert!(take.exists(), "a take is never deleted");
+    client.close().await;
+}

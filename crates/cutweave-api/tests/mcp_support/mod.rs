@@ -104,9 +104,23 @@ pub fn media_dir(dir: &tempfile::TempDir) -> PathBuf {
     dir.path().join("media")
 }
 
+/// The project folder of the voiceover-take tests (issue #380), inside the allowed roots.
+pub fn takes_project(dir: &tempfile::TempDir) -> PathBuf {
+    dir.path().join("Takes")
+}
+
+/// Where a take a crash left in [`takes_project`] is: `generated/recordings/<media id>.wav`,
+/// as the recorder names it. The fake prober reads it as 2 s of audio.
+pub fn take_file(dir: &tempfile::TempDir) -> PathBuf {
+    takes_project(dir)
+        .join("generated")
+        .join("recordings")
+        .join(format!("{}.wav", cutweave_model::MediaId::from_u128(0x380)))
+}
+
 impl Harness {
     /// An engine whose fake prober knows `media/clip<N>.mp4` (N = 1..=3; 10, 11 and 12 s
-    /// videos with sound). `seed` turns on deterministic ids.
+    /// videos with sound) and [`take_file`]. `seed` turns on deterministic ids.
     pub fn start(seed: Option<u64>) -> Harness {
         let dir = tempfile::tempdir().unwrap();
         let media = media_dir(&dir);
@@ -117,6 +131,9 @@ impl Harness {
             let path = path.to_string_lossy();
             probe = probe.with(&path, FakeProbe::video(&path, 9 + n, true));
         }
+        let take = take_file(&dir);
+        let take = take.to_string_lossy();
+        probe = probe.with(&take, FakeProbe::audio(&take, 2));
         let mut config = EngineConfig::new(EngineMode::Headless);
         config.port = Some(0);
         config.api.run_dir = Some(dir.path().join("run"));
