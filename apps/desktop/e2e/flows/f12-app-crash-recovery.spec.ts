@@ -25,9 +25,9 @@ import type { ElectronApplication, Page } from "@playwright/test";
 import { editorCall, expect, killTree, quitApp, test } from "../fixtures.ts";
 import {
   chooseMenu,
+  cliBin,
   clickClip,
   clipAt,
-  cliBin,
   createProject,
   dirtyDot,
   dropCard,
