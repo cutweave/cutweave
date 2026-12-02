@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import type { Plugin } from "vite";
+// From `vitest/config`, not `vite`: Vite's `UserConfig` has no `test` key, so the timeouts below
+// only typecheck through Vitest's `defineConfig` (the timeline and desktop configs do the same).
+import { defineConfig } from "vitest/config";
 import { sharedTestTimeouts, workspaceAliases } from "../../vite-shared.ts";
 import { ensureMathModule, STAGED_MODULE } from "../protocol/wasm/ensure.ts";
 
