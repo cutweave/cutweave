@@ -54,6 +54,11 @@ tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "process
 # JSON Schema checker (no `jsonschema` crate: it would add a large tree). `regex` is already
 # locked (tracing-subscriber, insta); only this dev-dependency edge is new.
 regex = { version = "1.13.2", default-features = false, features = ["std"] }
+# WP-2I.06 scripted-agent e2e (`tests/agent_e2e`): the agent's `render_frame` / `render.contact_sheet`
+# answers are base64 JPEG blocks; the golden compare decodes them with the JPEG decoder the
+# renderer's own tests use. Both versions are already locked; only these two edges are new.
+base64 = "=0.22.1"
+zune-jpeg = "=0.5.15"
 
 [lints]
 workspace = true

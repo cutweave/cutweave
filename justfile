@@ -153,6 +153,10 @@ e2e-real-input *args:
 mcp-conformance:
     cargo nextest run -p cutweave-cli --test mcp_conformance
 
+# The two scripted agents (WP-2I.06: a YouTube edit and a 9:16 short, MCP tools only, on real corpus media; also the CLI parity and determinism checks). Needs the FFmpeg bundle and the corpus; CUTWEAVE_UPDATE_FIXTURES=1 rewrites the fixtures and docs/examples/agent-session-p2*. Offline
+agent-e2e:
+    . scripts/ffmpeg/env.sh && CUTWEAVE_AGENT_E2E_REQUIRED=1 cargo test -p cutweave-cli --features ffmpeg --test agent_e2e
+
 # MCP Inspector CLI (pinned) against `cutweave mcp --headless` (stdio) and a headless engine's /mcp (HTTP). Needs Node and network (npx); not part of `just check`.
 mcp-inspect:
     cargo build -p cutweave-cli

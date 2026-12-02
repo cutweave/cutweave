@@ -946,6 +946,7 @@ dependencies = [
 name = "cutweave-cli"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "clap",
  "cutweave-api",
  "cutweave-commands",
@@ -960,6 +961,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-tungstenite",
+ "zune-jpeg",
 ]
 
 [[package]]
