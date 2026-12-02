@@ -21,6 +21,6 @@ Informational (not required): `gui-probe (x11|wayland)`, `gpu-probe (<os>)`,
 reference-update guard with the `golden-update` label, then the golden frames; it becomes a
 required check when the M1 gate aggregates the required checks, WP-1O.04).
 
-`bench.yml` (WP-2J.04): `bench-gate (ubuntu-24.04)` and `bench-gate (windows-latest)` fail a pull request whose engine or timeline benchmark is more than 15% worse than main's stored baseline (relative only, never a budget); `nightly (<machine>)` judges the absolute budgets on the self-hosted reference machines (off until the repository variable `BENCH_REFERENCE_RUNNERS` is `true`). Both are informational until they have run clean on main; see `bench/README.md`.
+`bench.yml` (WP-2J.04): `bench-gate (ubuntu-24.04)` and `bench-gate (windows-latest)` fail a pull request whose engine or timeline benchmark is more than 15% worse than main's stored baseline (relative only, never a budget); `nightly (<machine>)` judges the absolute budgets on the self-hosted reference machines (off until the repository variable `BENCH_REFERENCE_RUNNERS` is `true`). Both are informational until they have run clean on main; see `bench/README.md`. **Manual only for now** (product owner, 2026-12-02; #421): `bench.yml`, like `nightly.yml` and `m1-gate.yml`, runs only when dispatched with the owner's OK, so neither check runs on pull requests or pushes yet.
 
 The `ffmpeg` cargo feature is off in CI until WP-0A.06.
