@@ -85,6 +85,14 @@ bisected afterwards, exactly when a bisect is what you need.
 
 For a TypeScript-only branch, `pnpm typecheck` stands in for `cargo check`.
 
+**A branch that changes test files has its own tests run, not just the type checker.** `pnpm
+typecheck` and `cargo check` say the code compiles, not that it is still true. `fix/367` passed
+typecheck on its own tip and carried a stale expectation: its own commit made `internal_error`
+answers carry `shortDetail(error)`, and the table row still expected no `detail`. That surfaced
+only after two merges had gone in on top of it, where it looked like an incompatibility the
+assembly had caused. Running it on the branch's own tip showed the same failure, so it was always
+the branch's — but the batch had to be held to find that out.
+
 **A `verifyDepsBeforeRun` failure means install and rerun, never fail the branch.** A worktree with
 no `node_modules` makes `pnpm typecheck` exit 1 with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN` before it
 type-checks anything, so the branch is **unchecked**, not broken. Three of batch D's seven branches
