@@ -48,6 +48,28 @@ pub struct PlaybackStats {
     pub last_seq: u64,
     /// Index of the newest delivered frame on its target's grid (−1 before the first).
     pub last_frame: i64,
+    /// Where a playback frame's time goes (diagnostics, issue #311).
+    pub timing: PlaybackTiming,
+}
+
+/// Where the time of playback frames went, summed since playback attached (host clock, ns).
+/// Diagnostics for benchmarks and bug reports: a frame is dropped when the thread starts its
+/// render late, or when the render takes longer than a frame lasts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PlaybackTiming {
+    /// Playback frames delivered.
+    pub frames: u64,
+    /// Their time from the start of the render to the end of the delivery, summed.
+    pub render_ns: u64,
+    /// The longest of them.
+    pub render_max_ns: u64,
+    /// Waits for a frame's deadline that ended in a render.
+    pub waits: u64,
+    /// How long after the deadline those renders started, summed (the OS waking the thread
+    /// late; on time is 0).
+    pub late_ns: u64,
+    /// The latest of them.
+    pub late_max_ns: u64,
 }
 
 /// Render-loop counters, written by the render thread only (atomics, no locks).
@@ -66,6 +88,8 @@ pub(crate) struct Stats {
     pub last_proxy: AtomicBool,
     /// The epoch whose full-quality still is delivered (ends `Scrubbing`).
     pub refined_epoch: AtomicU64,
+    /// [`PlaybackTiming`]'s counters, in its field order.
+    pub timing: [AtomicU64; 6],
 }
 
 impl Stats {
@@ -81,6 +105,35 @@ impl Stats {
             last_quality: AtomicU8::new(FrameQuality::Full.to_u8()),
             last_proxy: AtomicBool::new(false),
             refined_epoch: AtomicU64::new(u64::MAX),
+            timing: [const { AtomicU64::new(0) }; 6],
+        }
+    }
+
+    /// Counts a delivered playback frame that took `elapsed_ns` from render to delivery.
+    pub fn count_render(&self, elapsed_ns: u64) {
+        let t = &self.timing;
+        t[0].fetch_add(1, Ordering::Relaxed);
+        t[1].fetch_add(elapsed_ns, Ordering::Relaxed);
+        t[2].fetch_max(elapsed_ns, Ordering::Relaxed);
+    }
+
+    /// Counts a render that started `late_ns` after the deadline the thread waited for.
+    pub fn count_wait(&self, late_ns: u64) {
+        let t = &self.timing;
+        t[3].fetch_add(1, Ordering::Relaxed);
+        t[4].fetch_add(late_ns, Ordering::Relaxed);
+        t[5].fetch_max(late_ns, Ordering::Relaxed);
+    }
+
+    fn playback_timing(&self) -> PlaybackTiming {
+        let t = |i: usize| self.timing[i].load(Ordering::Relaxed);
+        PlaybackTiming {
+            frames: t(0),
+            render_ns: t(1),
+            render_max_ns: t(2),
+            waits: t(3),
+            late_ns: t(4),
+            late_max_ns: t(5),
         }
     }
 }
@@ -816,6 +869,7 @@ impl Transport {
             errors: s.errors.load(Ordering::Relaxed),
             last_seq: s.last_seq.load(Ordering::Relaxed),
             last_frame: s.last_frame.load(Ordering::Relaxed),
+            timing: s.playback_timing(),
         }
     }
 

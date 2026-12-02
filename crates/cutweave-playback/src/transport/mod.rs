@@ -46,7 +46,10 @@
 //! audio calls). The render thread never locks, blocks or allocates per frame: it reads the
 //! transport snapshot and the audio clock through seqlocks, reuses its pixel buffer and counts
 //! into atomics; it sleeps with `park_timeout` until its next deadline and is unparked by every
-//! control change.
+//! control change. A playback frame's deadline is met on time: Windows wakes a timed park only
+//! on its system timer tick (up to 15.6 ms late, which capped 1080p60 near 38 fps, issue #311),
+//! so the last stretch before such a deadline is slept in slices of a millisecond with the
+//! high-resolution `std::thread::sleep`, looking at the transport between them.
 //!
 //! # Latest wins, exactly
 //!
@@ -84,7 +87,7 @@ mod tests;
 pub use audio::{AudioCalls, AudioControl, ManualAudio, OutputAudio};
 pub use cancel::{CancelToken, CommitGuard, EpochGate};
 pub use commands::register;
-pub use control::{PlaybackStats, Transport};
+pub use control::{PlaybackStats, PlaybackTiming, Transport};
 pub use engine::{PlaybackConfig, PlaybackEngine, PlaybackError, PlaybackParts};
 pub use host::{HostClock, SystemClock, VirtualClock};
 pub use render_loop::{RenderConfig, RenderLoop, Tick};

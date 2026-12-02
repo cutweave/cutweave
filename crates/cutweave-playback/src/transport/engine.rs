@@ -107,7 +107,8 @@ impl PlaybackParts {
 /// `PlaybackEngine::attach`), running on two threads:
 ///
 /// * `cw-playback-render` runs the [`RenderLoop`], sleeping until its next deadline or a
-///   transport change;
+///   transport change (a playback frame's deadline is met on time, not on the OS timer's next
+///   tick: [`Tick::Idle`]'s `precise`);
 /// * `cw-playback-status` runs the [`StatusPump`] (`playback.state` at ≤ 30 Hz, the stop at
 ///   the end of the content).
 ///
@@ -133,6 +134,52 @@ fn sleep_until(host: &dyn HostClock, wake_at_ns: u64) {
     let now = host.now_ns();
     if wake_at_ns > now {
         std::thread::park_timeout(StdDuration::from_nanos(wake_at_ns - now));
+    }
+}
+
+/// How late a timed `park_timeout` may wake. Windows ends a timed wait on its system timer
+/// tick, 15.6 ms unless the process raised the timer resolution: measured on the reference
+/// laptop, a 3 ms park took 9-12 ms at the median, and the render thread woke 11 ms late on
+/// average while playing (issue #311). Elsewhere timed waits are precise.
+#[cfg(windows)]
+pub(crate) const PARK_GRANULARITY: StdDuration = StdDuration::from_millis(16);
+/// How late a timed `park_timeout` may wake (precise outside Windows).
+#[cfg(not(windows))]
+pub(crate) const PARK_GRANULARITY: StdDuration = StdDuration::ZERO;
+/// The longest sleep of a precise wait: a transport change is seen within it.
+pub(crate) const PRECISE_SLICE: StdDuration = StdDuration::from_millis(1);
+
+/// One step of a wait for a deadline `left` from now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Wait {
+    /// Park this long (an unpark ends it at once).
+    Park(StdDuration),
+    /// Sleep this long (`std::thread::sleep`: a high-resolution timer, also on Windows).
+    Sleep(StdDuration),
+}
+
+/// The next step towards a deadline `left` from now that must be met on time: park while it is
+/// further off than the park's own lateness (`granularity`), so the thread still wakes before
+/// it and an unpark is seen at once; then sleep in slices of at most [`PRECISE_SLICE`],
+/// looking at the transport between them.
+pub(crate) fn precise_step(left: StdDuration, granularity: StdDuration) -> Wait {
+    if left > granularity + PRECISE_SLICE {
+        Wait::Park(left.saturating_sub(granularity))
+    } else {
+        Wait::Sleep(left.min(PRECISE_SLICE))
+    }
+}
+
+/// Waits towards `wake_at_ns`, a playback frame's deadline: one [`precise_step`]. The render
+/// thread ticks again after it (a tick that finds nothing to do returns the same deadline).
+fn wait_precisely(host: &dyn HostClock, wake_at_ns: u64) {
+    let now = host.now_ns();
+    if wake_at_ns <= now {
+        return;
+    }
+    match precise_step(StdDuration::from_nanos(wake_at_ns - now), PARK_GRANULARITY) {
+        Wait::Park(d) => std::thread::park_timeout(d),
+        Wait::Sleep(d) => std::thread::sleep(d),
     }
 }
 
@@ -172,8 +219,16 @@ impl PlaybackEngine {
             .name("cw-playback-render".into())
             .spawn(move || {
                 while !flag.load(Ordering::Acquire) {
-                    if let Tick::Idle { wake_at_ns } = render.tick() {
-                        sleep_until(host.as_ref(), wake_at_ns);
+                    if let Tick::Idle {
+                        wake_at_ns,
+                        precise,
+                    } = render.tick()
+                    {
+                        if precise {
+                            wait_precisely(host.as_ref(), wake_at_ns);
+                        } else {
+                            sleep_until(host.as_ref(), wake_at_ns);
+                        }
                     }
                 }
                 render

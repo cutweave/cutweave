@@ -91,6 +91,11 @@ pub enum Tick {
     Idle {
         /// When to tick next.
         wake_at_ns: u64,
+        /// The deadline is a playback frame's (or the poll while the audio primes): waking late
+        /// renders the frame late or drops it, so the thread has to wake on time rather than on
+        /// the OS timer's next tick (issue #311). Otherwise (stopped: the heartbeat, the scrub
+        /// refine) a late wake costs nothing.
+        precise: bool,
     },
 }
 
@@ -164,6 +169,9 @@ pub struct RenderLoop {
     /// Smoothed render time (ns) of playback frames: the prediction lead.
     render_ema_ns: u64,
     last_heartbeat_ns: u64,
+    /// The playback deadline the thread is waiting for (host ns), to count how late it started
+    /// the frame ([`PlaybackTiming`](crate::transport::PlaybackTiming)).
+    waiting_for: Option<u64>,
 }
 
 impl std::fmt::Debug for RenderLoop {
@@ -204,6 +212,7 @@ impl RenderLoop {
             shown: None,
             render_ema_ns: 0,
             last_heartbeat_ns: now,
+            waiting_for: None,
         })
     }
 
@@ -272,6 +281,7 @@ impl RenderLoop {
         let snap = self.shared.snapshot.load();
         if snap.epoch != self.progress.epoch {
             self.progress = Progress::new(snap.epoch);
+            self.waiting_for = None;
         }
         match snap.rate() {
             None => self.tick_stopped(&snap, now),
@@ -296,7 +306,8 @@ impl RenderLoop {
         }
     }
 
-    fn idle(&mut self, now: u64, due: u64) -> Tick {
+    /// Nothing to do until `due` (`precise`: a playback frame's deadline), or the heartbeat.
+    fn idle(&mut self, now: u64, due: u64, precise: bool) -> Tick {
         let beat = std_ns(self.config.heartbeat);
         if now.saturating_sub(self.last_heartbeat_ns) >= beat {
             self.sink.heartbeat();
@@ -306,7 +317,11 @@ impl RenderLoop {
             .min(now.saturating_add(std_ns(self.config.max_idle)))
             .min(self.last_heartbeat_ns.saturating_add(beat))
             .max(now.saturating_add(MIN_WAIT_NS));
-        Tick::Idle { wake_at_ns: wake }
+        Tick::Idle {
+            wake_at_ns: wake,
+            // The frame's deadline is the one it wakes for (not the heartbeat's).
+            precise: precise && wake >= due,
+        }
     }
 
     fn finish_still(&mut self, epoch: u64) {
@@ -320,8 +335,9 @@ impl RenderLoop {
     // ----- stopped and scrubbing ------------------------------------------------------------
 
     fn tick_stopped(&mut self, snap: &Snapshot, now: u64) -> Tick {
+        self.waiting_for = None;
         if self.progress.still_done {
-            return self.idle(now, u64::MAX);
+            return self.idle(now, u64::MAX, false);
         }
         let timing = snap.timing();
         let at = Time::from_flicks(snap.anchor).unwrap_or(Time::ZERO);
@@ -335,7 +351,7 @@ impl RenderLoop {
         if self.shown == Some(on_screen) {
             // Paused on a frame playback already showed at this quality, or a seek back to it.
             self.finish_still(snap.epoch);
-            return self.idle(now, u64::MAX);
+            return self.idle(now, u64::MAX, false);
         }
         if !snap.scrub {
             self.auto.set_mode(PlaybackMode::Paused);
@@ -403,7 +419,7 @@ impl RenderLoop {
             .anchor_ns
             .saturating_add(std_ns(self.config.refine_after));
         if now < due {
-            return self.idle(now, due);
+            return self.idle(now, due, false);
         }
         self.auto.set_mode(PlaybackMode::Paused);
         if self.produce(
@@ -467,7 +483,11 @@ impl RenderLoop {
         }
         if self.progress.last_frame == Some(target) {
             let due = self.next_frame_due(snap, rate, &audio, target, predicted, now);
-            return self.idle(now, due);
+            self.waiting_for = (due != u64::MAX).then_some(due);
+            return self.idle(now, due, true);
+        }
+        if let Some(due) = self.waiting_for.take() {
+            self.shared.stats.count_wait(now.saturating_sub(due));
         }
         self.auto_scale = self.auto.quality().scale;
         let quality = self.playing_quality();
@@ -494,6 +514,7 @@ impl RenderLoop {
                     }
                 }
                 self.progress.last_frame = Some(target);
+                self.shared.stats.count_render(elapsed_ns);
                 // The ladder keeps measuring under a chosen size, so `auto` resumes informed.
                 self.auto_scale = self
                     .auto
