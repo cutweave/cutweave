@@ -71,6 +71,11 @@ build_x265() (
   local src b common high
   src="$(cw_extract x265)/source"
   b="$CW_BLD/x265"
+  # The HDR10+ JSON parser uses uint8_t without <cstdint>, which GCC 15's libstdc++ (MSYS2) no
+  # longer includes transitively.
+  sed -i -e '1i #include <cstdint>' "$src/dynamicHDR10/json11/json11.cpp"
+  grep -q '^#include <cstdint>$' "$src/dynamicHDR10/json11/json11.cpp" ||
+    cw_die "x265: the <cstdint> patch did not apply"
   common=(-DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DENABLE_LIBNUMA=OFF)
   [ "$CW_OS" = windows ] || common+=(-DENABLE_PIC=ON)
   high=(-DHIGH_BIT_DEPTH=ON -DEXPORT_C_API=OFF)
