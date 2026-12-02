@@ -152,7 +152,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                     "x",
                     "y"
                   ],
-                  "description": "Offset of the anchor from the canvas center, in canvas units (+y is down).",
+                  "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                   "x-ui": {
                     "widget": "vec2",
                     "unit": "px",
@@ -413,14 +413,14 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
               "type": "null"
             }
           ],
-          "description": "Sequence time (the playhead) to key animated properties at.",
+          "description": "Sequence time (the playhead) to key animated properties at: inside the item's\n`[start, end)`. Item end is exclusive, so the item's own end time is outside it.",
           "default": null
         }
       },
       "required": [
         "props"
       ],
-      "description": "Set item properties (partial). An animated property is keyed at `at` (sequence time,\nrequired then). Example: `{item, props:{opacity:0.5, crop:{left:0.25}}}`.\n\nAbsent fields keep their value; setting a value it already has is a no-op. Static properties\nare set as before and `at` is ignored. With `auto_key: false` an animated property is\n`Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.",
+      "description": "Set item properties (partial). An animated property is keyed at `at` (sequence time,\nrequired then). Example: `{item, props:{opacity:0.5, crop:{left:0.25}}}`.\n\nAbsent fields keep their value; setting a value it already has is a no-op. Static properties\nare set as before and `at` is ignored. With `auto_key: false` an animated property is\n`Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.\n\n`at` must lie in the item's `[start, end)`. Item end is exclusive, so the item's own end\ntime is outside it: to key \"the end\" of an N-frame item, give its last frame (`\"f:N-1\"` in\nitem time through `keyframe_set`, or the matching sequence time here). `at` outside the item\nis `Invalid`, and the message names the last frame.",
       "title": "ItemSetProps"
     },
     "output_schema": {
@@ -636,7 +636,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                   "x",
                   "y"
                 ],
-                "description": "Offset of the anchor from the canvas center, in canvas units (+y is down).",
+                "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                 "x-ui": {
                   "widget": "vec2",
                   "unit": "px",
@@ -897,14 +897,14 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "type": "null"
           }
         ],
-        "description": "Sequence time (the playhead) to key animated properties at.",
+        "description": "Sequence time (the playhead) to key animated properties at: inside the item's\n`[start, end)`. Item end is exclusive, so the item's own end time is outside it.",
         "default": null
       }
     },
     "required": [
       "props"
     ],
-    "description": "Set item properties (partial). An animated property is keyed at `at` (sequence time,\nrequired then). Example: `{item, props:{opacity:0.5, crop:{left:0.25}}}`.\n\nAbsent fields keep their value; setting a value it already has is a no-op. Static properties\nare set as before and `at` is ignored. With `auto_key: false` an animated property is\n`Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.",
+    "description": "Set item properties (partial). An animated property is keyed at `at` (sequence time,\nrequired then). Example: `{item, props:{opacity:0.5, crop:{left:0.25}}}`.\n\nAbsent fields keep their value; setting a value it already has is a no-op. Static properties\nare set as before and `at` is ignored. With `auto_key: false` an animated property is\n`Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.\n\n`at` must lie in the item's `[start, end)`. Item end is exclusive, so the item's own end\ntime is outside it: to key \"the end\" of an N-frame item, give its last frame (`\"f:N-1\"` in\nitem time through `keyframe_set`, or the matching sequence time here). `at` outside the item\nis `Invalid`, and the message names the last frame.",
     "title": "ItemSetProps"
   },
   "output": {

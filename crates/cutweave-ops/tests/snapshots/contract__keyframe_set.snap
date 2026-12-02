@@ -79,7 +79,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
             "type": "object",
             "properties": {
               "t": {
-                "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start).",
+                "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start). Item\nend is exclusive: the last frame an N-frame item shows is \"f:N-1\", so `t` equal to the\nitem's length is already past it.",
                 "anyOf": [
                   {
                     "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence.",
@@ -101,7 +101,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                 ]
               },
               "at": {
-                "description": "Sequence time. Give `t` or `at`; both snap to frames.",
+                "description": "Sequence time; inside the item is `[start, end)`, end exclusive. Give `t` or `at`;\nboth snap to frames.",
                 "anyOf": [
                   {
                     "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence.",
@@ -366,7 +366,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         "prop",
         "keys"
       ],
-      "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
+      "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\nAn item's range is `[0, duration)` in item time, **end exclusive**: a key at the item's\nlength sits on a frame the item never shows, so \"fade out at the end of a 5 s clip\" is not\n`t: \"5s\"`. The last frame an N-frame item shows is `t: \"f:N-1\"` (a 5 s clip at 30 fps:\n`\"f:149\"`). Such a key is still written, and flagged `outside: true` in the result so the\nmistake is visible; `item_set_props` refuses an `at` outside the item instead.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
       "title": "KeyframeSet"
     },
     "output_schema": {
@@ -466,7 +466,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                 "type": "boolean"
               },
               "outside": {
-                "description": "The key lies outside the item's `[0, duration)`.",
+                "description": "The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at\nthe item's length is outside. It is kept, but never shown.",
                 "type": "boolean"
               }
             },
@@ -551,7 +551,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "type": "object",
           "properties": {
             "t": {
-              "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start).",
+              "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start). Item\nend is exclusive: the last frame an N-frame item shows is \"f:N-1\", so `t` equal to the\nitem's length is already past it.",
               "anyOf": [
                 {
                   "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence.",
@@ -573,7 +573,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
               ]
             },
             "at": {
-              "description": "Sequence time. Give `t` or `at`; both snap to frames.",
+              "description": "Sequence time; inside the item is `[start, end)`, end exclusive. Give `t` or `at`;\nboth snap to frames.",
               "anyOf": [
                 {
                   "description": "A time: integer flicks (1/705600000 s), or a string: seconds (\"62.5s\"), a frame (\"f:1500\") or a timecode (\"00:01:02:03\", drop-frame \"00:01:02;03\"). Frames and timecodes use the frame rate of the target's sequence.",
@@ -838,7 +838,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "prop",
       "keys"
     ],
-    "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
+    "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\nAn item's range is `[0, duration)` in item time, **end exclusive**: a key at the item's\nlength sits on a frame the item never shows, so \"fade out at the end of a 5 s clip\" is not\n`t: \"5s\"`. The last frame an N-frame item shows is `t: \"f:N-1\"` (a 5 s clip at 30 fps:\n`\"f:149\"`). Such a key is still written, and flagged `outside: true` in the result so the\nmistake is visible; `item_set_props` refuses an `at` outside the item instead.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
     "title": "KeyframeSet"
   },
   "output": {
@@ -938,7 +938,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
               "type": "boolean"
             },
             "outside": {
-              "description": "The key lies outside the item's `[0, duration)`.",
+              "description": "The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at\nthe item's length is outside. It is kept, but never shown.",
               "type": "boolean"
             }
           },

@@ -474,11 +474,11 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "rev": {
+        "exported_rev": {
           "type": "integer",
           "format": "uint64",
           "minimum": 0,
-          "description": "The document revision exported (edits made later are not in the file)."
+          "description": "The committed revision the export renders (later edits are not in the file); 0 is a real\nrevision (a session starts at 0), not \"unknown\"."
         },
         "warnings": {
           "type": "array",
@@ -612,7 +612,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         "frame_rate",
         "frames",
         "duration",
-        "rev",
+        "exported_rev",
         "warnings"
       ],
       "description": "Result of `export.start`: the job and what it will write.",
@@ -1073,11 +1073,11 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
         "minimum": 0,
         "maximum": 9007199254740991
       },
-      "rev": {
+      "exported_rev": {
         "type": "integer",
         "format": "uint64",
         "minimum": 0,
-        "description": "The document revision exported (edits made later are not in the file)."
+        "description": "The committed revision the export renders (later edits are not in the file); 0 is a real\nrevision (a session starts at 0), not \"unknown\"."
       },
       "warnings": {
         "type": "array",
@@ -1211,7 +1211,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "frame_rate",
       "frames",
       "duration",
-      "rev",
+      "exported_rev",
       "warnings"
     ],
     "description": "Result of `export.start`: the job and what it will write.",

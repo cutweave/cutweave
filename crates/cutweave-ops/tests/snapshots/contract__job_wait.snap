@@ -41,7 +41,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "required": [
         "job_id"
       ],
-      "description": "Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),\nand returns its state: at once for a finished job, as soon as it finishes, or still\n`queued`/`running` with its progress when the time is up (call again to keep waiting).",
+      "description": "Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),\nand returns its state: at once for a finished job, as soon as it finishes, or still\n`queued`/`running` with its progress when the time is up (call again to keep waiting).\n\nIt waits for one job. For several — `media.import` returns one job per analysis stage of\neach new file in `job_ids` — `job.wait_all` waits for the whole list in one call, and\n`job.list` with the asset's `media_id`, or its `active` count, says what is still\nunfinished without waiting. A job's `label` names what it does (`index`, `thumbnails`,\n`waveform`), so a caller that only needs frames can wait for the `index` job alone.",
       "title": "JobWait"
     },
     "output_schema": {
@@ -244,7 +244,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "required": [
       "job_id"
     ],
-    "description": "Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),\nand returns its state: at once for a finished job, as soon as it finishes, or still\n`queued`/`running` with its progress when the time is up (call again to keep waiting).",
+    "description": "Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),\nand returns its state: at once for a finished job, as soon as it finishes, or still\n`queued`/`running` with its progress when the time is up (call again to keep waiting).\n\nIt waits for one job. For several — `media.import` returns one job per analysis stage of\neach new file in `job_ids` — `job.wait_all` waits for the whole list in one call, and\n`job.list` with the asset's `media_id`, or its `active` count, says what is still\nunfinished without waiting. A job's `label` names what it does (`index`, `thumbnails`,\n`waveform`), so a caller that only needs frames can wait for the `index` job alone.",
     "title": "JobWait"
   },
   "output": {

@@ -718,7 +718,7 @@ fn relink_refuses_a_run_that_is_not_all_there_and_files_that_are_not_of_it() {
         json!({"media": run, "path": "/new/r/f_0001.png"}),
     )
     .unwrap_err();
-    assert!(err.message().contains("1 of the pictures"), "{err}");
+    assert!(err.message().contains("1 of its pictures"), "{err}");
     assert_invalid(Err(err), "/path");
     // A file that is not a picture of the run: another name, a number outside it, the number
     // written another way.

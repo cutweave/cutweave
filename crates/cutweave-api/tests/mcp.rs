@@ -1432,9 +1432,36 @@ fn every_core_tool_example_is_valid_under_the_command_schema() {
 
 // ----- parity -------------------------------------------------------------------------------
 
+/// Strips the untrusted wrappers MCP adds, in place.
+///
+/// This test compares an **MCP** result with the **engine's** own: MCP labels every free-form
+/// string (#347) and the engine does not, so the two differ by the wrapper and by nothing else.
+/// Unwrapping is what makes the comparison about the values. That the labelling itself is right
+/// is the business of `every_free_string_of_a_result_is_labelled_or_listed_as_the_engines`,
+/// which checks it against `TRUSTED_FIELDS` rather than against another surface.
+fn unwrap_untrusted(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            if map.len() == 2
+                && map.get("untrusted") == Some(&Value::Bool(true))
+                && let Some(text) = map.get("text").cloned()
+            {
+                *value = text;
+                return;
+            }
+            map.values_mut().for_each(unwrap_untrusted);
+        }
+        Value::Array(items) => items.iter_mut().for_each(unwrap_untrusted),
+        _ => {}
+    }
+}
+
 /// Replaces the engine's temp folder in paths (as given, and canonicalized), so two engines'
-/// outputs compare.
+/// outputs compare, and strips MCP's untrusted wrappers so the two surfaces are comparable.
 fn normalized(value: &Value, dir: &std::path::Path) -> Value {
+    let mut value = value.clone();
+    unwrap_untrusted(&mut value);
+    let value = &value;
     let mut text = value.to_string();
     let canonical = std::fs::canonicalize(dir).unwrap();
     let canonical = canonical.to_string_lossy().into_owned();
@@ -3097,7 +3124,7 @@ async fn a_scripted_agent_edits_entirely_over_mcp() {
             .await;
         let project = &created["steps"][0]["output"];
         let info = agent.ok("project_info", json!({})).await;
-        assert_eq!(info["name"], "Agent cut");
+        assert_eq!(info["name"]["text"], "Agent cut");
         let sequence = info["sequences"][0]["id"].clone();
         assert_eq!(sequence, project["sequence"]);
 

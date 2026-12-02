@@ -2679,9 +2679,14 @@ impl DocState {
         let who = if culprits.is_empty() {
             "a change that is no longer in the history".to_owned()
         } else {
+            // Transaction ids only, never the actors. An `Actor::Agent`'s label is free text of
+            // up to 64 characters chosen by whoever minted the token
+            // (`identity::check_agent_label`), so naming an author here would put a stranger's
+            // words inside a command error — the leak taken out of the restore conflict in
+            // 41b2cd37 (#347, ADR-0028). `edit.history` serves the authors, labelled.
             culprits
                 .iter()
-                .map(|r| format!("{} in {} (rev {})", r.actor, r.tx_id, r.rev))
+                .map(|r| format!("{} (rev {})", r.tx_id, r.rev))
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -2691,12 +2696,11 @@ impl DocState {
         };
         CmdError::conflict(
             ConflictReason::HistoryTargetModified,
-            // error-text: allow `dir` is an undo direction; the label is gone (#347)
+            // error-text: allow `dir` is an undo direction, and the ids are the engine's own
             format!(
-                "cannot {} the change {} by {}: `{}` was changed afterwards by {who}; {hint}",
+                "cannot {} the change {}: `{}` was changed afterwards by {who}; {hint}",
                 dir.verb(),
                 target.tx_id,
-                target.actor,
                 e.path().as_str()
             ),
         )

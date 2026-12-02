@@ -1067,6 +1067,24 @@ fn fixture_path(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Strips MCP's untrusted wrappers (`{"untrusted": true, "text": …}`) in place.
+fn unwrap_untrusted(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            if map.len() == 2
+                && map.get("untrusted") == Some(&Value::Bool(true))
+                && let Some(text) = map.get("text").cloned()
+            {
+                *value = text;
+                return;
+            }
+            map.values_mut().for_each(unwrap_untrusted);
+        }
+        Value::Array(items) => items.iter_mut().for_each(unwrap_untrusted),
+        _ => {}
+    }
+}
+
 /// Replaces every entity id (`itm_<32 hex>`, ...) with `<prefix>#<n>`, n in order of first
 /// appearance, so the comparison does not depend on id generation.
 fn normalize_ids(value: &Value, seen: &mut HashMap<String, String>) -> Value {
@@ -1160,6 +1178,11 @@ async fn scripted_agent_edits_over_stdio_with_mcp_tools_only() {
         let timeline = agent
             .ok("timeline_get", json!({ "sequence": sequence, "depth": 2 }))
             .await;
+        // The fixture is the timeline the agent built, not the wire shape around it: MCP
+        // labels every free-form string (#347), so the wrappers come off before the comparison.
+        // Whether the labelling is right is `every_free_string_of_a_result_is_labelled_…`'s job.
+        let mut timeline = timeline;
+        unwrap_untrusted(&mut timeline);
         let normalized = normalize_ids(&timeline, &mut HashMap::new());
         let path = fixture_path("scripted_agent_timeline.json");
         if std::env::var_os("CUTWEAVE_UPDATE_FIXTURES").is_some() {
