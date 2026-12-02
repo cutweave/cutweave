@@ -33,8 +33,13 @@
 //! Showing a picture it already holds (a still, a paused frame re-rendered after an edit, media
 //! slower than the sequence) takes no lock and allocates nothing. A picture it does not hold
 //! goes to the media layer ([`Scope::Media`]: the frame cache, the decoder pool, decoding, and
-//! the conversion for the compositor), which locks and allocates; moving those decodes off the
-//! render thread (decode-ahead into a lock-free hand-off) is follow-up work.
+//! the conversion for the compositor), which locks and allocates. During playback the decoding
+//! itself is off the render thread: each media's playback decoder keeps the next
+//! [`PLAYBACK_READ_AHEAD`] frames decoded on its own thread ([`DecodeOpts::read_ahead`], issue
+//! #311), so the render thread takes a ready picture under the pool's short lock instead of
+//! waiting for one layer's decode after another (with hardware decoding, which copies every
+//! frame back to memory on one thread, that wait capped 1080p60 with three layers near
+//! 38 fps). A lock-free hand-off is still follow-up work.
 //!
 //! # Proxies (WP-2F.01, WP-2F.02)
 //!
@@ -118,6 +123,10 @@ pub(crate) const READBACK_IDLE_RENDERS: u64 = 90;
 /// The longest step back in source time that counts as reading backwards (1 s: reverse
 /// playback up to 30× at 30 fps).
 const REVERSE_STEP_FLICKS: i64 = FLICKS_PER_SECOND;
+/// Frames a playback decoder keeps decoded ahead of the preview on its own thread
+/// ([`DecodeOpts::read_ahead`], issue #311): 100 ms at 60 fps, so the render thread finds each
+/// layer's next picture ready instead of waiting for one decode after another.
+pub(crate) const PLAYBACK_READ_AHEAD: u8 = 6;
 
 /// Frames of `width × height` a read-back holds within [`READBACK_BYTES`], as the compositor
 /// gets them: 4:2:0, in 16-bit samples when `pixel_format` (the probe's) is 10 or 12-bit.
@@ -370,7 +379,12 @@ impl MediaFrames {
                 cancel,
                 DecodeOpts::default()
                     .with_mode(mode)
-                    .with_hw(self.policy.hw()),
+                    .with_hw(self.policy.hw())
+                    .with_read_ahead(if mode == DecodeMode::Sequential {
+                        PLAYBACK_READ_AHEAD
+                    } else {
+                        0
+                    }),
             ),
             None => (
                 AGENT_CANCEL
