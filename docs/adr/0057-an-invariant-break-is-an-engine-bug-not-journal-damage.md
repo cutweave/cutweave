@@ -1,6 +1,6 @@
 # ADR-0057: An invariant break is an engine bug, not journal damage
 
-- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02)
+- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Proposed**
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issue #337)
 - **Supersedes:** none
@@ -185,7 +185,7 @@ when something was.
    save will not apply, the offer has `records: 0`, `records_lost: true`, `last_rev` equal to
    `base_rev`, and `last_ts` set to the newest transaction the journal holds. The dialog then
    offers Discard alone. Returning no offer would make the loss silent. An unreadable first
-   record still yields no offer: that is #398, and this change leaves it as it was.
+   record yields the same offer since #398 (see the addendum below).
 
 ### Options considered
 
@@ -216,3 +216,76 @@ when something was.
 - `ProjectRecoverOutput.records_lost` is still derived by hand in the engine's
   `decide_recovery`, alongside `ReplayReport::records_lost`. A test pins that the offer and the
   result agree. Moving that line to the shared rule is a one-line follow-up outside this change.
+
+## Addendum, 2026-12-02: a journal that cannot be read is an offer too (#398)
+
+- **Status:** Proposed (drafted with issue #398; the integrator records the decision before
+  merge).
+- **Scope:** appends to the #396 amendment. No field is added and no shape changes. It widens
+  when an offer is made, says what `last_ts` holds when no transaction can be read, and makes
+  the torn-tail exemption apply only at the journal's tail.
+
+### What #398 found
+
+When the first record of the unsaved work could not be read, the scan had no transaction to
+count and made no offer. The project opened as saved and the journal went to the backups
+folder with nothing said. It happens two ways. The newest segment's header is unreadable, so
+no segment that reads continues the saved document and the chain is empty. Or the header reads
+and the first transaction does not. A supervised restart was silent the same way, because main
+calls `project.recover` only when the status carries an offer.
+
+Checking the rule also showed that a torn record in a segment followed by a later segment
+counted as no loss. The engine wrote on after that record, so it had been acknowledged, and
+replay dropped the later segment with it.
+
+### Decision (recommended)
+
+1. **Unsaved work whose first record cannot be read is an offer with nothing to restore:**
+   `records: 0`, `last_rev` equal to `base_rev`, `chain_incomplete: true` and
+   `records_lost: true`. This is #396's zero-restorable state, so the dialog offers Discard
+   alone. Saves wait for the decision as they do for any offer, and `project.recover` reports
+   `records_lost` by the same rule. There are two cases:
+   - The chain stops before its first transaction at a record that may have been acknowledged:
+     anything but a torn record at the journal's end, or a revision gap.
+   - No segment that reads continues the saved document, and a journal file's header cannot be
+     read past a torn end. `base_rev` is then 0, the revision the session starts the saved
+     document at when there is no journal, and the restore reports a stop at that file.
+
+   A file cut short inside its magic or its header, or right after the magic, holds nothing that
+   was acknowledged, so it yields no offer.
+2. **When no transaction can be read, `last_ts` is when the journal file was last written,** as
+   the file system reports it. For an unreadable header it is the newest such file, and the Unix
+   epoch where the file system gives no time. This is the one change in what a field says. The
+   dialog does not show the time when nothing will come back.
+3. **A torn record is a torn tail only in the journal's last segment.** Anywhere else the engine
+   wrote on after it, so it was acknowledged, and replay skips the later segments as well. In
+   that case `records_lost` is set and the segment is kept in the backups folder. `ReplayStop`
+   gains `at_end`, which is Rust-only and not on the wire. This makes the code match what the
+   fields already said: "a torn tail does not set it".
+4. **The dialog** says in one sentence that the unsaved edits could not be read and are kept in
+   the project's backups folder. The note under it stops naming the folder a second time. The
+   same sentence covers #396's case, where the first transaction reads but does not apply, and
+   matches the restart notice's wording (#394, #397).
+
+### Options considered
+
+- **Recommended: the above.** No wire shape changes. The schema hash moves only with the doc
+  comments.
+- **A new field to tell "could not be read" from "does not apply".** Rejected: the person is
+  told the same thing and does the same thing (Discard). A client that needs the difference
+  already has `chain_incomplete`, which is set when reading stopped and clear when every record
+  read whole.
+- **`last_ts` from the segment header's `created_at`.** That time is in the journal, but it is
+  when the segment began, which can be hours before the lost work, and an unreadable header has
+  none.
+- **Also reporting an unreadable file beside a chain that reads.** Rejected for now. Nothing
+  tells a newer segment whose header failed from the previous journal, whose work the saved
+  document already holds, so the warning would also appear after a clean save.
+
+### Consequences
+
+- A journal the engine cannot read is reported once. Deciding moves the file to the backups
+  folder, so the next open is clean.
+- A restart over such a journal reports `applied: 0` and `records_lost: true`, and the restart
+  notice (#394, #397) says that none of the unsaved edits could be read.
+- An open reads each journal file's modification time once more.
