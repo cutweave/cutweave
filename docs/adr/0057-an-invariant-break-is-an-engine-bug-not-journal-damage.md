@@ -1,6 +1,6 @@
 # ADR-0057: An invariant break is an engine bug, not journal damage
 
-- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Proposed**
+- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02)
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issue #337)
 - **Supersedes:** none
@@ -219,8 +219,8 @@ when something was.
 
 ## Addendum, 2026-12-02: a journal that cannot be read is an offer too (#398)
 
-- **Status:** Proposed (drafted with issue #398; the integrator records the decision before
-  merge).
+- **Status:** Accepted (owner's standing instruction of 2026-12-01: take the recommended option;
+  recorded 2026-12-02). The recommended option below was chosen.
 - **Scope:** appends to the #396 amendment. No field is added and no shape changes. It widens
   when an offer is made, says what `last_ts` holds when no transaction can be read, and makes
   the torn-tail exemption apply only at the journal's tail.
@@ -280,7 +280,8 @@ replay dropped the later segment with it.
   none.
 - **Also reporting an unreadable file beside a chain that reads.** Rejected for now. Nothing
   tells a newer segment whose header failed from the previous journal, whose work the saved
-  document already holds, so the warning would also appear after a clean save.
+  document already holds, so the warning would also appear after a clean save. **Since filed
+  (#412).**
 
 ### Consequences
 
