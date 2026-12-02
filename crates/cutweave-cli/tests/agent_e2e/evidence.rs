@@ -158,7 +158,7 @@ pub fn write(dir: &Path, sessions: &[Session<'_>]) {
                 "tools_listed": o.tools_listed.len(),
                 "result_bytes_total": o.calls.iter().map(|c| c.result_bytes).sum::<usize>(),
                 "image_bytes_total": o.calls.iter().map(|c| c.image_bytes).sum::<usize>(),
-                "job_waits": o.calls.iter().filter(|c| c.tool == "job_wait").count(),
+                "waits_while_running": o.calls.iter().filter(|c| c.still_running).count(),
                 "adapter": o.adapter,
                 "frames": frames,
                 "export": export,

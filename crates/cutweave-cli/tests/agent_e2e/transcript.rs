@@ -9,7 +9,9 @@ use serde_json::{Value, json};
 use crate::Outcome;
 
 /// The transcript: one numbered call per line, its arguments and the server's one-line summary.
-/// No sizes: they change with the platform's image encoders; they are in the byte records.
+/// No sizes: they change with the platform's image encoders; they are in the byte records. A wait
+/// that returned with its job still running is left out (how many there are is the machine's
+/// speed); the byte records list it.
 pub fn markdown(sessions: &[(&str, &Outcome)]) -> String {
     let mut out = String::new();
     out.push_str(
@@ -20,16 +22,19 @@ pub fn markdown(sessions: &[(&str, &Outcome)]) -> String {
          Two deterministic MCP clients (no model) edit real corpus media through `cutweave mcp \
          --headless --deterministic-ids 42` using tools only: no screenshots, no UI, no internal \
          APIs. Ids are the seeded ones; `<work>` is the session's working folder. Each call shows \
-         the tool, its arguments and the first line the server answered with. What each call \
-         cost in bytes is in [agent-session-p2-bytes.json](agent-session-p2-bytes.json).\n",
+         the tool, its arguments and the first line the server answered with. A wait that \
+         returned while its job was still running is left out: how many there are depends on the \
+         machine's speed. What each call cost in bytes is in \
+         [agent-session-p2-bytes.json](agent-session-p2-bytes.json).\n",
     );
     for (title, o) in sessions {
+        let calls: Vec<_> = o.calls.iter().filter(|c| !c.still_running).collect();
         out.push_str(&format!(
             "\n## {title}\n\n{} calls. `tools/list` offered {} tools.\n\n",
-            o.calls.len(),
+            calls.len(),
             o.tools_listed.len()
         ));
-        for (n, call) in o.calls.iter().enumerate() {
+        for (n, call) in calls.iter().enumerate() {
             out.push_str(&format!(
                 "{}. `{}` {}\n   > {}\n",
                 n + 1,
@@ -51,11 +56,18 @@ pub fn byte_records(sessions: &[(&str, &Outcome)]) -> Value {
             "tools_list_bytes": o.tools_list_bytes,
             "tools_listed": o.tools_listed.len(),
             "calls": o.calls.len(),
+            "waits_while_running": o.calls.iter().filter(|c| c.still_running).count(),
             "result_bytes_total": o.calls.iter().map(|c| c.result_bytes).sum::<usize>(),
             "image_bytes_total": o.calls.iter().map(|c| c.image_bytes).sum::<usize>(),
-            "results": o.calls.iter().map(|c| json!({
-                "tool": c.tool, "result_bytes": c.result_bytes, "image_bytes": c.image_bytes,
-            })).collect::<Vec<_>>(),
+            "results": o.calls.iter().map(|c| {
+                let mut r = json!({
+                    "tool": c.tool, "result_bytes": c.result_bytes, "image_bytes": c.image_bytes,
+                });
+                if c.still_running {
+                    r["still_running"] = json!(true);
+                }
+                r
+            }).collect::<Vec<_>>(),
         })
     };
     let mut map = serde_json::Map::new();

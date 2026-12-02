@@ -3,8 +3,9 @@
   "YouTube edit": {
     "tools_list_bytes": 33177,
     "tools_listed": 33,
-    "calls": 35,
-    "result_bytes_total": 115345,
+    "calls": 28,
+    "waits_while_running": 0,
+    "result_bytes_total": 108913,
     "image_bytes_total": 41920,
     "results": [
       {
@@ -18,43 +19,8 @@
         "image_bytes": 0
       },
       {
-        "tool": "job_wait",
-        "result_bytes": 842,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 862,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 854,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 842,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 862,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 854,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 842,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 862,
+        "tool": "cutweave_query",
+        "result_bytes": 388,
         "image_bytes": 0
       },
       {
@@ -187,8 +153,9 @@
   "9:16 short": {
     "tools_list_bytes": 33177,
     "tools_listed": 33,
-    "calls": 29,
-    "result_bytes_total": 91192,
+    "calls": 26,
+    "waits_while_running": 0,
+    "result_bytes_total": 88168,
     "image_bytes_total": 43151,
     "results": [
       {
@@ -207,23 +174,8 @@
         "image_bytes": 0
       },
       {
-        "tool": "job_wait",
-        "result_bytes": 842,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 862,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 854,
-        "image_bytes": 0
-      },
-      {
-        "tool": "job_wait",
-        "result_bytes": 854,
+        "tool": "cutweave_query",
+        "result_bytes": 388,
         "image_bytes": 0
       },
       {

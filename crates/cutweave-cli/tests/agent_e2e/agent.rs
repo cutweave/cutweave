@@ -40,6 +40,11 @@ pub struct Call {
     /// Bytes of the result's image blocks, decoded (0 when none).
     pub image_bytes: usize,
     pub is_error: bool,
+    /// A wait (`job_wait`, `job.wait_all`) that returned while its job was still running, so
+    /// the script waited again. How many there are is the machine's speed (each wait lasts at
+    /// most 60 s): they count toward the budget but are left out of the transcript and of the
+    /// run-to-run comparison.
+    pub still_running: bool,
 }
 
 #[derive(Clone)]
@@ -155,6 +160,7 @@ impl Agent {
             result_bytes: serde_json::to_vec(&result).unwrap().len(),
             image_bytes: images.iter().map(Vec::len).sum(),
             is_error,
+            still_running: false,
         });
         (Reply { structured, images }, is_error)
     }
@@ -184,6 +190,13 @@ impl Agent {
         result.structured_content.unwrap_or(Value::Null)
     }
 
+    /// Marks the last call as a wait that returned with its job still running.
+    fn waits_again(&self) {
+        if let Some(last) = self.calls.lock().unwrap().last_mut() {
+            last.still_running = true;
+        }
+    }
+
     /// Waits for a background job to end; each `job_wait` is a call (at most 60 s).
     pub async fn wait_job(&self, job: &Value, limit: Duration) -> Value {
         let deadline = Instant::now() + limit;
@@ -195,6 +208,26 @@ impl Agent {
             if !running || Instant::now() >= deadline {
                 return state;
             }
+            self.waits_again();
+        }
+    }
+
+    /// Waits for all of `jobs` with `job.wait_all` (ADR-0056, through `cutweave_query`): one
+    /// call for everything an import queued, again while some are pending (at most 60 s each).
+    pub async fn wait_all(&self, jobs: &Value, limit: Duration) -> Value {
+        let deadline = Instant::now() + limit;
+        loop {
+            let out = self
+                .query(
+                    "job.wait_all",
+                    json!({ "job_ids": jobs, "timeout_ms": 60_000 }),
+                )
+                .await
+                .structured;
+            if out["all_done"] == true || Instant::now() >= deadline {
+                return out;
+            }
+            self.waits_again();
         }
     }
 

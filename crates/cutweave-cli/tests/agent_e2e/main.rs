@@ -361,10 +361,13 @@ fn check_calls(outcome: &Outcome, budget: usize) {
             call.tool
         );
     }
+    // Every call counts, the waits that found their job still running too: those depend on the
+    // machine's speed, and the message says how many there were.
     assert!(
         outcome.calls.len() <= budget,
-        "{} tool calls, the budget is {budget}",
-        outcome.calls.len()
+        "{} tool calls ({} of them waits that found the job still running), the budget is {budget}",
+        outcome.calls.len(),
+        outcome.calls.iter().filter(|c| c.still_running).count()
     );
 }
 
@@ -482,10 +485,11 @@ async fn short_is_done_with_mcp_tools_only() {
     check_export(&o.probe, (1080, 1920), short::LENGTH_SECS);
 }
 
-/// What of a run must be the same every time.
+/// What of a run must be the same every time: everything but the waits that found their job
+/// still running, whose number is the machine's speed.
 fn stable(o: &Outcome) -> Value {
     json!({
-        "calls": o.calls.iter().map(|c| json!({
+        "calls": o.calls.iter().filter(|c| !c.still_running).map(|c| json!({
             "tool": c.tool, "args": c.args, "summary": c.summary,
             "result_bytes": c.result_bytes, "image_bytes": c.image_bytes,
         })).collect::<Vec<_>>(),

@@ -6,8 +6,9 @@
 //! Listed tools used: `sequence_create`, `media_import`, `job_wait`, `timeline_insert`,
 //! `item_set_props`, `keyframe_set`, `audio_set`, `edit_checkpoint`, `edit_restore`,
 //! `timeline_get`, `render_frame`, `export_start`. Reached through the generic tools:
-//! `cutweave_execute` for `project.new` and `project.save_as`; `cutweave_query` for `item.get`,
-//! `keyframe.eval`, `render.contact_sheet` and `edit.history`.
+//! `cutweave_execute` for `project.new` and `project.save_as`; `cutweave_query` for `job.wait_all`
+//! (the import's analysis, ADR-0056), `item.get`, `keyframe.eval`, `render.contact_sheet` and
+//! `edit.history`.
 
 use std::path::Path;
 use std::time::Duration;
@@ -62,10 +63,13 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
     let imported = agent.call("media_import", json!({ "paths": paths })).await;
     let media = imported["media_ids"].as_array().unwrap().clone();
     assert_eq!(media.len(), 2, "{imported}");
-    for job in imported["job_ids"].as_array().unwrap() {
-        let done = agent.wait_job(job, Duration::from_mins(5)).await;
-        assert_eq!(done["state"], "succeeded", "analysis: {done}");
-    }
+    let analysed = agent
+        .wait_all(&imported["job_ids"], Duration::from_mins(5))
+        .await;
+    assert_eq!(
+        analysed["succeeded"], analysed["total"],
+        "analysis: {analysed}"
+    );
     // 2. The picture on V1 (the tracks come with the new sequence) (its own sound left out), the music on A1, both 5 s.
     let video = agent
         .call(

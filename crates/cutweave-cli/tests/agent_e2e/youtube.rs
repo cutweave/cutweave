@@ -6,7 +6,8 @@
 //! `clip_trim`, `track_add`, `item_set_props`, `edit_checkpoint`, `edit_restore`, `timeline_get`,
 //! `render_frame`, `export_start`. Reached through the generic tools (they are not listed
 //! tools): `cutweave_execute` for `project.new`, `audio.normalize` and `project.save_as`;
-//! `cutweave_query` for `render.contact_sheet`, `audio.get_levels`, `item.get` and `edit.history`.
+//! `cutweave_query` for `job.wait_all` (the import's analysis, ADR-0056), `render.contact_sheet`,
+//! `audio.get_levels`, `item.get` and `edit.history`.
 
 use std::path::Path;
 use std::time::Duration;
@@ -81,10 +82,13 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
     let imported = agent.call("media_import", json!({ "paths": paths })).await;
     let media = imported["media_ids"].as_array().unwrap().clone();
     assert_eq!(media.len(), 3, "{imported}");
-    for job in imported["job_ids"].as_array().unwrap() {
-        let done = agent.wait_job(job, Duration::from_mins(5)).await;
-        assert_eq!(done["state"], "succeeded", "analysis: {done}");
-    }
+    let analysed = agent
+        .wait_all(&imported["job_ids"], Duration::from_mins(5))
+        .await;
+    assert_eq!(
+        analysed["succeeded"], analysed["total"],
+        "analysis: {analysed}"
+    );
 
     // 2. The rough cut: the trailer on V1, the span 12-20 s taken out (the main track closes
     //    up), the end trimmed to 24 s.

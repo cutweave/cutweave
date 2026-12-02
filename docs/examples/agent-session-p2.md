@@ -3,86 +3,72 @@
 
 # Scripted agent sessions (Phase 2)
 
-Two deterministic MCP clients (no model) edit real corpus media through `cutweave mcp --headless --deterministic-ids 42` using tools only: no screenshots, no UI, no internal APIs. Ids are the seeded ones; `<work>` is the session's working folder. Each call shows the tool, its arguments and the first line the server answered with. What each call cost in bytes is in [agent-session-p2-bytes.json](agent-session-p2-bytes.json).
+Two deterministic MCP clients (no model) edit real corpus media through `cutweave mcp --headless --deterministic-ids 42` using tools only: no screenshots, no UI, no internal APIs. Ids are the seeded ones; `<work>` is the session's working folder. Each call shows the tool, its arguments and the first line the server answered with. A wait that returned while its job was still running is left out: how many there are depends on the machine's speed. What each call cost in bytes is in [agent-session-p2-bytes.json](agent-session-p2-bytes.json).
 
 ## YouTube edit
 
-35 calls. `tools/list` offered 33 tools.
+28 calls. `tools/list` offered 33 tools.
 
 1. `cutweave_execute` {"steps":[{"cmd":"project.new","args":{"name":"YouTube edit","main_magnetic":true}}]}
    > 1 step(s) applied as one undo step; document at rev 1
 2. `media_import` {"paths":["<work>/media/sintel_trailer_480p.mp4","<work>/media/h264_1080p60.mp4","<work>/media/no_audio_stream.mp4"]}
    > media.import: done; document at rev 2 (not undoable: edit_undo would revert an earlier change)
-3. `job_wait` {"job_id":"job_00000000000178ae8f9360662485ee5b","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-4. `job_wait` {"job_id":"job_0000000000027ab9a218d4615df586a3","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-5. `job_wait` {"job_id":"job_0000000000037f05800f639266aa1a20","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-6. `job_wait` {"job_id":"job_0000000000047f21959f7c90e83947be","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-7. `job_wait` {"job_id":"job_0000000000057c15b41cd41f319e1331","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-8. `job_wait` {"job_id":"job_00000000000674bd954e3630f999fff9","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-9. `job_wait` {"job_id":"job_00000000000778a6b2e4224eec17bd7a","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-10. `job_wait` {"job_id":"job_0000000000087998b1b9ad2ee5bd493e","timeout_ms":60000}
-   > job.wait: ok (document at rev 2)
-11. `timeline_insert` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","track":"trk_00000000000275fdb7ee40b8a0cac642","media":"med_000000000004709b90035e27460a4efb","at":0}
+3. `cutweave_query` {"name":"job.wait_all","args":{"job_ids":["job_00000000000178ae8f9360662485ee5b","job_0000000000027ab9a218d4615df586a3","job_0000000000037f05800f639266aa1a20","job_0000000000047f21959f7c90e83947be","job_0000000000057c15b41cd41f319e1331","job_00000000000674bd954e3630f999fff9","job_00000000000778a6b2e4224eec17bd7a","job_0000000000087998b1b9ad2ee5bd493e"],"timeout_ms":60000}}
+   > job.wait_all: ok (document at rev 2)
+4. `timeline_insert` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","track":"trk_00000000000275fdb7ee40b8a0cac642","media":"med_000000000004709b90035e27460a4efb","at":0}
    > timeline.insert: done; document at rev 3 (edit_undo reverts your last change)
-12. `clip_split` {"item":"itm_0000000000087cc89c1cf78003a798ed","at":"12s"}
+5. `clip_split` {"item":"itm_0000000000087cc89c1cf78003a798ed","at":"12s"}
    > clip.split: done; document at rev 4 (edit_undo reverts your last change)
-13. `clip_split` {"item":"itm_00000000000b7dcebeed528dcb35d6d9","at":"20s"}
+6. `clip_split` {"item":"itm_00000000000b7dcebeed528dcb35d6d9","at":"20s"}
    > clip.split: done; document at rev 5 (edit_undo reverts your last change)
-14. `item_delete` {"items":["itm_00000000000b7dcebeed528dcb35d6d9"]}
+7. `item_delete` {"items":["itm_00000000000b7dcebeed528dcb35d6d9"]}
    > item.delete: done; document at rev 6 (edit_undo reverts your last change)
-15. `clip_trim` {"item":"itm_00000000000e7ea6b5028b60cd054f49","edge":"end","to":"24s"}
+8. `clip_trim` {"item":"itm_00000000000e7ea6b5028b60cd054f49","edge":"end","to":"24s"}
    > clip.trim: done; document at rev 7 (edit_undo reverts your last change)
-16. `track_add` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","kind":"video"}
+9. `track_add` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","kind":"video"}
    > track.add: done; document at rev 8 (edit_undo reverts your last change)
-17. `timeline_insert` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","track":"trk_00000000001071a883620bb1a6ba772d","media":"med_0000000000057329a83277ed2c8d146c","at":"6s","duration":"4s","link":false}
+10. `timeline_insert` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","track":"trk_00000000001071a883620bb1a6ba772d","media":"med_0000000000057329a83277ed2c8d146c","at":"6s","duration":"4s","link":false}
    > timeline.insert: done; document at rev 9 (edit_undo reverts your last change)
-18. `timeline_insert` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","track":"trk_00000000001071a883620bb1a6ba772d","media":"med_00000000000674b5a94a9f653c219f74","at":"16s","duration":"3s"}
+11. `timeline_insert` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","track":"trk_00000000001071a883620bb1a6ba772d","media":"med_00000000000674b5a94a9f653c219f74","at":"16s","duration":"3s"}
    > timeline.insert: done; document at rev 10 (edit_undo reverts your last change)
-19. `item_set_props` {"items":["itm_000000000011786eb81edaf08b517d1b","itm_0000000000127a75a59f2b47640f814d"],"props":{"name":"B-roll"}}
+12. `item_set_props` {"items":["itm_000000000011786eb81edaf08b517d1b","itm_0000000000127a75a59f2b47640f814d"],"props":{"name":"B-roll"}}
    > item.set_props: done; document at rev 11 (edit_undo reverts your last change)
-20. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000011786eb81edaf08b517d1b"}}
+13. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000011786eb81edaf08b517d1b"}}
    > item.get: ok (document at rev 11)
-21. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
+14. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
    > timeline.get: ok (document at rev 11)
-22. `edit_checkpoint` {"name":"broll-in"}
+15. `edit_checkpoint` {"name":"broll-in"}
    > edit.checkpoint: checkpoint cp_1 at rev 11; edit_restore returns to it (the document did not change, so edit_undo would revert an earlier edit)
-23. `item_delete` {"items":["itm_0000000000087cc89c1cf78003a798ed"]}
+16. `item_delete` {"items":["itm_0000000000087cc89c1cf78003a798ed"]}
    > item.delete: done; document at rev 12 (edit_undo reverts your last change)
-24. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
+17. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
    > timeline.get: ok (document at rev 12)
-25. `edit_restore` {"checkpoint":"broll-in"}
+18. `edit_restore` {"checkpoint":"broll-in"}
    > edit.restore: done; document at rev 13 (edit_undo reverts your last change)
-26. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
+19. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
    > timeline.get: ok (document at rev 13)
-27. `cutweave_execute` {"steps":[{"cmd":"audio.normalize","args":{"mode":"master_gain","preset":"social"}}]}
+20. `cutweave_execute` {"steps":[{"cmd":"audio.normalize","args":{"mode":"master_gain","preset":"social"}}]}
    > audio.normalize: done; document at rev 14
-28. `cutweave_query` {"name":"audio.get_levels","args":{"sequence":"seq_000000000001728ea8c5c5607e51aeb3"}}
+21. `cutweave_query` {"name":"audio.get_levels","args":{"sequence":"seq_000000000001728ea8c5c5607e51aeb3"}}
    > audio.get_levels: ok (document at rev 14)
-29. `cutweave_query` {"name":"render.contact_sheet","args":{"count":6}}
+22. `cutweave_query` {"name":"render.contact_sheet","args":{"count":6}}
    > cutweave_query: render.contact_sheet 766x338 image/jpeg, 6 frame(s) (document at rev 14)
-30. `render_frame` {"t":"2s","max_size":256}
+23. `render_frame` {"t":"2s","max_size":256}
    > render_frame: 256x144 image/jpeg at 00:00:02:00, 1 item(s) visible (document at rev 14)
-31. `render_frame` {"t":"8s","max_size":256}
+24. `render_frame` {"t":"8s","max_size":256}
    > render_frame: 256x144 image/jpeg at 00:00:08:00, 1 item(s) visible (document at rev 14)
-32. `cutweave_query` {"name":"edit.history","args":{}}
+25. `cutweave_query` {"name":"edit.history","args":{}}
    > edit.history: ok (document at rev 14)
-33. `cutweave_execute` {"steps":[{"cmd":"project.save_as","args":{"path":"<work>/YouTube edit"}}]}
+26. `cutweave_execute` {"steps":[{"cmd":"project.save_as","args":{"path":"<work>/YouTube edit"}}]}
    > project.save_as: done; document at rev 0
-34. `export_start` {"path":"<work>/YouTube edit/YouTube edit.mp4","preset":"youtube-1080p","hw":"off"}
+27. `export_start` {"path":"<work>/YouTube edit/YouTube edit.mp4","preset":"youtube-1080p","hw":"off"}
    > export.start: done; document at rev 0 (not undoable: edit_undo would revert an earlier change)
-35. `job_wait` {"job_id":"job_00000000000a7511b035582e29697c8b","timeout_ms":60000}
+28. `job_wait` {"job_id":"job_00000000000a7511b035582e29697c8b","timeout_ms":60000}
    > job.wait: ok (document at rev 0)
 
 ## 9:16 short
 
-29 calls. `tools/list` offered 33 tools.
+26 calls. `tools/list` offered 33 tools.
 
 1. `cutweave_execute` {"steps":[{"cmd":"project.new","args":{"name":"Short"}}]}
    > 1 step(s) applied as one undo step; document at rev 1
@@ -90,55 +76,49 @@ Two deterministic MCP clients (no model) edit real corpus media through `cutweav
    > sequence.create: done; document at rev 2 (edit_undo reverts your last change)
 3. `media_import` {"paths":["<work>/media/h264_1080p60.mp4","<work>/media/audio_48000.wav"]}
    > media.import: done; document at rev 3 (not undoable: edit_undo would revert an earlier change)
-4. `job_wait` {"job_id":"job_00000000000178ae8f9360662485ee5b","timeout_ms":60000}
-   > job.wait: ok (document at rev 3)
-5. `job_wait` {"job_id":"job_0000000000027ab9a218d4615df586a3","timeout_ms":60000}
-   > job.wait: ok (document at rev 3)
-6. `job_wait` {"job_id":"job_0000000000037f05800f639266aa1a20","timeout_ms":60000}
-   > job.wait: ok (document at rev 3)
-7. `job_wait` {"job_id":"job_0000000000047f21959f7c90e83947be","timeout_ms":60000}
-   > job.wait: ok (document at rev 3)
-8. `timeline_insert` {"sequence":"seq_000000000004709b90035e27460a4efb","track":"trk_0000000000057329a83277ed2c8d146c","media":"med_0000000000077cbb900f1e596bc68105","at":0,"duration":"5s","link":false}
+4. `cutweave_query` {"name":"job.wait_all","args":{"job_ids":["job_00000000000178ae8f9360662485ee5b","job_0000000000027ab9a218d4615df586a3","job_0000000000037f05800f639266aa1a20","job_0000000000047f21959f7c90e83947be"],"timeout_ms":60000}}
+   > job.wait_all: ok (document at rev 3)
+5. `timeline_insert` {"sequence":"seq_000000000004709b90035e27460a4efb","track":"trk_0000000000057329a83277ed2c8d146c","media":"med_0000000000077cbb900f1e596bc68105","at":0,"duration":"5s","link":false}
    > timeline.insert: done; document at rev 4 (edit_undo reverts your last change)
-9. `timeline_insert` {"sequence":"seq_000000000004709b90035e27460a4efb","track":"trk_00000000000674b5a94a9f653c219f74","media":"med_0000000000087cc89c1cf78003a798ed","at":0,"duration":"5s"}
+6. `timeline_insert` {"sequence":"seq_000000000004709b90035e27460a4efb","track":"trk_00000000000674b5a94a9f653c219f74","media":"med_0000000000087cc89c1cf78003a798ed","at":0,"duration":"5s"}
    > timeline.insert: done; document at rev 5 (edit_undo reverts your last change)
-10. `edit_checkpoint` {"name":"before-reframe"}
+7. `edit_checkpoint` {"name":"before-reframe"}
    > edit.checkpoint: checkpoint cp_1 at rev 5; edit_restore returns to it (the document did not change, so edit_undo would revert an earlier edit)
-11. `item_set_props` {"item":"itm_000000000009738ab9233f0ca6296043","props":{"transform":{"scale":{"x":0.1,"y":0.1}}}}
+8. `item_set_props` {"item":"itm_000000000009738ab9233f0ca6296043","props":{"transform":{"scale":{"x":0.1,"y":0.1}}}}
    > item.set_props: done; document at rev 6 (edit_undo reverts your last change)
-12. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000009738ab9233f0ca6296043"}}
+9. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000009738ab9233f0ca6296043"}}
    > item.get: ok (document at rev 6)
-13. `edit_restore` {"checkpoint":"before-reframe"}
+10. `edit_restore` {"checkpoint":"before-reframe"}
    > edit.restore: done; document at rev 7 (edit_undo reverts your last change)
-14. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000009738ab9233f0ca6296043"}}
+11. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000009738ab9233f0ca6296043"}}
    > item.get: ok (document at rev 7)
-15. `item_set_props` {"item":"itm_000000000009738ab9233f0ca6296043","props":{"transform":{"scale":{"x":3.1604938271604937,"y":3.1604938271604937}}}}
+12. `item_set_props` {"item":"itm_000000000009738ab9233f0ca6296043","props":{"transform":{"scale":{"x":3.1604938271604937,"y":3.1604938271604937}}}}
    > item.set_props: done; document at rev 8 (edit_undo reverts your last change)
-16. `keyframe_set` {"item":"itm_000000000009738ab9233f0ca6296043","prop":"transform.position","keys":[{"at":"0s","value":{"x":0.9,"y":0},"easing":"linear"},{"at":"f:149","value":{"x":-0.9,"y":0}}]}
+13. `keyframe_set` {"item":"itm_000000000009738ab9233f0ca6296043","prop":"transform.position","keys":[{"at":"0s","value":{"x":0.9,"y":0},"easing":"linear"},{"at":"f:149","value":{"x":-0.9,"y":0}}]}
    > keyframe.set: done; document at rev 9 (edit_undo reverts your last change)
-17. `cutweave_query` {"name":"keyframe.eval","args":{"item":"itm_000000000009738ab9233f0ca6296043","prop":"transform.position","from":"0s","to":"f:149","samples":3}}
+14. `cutweave_query` {"name":"keyframe.eval","args":{"item":"itm_000000000009738ab9233f0ca6296043","prop":"transform.position","from":"0s","to":"f:149","samples":3}}
    > keyframe.eval: ok (document at rev 9)
-18. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000009738ab9233f0ca6296043"}}
+15. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000009738ab9233f0ca6296043"}}
    > item.get: ok (document at rev 9)
-19. `audio_set` {"item":"itm_00000000000a76b5b5b4fdda2666ec6c","set":{"kind":"fade","in":"0.5s","out":"1s"}}
+16. `audio_set` {"item":"itm_00000000000a76b5b5b4fdda2666ec6c","set":{"kind":"fade","in":"0.5s","out":"1s"}}
    > audio.set: done; document at rev 10 (edit_undo reverts your last change)
-20. `audio_set` {"item":"itm_00000000000a76b5b5b4fdda2666ec6c","set":{"kind":"volume","db":-6}}
+17. `audio_set` {"item":"itm_00000000000a76b5b5b4fdda2666ec6c","set":{"kind":"volume","db":-6}}
    > audio.set: done; document at rev 11 (edit_undo reverts your last change)
-21. `cutweave_query` {"name":"item.get","args":{"item":"itm_00000000000a76b5b5b4fdda2666ec6c"}}
+18. `cutweave_query` {"name":"item.get","args":{"item":"itm_00000000000a76b5b5b4fdda2666ec6c"}}
    > item.get: ok (document at rev 11)
-22. `cutweave_query` {"name":"render.contact_sheet","args":{"sequence":"seq_000000000004709b90035e27460a4efb","count":4}}
+19. `cutweave_query` {"name":"render.contact_sheet","args":{"sequence":"seq_000000000004709b90035e27460a4efb","count":4}}
    > cutweave_query: render.contact_sheet 412x768 image/jpeg, 4 frame(s) (document at rev 11)
-23. `render_frame` {"sequence":"seq_000000000004709b90035e27460a4efb","t":"0s","max_size":192}
+20. `render_frame` {"sequence":"seq_000000000004709b90035e27460a4efb","t":"0s","max_size":192}
    > render_frame: 108x192 image/jpeg at 00:00:00:00, 1 item(s) visible (document at rev 11)
-24. `render_frame` {"sequence":"seq_000000000004709b90035e27460a4efb","t":"2.5s","max_size":192}
+21. `render_frame` {"sequence":"seq_000000000004709b90035e27460a4efb","t":"2.5s","max_size":192}
    > render_frame: 108x192 image/jpeg at 00:00:02:15, 1 item(s) visible (document at rev 11)
-25. `render_frame` {"sequence":"seq_000000000004709b90035e27460a4efb","t":"f:149","max_size":192}
+22. `render_frame` {"sequence":"seq_000000000004709b90035e27460a4efb","t":"f:149","max_size":192}
    > render_frame: 108x192 image/jpeg at 00:00:04:29, 1 item(s) visible (document at rev 11)
-26. `timeline_get` {"sequence":"seq_000000000004709b90035e27460a4efb","depth":2}
+23. `timeline_get` {"sequence":"seq_000000000004709b90035e27460a4efb","depth":2}
    > timeline.get: ok (document at rev 11)
-27. `cutweave_execute` {"steps":[{"cmd":"project.save_as","args":{"path":"<work>/Short"}}]}
+24. `cutweave_execute` {"steps":[{"cmd":"project.save_as","args":{"path":"<work>/Short"}}]}
    > project.save_as: done; document at rev 0
-28. `export_start` {"path":"<work>/Short/Short.mp4","sequence":"seq_000000000004709b90035e27460a4efb","preset":"youtube-shorts","hw":"off"}
+25. `export_start` {"path":"<work>/Short/Short.mp4","sequence":"seq_000000000004709b90035e27460a4efb","preset":"youtube-shorts","hw":"off"}
    > export.start: done; document at rev 0 (not undoable: edit_undo would revert an earlier change)
-29. `job_wait` {"job_id":"job_0000000000057c15b41cd41f319e1331","timeout_ms":60000}
+26. `job_wait` {"job_id":"job_0000000000057c15b41cd41f319e1331","timeout_ms":60000}
    > job.wait: ok (document at rev 0)
