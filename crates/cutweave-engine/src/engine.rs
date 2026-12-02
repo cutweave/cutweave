@@ -69,7 +69,7 @@ use crate::export::{ExportJobs, Starter, export_queue, queue_store};
 use crate::frame_import::EngineFrames;
 use crate::full::MediaState;
 use crate::import::{BusAnalysisSink, ImportSink, NoMediaBackend, ctx_for};
-use crate::journal::{IdState, StopReason};
+use crate::journal::IdState;
 use crate::levels::{DiskReadings, EngineAudioEdits, EngineLevels};
 use crate::logging::{self, LogGuard};
 use crate::media_cache::CacheCall;
@@ -1279,11 +1279,8 @@ impl Core {
         let status = current.status();
         session::announce_opened(&self.deps, status.clone());
         self.announce_missing_plugins(current);
-        let records_lost = recovered
-            .report
-            .stopped
-            .as_ref()
-            .is_some_and(|s| s.reason != StopReason::Truncated);
+        // The same rule the recovery offer uses, so the offer and the result cannot disagree.
+        let records_lost = recovered.report.records_lost();
         Ok(ProjectRecoverOutput {
             project: status,
             applied: u32::try_from(recovered.report.applied).unwrap_or(u32::MAX),
