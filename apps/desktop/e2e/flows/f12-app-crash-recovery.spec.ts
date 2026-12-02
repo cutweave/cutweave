@@ -3,7 +3,8 @@
 // window and the engine at once: fault injection, a forced kill of the process tree), relaunch.
 // Opening the project offers the unsaved edits back: Restore brings them, Discard keeps the
 // project as last saved.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { expect, killTree, quitApp, test } from "../fixtures.ts";
 import {
@@ -48,6 +49,46 @@ async function crash(app: ElectronApplication): Promise<void> {
   await exited;
 }
 
+/**
+ * Damages the newest committed edit in the project's journal, as a bad sector would: one byte of
+ * its record flips, so its checksum no longer matches and recovery cannot read it. The journal's
+ * frames are `len:u32le payload[len] crc:u32le` after an 8-byte magic, and the first frame of a
+ * segment is its header, which carries the segment's `generation` (the newest is the one being
+ * written to).
+ */
+function damageNewestRecord(projectFolder: string): void {
+  const dir = path.join(projectFolder, ".cutweave", "journal");
+  const frames = (bytes: Buffer) => {
+    const out: { start: number; entry: { type?: string; generation?: number } }[] = [];
+    // A torn last frame (the crash cut a write short) ends the walk.
+    for (let pos = 8; pos + 8 <= bytes.length; ) {
+      const len = bytes.readUInt32LE(pos);
+      if (pos + len + 8 > bytes.length) break;
+      out.push({
+        start: pos,
+        entry: JSON.parse(bytes.subarray(pos + 4, pos + 4 + len).toString()),
+      });
+      pos += len + 8;
+    }
+    return out;
+  };
+  const segments = readdirSync(dir)
+    .filter((f) => f.endsWith(".jnl"))
+    .map((f) => {
+      const file = path.join(dir, f);
+      const bytes = readFileSync(file);
+      return { file, bytes, frames: frames(bytes) };
+    })
+    .sort((a, b) => (a.frames[0]?.entry.generation ?? 0) - (b.frames[0]?.entry.generation ?? 0));
+  const newest = segments.at(-1);
+  const last = newest?.frames.filter((f) => f.entry.type === "commit").at(-1);
+  if (newest === undefined || last === undefined) throw new Error(`no commit in ${dir}`);
+  // Inside the payload, past the 4-byte length: the length stays whole, the checksum fails.
+  const at = last.start + 4 + 16;
+  newest.bytes[at] = (newest.bytes[at] ?? 0) ^ 0x55;
+  writeFileSync(newest.file, newest.bytes);
+}
+
 /** Media and clips the editor shows for the open project. */
 async function contents(page: Page) {
   return { media: await mediaCards(page).count(), layout: await layout(page) };
@@ -87,6 +128,8 @@ test.describe("F12 app crash and recovery", () => {
       await expect(recovery.dialog).toBeVisible();
       await expect(recovery.dialog).toContainText("Cutweave closed before Crashy was saved.");
       await expect(recovery.restore).toContainText("3 edits");
+      // Every edit will come back, so there is nothing to warn about (#396).
+      await expect(recovery.lostWarning).toBeHidden();
       await snapshot(second.page, info, "recovery offered");
       await recovery.restore.click();
       await expect(recovery.dialog).toBeHidden();
@@ -129,6 +172,73 @@ test.describe("F12 app crash and recovery", () => {
         await expect(dirtyDot(third.page)).toBeHidden();
       } finally {
         await third.close();
+      }
+    } finally {
+      work.remove();
+      removeDir(home);
+    }
+  });
+
+  // #396: the dialog promises only what a restore brings back. The disk is damaged after the
+  // crash (the test flips a byte in the journal's newest record, as a bad sector would), so the
+  // last of the three edits cannot be read: the dialog offers two, warns that the newest edits
+  // will not come back and where they are kept, and Restore brings back exactly the two.
+  test("after a crash that damaged the newest edit, the dialog offers only what comes back", async () => {
+    const info = test.info();
+    const work = workspace();
+    const home = profileDir();
+    try {
+      const first = await launchFlowApp(work, home);
+      await freeMainTrack(first.app, first.page);
+      await createProject(first.app, first.page, "Damaged", work.dir);
+      await importWithButton(first.app, first.page, [work.file("interview.mp4")]);
+      await dropCard(first.page, "interview.mp4", "V1", 1);
+      await expect.poll(async () => (await layout(first.page))[0]?.clips).toEqual([[1, 10]]);
+      await editorCaughtUp(first.page);
+      const id = clipAt(await timelineGeometry(first.page), "V1", 1).id;
+      await clickClip(first.page, id);
+      const before = (await item(first.page, id)).name;
+      await inspector(first.page).name.fill("Lost to the damage");
+      await first.page.keyboard.press("Enter");
+      await expect.poll(async () => (await item(first.page, id)).name).toBe("Lost to the damage");
+      await crash(first.app);
+      await first.close();
+      damageNewestRecord(path.dirname(projectDoc(work.dir, "Damaged")));
+
+      await waitProfileFree(home);
+      const second = await launchFlowApp(work, home);
+      try {
+        await openRecent(second.page, "Damaged.cutweave");
+        const recovery = recoveryDialog(second.page);
+        await expect(recovery.dialog).toBeVisible();
+        await expect(recovery.dialog).toContainText("2 edits from");
+        await expect(recovery.restore).toContainText("2 edits");
+        await expect(recovery.lostWarning).toBeVisible();
+        await expect(recovery.lostWarning).toContainText(
+          "They are kept in the project's backups folder.",
+        );
+        await snapshot(second.page, info, "recovery offered with edits lost");
+        await recovery.restore.click();
+        await expect(recovery.dialog).toBeHidden();
+        // The import and the drop are back; the rename is not.
+        expect(await contents(second.page)).toEqual({
+          media: 1,
+          layout: [
+            { track: "V1", clips: [[1, 10]] },
+            { track: "A1", clips: [[1, 10]] },
+          ],
+        });
+        expect((await item(second.page, id)).name).toBe(before);
+        // What the warning said: the unrestorable record is in the project's backups folder.
+        const backups = path.join(
+          path.dirname(projectDoc(work.dir, "Damaged")),
+          ".cutweave",
+          "backups",
+        );
+        expect(readdirSync(backups).some((f) => f.startsWith("journal-replaced-"))).toBe(true);
+      } finally {
+        await quitApp(second.app, second.page, "discard", second.mainLog);
+        await second.close();
       }
     } finally {
       work.remove();
