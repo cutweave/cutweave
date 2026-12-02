@@ -50,8 +50,9 @@ use crate::events::{EngineEvent, EventBus};
 /// the document's (which only a transaction may advance).
 const RECORD_ID_STREAM: u64 = 0x5245_434F_5244_5321; // "RECORDS!"
 
-/// The folder of a project the takes go into, relative to its root.
-const RECORDINGS_DIR: [&str; 2] = ["generated", "recordings"];
+/// The folder of a project the takes go into, relative to its root (also where an open looks
+/// for the takes a crash left behind, [`crate::takes`]).
+pub(crate) const RECORDINGS_DIR: [&str; 2] = ["generated", "recordings"];
 
 /// How many ids are tried before giving up on finding a free one.
 const ID_ATTEMPTS: usize = 4096;
@@ -75,7 +76,7 @@ fn level_db(linear: f32) -> Option<f64> {
 }
 
 /// `d` as whole flicks of `frames` frames at `rate`.
-fn duration_of_frames(frames: u64, rate: u32) -> Duration {
+pub(crate) fn duration_of_frames(frames: u64, rate: u32) -> Duration {
     let rate = i128::from(rate.max(1));
     let flicks = i128::from(frames) * i128::from(FLICKS_PER_SECOND) / rate;
     Duration::from_flicks(i64::try_from(flicks).unwrap_or(i64::MAX)).unwrap_or(Duration::MAX)

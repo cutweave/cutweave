@@ -17,6 +17,7 @@
 )]
 
 mod engine_support;
+mod full_support;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,10 +27,16 @@ use cutweave_api::Credential;
 use cutweave_audio::input::wav::{self, HEADER_BYTES, WavWriter};
 use cutweave_engine::autosave::AutosaveConfig;
 use cutweave_engine::project_io::ProjectStore;
-use cutweave_engine::{Connection, Engine, EngineConfig, Subsystems};
-use cutweave_model::{FLICKS_PER_SECOND, MediaAsset, MediaId, MediaKind, Project};
+use cutweave_engine::{
+    AudioMode, Call, Connection, Engine, EngineConfig, EngineMode, FullSubsystems, Subsystems,
+};
+use cutweave_media::testing::{FakeAudio, FakeBackend, FakeMedia as FakeClip, FakeVideo};
+use cutweave_model::{
+    FLICKS_PER_SECOND, FrameRate, MediaAsset, MediaId, MediaKind, Project, SampleRate,
+};
 use cutweave_ops::media::{FakeProbe, MediaProbe};
 use engine_support::{TempDir, empty_project, must, oneshot, wait_for};
+use full_support::{engine_config, eventually, full_config};
 use serde_json::{Value, json};
 
 const SEC: Duration = Duration::from_secs(1);
@@ -357,6 +364,94 @@ fn a_read_only_project_is_not_scanned() {
     assert!(opened["project"]["read_only"].is_string(), "{opened}");
     assert!(listed(&opened).is_empty(), "{opened}");
     assert_eq!(std::fs::read(&take).unwrap(), before, "a read-only project is not written");
+    drop(conn);
+    engine.shutdown();
+}
+
+/// A full engine on the silent input, whose fake media backend has a 2 s clip at `clip`.
+fn recording_engine(dir: &Path, clip: &Path) -> Engine {
+    let d = cutweave_model::Duration::from_secs(2).unwrap();
+    let media = FakeClip {
+        video: Some(FakeVideo::lasting(320, 180, FrameRate::FPS_30, d)),
+        audio: Some(FakeAudio::tone(SampleRate::HZ_48_000, 2, d)),
+    };
+    let fake = FakeBackend::new().with_media(clip, media);
+    let config = full_config(dir, AudioMode::FromEngine).with_media(Arc::new(fake));
+    let mut config = engine_config(
+        dir,
+        EngineMode::Headless,
+        Box::new(FullSubsystems::new(config)),
+    );
+    config.autosave = Some(AutosaveConfig {
+        enabled: false,
+        ..AutosaveConfig::default()
+    });
+    Engine::start(config).unwrap()
+}
+
+/// The `.wav` files in a project's recordings folder.
+fn wav_files(folder: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(recordings(folder))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "wav"))
+        .collect()
+}
+
+/// A take can be started while unsaved work awaits a decision (recording commits nothing until
+/// it stops). The decision swaps the document, which ends that take and removes its file, so
+/// the scan that follows never repairs a file that is still being written, nor offers it.
+#[test]
+fn a_take_recorded_while_the_decision_waits_ends_with_it() {
+    let t = TempDir::new("takes-waiting");
+    let clip = t.path().join("tone.mp4");
+    std::fs::write(&clip, "fake media tone").unwrap();
+    let folder = t.path().join("Waiting");
+    {
+        // A saved project with a clip, then a change that is only in the journal.
+        let engine = recording_engine(t.path(), &clip);
+        let conn = engine.handle().connect(&agent()).unwrap();
+        let made = must(&conn, "project.new", json!({ "name": "Waiting" }));
+        must(&conn, "project.save_as", json!({ "path": path_str(&folder) }));
+        let imported = must(&conn, "media.import", json!({ "paths": [path_str(&clip)] }));
+        must(
+            &conn,
+            "timeline.insert",
+            json!({
+                "sequence": made["sequence"], "track": made["video_track"],
+                "media": imported["media_ids"][0], "at": 0, "duration": "2s",
+            }),
+        );
+        must(&conn, "project.save", json!({}));
+        must(&conn, "project.rename", json!({ "name": "Unsaved" }));
+        drop(conn);
+        engine.shutdown();
+    }
+
+    let engine = recording_engine(t.path(), &clip);
+    let conn = engine.handle().connect(&agent()).unwrap();
+    let opened = open(&conn, &folder);
+    assert!(opened["project"]["recovery"].is_object(), "{opened}");
+    let started = must(&conn, "audio.record_start", json!({}));
+    assert_eq!(started["state"], "recording", "{started}");
+    let take = eventually("audio in the take", || {
+        wav_files(&folder)
+            .into_iter()
+            .find(|p| std::fs::metadata(p).is_ok_and(|m| m.len() > HEADER_BYTES))
+    });
+
+    let recovered = must(&conn, "project.recover", json!({}));
+    assert!(listed(&recovered).is_empty(), "{recovered}");
+    assert!(
+        !take.exists(),
+        "the decision ended the take and removed its file"
+    );
+    let stop = conn
+        .call(Call::new("audio.record_stop", json!({})))
+        .unwrap_err();
+    assert_eq!(stop.code(), "conflict", "nothing is recording any more: {stop}");
     drop(conn);
     engine.shutdown();
 }
