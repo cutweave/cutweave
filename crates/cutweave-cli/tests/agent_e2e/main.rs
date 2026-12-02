@@ -40,6 +40,11 @@
 //! (`. scripts/ffmpeg/env.sh`) and the corpus (`CUTWEAVE_CORPUS_DIR`, else `testdata/corpus`).
 //! Without them the tests say why and pass, unless `CUTWEAVE_AGENT_E2E_REQUIRED=1` (CI): then
 //! they are required.
+//!
+//! WP-2I.06b: the same tests run on three operating systems (`.github/workflows/three-os.yml`,
+//! with [`evidence`] for the upload) and over the attach transport against a GUI engine
+//! ([`agent::Transport`]). What is compared exactly, what with tolerance and what only within
+//! one machine is written down in this folder's README.
 
 mod agent;
 mod cli;
