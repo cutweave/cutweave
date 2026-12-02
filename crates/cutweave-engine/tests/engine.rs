@@ -1207,6 +1207,150 @@ fn recovery_waits_for_a_decision_then_restores_and_autosaves() {
     assert!(on_disk.report.recovery.is_none());
 }
 
+/// CRC-32 (IEEE, the journal frame checksum), so a test can write a frame the scan accepts.
+fn crc32(parts: &[&[u8]]) -> u32 {
+    let mut c = !0_u32;
+    for part in parts {
+        for &b in *part {
+            c ^= u32::from(b);
+            for _ in 0..8 {
+                c = if c & 1 == 1 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
+            }
+        }
+    }
+    !c
+}
+
+/// Rewrites the `n`th commit record (from 1) of the newest journal segment of `folder` so that
+/// its checksum is good but its patch's first preimage is not what the document holds there: a
+/// record the scan reads whole and replay cannot apply. Returns every commit's time (`at`), in
+/// order.
+fn break_preimage(folder: &Path, n: usize) -> Vec<serde_json::Value> {
+    let dir = folder.join(".cutweave").join("journal");
+    let frames = |bytes: &[u8]| -> Vec<serde_json::Value> {
+        let mut out = Vec::new();
+        let mut pos = 8;
+        while pos < bytes.len() {
+            let len = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap()) as usize;
+            out.push(serde_json::from_slice(&bytes[pos + 4..pos + 4 + len]).unwrap());
+            pos += len + 8;
+        }
+        out
+    };
+    let newest = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jnl"))
+        .max_by_key(|p| frames(&std::fs::read(p).unwrap())[0]["generation"].as_u64())
+        .unwrap();
+    let bytes = std::fs::read(&newest).unwrap();
+    let mut out = bytes[..8].to_vec();
+    let mut commits = 0;
+    let mut at = Vec::new();
+    for mut entry in frames(&bytes) {
+        if entry["type"] == "commit" {
+            commits += 1;
+            at.push(entry["commit"]["at"].clone());
+            if commits == n {
+                let op = &mut entry["commit"]["patch"][0];
+                assert!(op.get("old").is_some(), "{op}");
+                op["old"] = json!("not what the document holds");
+            }
+        }
+        let payload = serde_json::to_vec(&entry).unwrap();
+        let len = u32::try_from(payload.len()).unwrap().to_le_bytes();
+        out.extend_from_slice(&len);
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(&crc32(&[&len, &payload]).to_le_bytes());
+    }
+    assert!(commits >= n, "the segment holds {commits} commits");
+    std::fs::write(&newest, out).unwrap();
+    at
+}
+
+/// Issue #396: a record that reads whole but whose patch does not apply stops replay there, and
+/// that record and every one after it are not restored. The scan used to offer them all and
+/// warn of nothing (`records` 3, `chain_incomplete` false, then `applied` 1 and `records_lost`).
+/// The offer is now a dry run of that replay, so before anyone decides it counts only what a
+/// restore brings back and says that records will be lost, alike in `project.open`'s status and
+/// the `project.recovery_available` event; the restore then does exactly what it said. With the
+/// first record broken nothing comes back, and the offer still stands, so the loss is not silent.
+#[test]
+fn the_recovery_offer_counts_only_what_a_restore_brings_back() {
+    for broken in 1..=3_u64 {
+        let t = TempDir::new("recover-mismatch");
+        let folder = empty_project(t.path(), "Mismatch");
+        leave_unsaved_work(&folder, 3);
+        let at = break_preimage(&folder, usize::try_from(broken).unwrap());
+        let restorable = broken - 1;
+
+        let engine = Engine::start(oneshot(t.path())).unwrap();
+        let h = engine.handle();
+        let conn = h.connect(&agent("cli")).unwrap();
+        let mut events = h.subscribe();
+        let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+        let offer = opened["project"]["recovery"].clone();
+        assert_eq!(offer["records"], restorable, "broken {broken}: {offer}");
+        assert_eq!(offer["records_lost"], true, "broken {broken}: {offer}");
+        // The scan read every record, so the chain is whole: that flag says nothing of loss.
+        assert_eq!(offer["chain_incomplete"], false, "broken {broken}: {offer}");
+        let base = offer["base_rev"].as_u64().unwrap();
+        assert_eq!(
+            offer["last_rev"],
+            base + restorable,
+            "broken {broken}: {offer}"
+        );
+        // The last edit that comes back; with none, the newest one the journal holds.
+        let last = if restorable == 0 {
+            at.len()
+        } else {
+            usize::try_from(restorable).unwrap()
+        };
+        assert_eq!(offer["last_ts"], at[last - 1], "broken {broken}: {offer}");
+        let announced = wait_for(&mut events, 5 * SEC, |e| {
+            e.name() == "project.recovery_available"
+        });
+        assert_eq!(announced.payload(), offer, "broken {broken}");
+
+        let recovered = must(&conn, "project.recover", json!({}));
+        assert_eq!(
+            recovered["applied"], offer["records"],
+            "broken {broken}: {recovered}"
+        );
+        assert_eq!(
+            recovered["records_lost"], true,
+            "broken {broken}: {recovered}"
+        );
+        let name = if restorable == 0 {
+            "Saved".to_owned()
+        } else {
+            format!("Edit {}", restorable - 1)
+        };
+        assert_eq!(
+            must(&conn, "project.info", json!({}))["name"],
+            name.as_str()
+        );
+        // What the dialog tells the person: the records that did not come back are kept in the
+        // project's backups folder.
+        let backups = folder.join(".cutweave").join("backups");
+        assert!(
+            std::fs::read_dir(&backups).unwrap().any(|e| e
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("journal-replaced-")),
+            "broken {broken}: the segment is kept in {}",
+            backups.display()
+        );
+        drop(conn);
+        engine.shutdown();
+    }
+}
+
 #[test]
 fn discarding_recovery_keeps_the_saved_document() {
     let t = TempDir::new("discard");

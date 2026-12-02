@@ -66,7 +66,9 @@
 //! # Recovery
 //!
 //! [`ProjectStore::open`](crate::project_io::ProjectStore::open) reports
-//! [`RecoveryAvailable`] when the chain continuing the saved document holds transactions.
+//! [`RecoveryAvailable`] when the chain continuing the saved document holds transactions: what a
+//! restore will bring back and whether it will lose records, found by replaying the chain onto
+//! the saved document before anything is decided (#396).
 //! [`ProjectStore::recover`](crate::project_io::ProjectStore::recover) replays them through the
 //! model, validating each (checksum, revision continuity, the patch's preimages), and stops at
 //! the first record that fails: a torn tail after a crash (never an acknowledged transaction)
@@ -321,13 +323,15 @@ struct Plan {
 }
 
 /// A project's journal between opening the project and starting the journal: the scan, the
-/// recovery decision, and the identity of the document on disk.
+/// offer, the recovery decision, and the identity of the document on disk.
 #[derive(Debug)]
 pub(crate) struct PendingJournal {
     dir: PathBuf,
     backups: PathBuf,
     doc_sha256: String,
     scan: DirScan,
+    /// What a restore would bring back, as [`assess`](Self::assess) found it.
+    offer: Option<RecoveryAvailable>,
     plan: Option<Plan>,
 }
 
@@ -344,16 +348,48 @@ impl PendingJournal {
             backups: backups.to_path_buf(),
             doc_sha256,
             scan,
+            offer: None,
             plan: None,
         })
     }
 
-    /// Unsaved work to offer, if any (and not yet decided).
+    /// Works out what a restore onto `base` would bring back (a dry run of the replay, see
+    /// [`DirScan::available`]) and keeps it as the offer. `base` must be the document the
+    /// restore will be given: the saved document as opened.
+    pub(crate) fn assess(&mut self, base: &Project) -> Option<RecoveryAvailable> {
+        self.offer = self.scan.available(base);
+        self.available()
+    }
+
+    /// The unsaved work to offer, as [`assess`](Self::assess) found it (and not yet decided).
+    /// `None` for a journal that was never assessed: [`pending`](Self::pending) still says
+    /// whether it holds unsaved work.
     pub(crate) fn available(&self) -> Option<RecoveryAvailable> {
         if self.plan.is_some() {
             return None;
         }
-        self.scan.available()
+        self.offer.clone()
+    }
+
+    /// Whether unsaved work awaits a decision, assessed or not: saving the document now would
+    /// orphan it.
+    pub(crate) fn pending(&self) -> bool {
+        self.plan.is_none() && self.scan.has_unsaved()
+    }
+
+    /// The offer [`assess`](Self::assess) made, whether or not it has been decided since.
+    pub(crate) fn assessed(&self) -> Option<RecoveryAvailable> {
+        self.offer.clone()
+    }
+
+    /// This journal with `offer` as its assessment, while it still holds unsaved work: for a
+    /// scan made again after a failed start, when the document the offer was assessed against
+    /// is no longer at hand.
+    pub(crate) fn with_offer(mut self, offer: Option<RecoveryAvailable>) -> PendingJournal {
+        if self.scan.has_unsaved() {
+            self.offer = offer;
+        }
+        self
     }
 
     /// Replays the chain onto `base` (or, with `discard`, keeps only the saved document).
@@ -414,11 +450,9 @@ impl PendingJournal {
         // for inspection. A record that broke a model invariant is not that: the journal was
         // read in full, every transaction was restored and the segment is still the one being
         // appended to, so it is reported through `report.invalid` instead (#337). Saying work
-        // was lost when none was spends the credibility the next real warning needs.
-        let records_lost = report
-            .stopped
-            .as_ref()
-            .is_some_and(|s| s.reason != StopReason::Truncated);
+        // was lost when none was spends the credibility the next real warning needs. The offer
+        // made before this restore used the same rule on the same replay (#396).
+        let records_lost = report.records_lost();
         let preserve = (discard && file_len > resume.offset) || records_lost;
         self.plan = Some(Plan {
             resume: Some(resume),

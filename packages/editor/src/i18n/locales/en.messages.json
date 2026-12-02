@@ -7009,16 +7009,29 @@
       }
     ]
   },
-  "projectUi.recovery.chainIncomplete": {
-    "message": "The journal stops before its end, so the newest edits may be missing. The rest can be restored.",
+  "projectUi.recovery.bodyNone": {
+    "message": "Cutweave closed before {name} was saved.",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.recovery.recordsLost": {
+    "message": "Your newest edits cannot be restored. They are kept in the project's backups folder.",
+    "args": []
+  },
+  "projectUi.recovery.recordsLostAll": {
+    "message": "None of your unsaved edits can be restored. They are kept in the project's backups folder.",
     "args": []
   },
   "projectUi.recovery.restoreCount": {
-    "message": "Restore unsaved changes ({count} edits, last at {time})",
+    "message": "Restore unsaved changes ({count, plural, one {# edit} other {# edits}}, last at {time})",
     "args": [
       {
         "name": "count",
-        "kind": "argument"
+        "kind": "plural"
       },
       {
         "name": "time",
