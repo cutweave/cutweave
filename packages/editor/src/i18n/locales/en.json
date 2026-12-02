@@ -1929,8 +1929,10 @@
       "title": "Restore unsaved changes?",
       "body": "Cutweave closed before {name} was saved. {count} edits from {time} can be restored.",
       "bodyOne": "Cutweave closed before {name} was saved. 1 edit from {time} can be restored.",
-      "chainIncomplete": "The journal stops before its end, so the newest edits may be missing. The rest can be restored.",
-      "restoreCount": "Restore unsaved changes ({count} edits, last at {time})",
+      "bodyNone": "Cutweave closed before {name} was saved.",
+      "recordsLost": "Your newest edits cannot be restored. They are kept in the project's backups folder.",
+      "recordsLostAll": "None of your unsaved edits can be restored. They are kept in the project's backups folder.",
+      "restoreCount": "Restore unsaved changes ({count, plural, one {# edit} other {# edits}}, last at {time})",
       "discard": "Discard",
       "note": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder."
     },

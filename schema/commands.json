@@ -30417,26 +30417,30 @@
                     "type": "integer"
                   },
                   "chain_incomplete": {
-                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this, and loses\nnothing: `records_lost` says whether anything is lost.",
                     "type": "boolean"
                   },
                   "last_rev": {
-                    "description": "The revision a restore reaches.",
+                    "description": "The revision a restore reaches (`base_rev` when nothing will come back).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "records": {
-                    "description": "Transactions a restore would replay.",
+                    "description": "Transactions a restore will bring back.",
                     "format": "uint32",
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "records_lost": {
+                    "description": "A restore will lose records: it will stop at a record it cannot read or apply, so that\nrecord and every record after it will not come back (they are kept in the project's\nbackups folder). `project.recover`'s `records_lost`, known before the restore. Not set by\na torn tail, nor by a transaction that breaks a model invariant, which is restored.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -30444,7 +30448,8 @@
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "chain_incomplete"
+                  "chain_incomplete",
+                  "records_lost"
                 ],
                 "type": [
                   "object",
@@ -31015,26 +31020,30 @@
                     "type": "integer"
                   },
                   "chain_incomplete": {
-                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this, and loses\nnothing: `records_lost` says whether anything is lost.",
                     "type": "boolean"
                   },
                   "last_rev": {
-                    "description": "The revision a restore reaches.",
+                    "description": "The revision a restore reaches (`base_rev` when nothing will come back).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "records": {
-                    "description": "Transactions a restore would replay.",
+                    "description": "Transactions a restore will bring back.",
                     "format": "uint32",
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "records_lost": {
+                    "description": "A restore will lose records: it will stop at a record it cannot read or apply, so that\nrecord and every record after it will not come back (they are kept in the project's\nbackups folder). `project.recover`'s `records_lost`, known before the restore. Not set by\na torn tail, nor by a transaction that breaks a model invariant, which is restored.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -31042,7 +31051,8 @@
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "chain_incomplete"
+                  "chain_incomplete",
+                  "records_lost"
                 ],
                 "type": [
                   "object",
@@ -31098,7 +31108,7 @@
             "type": "object"
           },
           "records_lost": {
-            "description": "Replay stopped at a record it could not read or apply, so that record and every record\nafter it were not restored. A torn tail does not set this: that record was never\nacknowledged, so nothing was lost with it. Nor does a restored transaction that broke a\nmodel invariant, which loses nothing either: see `invalid`.",
+            "description": "Replay stopped at a record it could not read or apply, so that record and every record\nafter it were not restored. A torn tail does not set this: that record was never\nacknowledged, so nothing was lost with it. Nor does a restored transaction that broke a\nmodel invariant, which loses nothing either: see `invalid`. The offer\n(`project.recovery_available`) carried the same flag before the restore.",
             "type": "boolean"
           }
         },
@@ -31618,26 +31628,30 @@
                     "type": "integer"
                   },
                   "chain_incomplete": {
-                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this, and loses\nnothing: `records_lost` says whether anything is lost.",
                     "type": "boolean"
                   },
                   "last_rev": {
-                    "description": "The revision a restore reaches.",
+                    "description": "The revision a restore reaches (`base_rev` when nothing will come back).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "records": {
-                    "description": "Transactions a restore would replay.",
+                    "description": "Transactions a restore will bring back.",
                     "format": "uint32",
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "records_lost": {
+                    "description": "A restore will lose records: it will stop at a record it cannot read or apply, so that\nrecord and every record after it will not come back (they are kept in the project's\nbackups folder). `project.recover`'s `records_lost`, known before the restore. Not set by\na torn tail, nor by a transaction that breaks a model invariant, which is restored.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -31645,7 +31659,8 @@
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "chain_incomplete"
+                  "chain_incomplete",
+                  "records_lost"
                 ],
                 "type": [
                   "object",
@@ -31787,26 +31802,30 @@
                     "type": "integer"
                   },
                   "chain_incomplete": {
-                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this, and loses\nnothing: `records_lost` says whether anything is lost.",
                     "type": "boolean"
                   },
                   "last_rev": {
-                    "description": "The revision a restore reaches.",
+                    "description": "The revision a restore reaches (`base_rev` when nothing will come back).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
                   },
                   "records": {
-                    "description": "Transactions a restore would replay.",
+                    "description": "Transactions a restore will bring back.",
                     "format": "uint32",
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "records_lost": {
+                    "description": "A restore will lose records: it will stop at a record it cannot read or apply, so that\nrecord and every record after it will not come back (they are kept in the project's\nbackups folder). `project.recover`'s `records_lost`, known before the restore. Not set by\na torn tail, nor by a transaction that breaks a model invariant, which is restored.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -31814,7 +31833,8 @@
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "chain_incomplete"
+                  "chain_incomplete",
+                  "records_lost"
                 ],
                 "type": [
                   "object",
@@ -31870,7 +31890,7 @@
             "type": "object"
           },
           "records_lost": {
-            "description": "Replay stopped at a record it could not read or apply, so that record and every record\nafter it were not restored. A torn tail does not set this: that record was never\nacknowledged, so nothing was lost with it. Nor does a restored transaction that broke a\nmodel invariant, which loses nothing either: see `invalid`.",
+            "description": "Replay stopped at a record it could not read or apply, so that record and every record\nafter it were not restored. A torn tail does not set this: that record was never\nacknowledged, so nothing was lost with it. Nor does a restored transaction that broke a\nmodel invariant, which loses nothing either: see `invalid`. The offer\n(`project.recovery_available`) carried the same flag before the restore.",
             "type": "boolean"
           }
         },

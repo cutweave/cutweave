@@ -90,7 +90,9 @@ describe("recovery dialog", () => {
     last_rev: 4,
     last_ts: lastAt,
     chain_incomplete: false,
+    records_lost: false,
   };
+  const warning = /cannot be restored/;
 
   it("offers Restore with the edit count and time, and Discard; it cannot be dismissed", async () => {
     sessionStore.setState({ recovery });
@@ -140,16 +142,74 @@ describe("recovery dialog", () => {
     expect(engine.names()).toEqual(["project.discard_recovery"]);
   });
 
-  it("says when the journal stops early, and keeps the dialog if Restore fails", async () => {
-    sessionStore.setState({ recovery: { ...recovery, records: 1, chain_incomplete: true } });
+  it("warns when edits will be lost, and keeps the dialog if Restore fails", async () => {
+    sessionStore.setState({ recovery: { ...recovery, records: 1, records_lost: true } });
     engine.reject("project.recover", new Error("journal unreadable"));
     render(wrap(h(ProjectDialogs)));
-    expect(await screen.findByText(/stops before its end/)).toBeTruthy();
+    expect(await screen.findByText(warning)).toBeTruthy();
     expect(screen.getByText(/1 edit from 14:05 can be restored/)).toBeTruthy();
     await userEvent.setup().click(screen.getByRole("button", { name: /Restore unsaved changes/ }));
     await waitFor(() => expect(toastStore.getState().notices).toHaveLength(1));
     expect(toastStore.getState().notices[0]?.title).toBe("Changes not restored");
     expect(screen.queryByRole("dialog")).not.toBeNull();
+  });
+
+  // #396: the engine counts what a restore brings back, so the text and the button promise
+  // `records` and no more, and a warning says the newest edits will not come back.
+  it("promises only the edits that will come back, and says where the rest are kept", async () => {
+    sessionStore.setState({
+      recovery: { ...recovery, records: 2, last_rev: 3, records_lost: true },
+    });
+    render(wrap(h(ProjectDialogs)));
+    const dialog = await screen.findByRole("dialog", { name: "Restore unsaved changes?" });
+    expect(within(dialog).getByText(/2 edits from 14:05 can be restored/)).toBeTruthy();
+    expect(
+      within(dialog).getByRole("button", {
+        name: "Restore unsaved changes (2 edits, last at 14:05)",
+      }),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(warning).textContent).toBe(
+      "Your newest edits cannot be restored. They are kept in the project's backups folder.",
+    );
+  });
+
+  // An ordinary crash tears the last record, which was never acknowledged: `chain_incomplete`
+  // is set but nothing is lost, so the dialog does not warn.
+  it("does not warn after an ordinary crash, whose torn last record was never acknowledged", async () => {
+    sessionStore.setState({ recovery: { ...recovery, chain_incomplete: true } });
+    render(wrap(h(ProjectDialogs)));
+    const dialog = await screen.findByRole("dialog", { name: "Restore unsaved changes?" });
+    expect(within(dialog).getByText(/3 edits from 14:05 can be restored/)).toBeTruthy();
+    expect(within(dialog).queryByText(warning)).toBeNull();
+  });
+
+  it("with nothing that will come back, offers Discard alone and says why", async () => {
+    sessionStore.setState({
+      recovery: { ...recovery, records: 0, last_rev: 1, records_lost: true },
+    });
+    engine.answer("project.discard_recovery", () => ({
+      project: status(),
+      applied: 0,
+      records_lost: false,
+    }));
+    render(wrap(h(ProjectDialogs)));
+    const dialog = await screen.findByRole("dialog", { name: "Restore unsaved changes?" });
+    expect(within(dialog).getByText("Cutweave closed before Film was saved.")).toBeTruthy();
+    expect(within(dialog).getByText(/None of your unsaved edits can be restored/)).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: /Restore unsaved changes/ })).toBeNull();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(sessionStore.getState().recovery).toBeNull());
+    expect(engine.names()).toEqual(["project.discard_recovery"]);
+  });
+
+  it("names one edit in the singular on the button", async () => {
+    sessionStore.setState({ recovery: { ...recovery, records: 1, last_rev: 2 } });
+    render(wrap(h(ProjectDialogs)));
+    expect(
+      await screen.findByRole("button", {
+        name: "Restore unsaved changes (1 edit, last at 14:05)",
+      }),
+    ).toBeTruthy();
   });
 });
 

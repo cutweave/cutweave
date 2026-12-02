@@ -102,6 +102,7 @@ fn unsaved_work_is_recovered_with_history_and_undo_reverts_the_last_recovered_tx
     assert_eq!(available.base_rev, Rev::ZERO);
     assert_eq!(available.last_rev, live.committed_rev);
     assert!(!available.chain_incomplete);
+    assert!(!available.records_lost);
     assert_eq!(s.recovered.report.applied, 4);
     assert!(s.recovered.report.stopped.is_none());
     assert_eq!(s.handle.committed_snapshot().doc, live.doc);
@@ -163,6 +164,8 @@ fn truncating_the_last_record_at_every_offset_recovers_the_previous_one() {
         let available = opened.report.recovery.clone().unwrap();
         assert_eq!(available.records, 8, "offset {len}");
         assert_eq!(available.chain_incomplete, len != cut_from, "offset {len}");
+        // A torn record was never acknowledged: the chain is incomplete, but nothing is lost.
+        assert!(!available.records_lost, "offset {len}");
         let recovered = store
             .recover(&opened.project, &RecoverOptions::at(WallTime::UNIX_EPOCH))
             .unwrap();
@@ -222,10 +225,16 @@ fn a_corrupt_record_stops_replay_and_its_segment_is_preserved() {
     fs::write(&path, &bytes).unwrap();
 
     let s = open_session(&folder, &SessionOptions::default());
+    // The offer said so before the restore (#396): two come back, and records are lost.
+    let offer = s.report.recovery.clone().unwrap();
+    assert_eq!(offer.records, 2);
+    assert!(offer.chain_incomplete);
+    assert!(offer.records_lost);
     let stop = s.recovered.report.stopped.clone().unwrap();
     assert_eq!(stop.reason, StopReason::Checksum);
     assert_eq!(stop.offset, offsets[2]);
     assert_eq!(s.recovered.report.applied, 2);
+    assert!(s.recovered.report.records_lost());
     assert_eq!(s.handle.committed_snapshot().doc, docs[2]);
     assert!(
         backups(&folder)
@@ -275,11 +284,18 @@ fn a_commit_that_breaks_an_invariant_is_restored_with_the_work_after_it() {
         (offset, s.handle.committed_snapshot().doc.clone())
     };
     let s = open_session(&folder, &SessionOptions::default());
+    // The offer, a dry run of the restore (#396), counts the bad record as restored, because it
+    // is, and promises no loss.
+    let offer = s.report.recovery.clone().unwrap();
+    assert_eq!(offer.records, 3, "{offer:?}");
+    assert!(!offer.records_lost, "{offer:?}");
+    assert!(!offer.chain_incomplete, "{offer:?}");
     assert!(
         s.recovered.report.stopped.is_none(),
         "a readable journal is not a stop: {:?}",
         s.recovered.report.stopped
     );
+    assert!(!s.recovered.report.records_lost());
     assert_eq!(s.recovered.report.applied, 3, "every transaction is back");
     assert_eq!(s.handle.committed_snapshot().doc, live);
     assert!(

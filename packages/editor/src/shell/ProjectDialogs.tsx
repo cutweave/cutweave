@@ -6,6 +6,7 @@
 // (read-only).
 
 import { Button, Dialog, DialogNote, InspectorRow, TextField } from "@cutweave/ui";
+import type { TFunction } from "i18next";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { agentName } from "../agents/agentNames.ts";
@@ -33,7 +34,23 @@ const NAME_PROBLEM: Record<NameProblem, TKey> = {
   long: "projectUi.new.errors.nameLong",
 };
 
-/** Restore or discard the unsaved work a crashed session left behind. Not dismissable. */
+/** The first line of the recovery dialog: how many edits a restore brings back. */
+function recoveryBody(t: TFunction, name: string, count: number, time: string): string {
+  if (count === 0) return t("projectUi.recovery.bodyNone", { name });
+  if (count === 1) return t("projectUi.recovery.bodyOne", { name, time });
+  return t("projectUi.recovery.body", { name, count, time });
+}
+
+/**
+ * Restore or discard the unsaved work a crashed session left behind. Not dismissable.
+ *
+ * Everything it promises is what a restore will bring back: the engine replays the journal onto
+ * the saved document before offering it (#396), so `records` stops where the replay will, and
+ * `records_lost` says that newer edits will not come back. That flag alone decides the warning.
+ * `chain_incomplete` is not read: it is also true after an ordinary crash, whose torn last record
+ * was never acknowledged, so it would warn when nothing is lost. With nothing to restore, only
+ * Discard is offered.
+ */
 function RecoveryDialog() {
   const { t } = useTranslation();
   const recovery = useSessionStore((s: SessionStore) => s.recovery);
@@ -41,8 +58,7 @@ function RecoveryDialog() {
   const controller = projectController();
   if (recovery === null) return null;
   const time = clockTime(recovery.last_ts);
-  const projectName = controller.projectName();
-  const count = String(recovery.records);
+  const count = recovery.records;
   return (
     <Dialog
       open
@@ -52,31 +68,31 @@ function RecoveryDialog() {
       footer={
         <>
           <Button
-            variant="ghost"
+            variant={count === 0 ? "primary" : "ghost"}
             size="lg"
             disabled={busy}
             onClick={() => void controller.discardRecovery()}
           >
             {t("projectUi.recovery.discard")}
           </Button>
-          <Button
-            variant="primary"
-            size="lg"
-            disabled={busy}
-            onClick={() => void controller.recover()}
-          >
-            {t("projectUi.recovery.restoreCount", { count, time })}
-          </Button>
+          {count === 0 ? null : (
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={busy}
+              onClick={() => void controller.recover()}
+            >
+              {t("projectUi.recovery.restoreCount", { count, time })}
+            </Button>
+          )}
         </>
       }
     >
-      <p className="body">
-        {recovery.records === 1
-          ? t("projectUi.recovery.bodyOne", { name: projectName, time })
-          : t("projectUi.recovery.body", { name: projectName, count, time })}
-      </p>
-      {recovery.chain_incomplete ? (
-        <DialogNote icon="triangle-alert">{t("projectUi.recovery.chainIncomplete")}</DialogNote>
+      <p className="body">{recoveryBody(t, controller.projectName(), count, time)}</p>
+      {recovery.records_lost ? (
+        <DialogNote icon="triangle-alert">
+          {t(count === 0 ? "projectUi.recovery.recordsLostAll" : "projectUi.recovery.recordsLost")}
+        </DialogNote>
       ) : null}
       <DialogNote>{t("projectUi.recovery.note")}</DialogNote>
     </Dialog>

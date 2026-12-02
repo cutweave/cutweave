@@ -1044,6 +1044,8 @@ export function recoveryDialog(page: Page) {
     dialog,
     restore: dialog.getByRole("button", { name: /^Restore unsaved changes/ }),
     discard: dialog.getByRole("button", { name: "Discard", exact: true }),
+    /** The warning that the newest edits will not come back (#396). */
+    lostWarning: dialog.getByText("Your newest edits cannot be restored."),
   };
 }
 

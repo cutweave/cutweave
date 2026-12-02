@@ -116,9 +116,11 @@ impl DirScan {
             .map_or(&[][..], |start| &self.segments[start..])
     }
 
-    /// What replay would recover, without applying anything: `None` when the chain holds no
-    /// transaction newer than the saved document.
-    pub(crate) fn available(&self) -> Option<RecoveryAvailable> {
+    /// The chain as read, without applying anything: `None` when it holds no transaction newer
+    /// than the saved document. Its count is only an upper bound on what a restore brings back,
+    /// because a record can be read whole and still not apply (#396); what is offered is
+    /// [`available`](Self::available).
+    fn read_unsaved(&self) -> Option<Unsaved> {
         let chain = self.chain();
         let base = chain.first()?.header.as_ref()?;
         let mut rev = base.base_rev;
@@ -147,35 +149,90 @@ impl DirScan {
                 break;
             }
         }
-        Some(RecoveryAvailable {
+        Some(Unsaved {
             records,
             base_rev: base.base_rev,
-            last_rev: rev,
             last_ts: last_ts?,
             chain_incomplete,
         })
     }
+
+    /// Whether the chain holds a transaction newer than the saved document: unsaved work that
+    /// needs a decision before the journal starts or the document is saved over it.
+    pub(crate) fn has_unsaved(&self) -> bool {
+        self.read_unsaved().is_some()
+    }
+
+    /// What a restore of the chain onto `base` (the saved document, as the restore will see it)
+    /// brings back: `None` when the chain holds no transaction newer than the saved document.
+    ///
+    /// The scan alone cannot say: a record whose checksum and revision are good can still carry a
+    /// patch whose preimages differ from the document, and replay stops there and restores
+    /// neither it nor anything after it. Offering what the scan read promised work a restore
+    /// then did not deliver, and warned of nothing (#396). So this is a dry run of the restore
+    /// itself: the same replay, onto the same document, kept only for its count. It skips the
+    /// invariant checks, which never stop a replay (ADR-0057), so a record that breaks one
+    /// counts as restored, because it will be.
+    pub(crate) fn available(&self, base: &Project) -> Option<RecoveryAvailable> {
+        let unsaved = self.read_unsaved()?;
+        let dry = replay_inner(self, base, true, false)?;
+        debug_assert!(
+            dry.report.applied <= unsaved.records,
+            "replay restored more than the scan read"
+        );
+        Some(RecoveryAvailable {
+            records: dry.report.applied,
+            base_rev: unsaved.base_rev,
+            last_rev: dry.rev,
+            last_ts: dry.commits.last().map_or(unsaved.last_ts, |c| c.at),
+            chain_incomplete: unsaved.chain_incomplete,
+            records_lost: dry.report.records_lost(),
+        })
+    }
+}
+
+/// The chain as the scan reads it, before anything is applied.
+struct Unsaved {
+    /// Transactions newer than the saved document, up to the first record that cannot be read
+    /// or does not continue the revision before it.
+    records: usize,
+    /// The committed revision of the saved document.
+    base_rev: Rev,
+    /// When the last of them was committed.
+    last_ts: WallTime,
+    /// See [`RecoveryAvailable::chain_incomplete`].
+    chain_incomplete: bool,
 }
 
 /// Unsaved work found in the journal when a project is opened (arch §17): the recovery UI
-/// offers to restore or discard it (`project.recover` / `project.discard_recovery`).
+/// offers to restore or discard it (`project.recover` / `project.discard_recovery`). Everything
+/// in it is what a restore will do, found by replaying the journal before the offer is made
+/// (#396), so the offer never promises more than the restore delivers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoveryAvailable {
-    /// Transactions committed after the last save that replay would restore.
+    /// Transactions committed after the last save that a restore will bring back.
     pub records: usize,
     /// The committed revision of the saved document.
     pub base_rev: Rev,
-    /// The committed revision after the last of them.
+    /// The committed revision after the last of them (`base_rev` when none will come back).
     pub last_rev: Rev,
-    /// When the last of them was committed.
+    /// When the last of them was committed; when none will come back, when the newest
+    /// transaction the journal holds was.
     pub last_ts: WallTime,
     /// The chain of records does not run unbroken to the journal's end: it finishes in a torn
     /// or corrupt record, or a revision gap, so replay will stop before the end. **An ordinary
     /// crash sets this**, because the journal ends mid-write; that record was never
-    /// acknowledged, so this says where replay stops, not that anything acknowledged is at
-    /// risk. What replay actually lost is
-    /// [`ProjectRecoverOutput::records_lost`](crate::session::ProjectRecoverOutput).
+    /// acknowledged, so this says where reading stops, not that anything acknowledged is at
+    /// risk: [`records_lost`](Self::records_lost) says that.
     pub chain_incomplete: bool,
+    /// A restore will lose records: it will stop at a record it cannot read or apply, so that
+    /// record and every record after it will not come back. The segment holding them is kept in
+    /// the project's backups folder. This is
+    /// [`ProjectRecoverOutput::records_lost`](crate::session::ProjectRecoverOutput) known before
+    /// the restore instead of after it, by the same rule ([`ReplayReport::records_lost`]) from
+    /// the same replay. A torn tail does not set it, and neither does a record that breaks a
+    /// model invariant: that one is restored (ADR-0057).
+    pub records_lost: bool,
 }
 
 /// Where replay stopped early, and why.
@@ -218,6 +275,22 @@ pub struct ReplayReport {
     /// (empty for every sound chain). Unlike [`stopped`](Self::stopped) this costs nothing:
     /// the chain before and after them is replayed in full.
     pub invalid: Vec<ReplayInvariant>,
+}
+
+impl ReplayReport {
+    /// Whether records were lost: replay stopped at a record it could not read or apply, so
+    /// that record and every record after it were not restored. A torn tail is not a loss
+    /// (that record was never acknowledged), and neither is a record that broke a model
+    /// invariant, which was restored ([`invalid`](Self::invalid), ADR-0057). The recovery
+    /// offer ([`RecoveryAvailable::records_lost`]) uses this rule, and so does the restore when
+    /// it decides to keep the segment; `project.recover`'s `records_lost` states the same rule,
+    /// and `tests/engine.rs` pins that the offer and that result agree.
+    #[must_use]
+    pub fn records_lost(&self) -> bool {
+        self.stopped
+            .as_ref()
+            .is_some_and(|s| s.reason != StopReason::Truncated)
+    }
 }
 
 /// Where appending continues after a replay.

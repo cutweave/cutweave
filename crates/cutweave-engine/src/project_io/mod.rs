@@ -371,13 +371,14 @@ impl ProjectStore {
         if lock.is_some() {
             // Crash leftovers from an interrupted save; we hold the lock, so they are ours.
             let _ = fs::remove_file(atomic::temp_path_for(&layout.document));
-            let pending = PendingJournal::scan(
+            let mut pending = PendingJournal::scan(
                 &layout.journal_dir(),
                 &layout.backups_dir(),
                 disk_sha256.clone(),
             )
             .map_err(|e| ProjectIoError::io("read journal", &layout.journal_dir(), e))?;
-            report.recovery = pending.available();
+            // Against the document as opened (media relinked): what `recover` will be given.
+            report.recovery = pending.assess(&project);
             pending_journal = Some(pending);
         }
         let store = ProjectStore {
@@ -451,7 +452,7 @@ impl ProjectStore {
         if self
             .pending_journal
             .as_ref()
-            .is_some_and(|p| p.available().is_some())
+            .is_some_and(PendingJournal::pending)
         {
             return Err(JournalError::RecoveryPending.into());
         }
@@ -492,7 +493,8 @@ impl ProjectStore {
 
     // ----- journal (WP-1C.02) ----------------------------------------------------------------
 
-    /// Unsaved work found in the journal and not yet recovered or discarded.
+    /// Unsaved work found in the journal and not yet recovered or discarded: what
+    /// [`recover`](Self::recover) will bring back, as worked out when the project was opened.
     #[must_use]
     pub fn recovery(&self) -> Option<RecoveryAvailable> {
         self.pending_journal.as_ref()?.available()
@@ -548,6 +550,7 @@ impl ProjectStore {
         let Some(pending) = self.pending_journal.take() else {
             return Err(JournalError::Closed.into());
         };
+        let offer = pending.assessed();
         match pending.start(config) {
             Ok(journal) => {
                 self.pending_journal = None;
@@ -555,14 +558,16 @@ impl ProjectStore {
                 Ok(journal)
             }
             Err(e) => {
-                // Scan again, so the decision can be retried.
+                // Scan again, so the decision can be retried. The offer stands: the document it
+                // was assessed against is not here to assess it again.
                 if let Some(sha) = &self.disk_sha256 {
                     self.pending_journal = PendingJournal::scan(
                         &self.layout.journal_dir(),
                         &self.layout.backups_dir(),
                         sha.clone(),
                     )
-                    .ok();
+                    .ok()
+                    .map(|p| p.with_offer(offer));
                 }
                 Err(e.into())
             }
