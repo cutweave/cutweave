@@ -133,7 +133,11 @@ impl Harness {
         }
         let take = take_file(&dir);
         let take = take.to_string_lossy();
-        probe = probe.with(&take, FakeProbe::audio(&take, 2));
+        let mut probed = FakeProbe::audio(&take, 2);
+        // The fake's own hash is the path, which a deep temp folder makes longer than a content
+        // hash may be (128 characters).
+        probed.content_hash = "take".to_owned();
+        probe = probe.with(&take, probed);
         let mut config = EngineConfig::new(EngineMode::Headless);
         config.port = Some(0);
         config.api.run_dir = Some(dir.path().join("run"));

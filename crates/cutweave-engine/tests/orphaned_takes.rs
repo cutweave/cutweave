@@ -100,9 +100,13 @@ struct FakeMedia(Arc<FakeProbe>);
 impl FakeMedia {
     fn reading(paths: &[&Path]) -> FakeMedia {
         let mut probe = FakeProbe::new();
-        for path in paths {
+        for (i, path) in paths.iter().enumerate() {
             let path = path_str(path);
-            probe = probe.with(&path, FakeProbe::audio(&path, 2));
+            let mut probed = FakeProbe::audio(&path, 2);
+            // The fake's own hash is the path, which a deep test folder makes longer than a
+            // content hash may be (128 characters).
+            probed.content_hash = format!("take-{i}");
+            probe = probe.with(&path, probed);
         }
         FakeMedia(Arc::new(probe))
     }
