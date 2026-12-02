@@ -6975,6 +6975,31 @@
     "message": "Cancel",
     "args": []
   },
+  "projectUi.engineStopped.title": {
+    "message": "The engine stopped",
+    "args": []
+  },
+  "projectUi.engineStopped.body": {
+    "message": "Cutweave cannot save {name}: the engine that writes the project is not running.",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.engineStopped.kept": {
+    "message": "Your unsaved edits are kept and will be offered the next time you open this project.",
+    "args": []
+  },
+  "projectUi.engineStopped.restart": {
+    "message": "Restart engine",
+    "args": []
+  },
+  "projectUi.engineStopped.close": {
+    "message": "Close window",
+    "args": []
+  },
   "projectUi.recovery.title": {
     "message": "Restore unsaved changes?",
     "args": []
