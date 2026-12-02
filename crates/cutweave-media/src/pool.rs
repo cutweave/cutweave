@@ -23,6 +23,18 @@
 //!   frame in flight: tens of milliseconds at 4K); the decoder thread drops the work at its next
 //!   packet. The WBS budget is 10 ms. Linked tokens ([`CancelToken::linked`]) are polled every
 //!   millisecond instead.
+//! - **Read-ahead** (issue #311). A checkout with [`DecodeOpts::read_ahead`] `= n` makes its
+//!   decoder's thread keep the `n` frames after the last one it returned decoded between calls
+//!   (at most 64 MiB of pictures), so a reader in presentation order (playback: a `seek_exact`
+//!   to the next frame, or `next_frame`) gets them without waiting for a decode, and the
+//!   decoders of several media decode at once instead of one after another on the caller's
+//!   thread. A call the frames ahead answer takes them under a short lock without a trip to the
+//!   decoder thread; frames before the one a seek asks for are let go on the way, and any other
+//!   call lets go of them all and goes to the decoder as before. A frame from there is the
+//!   decoder's own `next_frame`, bit-identical to a seek to it (as [`ReadBack`](crate::ReadBack)
+//!   relies on too). The last frame of a stream is always left to the decoder (end-of-stream
+//!   rules), and frames nobody asked for within 2 s are let go, so a stopped playback does not
+//!   hold pictures. A checkout without it (the default) decodes nothing ahead.
 //!
 //! A [`DecoderLease`] is a [`VideoDecoder`]; releasing it ([`DecoderPool::release`] or dropping
 //! it) returns the decoder to the pool. A decoder that failed (anything but a cancel or an
@@ -33,12 +45,13 @@
 //!   software ([`DecoderPool::hw_failed`]), so a stream the GPU cannot handle fails once, not
 //!   once per decoder.
 
+use std::collections::VecDeque;
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration as Wall;
+use std::time::{Duration as Wall, Instant};
 
 use cutweave_model::Time;
 
@@ -49,11 +62,17 @@ use crate::{CancelToken, FrameIndex, MediaError, VideoFrame};
 /// How long a blocked wait sleeps between looks at its token. A native cancel wakes it at
 /// once; this only bounds how often linked checks are polled (the OS timer may stretch it).
 const WAIT_SLICE: Wall = Wall::from_millis(1);
+/// The most bytes of pictures one decoder keeps decoded ahead (at least one frame): eight
+/// 1080p 4:2:0 frames, five 4K ones.
+const AHEAD_BYTES: usize = 64 << 20;
+/// Frames decoded ahead that no call asked for within this long are let go (playback stopped).
+const AHEAD_IDLE: Wall = Wall::from_secs(2);
 
 // ---------------------------------------------------------------------------------------------
 // A decoder on its own thread
 // ---------------------------------------------------------------------------------------------
 
+#[derive(Clone, Copy)]
 enum Call {
     Next,
     Seek(Time),
@@ -113,10 +132,164 @@ impl Drop for ReplySender {
     }
 }
 
-/// A decoder running calls on its own thread. Dropping it ends the thread after the call in
-/// progress (which its token cancels); the decoder is closed there.
+/// What the decoder thread decoded ahead of its caller ([`DecodeOpts::read_ahead`]).
+enum Ahead {
+    Frame(VideoFrame),
+    /// `next_frame` reported the end of the stream.
+    End,
+    /// Decoding ahead failed: the call that gets this far gets the error.
+    Failed(MediaError),
+}
+
+/// Bytes of `frame`'s planes.
+fn frame_bytes(frame: &VideoFrame) -> usize {
+    frame.planes.iter().map(|p| p.data.len()).sum()
+}
+
+/// The decoder thread's work and what it decoded ahead, behind one lock.
+struct Inbox {
+    jobs: VecDeque<Job>,
+    /// Frames after the last one a call got, in presentation order, each the decoder's own
+    /// (a seek to it returns the same frame).
+    ahead: VecDeque<Ahead>,
+    /// Bytes of the frames in `ahead`.
+    ahead_bytes: usize,
+    /// Frames to keep decoded ahead: the last call's [`DecodeOpts::read_ahead`].
+    depth: usize,
+    /// The decoder sits right after the last entry of `ahead`, or after `returned` when `ahead`
+    /// is empty, so its `next_frame` is the frame that follows. False once frames ahead were
+    /// let go unused, or a call failed or was cancelled.
+    in_order: bool,
+    /// The pts of the last frame a call got.
+    returned: Option<Time>,
+    /// When a call last came (frames nobody asks for within [`AHEAD_IDLE`] are let go).
+    asked: Instant,
+    /// The decoder's hardware state after its last decode (for calls answered from `ahead`).
+    hw: Hw,
+    /// The worker was dropped: the thread ends.
+    closed: bool,
+}
+
+impl Inbox {
+    /// Whether the thread should decode one more frame ahead now.
+    fn wants_more(&self) -> bool {
+        self.in_order
+            && !self.closed
+            && self.jobs.is_empty()
+            && self.ahead.len() < self.depth
+            && self.ahead_bytes < AHEAD_BYTES
+            && matches!(self.ahead.back(), None | Some(Ahead::Frame(_)))
+    }
+
+    fn pop(&mut self) -> Option<Ahead> {
+        let entry = self.ahead.pop_front()?;
+        if let Ahead::Frame(f) = &entry {
+            self.ahead_bytes = self.ahead_bytes.saturating_sub(frame_bytes(f));
+        }
+        Some(entry)
+    }
+
+    /// Lets go of every frame decoded ahead; the decoder is then past `returned`.
+    fn drop_ahead(&mut self) {
+        if !self.ahead.is_empty() {
+            self.ahead.clear();
+            self.ahead_bytes = 0;
+            self.in_order = false;
+        }
+    }
+
+    /// `call`'s answer from the frames decoded ahead, if they hold it. On the way to the frame
+    /// a seek asks for, the frames before it are let go (the decoder would decode past them
+    /// anyway). The last frame of the stream is left to the decoder, which knows where the
+    /// stream ends ([`VideoDecoder::seek_exact`]'s `OutOfRange`).
+    fn serve(
+        &mut self,
+        call: Call,
+        index: &FrameIndex,
+    ) -> Option<Result<Option<VideoFrame>, MediaError>> {
+        let answer = match call {
+            Call::Next => match self.ahead.front()? {
+                // The end stays the end for the calls after it.
+                Ahead::End => return Some(Ok(None)),
+                Ahead::Frame(_) | Ahead::Failed(_) => self.pop()?,
+            },
+            Call::Seek(t) => {
+                let n = index.frame_at(t);
+                if n + 1 >= index.frame_count() {
+                    return None;
+                }
+                let want = index.time_of(n)?;
+                loop {
+                    match self.ahead.front()? {
+                        Ahead::Frame(f) if f.pts < want => {
+                            self.pop();
+                        }
+                        Ahead::Frame(f) if f.pts == want => break self.pop()?,
+                        _ => return None,
+                    }
+                }
+            }
+        };
+        Some(match answer {
+            Ahead::Frame(f) => {
+                self.returned = Some(f.pts);
+                Ok(Some(f))
+            }
+            Ahead::End => Ok(None),
+            Ahead::Failed(e) => {
+                self.in_order = false;
+                Err(e)
+            }
+        })
+    }
+}
+
+/// A decoder's hardware state: [`VideoDecoder::is_hw`] and [`VideoDecoder::hw_failed`].
+#[derive(Clone, Copy)]
+struct Hw {
+    is_hw: bool,
+    failed: bool,
+}
+
+impl Hw {
+    fn of(decoder: &dyn VideoDecoder) -> Hw {
+        Hw {
+            is_hw: decoder.is_hw(),
+            failed: decoder.hw_failed(),
+        }
+    }
+}
+
+/// What a [`Worker`] and its thread share.
+struct WorkerShared {
+    inbox: Mutex<Inbox>,
+    /// Signals the thread: a job, room ahead, or the end.
+    work: Condvar,
+    /// Stops a decode ahead in progress when the worker is dropped.
+    stop: CancelToken,
+    /// The pool's read-ahead counters.
+    counts: Arc<AheadCounts>,
+}
+
+impl WorkerShared {
+    fn lock(&self) -> MutexGuard<'_, Inbox> {
+        self.inbox.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Frames decoded ahead and frames served from there, over a pool's life.
+#[derive(Debug, Default)]
+struct AheadCounts {
+    decoded: AtomicU64,
+    served: AtomicU64,
+}
+
+/// A decoder running calls on its own thread, and decoding ahead between them when the caller
+/// asks for it ([`DecodeOpts::read_ahead`]). Dropping it ends the thread after the call in
+/// progress (which its token cancels) or the frame it is decoding ahead; the decoder is closed
+/// there.
 struct Worker {
-    jobs: mpsc::Sender<Job>,
+    shared: Arc<WorkerShared>,
     index: Arc<FrameIndex>,
     is_hw: bool,
     hw_failed: bool,
@@ -125,40 +298,43 @@ struct Worker {
 }
 
 impl Worker {
-    fn spawn(mut decoder: Box<dyn VideoDecoder>) -> Result<Worker, MediaError> {
+    fn spawn(
+        decoder: Box<dyn VideoDecoder>,
+        counts: Arc<AheadCounts>,
+    ) -> Result<Worker, MediaError> {
         let index = decoder.index();
         let is_hw = decoder.is_hw();
         let hw_failed = decoder.hw_failed();
         let hw_decoder = decoder.hw_decoder().map(str::to_owned);
-        let (jobs, inbox) = mpsc::channel::<Job>();
+        let shared = Arc::new(WorkerShared {
+            inbox: Mutex::new(Inbox {
+                jobs: VecDeque::new(),
+                ahead: VecDeque::new(),
+                ahead_bytes: 0,
+                depth: 0,
+                in_order: true,
+                returned: None,
+                asked: Instant::now(),
+                hw: Hw {
+                    is_hw,
+                    failed: hw_failed,
+                },
+                closed: false,
+            }),
+            work: Condvar::new(),
+            stop: CancelToken::new(),
+            counts,
+        });
+        let thread_shared = Arc::clone(&shared);
+        let thread_index = Arc::clone(&index);
         thread::Builder::new()
             .name("cutweave-decoder".to_owned())
-            .spawn(move || {
-                while let Ok(job) = inbox.recv() {
-                    let result = if job.cancel.is_cancelled() {
-                        Err(MediaError::Cancelled)
-                    } else {
-                        decoder.set_cancel(Some(job.cancel));
-                        let r = match job.call {
-                            Call::Next => decoder.next_frame(),
-                            Call::Seek(t) => decoder.seek_exact(t).map(Some),
-                        };
-                        decoder.set_cancel(None);
-                        r
-                    };
-                    // The caller may have stopped waiting (cancelled); that is fine.
-                    job.reply.send(Reply {
-                        result,
-                        is_hw: decoder.is_hw(),
-                        hw_failed: decoder.hw_failed(),
-                    });
-                }
-            })
+            .spawn(move || run_worker(decoder, &thread_shared, &thread_index))
             .map_err(|e| MediaError::Backend {
                 message: format!("cannot start a decoder thread: {e}"),
             })?;
         Ok(Worker {
-            jobs,
+            shared,
             index,
             is_hw,
             hw_failed,
@@ -166,9 +342,32 @@ impl Worker {
         })
     }
 
-    /// Runs `call` on the decoder thread and waits for the answer or for `cancel`.
-    fn call(&mut self, call: Call, cancel: &CancelToken) -> Result<Option<VideoFrame>, MediaError> {
+    /// Runs `call` and waits for the answer or for `cancel`: from the frames decoded ahead when
+    /// they hold it (no trip to the decoder thread), else on the decoder thread. `read_ahead`:
+    /// frames the thread keeps decoded ahead from now on.
+    fn call(
+        &mut self,
+        call: Call,
+        cancel: &CancelToken,
+        read_ahead: u8,
+    ) -> Result<Option<VideoFrame>, MediaError> {
         cancel.check()?;
+        {
+            let mut inbox = self.shared.lock();
+            inbox.depth = usize::from(read_ahead);
+            inbox.asked = Instant::now();
+            if let Some(result) = inbox.serve(call, &self.index) {
+                self.is_hw = inbox.hw.is_hw;
+                self.hw_failed |= inbox.hw.failed;
+                drop(inbox);
+                if matches!(result, Ok(Some(_))) {
+                    self.shared.counts.served.fetch_add(1, Ordering::Relaxed);
+                }
+                // There is room ahead again.
+                self.shared.work.notify_all();
+                return result;
+            }
+        }
         let slot = Arc::new(Slot::default());
         // Registered before the job is sent and the token checked again: a cancel in between
         // wakes the wait below instead of being missed.
@@ -188,8 +387,16 @@ impl Worker {
                 sent: false,
             },
         };
-        if let Err(mpsc::SendError(job)) = self.jobs.send(job) {
-            drop(job); // answers "stopped"
+        {
+            let mut inbox = self.shared.lock();
+            if inbox.closed {
+                drop(inbox);
+                drop(job); // answers "stopped"
+            } else {
+                inbox.jobs.push_back(job);
+                drop(inbox);
+                self.shared.work.notify_all();
+            }
         }
         let mut reply = slot.reply.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
@@ -208,6 +415,130 @@ impl Worker {
                 .wait_timeout(reply, WAIT_SLICE)
                 .map_or_else(|e| e.into_inner().0, |(guard, _)| guard);
         }
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        self.shared.lock().closed = true;
+        self.shared.stop.cancel();
+        self.shared.work.notify_all();
+    }
+}
+
+/// The decoder thread: runs the calls in order and, between them, decodes ahead while the last
+/// caller asked for it and there is room.
+fn run_worker(mut decoder: Box<dyn VideoDecoder>, shared: &WorkerShared, index: &FrameIndex) {
+    let mut inbox = shared.lock();
+    loop {
+        if let Some(job) = inbox.jobs.pop_front() {
+            let (result, hw) = if job.cancel.is_cancelled() {
+                (Err(MediaError::Cancelled), inbox.hw)
+            } else if let Some(result) = inbox.serve(job.call, index) {
+                if matches!(result, Ok(Some(_))) {
+                    shared.counts.served.fetch_add(1, Ordering::Relaxed);
+                }
+                (result, inbox.hw)
+            } else {
+                // What is ahead (if anything) is not this call's answer: the decoder answers.
+                inbox.drop_ahead();
+                let resume = !inbox.in_order;
+                let returned = inbox.returned;
+                drop(inbox);
+                decoder.set_cancel(Some(job.cancel));
+                let result = match job.call {
+                    Call::Seek(t) => decoder.seek_exact(t).map(Some),
+                    // Frames ahead were let go: the frame after the last one returned.
+                    Call::Next if resume => next_after(decoder.as_mut(), index, returned),
+                    Call::Next => decoder.next_frame(),
+                };
+                decoder.set_cancel(None);
+                let hw = Hw::of(decoder.as_ref());
+                inbox = shared.lock();
+                inbox.hw = hw;
+                match &result {
+                    Ok(Some(frame)) => {
+                        inbox.returned = Some(frame.pts);
+                        inbox.in_order = true;
+                    }
+                    // The end, or a seek past it: the decoder stays where it was.
+                    Ok(None) | Err(MediaError::OutOfRange { .. }) => {}
+                    Err(_) => inbox.in_order = false,
+                }
+                (result, hw)
+            };
+            drop(inbox);
+            // The caller may have stopped waiting (cancelled); that is fine.
+            job.reply.send(Reply {
+                result,
+                is_hw: hw.is_hw,
+                hw_failed: hw.failed,
+            });
+            inbox = shared.lock();
+            continue;
+        }
+        if inbox.closed {
+            break;
+        }
+        if inbox.wants_more() {
+            drop(inbox);
+            decoder.set_cancel(Some(shared.stop.clone()));
+            let result = decoder.next_frame();
+            decoder.set_cancel(None);
+            let hw = Hw::of(decoder.as_ref());
+            inbox = shared.lock();
+            inbox.hw = hw;
+            match result {
+                Ok(Some(frame)) => {
+                    inbox.ahead_bytes += frame_bytes(&frame);
+                    inbox.ahead.push_back(Ahead::Frame(frame));
+                    shared.counts.decoded.fetch_add(1, Ordering::Relaxed);
+                }
+                Ok(None) => inbox.ahead.push_back(Ahead::End),
+                // Only the worker's own token: it is being dropped.
+                Err(MediaError::Cancelled) => inbox.in_order = false,
+                Err(e) => inbox.ahead.push_back(Ahead::Failed(e)),
+            }
+            continue;
+        }
+        // Nothing to do: wait for a call, room ahead or the end. Frames decoded ahead that
+        // nobody asked for within AHEAD_IDLE are let go (playback stopped).
+        if inbox.ahead.is_empty() {
+            inbox = shared
+                .work
+                .wait(inbox)
+                .unwrap_or_else(PoisonError::into_inner);
+        } else {
+            let idle = inbox.asked.elapsed();
+            if idle >= AHEAD_IDLE {
+                inbox.drop_ahead();
+                continue;
+            }
+            inbox = shared
+                .work
+                .wait_timeout(inbox, AHEAD_IDLE.saturating_sub(idle))
+                .map_or_else(|e| e.into_inner().0, |(guard, _)| guard);
+        }
+    }
+    // Calls still queued are answered "stopped" as their senders drop.
+    let jobs = std::mem::take(&mut inbox.jobs);
+    inbox.drop_ahead();
+    drop(inbox);
+    drop(jobs);
+    drop(decoder);
+}
+
+/// The frame after the one with pts `returned` (the first frame without one), by seeking to it;
+/// `None` past the last frame: a sequential reader's next frame once the decoder moved on.
+fn next_after(
+    decoder: &mut dyn VideoDecoder,
+    index: &FrameIndex,
+    returned: Option<Time>,
+) -> Result<Option<VideoFrame>, MediaError> {
+    let n = returned.map_or(0, |p| index.frame_at(p) + 1);
+    match index.time_of(n) {
+        Some(t) if n < index.frame_count() => decoder.seek_exact(t).map(Some),
+        _ => Ok(None),
     }
 }
 
@@ -249,6 +580,8 @@ struct Shared {
     max_live: usize,
     state: Mutex<State>,
     changed: Condvar,
+    /// Frames its decoders read ahead, and served from there.
+    ahead: Arc<AheadCounts>,
 }
 
 impl Shared {
@@ -287,6 +620,7 @@ impl DecoderPool {
                 max_live: max_live.max(1),
                 state: Mutex::new(State::default()),
                 changed: Condvar::new(),
+                ahead: Arc::default(),
             }),
         }
     }
@@ -339,6 +673,16 @@ impl DecoderPool {
     #[must_use]
     pub fn evicted(&self) -> u64 {
         self.shared.lock().evicted
+    }
+
+    /// Frames this pool's decoders decoded ahead of their callers, and how many of them a call
+    /// got ([`DecodeOpts::read_ahead`]), over the pool's life.
+    #[must_use]
+    pub fn read_ahead_counts(&self) -> (u64, u64) {
+        (
+            self.shared.ahead.decoded.load(Ordering::Relaxed),
+            self.shared.ahead.served.load(Ordering::Relaxed),
+        )
     }
 
     /// Whether a decoder of this media went over from hardware to software after a failure
@@ -441,7 +785,7 @@ impl DecoderPool {
             .shared
             .backend
             .open_decoder(&self.shared.path, &with_index)
-            .and_then(Worker::spawn);
+            .and_then(|decoder| Worker::spawn(decoder, Arc::clone(&self.shared.ahead)));
         let mut st = self.shared.lock();
         st.opening -= 1;
         let mut key = opts.clone();
@@ -575,7 +919,7 @@ impl DecoderLease {
                 message: "the decoder lease was already released".to_owned(),
             });
         };
-        let result = worker.call(call, &self.cancel);
+        let result = worker.call(call, &self.cancel, self.opts.read_ahead);
         if worker.hw_failed && !self.hw_failed_seen {
             self.hw_failed_seen = true;
             self.shared.lock().hw_failed = true;
