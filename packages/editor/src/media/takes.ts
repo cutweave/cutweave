@@ -87,5 +87,8 @@ export function importTakes(
   store: StoreApi<TakesState> = takesStore,
 ): Promise<ImportSummary | null> {
   store.getState().answer();
-  return importMedia(deps, takes.map((take) => take.path));
+  return importMedia(
+    deps,
+    takes.map((take) => take.path),
+  );
 }

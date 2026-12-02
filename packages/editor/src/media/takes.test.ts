@@ -102,11 +102,7 @@ describe("importTakes", () => {
     const engine = createEngineStore();
     engine.setState({ rpc: { call, on: () => () => {} } as never });
     const toasts = createToastStore();
-    const done = importTakes(
-      { engine, toasts, t: (key) => key },
-      store.getState().offered,
-      store,
-    );
+    const done = importTakes({ engine, toasts, t: (key) => key }, store.getState().offered, store);
     expect(store.getState().offered).toEqual([]);
     const summary = await done;
     expect(call).toHaveBeenCalledTimes(1);
