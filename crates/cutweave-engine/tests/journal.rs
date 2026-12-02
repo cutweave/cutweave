@@ -695,6 +695,49 @@ fn a_torn_record_that_a_later_segment_follows_is_a_loss() {
     );
 }
 
+/// #398 reports an unreadable journal file only when no segment that reads continues the saved
+/// document. Beside one that does, nothing says whether the file held newer work or is the
+/// previous journal, whose work the saved document already holds (as here): warning of a loss
+/// that did not happen would spend the credibility the next real warning needs. The file still
+/// goes to the backups folder.
+#[test]
+fn a_damaged_previous_journal_beside_a_chain_that_reads_is_not_a_loss() {
+    let t = TempDir::new("damaged-previous");
+    let folder = create_project(&t.0, "Damaged Previous", &fixture(1));
+    let (previous, saved) = {
+        let mut s = open_session(&folder, &SessionOptions::default());
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 1);
+        let previous = s.journal.segment_path();
+        s.store
+            .save_snapshot(&s.handle.committed_snapshot())
+            .unwrap();
+        (previous, s.handle.committed_snapshot().doc.clone())
+    };
+    assert_eq!(segments(&folder).len(), 2, "the previous journal is kept");
+    let mut bytes = fs::read(&previous).unwrap();
+    bytes[8 + 4 + 16] ^= 0x55;
+    fs::write(&previous, &bytes).unwrap();
+
+    let opened = ProjectStore::open(&folder).unwrap();
+    assert!(
+        opened.report.recovery.is_none(),
+        "{:?}",
+        opened.report.recovery
+    );
+    drop(opened);
+    let s = open_session(&folder, &SessionOptions::default());
+    assert!(!s.recovered.report.records_lost());
+    assert_eq!(s.handle.committed_snapshot().doc, saved);
+    assert!(
+        backups(&folder)
+            .iter()
+            .any(|b| b.starts_with("journal-unreadable-")),
+        "{:?}",
+        backups(&folder)
+    );
+}
+
 /// The other side of #398: a segment cut short before anything was written after its header
 /// (empty, inside the magic, after the magic, inside the header) or before its first record
 /// was whole holds nothing that was acknowledged. That loses nothing, so there is no offer and
