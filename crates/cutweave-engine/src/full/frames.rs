@@ -708,6 +708,15 @@ impl PreviewFrames {
         self
     }
 
+    /// Frames the playback decoders of `media` decoded ahead and served from there (tests).
+    #[cfg(test)]
+    pub(crate) fn read_ahead_counts(&self, media: MediaId) -> (u64, u64) {
+        self.held
+            .borrow()
+            .get(&media)
+            .map_or((0, 0), |h| h.pool.read_ahead_counts())
+    }
+
     /// Windows the read-back of `media` decoded so far (tests).
     #[cfg(all(test, feature = "ffmpeg"))]
     pub(crate) fn readback_fills(&self, media: MediaId) -> u64 {
@@ -1137,5 +1146,99 @@ impl FrameSource for PreviewRequest<'_> {
         }
         held.offline = offline;
         fetched
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use cutweave_commands::{DocActor, DocConfig, Registry};
+    use cutweave_media::FakeBackend;
+    use cutweave_media::testing::{FakeMedia, FakeVideo};
+    use cutweave_model::{ColorTags, FrameRate, MediaKind};
+
+    use super::*;
+
+    /// Issue #311: playback asks its decoders to read ahead, so the render thread's pictures
+    /// come ready from the decoder threads, and they are the media's own frames in order.
+    #[test]
+    fn playback_pictures_come_from_the_read_ahead_and_are_the_media_frames() {
+        const PATH: &str = "/fake/read-ahead.mp4";
+        let video = FakeVideo::new(64, 36, FrameRate::FPS_30, 300);
+        let media = FakeMedia::video(video.clone());
+        let probe = media.probe().unwrap();
+        // 2 ms a decoded frame: a picture that is not ready yet takes visibly longer.
+        let backend: Arc<dyn MediaBackend> = Arc::new(
+            FakeBackend::new()
+                .with_frame_cost(std::time::Duration::from_millis(2))
+                .with_media(PATH, media),
+        );
+        let id = MediaId::from_u128(9);
+        let mut project = Project::new("read-ahead");
+        project
+            .media
+            .insert(id, MediaAsset::file(id, MediaKind::Video, PATH, probe));
+        let actor = DocActor::spawn(DocConfig::new(Arc::new(Registry::new()), project)).unwrap();
+        let current = CurrentDoc::default();
+        current.set(Some(actor.handle().clone()));
+        let frames = Arc::new(MediaFrames::new(
+            Some(backend),
+            current,
+            Arc::new(FrameCache::new(64 << 20)),
+            None,
+            Arc::default(),
+        ));
+        let preview = PreviewFrames::new(frames);
+        let snapshot = actor.handle().snapshot();
+        let cancel = cutweave_playback::transport::CancelToken::never();
+        let at = |n: i64| FrameRate::FPS_30.frame_to_time(n).unwrap();
+        let picture = |n: i64, mode| {
+            let request = FrameRequest {
+                media: id,
+                stream: Some(0),
+                source_time: at(n),
+                source_size: Some((64, 36)),
+                rotation: 0,
+                color: ColorTags::default(),
+                still: false,
+                proxy: false,
+                drawn_long_edge: None,
+            };
+            preview
+                .request(&snapshot, &cancel, mode)
+                .frame(&request)
+                .unwrap()
+        };
+        let expect = |n: i64, got: &VideoFrame| {
+            let frame = video
+                .frame(u64::try_from(n).unwrap(), video.format)
+                .unwrap();
+            let want: Vec<&[u8]> = frame.planes.iter().map(|p| p.data.as_slice()).collect();
+            let have: Vec<&[u8]> = got.planes.iter().map(|p| p.data.as_slice()).collect();
+            assert_eq!(have, want, "frame {n}");
+        };
+        // Playback, with a frame skipped now and then (a render that fell behind).
+        let mut n = 0;
+        while n < 90 {
+            expect(n, &picture(n, DecodeMode::Sequential));
+            // A frame period of the render thread's other work.
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            n += if n % 10 == 9 { 2 } else { 1 };
+        }
+        let (decoded, served) = preview.read_ahead_counts(id);
+        assert!(
+            served >= 60,
+            "{served} of about 80 pictures came from the read-ahead ({decoded} decoded ahead)"
+        );
+        // A pause, a seek elsewhere and playback from there: still the media's own frames.
+        expect(200, &picture(200, DecodeMode::Seek));
+        for n in 200..210 {
+            expect(n, &picture(n, DecodeMode::Sequential));
+        }
+        expect(31, &picture(31, DecodeMode::Seek));
+        for n in 31..40 {
+            expect(n, &picture(n, DecodeMode::Sequential));
+        }
     }
 }
