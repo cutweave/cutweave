@@ -1,0 +1,32 @@
+# Budget misses that are known, understood and tracked in an issue (WP-2J.04, #290).
+#
+# The nightly absolute check judges a reference-machine result against bench/budgets.toml. A row
+# listed here does not turn the check red while the figure stays no worse than `ceiling`: it is
+# reported as KNOWN MISS with the issue number, on the check and on the trend page, every night.
+# Past the ceiling it fails (the miss got worse). A row that now passes the budget is reported as
+# "now passing: remove it from this file". The budget itself is never changed to fit a miss.
+#
+# The pull-request gate never reads this file: it is relative (15% against main), so a metric that
+# misses its budget today passes while it does not get worse.
+#
+# Fields: id (a budgets.toml row), machine (a machines.toml id), issue (the tracking issue),
+# ceiling (the worst value still accepted, in the budget's unit), recorded (the figure when the
+# row was written), review_by (a date; after it the check warns that the row is overdue).
+
+[[known_miss]]
+id = "playback_1080p60_dropped_frames"
+machine = "ref-win-igpu"
+issue = 311
+ceiling = 1800
+recorded = 1421
+review_by = "2027-01-31"
+note = "1080p60 playback tops out near 38 fps on an iGPU and on an RTX 3080 alike; decode starvation suspected, not the GPU. Must pass for M2."
+
+[[known_miss]]
+id = "scrub_4k_longgop_p95_ms"
+machine = "ref-win-igpu"
+issue = 311
+ceiling = 900
+recorded = 721.7
+review_by = "2027-01-31"
+note = "4K long-GOP scrub: all of it in the refine pass, no cache hits; a seek decodes up to 250 frames. Must pass for M2."

@@ -343,7 +343,7 @@ fn the_waveform_of_a_sine_peaks_at_the_expected_rows() {
         assert_eq!(levels["slice"], json!(secs(4.0) / 64));
         assert_eq!(levels["silences"], json!([]));
         assert_eq!(levels["silence_below_db"], json!(-60.0));
-        assert!(levels.get("lufs_integrated").is_none());
+        assert!(levels.get("integrated_lufs").is_none());
         assert_eq!(out.get("scale_db").and_then(Value::as_f64), scale_db);
 
         // The same peaks over HTTP: a PNG of the same size, cacheable by content.
@@ -431,7 +431,7 @@ fn the_mix_of_a_sequence_reports_its_two_second_gap_and_the_loudness() {
     let slices = levels["peaks_db"].as_array().unwrap();
     assert!(slices[4].is_number() && slices[30].is_null() && slices[60].is_number());
     // Loudness: a reading every 100 ms; the tone is heard, the gap is quieter.
-    let integrated = levels["lufs_integrated"].as_f64().unwrap();
+    let integrated = levels["integrated_lufs"].as_f64().unwrap();
     assert!((-30.0..-3.0).contains(&integrated), "{integrated} LUFS");
     let course = levels["lufs_short_term"].as_array().unwrap();
     assert_eq!(course.len(), 80);

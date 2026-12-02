@@ -617,16 +617,18 @@ export class EngineSupervisor {
       if (!live()) return;
       if (run.recover && run.project !== null) {
         let applied = 0;
-        let damaged = false;
+        let records_lost = false;
+        let invalid = 0;
         if (hello.recoveryPending) {
           try {
             const out = (await rpc.call(
               "project.recover",
               { _meta: { request_id: uuidv7() } },
               60_000,
-            )) as { applied?: unknown; damaged?: unknown } | null;
+            )) as { applied?: unknown; records_lost?: unknown; invalid?: unknown } | null;
             applied = typeof out?.applied === "number" ? out.applied : 0;
-            damaged = out?.damaged === true;
+            records_lost = out?.records_lost === true;
+            invalid = typeof out?.invalid === "number" ? out.invalid : 0;
           } catch (err) {
             recoveryError = {
               code: "recovery_failed",
@@ -635,7 +637,7 @@ export class EngineSupervisor {
           }
         }
         if (recoveryError === undefined) {
-          recovery = { project: hello.path ?? run.project, applied, damaged };
+          recovery = { project: hello.path ?? run.project, applied, records_lost, invalid };
         }
       }
       if (!live()) return;

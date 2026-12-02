@@ -42,7 +42,7 @@ use std::{
 
 use cutweave_commands::{
     Annotations, CmdError, Command, CommandSpec, Described, EngineCommand, EntryKind, McpExposure,
-    QueryCtx, Registrable, Registry, RegistryError, Scope, Tx, command, wire,
+    QueryCtx, QuotedText, Registrable, Registry, RegistryError, Scope, Tx, command, wire,
 };
 use cutweave_model::{
     EntityKind, ImageSequence, MediaAsset, MediaId, MediaKind, ProbeInfo, Project, StreamKind,
@@ -351,10 +351,11 @@ impl RelinkCtx {
             return Err(CmdError::invalid(
                 pointer,
                 format!(
-                    "`{path}` is outside the folders you may read (the project folder and the \
-                     folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                    "outside the folders you may read (the project folder and the folders \
+                     the user allowed); {OUTSIDE_ROOTS_HINT}"
                 ),
-            ));
+            )
+            .quoting(QuotedText::path(path)));
         }
         Ok(())
     }
@@ -537,11 +538,14 @@ impl MediaRelink {
         } else {
             let (dir, name) = parent_and_name(&self.path);
             if !is_frame_name(run, name) {
+                // The file name and the run's pattern are both read from the disk (#347).
                 return Err(invalid(format!(
-                    "`{name}` is not a picture of this image sequence (`{}`, {} to {last}); name \
-                     one of its pictures at the new place, or the folder they are in",
-                    run.pattern, run.first
-                )));
+                    "not a picture of this image sequence ({} to {last}); name one of its \
+                     pictures at the new place, or the folder they are in",
+                    run.first
+                ))
+                .quoting(QuotedText::path(name))
+                .quoting(QuotedText::name(&run.pattern)));
             }
             dir
         };
@@ -552,10 +556,12 @@ impl MediaRelink {
         let gone = ctx.frames_gone(dir, run);
         if gone > 0 {
             return Err(invalid(format!(
-                "the run is not complete there: {gone} of the pictures `{}` ({} to {last}) are \
-                 not in `{dir}`",
-                run.pattern, run.first
-            )));
+                "the run is not complete there: {gone} of its pictures ({} to {last}) are not \
+                 in that folder",
+                run.first
+            ))
+            .quoting(QuotedText::path(dir))
+            .quoting(QuotedText::name(&run.pattern)));
         }
         // The run's own hash: the prober's answer for its locator, as at import.
         let probed = policy::probe_all(
@@ -630,8 +636,9 @@ impl EngineCommand for MediaRelink {
         if !same && let Some(problem) = stand_in_problem(&asset, &probed) {
             return Err(CmdError::invalid(
                 "/path",
-                format!("`{}` cannot replace this asset: {problem}", self.path),
-            ));
+                format!("cannot replace this asset: {problem}"),
+            )
+            .quoting(QuotedText::path(&self.path)));
         }
         ctx.relocate(vec![MediaSetLocation {
             media: self.media,
@@ -846,10 +853,10 @@ impl EngineCommand for MediaRelinkFolder {
     fn run(&self, ctx: &mut RelinkCtx) -> Result<MediaRelinkFolderOutput, CmdError> {
         ctx.check_path("/folder", &self.folder)?;
         if !ctx.files.is_folder(&self.folder) {
-            return Err(CmdError::invalid(
-                "/folder",
-                format!("`{}` is not a folder that can be read", self.folder),
-            ));
+            return Err(
+                CmdError::invalid("/folder", "not a folder that can be read")
+                    .quoting(QuotedText::path(&self.folder)),
+            );
         }
         let targets = self.targets(ctx)?;
         let mut out = MediaRelinkFolderOutput {

@@ -26,7 +26,7 @@ pub mod codes {
     pub const INTERNAL_ERROR: i64 = -32_603;
     /// `not_found`: an ID does not exist.
     pub const NOT_FOUND: i64 = -32_001;
-    /// `locked`: a locked track or item, or another connection's transaction.
+    /// `locked`: a locked track, or another connection's open transaction.
     pub const LOCKED: i64 = -32_002;
     /// `conflict`: stale `expected_rev` (`data.current_rev`), reused `request_id`, undo target
     /// modified, item in another actor's gesture.

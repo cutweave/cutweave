@@ -26,6 +26,7 @@ import type {
 } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
 import type { TKey } from "../i18n/index.ts";
+import { UNIT_SPACE } from "../i18n/units.ts";
 import { parseTimeInput } from "../time/timeInput.ts";
 import { MAX_SIDE, MIN_SIDE, parseFps, safeFileStem } from "./exportSettings.ts";
 
@@ -227,8 +228,8 @@ export function fpsLabel(rate: FrameRate): string {
 export function humanBytes(n: number): string {
   const MB = 1_000_000;
   const GB = 1_000_000_000;
-  if (n >= GB) return `${Math.floor(n / GB)}.${Math.floor((n % GB) / (GB / 10))} GB`;
-  return `${Math.max(1, Math.ceil(n / MB))} MB`;
+  if (n >= GB) return `${Math.floor(n / GB)}.${Math.floor((n % GB) / (GB / 10))}${UNIT_SPACE}GB`;
+  return `${Math.max(1, Math.ceil(n / MB))}${UNIT_SPACE}MB`;
 }
 
 /** Seconds as `m:ss` (`h:mm:ss` from an hour). */
@@ -672,15 +673,38 @@ export interface OfflineFacts {
   readonly names: readonly string[];
 }
 
+/** One entry of a refusal's `quoted` list: text from outside the engine, and what it is (#347). */
+interface QuotedEntry {
+  readonly what?: unknown;
+  readonly text?: unknown;
+}
+
 /**
- * Reads the engine's refusal at `/media/<id>` ("2 media files are missing: `a.mp4`, `b.wav`;
- * relink them …"). A message in another form still counts as one missing file, unnamed.
+ * Reads the engine's refusal of an export at `/media/<id>`.
+ *
+ * The **names** come from the refusal's `quoted` list, never from the message. Since #347 a file
+ * name is not formatted into a message — it is carried beside it, because a message is free-form
+ * text an agent reads and a name in it would arrive as though the engine had said it. This
+ * function used to pull the names out of backticks in the prose, which is exactly the habit
+ * ADR-0052 exists to end, and it broke silently the moment the engine stopped quoting them: the
+ * regex missed, the fallback claimed one unnamed file, and a single missing file was announced
+ * as "1 media files are missing".
+ *
+ * The **count** still comes from the sentence, because `quoted` cannot supply it: the engine caps
+ * that list at `MAX_LISTED_NAMES` (8), so its length is the number of names shown, not the number
+ * of files missing. The pattern needs only the number and the verb, so it no longer depends on
+ * the punctuation or on the names being there. When it does not match, the number of names is the
+ * best available floor.
  */
-export function offlineFacts(message: string): OfflineFacts {
-  const said = /(\d+) media files? (?:is|are) missing: ([^;]*)/.exec(message);
-  if (said === null) return { count: 1, names: [] };
-  const names = [...(said[2] ?? "").matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? "");
-  return { count: Math.max(1, Number(said[1])), names };
+export function offlineFacts(message: string, quoted?: readonly QuotedEntry[]): OfflineFacts {
+  const names = (quoted ?? [])
+    .filter((entry) => entry.what === "name" || entry.what === "path")
+    .map((entry) => (typeof entry.text === "string" ? entry.text : ""))
+    .filter((text) => text !== "");
+  const said = /(\d+) media files? (?:is|are) missing/.exec(message);
+  const counted = said === null ? Number.NaN : Number(said[1]);
+  const count = Number.isFinite(counted) ? counted : names.length;
+  return { count: Math.max(1, count, names.length), names };
 }
 
 /** The options without empty objects and unset fields; `null` when nothing is set. */

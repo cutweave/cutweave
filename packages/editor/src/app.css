@@ -791,6 +791,13 @@ textarea,
   gap: var(--space-1);
   min-width: 0;
 }
+/* A problem line: the icon beside its words, so a status never rests on its colour alone. */
+.cw-problem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+}
 .cw-media-note__hint {
   align-self: flex-end;
   color: var(--text-muted);
@@ -1149,11 +1156,11 @@ textarea,
 .cw-record__countdown {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   justify-content: center;
   min-width: var(--control-md);
   padding: 0 var(--space-1);
   color: var(--danger);
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .cw-record__status {
@@ -1164,12 +1171,29 @@ textarea,
 }
 .cw-record__meter {
   /* As wide as a track header's label area: enough to read a level at a glance in a row of
-     buttons, and it wraps with them in a narrow Timeline. */
-  width: calc(var(--layer-width-sm) / 3);
+     buttons, and it wraps with them in a narrow Timeline. It is a level meter, so it runs in the
+     meter tokens: a dark well and the safe, hot and over zones (-18 and -6 dBFS on a -60 to 0
+     scale, which is 70% and 90% of the bar). */
+  --meter-width: calc(var(--layer-width-sm) / 3);
+  --meter-inner: calc(var(--meter-width) - 2 * var(--border-thin));
+  box-sizing: border-box;
+  width: var(--meter-width);
+  height: calc(var(--space-1) + 2 * var(--border-thin));
+  border: var(--border-thin) solid var(--border-default);
+  background: var(--meter-well);
+}
+.cw-record__meter .cw-bar__fill {
+  background: linear-gradient(
+    to right,
+    var(--meter-safe) 0 70%,
+    var(--meter-hot) 70% 90%,
+    var(--meter-over) 90% 100%
+  );
+  background-repeat: no-repeat;
+  background-size: var(--meter-inner) 100%;
 }
 .cw-record__clock {
   color: var(--text-secondary);
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .cw-record__lost {

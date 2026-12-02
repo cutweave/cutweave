@@ -109,7 +109,17 @@ test.describe("with the real engine", () => {
         await backOnline(app, page, round + 2);
         await added;
         expect(await trackCount(page, sequence)).toBe(before + 1);
-        expect((await editorState(page)).outbox).toEqual([]);
+        // The command leaves the outbox before its promise settles (`RpcConnection` deletes the
+        // entry, then resolves), so a `track.add` still waiting here is the stuck queue this
+        // test is named for: that must fail at once rather than be waited out.
+        expect((await editorState(page)).outbox).not.toContain("track.add");
+        // What can still be waiting is the editor's own resync fan-out, which `afterHandshake`
+        // starts right after it flushes the outbox and which `backOnline` does not wait for
+        // (the state is `ready` before the hook runs): the document snapshot, `view.get`, the
+        // session stacks, the agent list, `job.list`, and a `view.set` the view mirror's
+        // leading edge can add half a second later. Each drains on its own round trip, as
+        // `e2e/m1/m1-crash.spec.ts` polls for in the same scenario.
+        await expect.poll(async () => (await editorState(page)).outbox).toEqual([]);
       }
     } finally {
       await close();

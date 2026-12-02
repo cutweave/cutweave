@@ -63,9 +63,9 @@ pub struct CompoundCreateOutput {
     summary = "Replace the selected items with one clip playing a new sequence of them",
     undoable,
     // WP-2B.04 calls this one "core-eligible". The standard list (which `full` mirrors since
-    // ADR-0040) is at 7,907 of its 8,000 tokens, and this tool costs about 110, so promoting it
-    // means raising that budget or dropping another tool: a decision for the core tool table,
-    // not for this package.
+    // ADR-0040) has little room left in the 8,600 tokens ADR-0053 gave it, and this tool costs
+    // about 110, so promoting it means raising that budget or dropping another tool: a decision
+    // for the core tool table, not for this package.
     mcp = "catalog",
     annotations(destructive = true, idempotent = false)
 )]
@@ -149,7 +149,7 @@ fn span_is_free(
                     "item `{}` on track `{}` sits inside the selection's span but is not \
                      selected; add it, or move it out of the way first",
                     other.id(),
-                    track.name
+                    track.id
                 ),
             )
             .with_reason(CompoundReason::SelectionGap));

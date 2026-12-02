@@ -387,6 +387,7 @@ impl DocHandle {
                 |payload| {
                     let message = panic_message(payload.as_ref());
                     tracing::error!(task = name, %message, "an engine task panicked on the document actor");
+                    // error-text: allow an engine task name
                     Err(CmdError::internal(format!(
                         "engine task `{name}` panicked: {message}"
                     )))

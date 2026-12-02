@@ -121,7 +121,7 @@ fn target_track(
                 "/audio_track",
                 format!(
                     "the sound would overlap item `{other}` on track `{}`",
-                    track.name
+                    track.id
                 ),
             ));
         }
@@ -190,7 +190,7 @@ fn plan(cmd: &AudioExtract, doc: &Project, ids: &mut dyn Ids) -> Result<Planned,
                 format!(
                     "the clip already has its sound: item `{}` on audio track `{}` is linked to                      it and plays the same media, so there is nothing to extract (to extract                      again, unlink and delete that clip first)",
                     other.id(),
-                    track.name
+                    track.id
                 ),
             ));
         }

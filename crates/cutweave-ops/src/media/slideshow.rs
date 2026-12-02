@@ -20,7 +20,7 @@
 
 use std::cmp::Ordering;
 
-use cutweave_commands::{CmdError, Command, EngineCommand, Tx, command, wire};
+use cutweave_commands::{CmdError, Command, EngineCommand, QuotedText, Tx, command, wire};
 use cutweave_jobs::JobId;
 use cutweave_model::{
     Duration, EntityKind, ItemId, MediaId, MediaKind, Project, Sequence, SequenceId, Time,
@@ -395,10 +395,9 @@ impl MediaImportImagesAsSlideshow {
             let pointer = format!("/files/{i}");
             check_abs_path(&pointer, path)?;
             if self.files[..i].contains(path) {
-                return Err(CmdError::invalid(
-                    pointer,
-                    format!("`{path}` is listed twice"),
-                ));
+                return Err(
+                    CmdError::invalid(pointer, "listed twice").quoting(QuotedText::path(path))
+                );
             }
             if let Some(roots) = &policy.allowed_roots
                 && !roots.allows(path)
@@ -406,10 +405,11 @@ impl MediaImportImagesAsSlideshow {
                 return Err(CmdError::invalid(
                     pointer,
                     format!(
-                        "`{path}` is outside the folders you may import from (the project folder \
-                         and the folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                        "outside the folders you may import from (the project folder and the \
+                         folders the user allowed); {OUTSIDE_ROOTS_HINT}"
                     ),
-                ));
+                )
+                .quoting(QuotedText::path(path)));
             }
         }
         Ok(())
@@ -542,6 +542,7 @@ fn files_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        quoted,
     } = error
     else {
         return error;
@@ -556,6 +557,8 @@ fn files_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        // Only the pointer moves; the quoted texts (#347) are about the refusal, not its place.
+        quoted,
     }
 }
 

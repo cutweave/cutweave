@@ -56,6 +56,7 @@ mod patch;
 mod path;
 mod registry;
 mod schema_hash;
+mod sequences;
 mod tx;
 
 pub use catalog::{
@@ -86,8 +87,8 @@ pub use doc::{
     NoMetrics, Outcome, Pending, RecvError, RequestSample, SystemClock, TryRecvError,
 };
 pub use error::{
-    ChangedSince, CmdError, CompoundReason, ConflictReason, InvalidReason, ResourceKind, Rev,
-    StaleRev,
+    ChangedSince, CmdError, CompoundReason, ConflictReason, InvalidReason, QuotedKind, QuotedText,
+    ResourceKind, Rev, StaleRev,
 };
 pub use json::json_eq;
 pub use meta::{
@@ -101,6 +102,7 @@ pub use registry::{
     RegistryError, input_schema, output_schema,
 };
 pub use schema_hash::SCHEMA_HASH;
+pub use sequences::{MAX_LISTED_SEQUENCES, one_sequence};
 pub use tx::{Committed, Mark, Transaction, Tx};
 
 /// Re-exports for macro-generated code. Not part of the API.

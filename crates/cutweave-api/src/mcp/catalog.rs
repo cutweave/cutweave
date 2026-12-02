@@ -22,8 +22,8 @@
 //! (`{"tools":[...]}`), [`ListSize`]. There is no offline tokenizer; the estimate is close for
 //! prose and low for dense JSON, so budgets keep headroom. Minimal: <= 12 tools / <= 3k tokens.
 //! Described ([`Profile::Described`], `/mcp/described`; ADR-0040, WP-2I.07): the standard
-//! tools with their parameter docs, [`DESCRIBED_BUDGET`], <= 36 tools / <= 16k tokens.
-//! Standard: [`STANDARD_BUDGET`], <= 36 tools / <= 8k tokens, the gate of the `/mcp` list since
+//! tools with their parameter docs, [`DESCRIBED_BUDGET`], <= 36 tools / <= 17k tokens.
+//! Standard: [`STANDARD_BUDGET`], <= 36 tools / <= 8.6k tokens, the gate of the `/mcp` list since
 //! M1 (R36; the Phase 1 gate of <= 20 tools / <= 5k tokens, R33, ended with M1). Full: standard
 //! plus the search-based long tail, so it lists exactly the standard tools for now. `outputSchema`s are not listed (Spike S5: about 45% of the bytes); results
 //! still carry `structuredContent`.
@@ -1362,9 +1362,12 @@ mod tests {
         };
         assert_eq!(size.tokens(), 5_000);
         assert!(STANDARD_BUDGET.fits(size));
+        // One token over the budget does not fit. Derived from the budget rather than written
+        // out: as a literal this was 32_001 bytes, meaning 8_001 tokens, and it silently started
+        // passing when #357 raised the standard budget from 8_000 to 8_600.
         assert!(!STANDARD_BUDGET.fits(ListSize {
             tools: 20,
-            bytes: 32_001
+            bytes: (STANDARD_BUDGET.max_tokens + 1) * 4
         }));
         assert!(!STANDARD_BUDGET.fits(ListSize {
             tools: 37,

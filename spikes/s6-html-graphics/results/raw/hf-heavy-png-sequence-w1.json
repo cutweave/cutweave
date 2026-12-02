@@ -1,0 +1,10 @@
+{
+  "comp": "heavy",
+  "format": "png-sequence",
+  "workers": "1",
+  "exit": 0,
+  "seconds": 79.2,
+  "fps": 1.89,
+  "bytes": 290569663,
+  "out": "E:\\projects\\Vidai\\.claude\\worktrees\\agent-a8c175184f0577630\\spikes\\s6-html-graphics\\out\\hf\\heavy-png-sequence-w1"
+}

@@ -77,8 +77,9 @@ const BIN: &str = env!("CARGO_BIN_EXE_cutweave");
 const SEC: i64 = 705_600_000;
 
 /// The standard profile's core tools (WP-2I.01, `crates/cutweave-api/mcp_core.toml`), listed
-/// next to the 4 generic ones. `render_frame` is not here: this suite runs the dev-stub engine,
-/// which has no renderer (the full engine lists 32 tools; standard budget, R36).
+/// next to the 4 generic ones. `render_frame` and `render_contact_sheet` are not here: this
+/// suite runs the dev-stub engine, which has no renderer (the full engine lists 33 tools since
+/// ADR-0053 listed the contact sheet; standard budget, R36).
 const CORE_TOOLS: [&str; 27] = [
     "audio_set",
     "clip_set_speed",
@@ -724,7 +725,8 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
     assert!(schema::check(error, &Value::Null).is_ok(), "{error}");
     assert!(schema::check(error, &json!("x")).is_err(), "{error}");
     let info = c.tool("project_info", json!({})).await;
-    assert_eq!(info["name"], "Conformance", "{info}");
+    // Names are labelled text in MCP results (#347).
+    assert_eq!(info["name"]["text"], "Conformance", "{info}");
 
     // media_import -> job_wait / job_status
     let imported = c.tool("media_import", json!({ "paths": clips })).await;
@@ -758,6 +760,45 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
             c.called.lock().unwrap().insert(tool.to_owned());
         }
     }
+
+    // `job.wait_all` (#353, ADR-0056) waits for every job of an import in one call. It is a
+    // catalog command on purpose, so it is not in the tool list and is reached through
+    // cutweave_query; this engine queues no analysis job, so what every transport and revision
+    // must agree on here is the description, the refusals and where they point.
+    let wait_all = c.output_schema("job.wait_all").await;
+    for field in ["jobs", "total", "pending", "all_done"] {
+        assert!(
+            wait_all["properties"][field].is_object(),
+            "job.wait_all's output schema has no `{field}`: {wait_all}"
+        );
+    }
+    let unknown_job = format!("job_{}", "0".repeat(32));
+    for (args, code, path) in [
+        (
+            json!({ "job_ids": [&unknown_job], "timeout_ms": 0 }),
+            "not_found",
+            None,
+        ),
+        (json!({ "job_ids": [] }), "invalid", Some("/args/job_ids")),
+        (
+            json!({ "job_ids": [&unknown_job, &unknown_job] }),
+            "invalid",
+            Some("/args/job_ids/1"),
+        ),
+    ] {
+        let error = session
+            .err(
+                "cutweave_query",
+                json!({ "name": "job.wait_all", "args": args }),
+            )
+            .await;
+        assert_eq!(error["error"]["code"], code, "job.wait_all: {error}");
+        if let Some(path) = path {
+            assert_eq!(error["error"]["path"], path, "job.wait_all: {error}");
+        }
+        c.called.lock().unwrap().insert("cutweave_query".into());
+    }
+
     let listed = c.tool("media_list", json!({})).await;
     assert!(listed.to_string().contains("clip1.mp4"), "{listed}");
 
@@ -841,7 +882,7 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
     c.tool("clip_set_speed", json!({ "item": a, "speed": "2x" }))
         .await;
     let checkpoint = c.tool("edit_checkpoint", json!({ "name": "safe" })).await;
-    assert_eq!(checkpoint["name"], "safe", "{checkpoint}");
+    assert_eq!(checkpoint["name"]["text"], "safe", "{checkpoint}");
     let before = c
         .tool("timeline_get", json!({ "sequence": sequence, "depth": 2 }))
         .await;
@@ -925,7 +966,7 @@ async fn exercise(session: &Session, tamper: Option<Tamper>) {
     c.execute(json!([{ "cmd": "project.save_as", "args": { "path": saved_at } }]))
         .await;
     let opened = c.tool("project_open", json!({ "path": saved_at })).await;
-    assert_eq!(opened["project"]["name"], "Conformance", "{opened}");
+    assert_eq!(opened["project"]["name"]["text"], "Conformance", "{opened}");
 
     // The generic tools.
     let found = session
@@ -1026,6 +1067,24 @@ fn fixture_path(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Strips MCP's untrusted wrappers (`{"untrusted": true, "text": …}`) in place.
+fn unwrap_untrusted(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            if map.len() == 2
+                && map.get("untrusted") == Some(&Value::Bool(true))
+                && let Some(text) = map.get("text").cloned()
+            {
+                *value = text;
+                return;
+            }
+            map.values_mut().for_each(unwrap_untrusted);
+        }
+        Value::Array(items) => items.iter_mut().for_each(unwrap_untrusted),
+        _ => {}
+    }
+}
+
 /// Replaces every entity id (`itm_<32 hex>`, ...) with `<prefix>#<n>`, n in order of first
 /// appearance, so the comparison does not depend on id generation.
 fn normalize_ids(value: &Value, seen: &mut HashMap<String, String>) -> Value {
@@ -1119,6 +1178,11 @@ async fn scripted_agent_edits_over_stdio_with_mcp_tools_only() {
         let timeline = agent
             .ok("timeline_get", json!({ "sequence": sequence, "depth": 2 }))
             .await;
+        // The fixture is the timeline the agent built, not the wire shape around it: MCP
+        // labels every free-form string (#347), so the wrappers come off before the comparison.
+        // Whether the labelling is right is `every_free_string_of_a_result_is_labelled_…`'s job.
+        let mut timeline = timeline;
+        unwrap_untrusted(&mut timeline);
         let normalized = normalize_ids(&timeline, &mut HashMap::new());
         let path = fixture_path("scripted_agent_timeline.json");
         if std::env::var_os("CUTWEAVE_UPDATE_FIXTURES").is_some() {

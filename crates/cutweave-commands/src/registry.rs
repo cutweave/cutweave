@@ -620,6 +620,7 @@ impl Registry {
                 result
             }
             Runner::Query(run) => run(&tx.query_ctx(), params),
+            // error-text: allow a registry command name
             Runner::Engine { .. } => Err(CmdError::unsupported(format!(
                 "`{name}` acts on engine state and cannot run inside a document transaction"
             ))),
@@ -638,6 +639,7 @@ impl Registry {
         ctx.access().check(&entry.meta)?;
         match entry.runner {
             Runner::Query(run) => run(ctx, params),
+            // error-text: allow a registry command name
             Runner::Command(_) | Runner::Engine { .. } => Err(CmdError::unsupported(format!(
                 "`{name}` is not a query; submit it as a command"
             ))),
@@ -671,12 +673,14 @@ impl Registry {
         match entry.runner {
             Runner::Engine { run, context } => {
                 if (*ctx).type_id() != context {
+                    // error-text: allow a registry command name
                     return Err(CmdError::internal(format!(
                         "`{name}` was given the wrong engine context"
                     )));
                 }
                 run(ctx, params)
             }
+            // error-text: allow a registry command name
             Runner::Command(_) | Runner::Query(_) => Err(CmdError::unsupported(format!(
                 "`{name}` is not an engine command"
             ))),

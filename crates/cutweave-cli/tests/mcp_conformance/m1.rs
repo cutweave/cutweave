@@ -162,7 +162,8 @@ fn layout(timeline: &Value) -> Vec<(String, Vec<(i64, i64)>)> {
                 })
                 .collect();
             items.sort_unstable();
-            (t["name"].as_str().unwrap().to_owned(), items)
+            // A track name is labelled text in an MCP result (#347).
+            (t["name"]["text"].as_str().unwrap().to_owned(), items)
         })
         .collect()
 }

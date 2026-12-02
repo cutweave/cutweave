@@ -3,7 +3,7 @@
 // WP-2E.05: the Mixer panel against a fake engine. What it asks the engine for, and what it costs:
 // the meters follow `playback.meters` without a render and without touching the stores the
 // timeline reads, and nothing is scheduled while no frames come.
-import type { Project } from "@cutweave/protocol";
+import type { MasterMeters, Project } from "@cutweave/protocol";
 import { TooltipProvider } from "@cutweave/ui";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -65,17 +65,20 @@ function mount() {
   return commits;
 }
 
+// The master is typed as the generated payload, so a rename on the engine's side fails here as
+// well (#363). The bus deliberately leaves `gr_db` out — `parseMeters` must read it as 0 — so it
+// is not a complete `BusMeters` and stays untyped.
 const frame = (peak: number | null, lufs: number | null = -14) => ({
   t: 0,
   master: {
     peak_db: [peak, peak],
     rms_db: [null, null],
-    true_peak_db: peak,
+    true_peak_dbtp: peak,
     lufs_momentary: lufs,
     lufs_short_term: lufs,
-    lufs_integrated: lufs,
+    integrated_lufs: lufs,
     gr_db: 0,
-  },
+  } satisfies MasterMeters,
   buses: [{ track: "trk_a", peak_db: [peak, peak], rms_db: [null, null] }],
 });
 
@@ -86,7 +89,7 @@ describe("the mixer's strips", () => {
     expect(screen.getByRole("group", { name: "Master" })).toBeTruthy();
     expect(screen.queryByRole("group", { name: "TRK_V" })).toBeNull();
     expect(screen.getByRole("slider", { name: "TRK_A level" }).getAttribute("aria-valuetext")).toBe(
-      "0.0 dB",
+      "0.0 dB",
     );
   });
 

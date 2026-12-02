@@ -435,11 +435,15 @@ fn scenario_2_undo_conflicts_when_another_actor_changed_the_same_field_since() {
     let err = undo(&mut s, &a, None).unwrap_err();
     assert_eq!(reason(&err), Some(ConflictReason::HistoryTargetModified));
     let detail = detail(&err);
-    assert!(detail.contains("item.rename"), "{detail}");
+    // The detail names the **path** that changed, not the command that changed it: a command
+    // name is the engine's own word but the path is what a caller acts on, and #347 took the
+    // registry name out of this message. The item id below is the part that says *which* item.
+    assert!(detail.contains(&x.to_string()), "{detail}");
     assert!(
-        detail.contains(&format!("user in {}", users.tx_id.unwrap())),
+        detail.contains(&users.tx_id.unwrap().to_string()),
         "{detail}"
     );
+    assert!(!detail.contains("user in"), "{detail}");
     assert!(detail.contains("/name"), "{detail}");
     assert!(matches!(err, CmdError::Conflict { current_rev: Some(rev), .. } if rev == before.0));
     assert_eq!(observable(&s), before, "a refused undo changes nothing");
@@ -647,10 +651,14 @@ fn redo_conflicts_when_the_same_field_changed_after_the_undo() {
     let err = redo(&mut s, &u, None).unwrap_err();
     assert_eq!(reason(&err), Some(ConflictReason::HistoryTargetModified));
     let detail = detail(&err);
+    // The transaction, never its author: `agent:claude` is a token label, free text of up to
+    // 64 characters, and a command error carries no wrapper to mark it as someone else's words
+    // (#347, ADR-0028). This assertion used to require the leak.
     assert!(
-        detail.contains(&format!("agent:claude in {}", agents.tx_id.unwrap())),
+        detail.contains(&agents.tx_id.unwrap().to_string()),
         "{detail}"
     );
+    assert!(!detail.contains("agent:claude"), "{detail}");
     assert_eq!(observable(&s), before);
 }
 
@@ -1045,11 +1053,15 @@ fn restore_refuses_to_revert_other_actors_changes_unless_forced() {
     )
     .unwrap_err();
     assert_eq!(reason(&err), Some(ConflictReason::HistoryTargetModified));
+    // The conflict names the transactions and **not** their authors: an `Actor::Agent`'s label
+    // is free text chosen by whoever minted the token, so naming it here would put a stranger's
+    // words inside a command error (#347).
+    let conflict = detail(&err);
     assert!(
-        detail(&err).contains(&format!("user ({})", users.tx_id.unwrap())),
-        "{}",
-        detail(&err)
+        conflict.contains(&users.tx_id.unwrap().to_string()),
+        "{conflict}"
     );
+    assert!(!conflict.contains("user ("), "{conflict}");
     assert_eq!(observable(&s), before);
     let forced = run(
         &mut s,
@@ -1349,7 +1361,12 @@ fn a_conflict_at_the_second_step_leaves_the_first_applied_and_reports_done() {
     let out = moved(&mut s, "edit.undo", json!({"actor": "*", "steps": 3})).unwrap();
     assert_eq!(out["done"], json!(1));
     let stopped = out["stopped"].as_str().unwrap();
-    assert!(stopped.contains("project.stamp"), "{stopped}");
+    // The message names the **path** that was changed and the transaction that changed it,
+    // not the command: #347 took the registry name out of these messages, and a path is what a
+    // caller acts on.
+    assert!(stopped.contains("/meta/name"), "{stopped}");
+    assert!(stopped.contains("tx_"), "{stopped}");
+    assert!(!stopped.contains(" by user"), "{stopped}");
     assert!(!items(s.committed_doc()).contains(&x));
     assert_eq!(s.committed_doc().meta.name, "B");
     // A conflict at the very first step is the error itself.

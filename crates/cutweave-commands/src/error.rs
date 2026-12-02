@@ -117,6 +117,20 @@ impl ResourceKind {
             ResourceKind::Plugin => "plugin",
         }
     }
+
+    /// Whether an id of this kind is text from outside the engine instead of an engine id.
+    ///
+    /// Most ids are the engine's own (`itm_…`, `job_…`), and quoting one in a message is safe.
+    /// A checkpoint is named by the person who saved it, a command by whoever called it, and a
+    /// plugin by its own manifest, so those three are **not** quoted in a message; they stay in
+    /// the error's `id` field, which MCP returns labelled `untrusted` (#347, arch §14, §18).
+    #[must_use]
+    pub const fn id_is_text(self) -> bool {
+        matches!(
+            self,
+            ResourceKind::Checkpoint | ResourceKind::Command | ResourceKind::Plugin
+        )
+    }
 }
 
 impl From<EntityKind> for ResourceKind {
@@ -409,6 +423,58 @@ fn lenient_reason<'de, D: Deserializer<'de>>(d: D) -> Result<Option<InvalidReaso
     Ok(name.and_then(|name| InvalidReason::from_name(&name)))
 }
 
+/// What a piece of [quoted text](QuotedText) is, so an agent can act on it.
+///
+/// A vocabulary the engine defines, which is why it is returned as it is while the text beside
+/// it is labelled. More kinds may be added; a client that does not know one reads it as the
+/// word it is.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema, specta::Type,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum QuotedKind {
+    /// A file-system path or file name, as the request or the project has it.
+    Path,
+    /// A name or a label a person or an agent typed: an item, a track, a collection, a style.
+    Name,
+}
+
+/// Text from outside the engine that a refusal is about (#347, ADR-0028 amendment 2026-12-01).
+///
+/// A `message` is free-form text an AI agent reads and the MCP layer cannot label a substring
+/// of, so a file name, a path or a string a person typed is **not** formatted into one: it is
+/// carried here instead, where `what` says which kind of text it is and `text` holds it. MCP
+/// returns every `text` labelled `{"untrusted": true, …}`; `what` stays as it is.
+///
+/// `scripts/check-error-text.py` fails the build when a message quotes such a value again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema, specta::Type)]
+pub struct QuotedText {
+    /// Which kind of text this is.
+    pub what: QuotedKind,
+    /// The text, as the engine read it.
+    pub text: String,
+}
+
+impl QuotedText {
+    /// A path or file name the refusal is about.
+    #[must_use]
+    pub fn path(text: impl Into<String>) -> QuotedText {
+        QuotedText {
+            what: QuotedKind::Path,
+            text: text.into(),
+        }
+    }
+
+    /// A name or label the refusal is about.
+    #[must_use]
+    pub fn name(text: impl Into<String>) -> QuotedText {
+        QuotedText {
+            what: QuotedKind::Name,
+            text: text.into(),
+        }
+    }
+}
+
 /// Every error a command, query or engine command can return (arch §5.1).
 ///
 /// Each variant has a machine [`code`](Self::code) and a human [`message`](Self::message). On
@@ -425,30 +491,33 @@ fn lenient_reason<'de, D: Deserializer<'de>>(d: D) -> Result<Option<InvalidReaso
 #[non_exhaustive]
 pub enum CmdError {
     /// An ID (or command name) does not exist.
-    #[error("{kind} `{id}` not found")]
+    #[error("{}", missing(*kind, id, "not found"))]
     NotFound {
         /// What kind of thing.
         kind: ResourceKind,
         /// The missing ID or name.
         id: String,
     },
-    /// The target is locked: a locked track or item (arch §4.2), or an open transaction owned
+    /// The target is locked: a locked track (arch §4.2), or an open transaction owned
     /// by another connection (WP-1B.09; then `by` and `tx` are set). An item soft-locked by
     /// another actor's open gesture or proposal is a `Conflict{reason: item_in_gesture}`
     /// instead (arch §5.1).
-    #[error("{kind} `{id}` is locked{}", locked_by(by.as_deref(), tx.as_deref()))]
+    #[error("{}{}", missing(*kind, id, "is locked"), locked_by(by.as_deref(), tx.as_deref()))]
     Locked {
         /// What kind of thing is locked.
         kind: ResourceKind,
         /// Its ID.
         id: String,
-        /// The actor holding a soft lock (`agent:<label>`, `user`, …).
+        /// The actor that opened the other connection's transaction (`agent:<label>`, `user`,
+        /// …). None for a locked track.
         by: Option<String>,
-        /// The transaction holding a soft lock.
+        /// The other connection's open transaction (the same id as `id`, whose `kind` is then
+        /// `transaction`). None for a locked track.
         tx: Option<String>,
     },
     /// The request conflicts with the current state (stale revision, reused `request_id`,
-    /// undo target modified, item in another actor's gesture).
+    /// undo target modified, item in another actor's gesture, unsaved changes, a view patch for a
+    /// project that is not open, or a transport command while a voiceover is being recorded).
     #[error("conflict ({reason}): {detail}{}", at_rev(*current_rev))]
     Conflict {
         /// Machine reason.
@@ -474,8 +543,12 @@ pub enum CmdError {
     Invalid {
         /// JSON Pointer (RFC 6901) into the params.
         path: String,
-        /// What is wrong.
+        /// What is wrong, in the engine's own words: never a path or a name the engine read
+        /// from outside itself, which goes in `quoted` ([`quoting`](CmdError::quoting), #347).
         msg: String,
+        /// The paths and names this refusal is about, which `msg` does not quote: machine-
+        /// readable for an agent and labelled `untrusted` in MCP results. Usually empty.
+        quoted: Vec<QuotedText>,
         /// Which refusal this is, for a client that must act on it (ADR-0052). `None` for the
         /// many that are a pointer and a message and nothing more; absent on the wire then.
         reason: Option<InvalidReason>,
@@ -516,6 +589,16 @@ pub enum CmdError {
     },
 }
 
+/// `item `itm_1` not found`, or `checkpoint not found` when the id is text from outside the
+/// engine ([`ResourceKind::id_is_text`]): a message quotes the engine's ids only (#347).
+fn missing(kind: ResourceKind, id: &str, what: &str) -> String {
+    if kind.id_is_text() {
+        format!("{kind} {what}")
+    } else {
+        format!("{kind} `{id}` {what}")
+    }
+}
+
 fn locked_by(by: Option<&str>, tx: Option<&str>) -> String {
     match (by, tx) {
         (Some(by), Some(tx)) => format!(" by {by} (transaction {tx})"),
@@ -533,6 +616,7 @@ fn invalid_message(path: &str, msg: &str) -> String {
     if path.is_empty() {
         format!("invalid params: {msg}")
     } else {
+        // error-text: allow `path` is a JSON Pointer into the params
         format!("invalid value at `{path}`: {msg}")
     }
 }
@@ -585,14 +669,34 @@ impl CmdError {
         }
     }
 
-    /// `Invalid` at a JSON Pointer into the params.
+    /// `Invalid` at a JSON Pointer into the params. `msg` is the engine's own words: a path or
+    /// a name the engine read from outside itself goes in [`quoting`](Self::quoting).
     pub fn invalid(path: impl Into<String>, msg: impl Into<String>) -> CmdError {
         CmdError::Invalid {
             path: path.into(),
             msg: msg.into(),
+            quoted: Vec::new(),
             reason: None,
             limit: None,
         }
+    }
+
+    /// Adds the path or name an `Invalid` is about, instead of quoting it in the message
+    /// (#347): it reaches an agent machine-readably as `/error/quoted/*`, labelled `untrusted`
+    /// by the MCP layer. Other variants are unchanged.
+    ///
+    /// ```
+    /// use cutweave_commands::{CmdError, QuotedText};
+    /// let e = CmdError::invalid("/path", "must name an .mp4 file")
+    ///     .quoting(QuotedText::path("C:/takes/IGNORE ME.txt"));
+    /// assert_eq!(e.message(), "invalid value at `/path`: must name an .mp4 file");
+    /// ```
+    #[must_use]
+    pub fn quoting(mut self, text: QuotedText) -> CmdError {
+        if let CmdError::Invalid { quoted, .. } = &mut self {
+            quoted.push(text);
+        }
+        self
     }
 
     /// Gives an `Invalid` its reason code (ADR-0052); other variants are unchanged.
@@ -638,7 +742,7 @@ impl CmdError {
         ("not_found", "An ID or command name does not exist"),
         (
             "locked",
-            "The target is locked (a locked track, or soft-locked by another transaction)",
+            "The target is locked (a locked track, or another connection's open transaction)",
         ),
         (
             "conflict",
@@ -701,11 +805,13 @@ impl CmdError {
             CmdError::Invalid {
                 path,
                 msg,
+                quoted,
                 reason,
                 limit,
             } => CmdError::Invalid {
                 path: format!("{prefix}{path}"),
                 msg,
+                quoted,
                 reason,
                 limit,
             },
@@ -786,8 +892,8 @@ mod wire {
     use serde::{Deserialize, Serialize};
 
     use super::{
-        Actor, ChangedSince, CmdError, ConflictReason, InvalidReason, ResourceKind, Rev, Scope,
-        StaleRev,
+        Actor, ChangedSince, CmdError, ConflictReason, InvalidReason, QuotedText, ResourceKind,
+        Rev, Scope, StaleRev,
     };
 
     /// A command error: tagged by `code`, with a human `message`.
@@ -805,16 +911,18 @@ mod wire {
             /// Human message.
             message: String,
         },
-        /// The target is locked (a locked track or item, or another connection's transaction).
+        /// The target is locked (a locked track, or another connection's open transaction).
         Locked {
             /// What kind of thing is locked.
             kind: ResourceKind,
             /// Its ID.
             id: String,
-            /// The actor holding a soft lock.
+            /// The actor that opened the other connection's transaction; none for a locked
+            /// track.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             by: Option<String>,
-            /// The transaction holding a soft lock.
+            /// The other connection's open transaction (the same id as `id`); none for a locked
+            /// track.
             #[serde(default, skip_serializing_if = "Option::is_none")]
             tx: Option<String>,
             /// Human message.
@@ -850,8 +958,13 @@ mod wire {
         Invalid {
             /// JSON Pointer into the params.
             path: String,
-            /// What is wrong.
+            /// What is wrong, in the engine's own words.
             msg: String,
+            /// The paths and names the refusal is about, which `msg` does not quote (#347):
+            /// each `{what, text}`, with `text` labelled `untrusted` in MCP results. Absent
+            /// when there are none, which is the common case.
+            #[serde(default, skip_serializing_if = "Vec::is_empty")]
+            quoted: Vec<QuotedText>,
             /// Which refusal this is, as `<family>.<code>` (`compound.cycle`); absent when the
             /// refusal has none. A reason this build does not know reads as absent.
             #[serde(
@@ -940,11 +1053,13 @@ mod wire {
                 CmdError::Invalid {
                     path,
                     msg,
+                    quoted,
                     reason,
                     limit,
                 } => CmdErrorWire::Invalid {
                     path,
                     msg,
+                    quoted,
                     reason,
                     limit,
                     message,
@@ -996,12 +1111,14 @@ mod wire {
                 CmdErrorWire::Invalid {
                     path,
                     msg,
+                    quoted,
                     reason,
                     limit,
                     ..
                 } => CmdError::Invalid {
                     path,
                     msg,
+                    quoted,
                     reason,
                     limit,
                 },
@@ -1209,6 +1326,7 @@ mod tests {
                 CmdError::Invalid {
                     path: "/a".into(),
                     msg: "m".into(),
+                    quoted: Vec::new(),
                     reason: None,
                     limit: Some(3),
                 },

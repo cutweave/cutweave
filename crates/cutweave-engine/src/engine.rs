@@ -37,7 +37,7 @@ use cutweave_api::{
 };
 use cutweave_commands::{
     Access, Actor, ActorCtx, Clock, CmdError, ConnId, DocHandle, DocSnapshot, ManualClock,
-    Registry, RegistryError, Rev, SystemClock, WallTime,
+    QuotedText, Registry, RegistryError, Rev, SystemClock, WallTime,
 };
 use cutweave_jobs::queue::Attach;
 use cutweave_jobs::{JobKind, JobManager};
@@ -546,6 +546,7 @@ impl Core {
         };
         match self.deps.subsystems.invoke(call) {
             Some(result) => result.map(|output| self.reply(output)),
+            // error-text: allow a registry command name
             None => Err(CmdError::unsupported(format!(
                 "`{name}` needs a subsystem this engine does not run"
             ))),
@@ -611,10 +612,11 @@ impl Core {
             Some(roots) if !roots.allows(path) => Err(CmdError::invalid(
                 pointer,
                 format!(
-                    "`{path}` is outside the folders you may use (the open project's folder and \
-                     the folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                    "outside the folders you may use (the open project's folder and the \
+                     folders the user allowed); {OUTSIDE_ROOTS_HINT}"
                 ),
-            )),
+            )
+            .quoting(QuotedText::path(path))),
             _ => Ok(()),
         }
     }
@@ -1217,9 +1219,9 @@ impl Core {
         let Some(session) = guard.as_ref() else {
             return Err(stopped());
         };
-        let (rev, path) = session.save()?;
+        let (saved_rev, path) = session.save()?;
         self.project_changed();
-        Ok(ProjectSaveOutput { path, rev })
+        Ok(ProjectSaveOutput { path, saved_rev })
     }
 
     pub(crate) fn save_project_as(
@@ -1231,13 +1233,13 @@ impl Core {
             return Err(stopped());
         };
         if current.can_save_as_in_place()? {
-            let rev = current.save_as_in_place(&self.deps, folder)?;
+            let saved_rev = current.save_as_in_place(&self.deps, folder)?;
             self.attach_exports(current, Attach::Carry); // the queue moves with the project
             let status = current.status();
             let path = status.path.clone().unwrap_or_default();
             session::announce_opened(&self.deps, status);
             self.project_changed();
-            return Ok(ProjectSaveOutput { path, rev });
+            return Ok(ProjectSaveOutput { path, saved_rev });
         }
         // Untitled or read-only: write a new project from the committed document and reopen
         // it journaled.
@@ -1260,7 +1262,7 @@ impl Core {
         session::announce_opened(&self.deps, status.clone());
         Ok(ProjectSaveOutput {
             path: document.to_string_lossy().into_owned(),
-            rev: status.saved_rev.unwrap_or(status.rev),
+            saved_rev: status.saved_rev.unwrap_or(status.rev),
         })
     }
 
@@ -1277,7 +1279,7 @@ impl Core {
         let status = current.status();
         session::announce_opened(&self.deps, status.clone());
         self.announce_missing_plugins(current);
-        let damaged = recovered
+        let records_lost = recovered
             .report
             .stopped
             .as_ref()
@@ -1285,7 +1287,8 @@ impl Core {
         Ok(ProjectRecoverOutput {
             project: status,
             applied: u32::try_from(recovered.report.applied).unwrap_or(u32::MAX),
-            damaged,
+            records_lost,
+            invalid: u32::try_from(recovered.report.invalid.len()).unwrap_or(u32::MAX),
         })
     }
 }

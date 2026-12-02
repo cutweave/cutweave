@@ -32,7 +32,7 @@ const INDICATOR: Record<EngineIndicator, { tone: StatusTone; label: TKey; icon: 
   connecting: { tone: "neutral", label: "engine.status.connecting", icon: "loader-circle" },
   ready: { tone: "success", label: "engine.status.ready", icon: "check" },
   degraded: { tone: "warning", label: "engine.status.degraded", icon: "triangle-alert" },
-  reconnecting: { tone: "warning", label: "engine.status.reconnecting", icon: "loader-circle" },
+  reconnecting: { tone: "warning", label: "engine.status.reconnecting", icon: "refresh-cw" },
   stopped: { tone: "danger", label: "engine.status.stopped", icon: "circle-alert" },
   mismatch: { tone: "danger", label: "engine.status.mismatch", icon: "unlink" },
 };
@@ -103,7 +103,9 @@ function RestartNotice({ notice }: { notice: EngineNotice }) {
       dismissLabel={t("ui.dismiss")}
       duration={RESTART_NOTICE_MS}
       title={t("engine.restarted.recoveredTitle")}
-      message={recovery.damaged ? `${restored} ${t("engine.restarted.damaged")}` : restored}
+      message={
+        recovery.records_lost ? `${restored} ${t("engine.restarted.recordsLost")}` : restored
+      }
     />
   );
 }

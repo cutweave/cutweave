@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The seeded benchmark projects (WP-2J.01): **P-400** (1 hour, 400 items, 8 tracks), **P-5K**
-//! (5,000 items, 50,000 keyframes) and **P-short** (9:16, 3 layers with animation).
+//! (5,000 items, 50,000 keyframes) and **P-short** (9:16, 3 layers with animation), plus
+//! **P-5K-attached** and **P-5K-attached-max**, which are P-5K with 200 and 1,000 attached
+//! linked pairs for the `validate` measurement (#337); `gen` writes the first three.
 //!
 //! A fixture is built by running the registered commands (`project.new`, `track.add`,
 //! `media.register`, `timeline.insert`, `timeline.overwrite`, `keyframe.set`) in transactions,
@@ -71,6 +73,15 @@ pub struct FixtureSpec {
     pub fps: u32,
     /// Items on the magnetic main track (back to back); `None`: an equal share.
     pub main_items: Option<u32>,
+    /// Attached linked pairs to build (`None` or 0: none, which is what the three WBS presets
+    /// ask for). Each pair is a picture clip and a sound clip of the same range, linked to each
+    /// other and attached to a main-track item, on the two tracks the fixture reserves for
+    /// them. `2 x` this many of `items` go into the pairs, so the item and track counts stay
+    /// what the spec says. This is the one shape `Project::validate` walks the whole sequence
+    /// for (INV-9, `check_attachments` in `crates/cutweave-model/src/validate.rs`), so a
+    /// fixture without any does not measure that cost at all (#337).
+    #[serde(default)]
+    pub attached_pairs: Option<u32>,
 }
 
 impl FixtureSpec {
@@ -89,6 +100,7 @@ impl FixtureSpec {
             height: 1080,
             fps: 30,
             main_items: None,
+            attached_pairs: None,
         }
     }
 
@@ -109,6 +121,33 @@ impl FixtureSpec {
             duration_secs: 7200,
             main_items: Some(2000),
             ..FixtureSpec::new("P-5K", 5000, 5000, 10, 50_000)
+        }
+    }
+
+    /// **P-5K-attached**: P-5K with 200 attached linked pairs (400 of its 5,000 items, 8%): a
+    /// 5,000-item project an editor could plausibly hand you, where a minority of shots carry
+    /// something parented to them. Built for the #337 measurement, because P-5K itself places
+    /// with `link: false` and attaches nothing, so it exercises neither path the invariant is
+    /// about.
+    #[must_use]
+    pub fn p_5k_attached() -> FixtureSpec {
+        FixtureSpec {
+            name: "P-5K-attached".to_owned(),
+            attached_pairs: Some(200),
+            ..FixtureSpec::p_5k()
+        }
+    }
+
+    /// **P-5K-attached-max**: P-5K with 1,000 attached linked pairs (2,000 of its 5,000 items,
+    /// 40%). Not a realistic document: the upper bound that shows where INV-9's
+    /// whole-sequence scan per attached child starts to cost, since that work grows with
+    /// pairs x items (#337).
+    #[must_use]
+    pub fn p_5k_attached_max() -> FixtureSpec {
+        FixtureSpec {
+            name: "P-5K-attached-max".to_owned(),
+            attached_pairs: Some(1000),
+            ..FixtureSpec::p_5k()
         }
     }
 
@@ -134,12 +173,16 @@ impl FixtureSpec {
         }
     }
 
-    /// The preset called `name` (`p-400`, `p-5k`, `p-short`, `smoke`; case does not matter).
+    /// The preset called `name` (`p-400`, `p-5k`, `p-5k-attached`, `p-5k-attached-max`,
+    /// `p-short`, `smoke`; case does not matter). Only the first, second and fifth are in
+    /// [`presets`](crate::cli::presets), what `gen` writes by default.
     #[must_use]
     pub fn preset(name: &str) -> Option<FixtureSpec> {
         match name.to_ascii_lowercase().as_str() {
             "p-400" => Some(FixtureSpec::p_400()),
             "p-5k" => Some(FixtureSpec::p_5k()),
+            "p-5k-attached" => Some(FixtureSpec::p_5k_attached()),
+            "p-5k-attached-max" => Some(FixtureSpec::p_5k_attached_max()),
             "p-short" => Some(FixtureSpec::p_short()),
             "smoke" | "p-smoke" => Some(FixtureSpec::smoke()),
             _ => None,
@@ -169,6 +212,20 @@ impl FixtureSpec {
         }
         if self.main_items.is_some_and(|m| m == self.items) && self.tracks > 1 {
             return bad("main_items leaves no items for the other tracks");
+        }
+        if let Some(pairs) = self.attached_pairs.filter(|p| *p > 0) {
+            // The pairs need a video track that is not the main one (a child may not sit on
+            // its parent's track) and an audio track, both reserved for them.
+            if self.audio_track_count() == 0 || self.tracks - self.audio_track_count() < 2 {
+                return bad("attached_pairs needs a second video track and an audio track");
+            }
+            if 2 * pairs >= self.items {
+                return bad("attached_pairs leaves no items for the other tracks");
+            }
+            // Every pair hangs off its own main-track item.
+            if self.main_items.is_some_and(|m| m < pairs) {
+                return bad("attached_pairs needs one main-track item per pair, as its parent");
+            }
         }
         Ok(())
     }
@@ -331,20 +388,51 @@ fn text(v: &Value, key: &str, command: &str) -> Result<String, BenchError> {
         .ok_or_else(|| BenchError::Other(format!("`{command}` returned no `{key}`")))
 }
 
-/// How many items each track gets: the main track first.
+/// The indices, in track order, of the two tracks reserved for the attached linked pairs: the
+/// last video track and the last audio track. `None` when the spec asks for no pairs.
+fn pair_tracks(spec: &FixtureSpec) -> Option<(usize, usize)> {
+    if spec.attached_pairs.unwrap_or(0) == 0 {
+        return None;
+    }
+    let video = spec.tracks - spec.audio_track_count();
+    Some((
+        usize::try_from(video - 1).unwrap_or(0),
+        usize::try_from(spec.tracks - 1).unwrap_or(0),
+    ))
+}
+
+/// How many items each track gets from [`Builder::place`]: the main track first. The two
+/// tracks reserved for attached linked pairs get none here, and the items they will hold are
+/// out of the budget the rest share; [`Builder::place_pairs`] fills them.
 fn shares(spec: &FixtureSpec) -> Vec<u32> {
-    let others = spec.tracks - 1;
+    let reserved = pair_tracks(spec);
+    let budget = spec.items - 2 * spec.attached_pairs.unwrap_or(0);
+    let takers = spec.tracks - if reserved.is_some() { 2 } else { 0 };
+    let others = takers - 1;
     let main = match spec.main_items {
         Some(m) => m,
-        None if others == 0 => spec.items,
-        None => spec.items / spec.tracks + u32::from(!spec.items.is_multiple_of(spec.tracks)),
+        None if others == 0 => budget,
+        None => budget / takers + u32::from(!budget.is_multiple_of(takers)),
     };
-    let mut out = vec![main];
+    let mut plain = vec![main];
     if others > 0 {
-        let rest = spec.items - main;
-        out.extend((0..others).map(|i| rest / others + u32::from(i < rest % others)));
+        let rest = budget - main;
+        plain.extend((0..others).map(|i| rest / others + u32::from(i < rest % others)));
     }
-    out
+    let Some((video, audio)) = reserved else {
+        return plain;
+    };
+    // Back into track order, with nothing for the two reserved tracks.
+    let mut shared = plain.into_iter();
+    (0..usize::try_from(spec.tracks).unwrap_or(0))
+        .map(|i| {
+            if i == video || i == audio {
+                0
+            } else {
+                shared.next().unwrap_or(0)
+            }
+        })
+        .collect()
 }
 
 struct Builder<'a> {
@@ -399,7 +487,14 @@ impl Builder<'_> {
     }
 
     /// Places `count` items on `track` and returns them in time order.
+    ///
+    /// A count of zero is an ordinary outcome, not a mistake: `shares` can give a track nothing
+    /// when `main_items` and `attached_pairs` take the whole item budget, and the slot width
+    /// below divides by the count.
     fn place(&mut self, track: &FixtureTrack, count: u32) -> Result<Vec<FixtureItem>, BenchError> {
+        if count == 0 {
+            return Ok(Vec::new());
+        }
         let total = i64::from(self.spec.duration_secs) * i64::from(self.spec.fps);
         let source = SOURCE_SECS * i64::from(self.spec.fps);
         let count = i64::from(count);
@@ -446,6 +541,81 @@ impl Builder<'_> {
             });
         }
         Ok(items)
+    }
+
+    /// One clip filling exactly `start..start + duration` (frames) on `track`.
+    fn place_one(
+        &mut self,
+        track: &FixtureTrack,
+        start: i64,
+        duration: i64,
+    ) -> Result<String, BenchError> {
+        let source = SOURCE_SECS * i64::from(self.spec.fps);
+        let media = self.source(track.video);
+        let out = self.runner.run(
+            "timeline.overwrite",
+            json!({
+                "sequence": self.sequence,
+                "track": track.id,
+                "media": media,
+                "at": start * self.frame,
+                "duration": duration * self.frame,
+                "source_in": self.rng.below(source - duration + 1) * self.frame,
+                "link": false,
+            }),
+        )?;
+        out["clips"][0]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| BenchError::Other("`timeline.overwrite` returned no clip".into()))
+    }
+
+    /// Builds `pairs` attached linked pairs on the two reserved tracks, one per main-track
+    /// item taken in order: a picture clip and a sound clip of the same range, joined by
+    /// `item.link` and then attached to that item with `item.attach`, which takes the linked
+    /// partner with it. Returns the pictures and the sounds, in time order.
+    ///
+    /// Each child starts at its parent's start and is no longer than the parent, so INV-9's
+    /// "starts inside its parent" holds however the parent was sized; the main track is
+    /// gap-free and in order, so the children cannot overlap each other either.
+    fn place_pairs(
+        &mut self,
+        parents: &[FixtureItem],
+        video: &FixtureTrack,
+        audio: &FixtureTrack,
+        pairs: u32,
+    ) -> Result<(Vec<FixtureItem>, Vec<FixtureItem>), BenchError> {
+        let source = SOURCE_SECS * i64::from(self.spec.fps);
+        let wanted = usize::try_from(pairs).unwrap_or(0);
+        let (mut pictures, mut sounds) = (Vec::new(), Vec::new());
+        for parent in parents.iter().take(wanted) {
+            let duration = parent.duration.clamp(1, source);
+            let picture = self.place_one(video, parent.start, duration)?;
+            let sound = self.place_one(audio, parent.start, duration)?;
+            self.runner
+                .run("item.link", json!({"items": [&picture, &sound]}))?;
+            self.runner.run(
+                "item.attach",
+                json!({"items": [&picture], "parent": &parent.id}),
+            )?;
+            for (id, out) in [(picture, &mut pictures), (sound, &mut sounds)] {
+                out.push(FixtureItem {
+                    id,
+                    start: parent.start,
+                    duration,
+                    slot_start: parent.start,
+                    slot_len: duration,
+                });
+            }
+        }
+        if pictures.len() < wanted {
+            return Err(BenchError::Spec(format!(
+                "{}: {wanted} attached pairs need {wanted} main-track items, found {}",
+                self.spec.name,
+                parents.len()
+            )));
+        }
+        Ok((pictures, sounds))
     }
 
     fn key_value(&mut self, prop: &str) -> Value {
@@ -584,6 +754,21 @@ pub fn generate_at(spec: &FixtureSpec, media_root: &str) -> Result<Fixture, Benc
     let mut tracks = tracks;
     for (track, count) in tracks.iter_mut().zip(shares(spec)) {
         track.items = b.place(track, count)?;
+    }
+    // The attached linked pairs go on last: they hang off main-track items, which exist only
+    // once `place` has run, and they must be in place before the keyframe budget is spread
+    // over the items.
+    if let Some((video, audio)) = pair_tracks(spec) {
+        let parents = tracks[0].items.clone();
+        let (on_video, on_audio) = (tracks[video].clone(), tracks[audio].clone());
+        let (pictures, sounds) = b.place_pairs(
+            &parents,
+            &on_video,
+            &on_audio,
+            spec.attached_pairs.unwrap_or(0),
+        )?;
+        tracks[video].items = pictures;
+        tracks[audio].items = sounds;
     }
     let (want, extra) = (
         i64::from(spec.keyframes / spec.items),

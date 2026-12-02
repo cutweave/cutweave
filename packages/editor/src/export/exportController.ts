@@ -469,7 +469,12 @@ export class ExportController {
       }
       // `/media/<id>` names an asset of the project, not a field of the form.
       if (failure.code === "invalid" && failure.path?.startsWith("/media/") === true) {
-        return { kind: "offline", ...offlineFacts(failure.message) };
+        // The missing files' names travel beside the message, in `quoted` (#347).
+        const quoted = failure.data?.["quoted"];
+        return {
+          kind: "offline",
+          ...offlineFacts(failure.message, Array.isArray(quoted) ? quoted : undefined),
+        };
       }
       return { kind: "refused", message: failure.message, pointer: failure.path ?? null };
     }

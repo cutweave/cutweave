@@ -5,7 +5,7 @@
 // leaves it or on Ctrl+Enter (Escape puts the stored note back). Each change is one command and
 // one undo step: `media.set_rating`, `media.add_tags`, `media.remove_tags`, `media.set_note`.
 import type { MediaAsset } from "@cutweave/protocol";
-import { InspectorRow, RatingStars, TextArea } from "@cutweave/ui";
+import { Icon, InspectorRow, RatingStars, TextArea } from "@cutweave/ui";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEngineReady } from "../engine/engineStore.ts";
@@ -84,11 +84,12 @@ function NoteField({ media }: { readonly media: MediaAsset }) {
       {hint === null ? null : (
         <span
           id={hintId}
-          className="cw-media-note__hint caption numeric"
+          className="cw-media-note__hint cw-problem caption numeric"
           data-invalid={tooLong ? "true" : undefined}
           role="status"
         >
-          {hint}
+          {tooLong ? <Icon name="circle-alert" size="sm" /> : null}
+          <span>{hint}</span>
         </span>
       )}
     </div>

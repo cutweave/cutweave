@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 
 // Playwright-Electron e2e. Run `pnpm --filter @cutweave/desktop build` first (the app loads
 // `dist/`). Windows are real, so tests run one at a time. The user-flow suite is `e2e/flows`
-// (`just e2e-flows`, ADR-0018). No retries: a flaky test is a bug to fix. After the run,
+// (`just e2e-flows`, ADR-0018; with the other desktop specs beside it). No retries: a flaky test is a bug to fix. After the run,
 // `e2e/run-check.ts` fails it if any app or engine process is still running.
 export default defineConfig({
   testDir: "e2e",

@@ -1,0 +1,122 @@
+{
+  "renderer": "electron-cdp",
+  "version": "electron-45.4.1",
+  "fastPng": false,
+  "primeTimelines": true,
+  "mode": "screenshot",
+  "scale": 1,
+  "fps": 30,
+  "comp": "lower-third",
+  "gpu": false,
+  "product": "Chrome/156.0.8078.100",
+  "info": {
+    "id": "lower-third",
+    "width": 1920,
+    "height": 1080,
+    "duration": 5,
+    "timelines": [
+      "lower-third"
+    ],
+    "animations": 0,
+    "elements": 15
+  },
+  "coldStartMs": {
+    "browser": 391.5,
+    "ready": 854.9
+  },
+  "frames": 38,
+  "order": "forward",
+  "seekMs": {
+    "n": 38,
+    "mean": 2.2,
+    "p50": 2.03,
+    "p95": 4.29,
+    "max": 5.67,
+    "sum": 83.4
+  },
+  "captureMs": {
+    "n": 38,
+    "mean": 104.07,
+    "p50": 103.4,
+    "p95": 116.66,
+    "max": 117.73,
+    "sum": 3954.6
+  },
+  "captureFps": 9.41,
+  "loopFps": 9.39,
+  "endToEndMs": 4900,
+  "endToEndFps": 7.76,
+  "encode": null,
+  "hashes": {
+    "38": "a4740fc529832cf9",
+    "39": "a4740fc529832cf9",
+    "40": "a4740fc529832cf9",
+    "41": "a4740fc529832cf9",
+    "42": "a4740fc529832cf9",
+    "43": "eaed51db96712a34",
+    "44": "88908a9d007d6723",
+    "45": "0a2e8e137fb37b30",
+    "46": "2c7807282aba4441",
+    "47": "d50c02a9b70880a6",
+    "48": "b99eb6005c48ebe5",
+    "49": "a226395e91c8da21",
+    "50": "30c65dc86d4918eb",
+    "51": "5d24b7e0e66f2cda",
+    "52": "ad0b10df895100d2",
+    "53": "67c1640d6df0c719",
+    "54": "0ee62935d180994d",
+    "55": "cbb13eb6f0de9976",
+    "56": "c92b3d8e3a52274b",
+    "57": "ef6425d1e529824d",
+    "58": "654a36f84e54e934",
+    "59": "dd38857be7926fc5",
+    "60": "51923bab1d23ff87",
+    "61": "143f44910116ad56",
+    "62": "a2e98840b460da2f",
+    "63": "fdcd4228f21947ff",
+    "64": "38d9297ddd71d620",
+    "65": "9feb64f95e18457a",
+    "66": "e1bd3050af515c77",
+    "67": "52057fc8ce6fe993",
+    "68": "b1fae468be7a060d",
+    "69": "662bd63beac73929",
+    "70": "e6585157b1ad18da",
+    "71": "7ef86e5056c2776e",
+    "72": "8b2602beddf14728",
+    "73": "17f7192f304a0fe0",
+    "74": "39c3e94e60113cc8",
+    "75": "8c1a512f8735375c"
+  },
+  "frameErrors": [],
+  "rendererGone": {
+    "reason": "crashed",
+    "at": 5310
+  },
+  "memory": {
+    "peak_ws_mb": 465,
+    "peak_private_mb": 248.7,
+    "peak_processes": 4,
+    "samples": 34,
+    "killed": null
+  },
+  "exit": {
+    "code": 1,
+    "sig": null,
+    "at": 5722.7
+  },
+  "killed": {
+    "reason": "done",
+    "at": 4900.9
+  },
+  "failure": null,
+  "log": {
+    "blocked": [],
+    "dialogs": [],
+    "targets": [],
+    "console": [],
+    "exceptions": [],
+    "csp": [],
+    "downloads": [],
+    "served": 3
+  }
+}

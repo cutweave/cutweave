@@ -166,6 +166,11 @@ export type AgentConnection = {
  *  its linked sound. Runs as a background `analysis` job labelled `loudness` and waits for it;
  *  a clip measured before (same media content, range, speed, pan) is answered at once from the
  *  cache. Read-only: `audio.normalize` is the command that changes gain.
+ * 
+ *  Every reading here is **before the master gain and limiter**, which is what makes a gain
+ *  computed from it absolute. To read the mix as an export would hear it, and so to check that a
+ *  `master_gain` normalize met its target, use `audio.get_levels`: after such a normalize the
+ *  two queries differ by the master gain that was written.
  */
 export type AnalyzeLoudness = {
 	/**  One clip. */
@@ -355,7 +360,7 @@ export type AudioLevels = {
 	/**  The silent stretches of at least 0.3 s, in time order. */
 	silences: TimeSpan[],
 	/**  Integrated loudness in LUFS (with `loudness`; null below the gate). */
-	lufs_integrated?: number | null,
+	integrated_lufs?: number | null,
 	/**  Short-term loudness (3 s window) over the range (with `loudness`). */
 	lufs_short_term?: LoudnessPoint[],
 };
@@ -880,6 +885,22 @@ export type AudioSpec = {
 };
 
 /**
+ *  A clip's gain, pan and fades that are not at their default, with `include: ["audio"]`
+ *  (ADR-0056). `preserve_pitch` and `voice_effect` are not included at any `include`:
+ *  `item.get` returns them. Absent for an item that is not a clip.
+ */
+export type AudioValues = {
+	/**  Clip gain in dB; left out at `0`. */
+	gain?: Animatable<number> | null,
+	/**  Stereo position, `-1` (left) to `1` (right); left out while centred. */
+	pan?: Animatable<number> | null,
+	/**  Fade from silence at the start; left out when there is none. */
+	fade_in?: Fade | null,
+	/**  Fade to silence at the end; left out when there is none. */
+	fade_out?: Fade | null,
+};
+
+/**
  *  Draws sound as a picture (PNG): the peaks of a media file, of one clip as it plays, or of a
  *  sequence's mix, over a time ruler, so loud, quiet and silent stretches can be seen. Also
  *  returns `audio_levels`: the loudest peak, the peak of up to 64 equal slices of the range and
@@ -1044,6 +1065,21 @@ export type BlurSource =
  *  track).
  */
 "main_track";
+
+/**  One track bus in a `playback.meters` event (post-fader). */
+export type BusMeters = {
+	/**  The audio track. */
+	track: TrackId,
+	/**  Sample peak over the window, left and right, dBFS (null: silence). */
+	peak_db: [(number | null), (number | null)],
+	/**  RMS over the window, left and right, dBFS on the AES17 scale. */
+	rms_db: [(number | null), (number | null)],
+	/**
+	 *  The deepest gain reduction of the track's ducker in the window, dB (0: none, or the track
+	 *  has no ducker; WP-2E.06). The levels above are before the ducker.
+	 */
+	gr_db: number | null,
+};
 
 /**  A kind of disk cache. */
 export type CacheKind = 
@@ -1716,15 +1752,21 @@ kind: ResourceKind;
 id: string; 
 /**  Human message. */
 message: string } | 
-/**  The target is locked (a locked track or item, or another connection's transaction). */
+/**  The target is locked (a locked track, or another connection's open transaction). */
 { code: "locked"; 
 /**  What kind of thing is locked. */
 kind: ResourceKind; 
 /**  Its ID. */
 id: string; 
-/**  The actor holding a soft lock. */
+/**
+ *  The actor that opened the other connection's transaction; none for a locked
+ *  track.
+ */
 by?: string | null; 
-/**  The transaction holding a soft lock. */
+/**
+ *  The other connection's open transaction (the same id as `id`); none for a locked
+ *  track.
+ */
 tx?: string | null; 
 /**  Human message. */
 message: string } | 
@@ -1753,8 +1795,14 @@ message: string } |
 { code: "invalid"; 
 /**  JSON Pointer into the params. */
 path: string; 
-/**  What is wrong. */
+/**  What is wrong, in the engine's own words. */
 msg: string; 
+/**
+ *  The paths and names the refusal is about, which `msg` does not quote (#347):
+ *  each `{what, text}`, with `text` labelled `untrusted` in MCP results. Absent
+ *  when there are none, which is the common case.
+ */
+quoted?: QuotedText[]; 
 /**
  *  Which refusal this is, as `<family>.<code>` (`compound.cycle`); absent when the
  *  refusal has none. A reason this build does not know reads as absent.
@@ -2251,6 +2299,21 @@ export type CropPatch = {
 	right: number | null,
 	/**  Fraction removed from the bottom edge. */
 	bottom: number | null,
+};
+
+/**
+ *  Edges of the source picture cut away that are not at their default (no crop), with
+ *  `include: ["visual"]`.
+ */
+export type CropValues = {
+	/**  Fraction removed from the left edge. */
+	left?: Animatable<number> | null,
+	/**  Fraction removed from the top edge. */
+	top?: Animatable<number> | null,
+	/**  Fraction removed from the right edge. */
+	right?: Animatable<number> | null,
+	/**  Fraction removed from the bottom edge. */
+	bottom?: Animatable<number> | null,
 };
 
 /**  Custom output settings; absent fields take the sequence's value (quality: high). */
@@ -2826,8 +2889,8 @@ export type ExportQueueJob = {
 	frames: number,
 	/**  Length of the file. */
 	duration: Duration,
-	/**  The document revision it renders (later edits are not in the file). */
-	rev: Rev,
+	/**  The committed revision it renders, as in `export.start` (later edits are not in it). */
+	exported_rev: Rev,
 };
 
 /**  The export queue: result of `export.queue` and the queue commands. */
@@ -2969,8 +3032,11 @@ export type ExportStartOutput = {
 	frames: number,
 	/**  Length of the file. */
 	duration: Duration,
-	/**  The document revision exported (edits made later are not in the file). */
-	rev: Rev,
+	/**
+	 *  The committed revision the export renders (later edits are not in the file); 0 is a real
+	 *  revision (a session starts at 0), not "unknown".
+	 */
+	exported_rev: Rev,
 	/**  Platform-limit and fit warnings of a preset (never errors; the export runs). */
 	warnings: PresetWarning[],
 	/**
@@ -3118,6 +3184,14 @@ export type FlipPatch = {
 	horizontal: boolean | null,
 	/**  Mirror top-bottom. */
 	vertical: boolean | null,
+};
+
+/**  Mirroring that is not at its default (no mirroring), with `include: ["visual"]`. */
+export type FlipValues = {
+	/**  Mirror left-right. */
+	horizontal?: Animatable<boolean> | null,
+	/**  Mirror top-bottom. */
+	vertical?: Animatable<boolean> | null,
 };
 
 /**  What `media.delete_folder` does with a folder's contents. */
@@ -3598,6 +3672,11 @@ export type GetHistory = {
  *  the same levels (without momentary, short-term and range) for every audio track
  *  (post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before
  *  it answers, so a long range takes a while.
+ * 
+ *  This measures the mix **as an export would hear it**, so it is the reading that says whether
+ *  a normalize met its target: `audio.analyze_loudness` measures the mix *before* the master
+ *  gain and limiter, and after a `master_gain` normalize the two therefore differ by the master
+ *  gain that was written.
  */
 export type GetLevels = {
 	/**  Sequence; optional when the project has one. */
@@ -4430,6 +4509,14 @@ export type ItemGroupSelectOutput = {
  */
 export type ItemId = string & { readonly __brand: "ItemId" };
 
+/**
+ *  What `timeline.get` adds to each listed item on request (`include`, depth 2; ADR-0056):
+ *  `visual` is the item's transform, opacity, crop, flip and blend mode, `audio` its gain, pan
+ *  and fades. Only the properties that are *not* at their default are returned, so an item
+ *  nobody has touched costs nothing.
+ */
+export type ItemInclude = "visual" | "audio";
+
 /**  Lists the layouts `item.apply_layout` knows, with how many clips each takes. */
 export type ItemLayouts = {
 	/**  Only the layouts for this many clips. */
@@ -4582,6 +4669,11 @@ export type ItemSetLabelColorOutput = {
  *  Absent fields keep their value; setting a value it already has is a no-op. Static properties
  *  are set as before and `at` is ignored. With `auto_key: false` an animated property is
  *  `Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.
+ * 
+ *  `at` must lie in the item's `[start, end)`. Item end is exclusive, so the item's own end
+ *  time is outside it: to key "the end" of an N-frame item, give its last frame (`"f:N-1"` in
+ *  item time through `keyframe_set`, or the matching sequence time here). `at` outside the item
+ *  is `Invalid`, and the message names the last frame.
  */
 export type ItemSetProps = {
 	/**  The item (or `items`). */
@@ -4592,7 +4684,10 @@ export type ItemSetProps = {
 	props: ItemProps,
 	/**  Key animated properties at `at` (default true). */
 	auto_key?: boolean | null,
-	/**  Sequence time (the playhead) to key animated properties at. */
+	/**
+	 *  Sequence time (the playhead) to key animated properties at: inside the item's
+	 *  `[start, end)`. Item end is exclusive, so the item's own end time is outside it.
+	 */
 	at?: TimeInput | null,
 };
 
@@ -4629,7 +4724,10 @@ export type ItemSource = {
 export type ItemSummary = {
 	/**  The item. */
 	id: ItemId,
-	/**  Its own name, when it has one (`item.set_props`); otherwise its media's name is shown. */
+	/**
+	 *  Its own name (`item.set_props`), or a text item's first line; absent when it has
+	 *  neither; a clip never shows its media's name here.
+	 */
 	name?: string | null,
 	/**  Item kind (`clip`). */
 	kind: string,
@@ -4792,6 +4890,12 @@ export type JobStatus = {
  *  Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),
  *  and returns its state: at once for a finished job, as soon as it finishes, or still
  *  `queued`/`running` with its progress when the time is up (call again to keep waiting).
+ * 
+ *  It waits for one job. For several — `media.import` returns one job per analysis stage of
+ *  each new file in `job_ids` — `job.wait_all` waits for the whole list in one call, and
+ *  `job.list` with the asset's `media_id`, or its `active` count, says what is still
+ *  unfinished without waiting. A job's `label` names what it does (`index`, `thumbnails`,
+ *  `waveform`), so a caller that only needs frames can wait for the `index` job alone.
  */
 export type JobWait = {
 	/**  The job. */
@@ -4804,6 +4908,67 @@ export type JobWait = {
 };
 
 /**
+ *  Waits for the background jobs you name, and only those (ADR-0056): it returns when every
+ *  one of them is `succeeded`, `failed` or `cancelled`, or when `timeout_ms` passes, whichever
+ *  comes first. One call waits for everything an import queued — `media.import` returns one
+ *  job per analysis stage of each new file in `job_ids` — instead of one `job.wait` per id.
+ * 
+ *  `timeout_ms` is one deadline for the **whole** call (default 30 s, capped at 60 s), not per
+ *  job; `0` reports the current state of each without waiting. When the deadline passes first,
+ *  the result still accounts for every job named, with `pending` above 0 and `all_done` false:
+ *  call again with the ids that are still queued or running. A job that fails does not end the
+ *  wait — the others are still waited for, and `failed` counts it — and the call cannot hang on
+ *  a stage whose prerequisite failed, because such a stage is itself marked `failed`.
+ * 
+ *  There is deliberately no way to wait for "every job": jobs can be queued while this call
+ *  waits (by the desktop app, another connection, or an import's own proxy build), so "all" is
+ *  not a set a caller can name. Name the ids you were given.
+ * 
+ *  An id the job manager does not know — never minted, or a finished job it no longer
+ *  remembers (it keeps the last few hundred) — fails the call with `NotFound` naming that id,
+ *  before anything is waited for, so a forgotten job is never mistaken for a pending one.
+ */
+export type JobWaitAll = {
+	/**  The jobs to wait for (1..=1024, no repeats), e.g. all of `media.import`'s `job_ids`. */
+	job_ids: JobId[],
+	/**
+	 *  How long to wait in milliseconds for all of them together (default 30000; values above
+	 *  60000 are capped; 0 returns the current states).
+	 */
+	timeout_ms?: number | null,
+	/**
+	 *  `concise` (default) lists only the jobs that did not succeed, which is nothing at all
+	 *  when the wait is done; `full` lists every job named.
+	 */
+	detail?: Detail | null,
+};
+
+/**  Result of `job.wait_all`. */
+export type JobWaitAllOutput = {
+	/**
+	 *  The jobs that are not `succeeded`, in request order: what is still queued or running
+	 *  and what failed or was cancelled, with the progress and error of each. With
+	 *  `detail: "full"` it is every job named in the request instead, in request order.
+	 */
+	jobs: JobInfo[],
+	/**  How many jobs the request named. */
+	total: number,
+	/**  How many of them succeeded. */
+	succeeded: number,
+	/**  How many failed (a stage whose required stage failed counts here too). */
+	failed: number,
+	/**  How many were cancelled. */
+	cancelled: number,
+	/**
+	 *  How many are still queued or running: 0 when the wait ran out of jobs rather than out
+	 *  of time.
+	 */
+	pending: number,
+	/**  Whether every job the request named has finished (`pending == 0`), however it ended. */
+	all_done: boolean,
+};
+
+/**
  *  TypeScript shape of any JSON value (numbers are plain `number`s). Only its type
  *  definition is used.
  */
@@ -4811,9 +4976,16 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key 
 
 /**  A key to write. */
 export type KeyInput = {
-	/**  Item time (flicks, seconds like "1.5s", or "f:N" frames from the item's start). */
+	/**
+	 *  Item time (flicks, seconds like "1.5s", or "f:N" frames from the item's start). Item
+	 *  end is exclusive: the last frame an N-frame item shows is "f:N-1", so `t` equal to the
+	 *  item's length is already past it.
+	 */
 	t: TimeInput | null,
-	/**  Sequence time. Give `t` or `at`; both snap to frames. */
+	/**
+	 *  Sequence time; inside the item is `[start, end)`, end exclusive. Give `t` or `at`;
+	 *  both snap to frames.
+	 */
 	at: TimeInput | null,
 	/**  The value; omitted: the property's current value there. */
 	value: KeyValue | null,
@@ -5047,6 +5219,12 @@ export type KeyframePasteOutput = {
  *  replaced; a new key inherits the previous key's easing; `replace` makes the result exactly
  *  these keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.
  * 
+ *  An item's range is `[0, duration)` in item time, **end exclusive**: a key at the item's
+ *  length sits on a frame the item never shows, so "fade out at the end of a 5 s clip" is not
+ *  `t: "5s"`. The last frame an N-frame item shows is `t: "f:N-1"` (a 5 s clip at 30 fps:
+ *  `"f:149"`). Such a key is still written, and flagged `outside: true` in the result so the
+ *  mistake is visible; `item_set_props` refuses an `at` outside the item instead.
+ * 
  *  `track` instead of `item` keys an audio track's gain (`prop: "audio_gain"`) in sequence
  *  time: `{track, prop:"audio_gain", keys:[{at:"4s", value:0}, {at:"5s", value:-12}]}`.
  */
@@ -5234,14 +5412,14 @@ export type LevelReading = {
 	/**  Sample peak in dBFS (the louder channel); null when silent. */
 	peak_db?: number | null,
 	/**  True peak in dBTP (4× oversampled; the louder channel); null when silent. */
-	true_peak_db?: number | null,
+	true_peak_dbtp?: number | null,
 	/**
 	 *  RMS in dBFS on the AES17 scale (a sine reads its peak level), over both channels; null
 	 *  when silent.
 	 */
 	rms_db?: number | null,
 	/**  Integrated loudness in LUFS; null when everything is below the −70 LUFS gate. */
-	lufs_integrated?: number | null,
+	integrated_lufs?: number | null,
 	/**  The loudest momentary loudness (400 ms), sampled every 100 ms, in LUFS (master only). */
 	lufs_momentary_max?: number | null,
 	/**  The loudest short-term loudness (3 s), sampled every 100 ms, in LUFS (master only). */
@@ -5396,6 +5574,24 @@ export type MasterLimiter = {
 	enabled: boolean,
 	/**  The true-peak ceiling in dBTP. */
 	ceiling: number,
+};
+
+/**  The master's meters in a `playback.meters` event. */
+export type MasterMeters = {
+	/**  Sample peak over the window, left and right, dBFS after the limiter (null: silence). */
+	peak_db: [(number | null), (number | null)],
+	/**  RMS over the window, left and right, dBFS on the AES17 scale (a sine reads its peak). */
+	rms_db: [(number | null), (number | null)],
+	/**  True peak over the window, both channels, dBTP. */
+	true_peak_dbtp: number | null,
+	/**  Momentary loudness (the last 400 ms), LUFS; null until measurable. */
+	lufs_momentary: number | null,
+	/**  Short-term loudness (the last 3 s), LUFS. */
+	lufs_short_term: number | null,
+	/**  Integrated loudness since the last seek, LUFS; null below the −70 LUFS gate. */
+	integrated_lufs: number | null,
+	/**  The deepest gain reduction of the master limiter in the window, dB (0: none). */
+	gr_db: number | null,
 };
 
 /**
@@ -5829,7 +6025,8 @@ export type MediaId = string & { readonly __brand: "MediaId" };
  *  registered in one transaction (one undo step); files that are missing, unsupported, corrupt
  *  or too slow to probe are listed in `failed` and get no asset. Files whose content is
  *  already in the project are returned as duplicates. Background analysis (frame index,
- *  thumbnails, waveform) then runs as jobs whose ids are returned in `job_ids`. Agents and
+ *  thumbnails, waveform) then runs as jobs whose ids are returned in `job_ids`: one job per
+ *  stage that applies to each new file, which `job.wait_all` waits for in one call. Agents and
  *  headless callers may only import from the project folder and user-approved folders; any
  *  other path fails the call with `Invalid` at `/paths/<i>`.
  * 
@@ -5942,8 +6139,18 @@ export type MediaImportOutput = {
 	/**  The paths that could not be imported, in request order. */
 	failed: ImportFailure[],
 	/**
-	 *  Background analysis jobs queued for the new assets (wait with `job.wait`); empty when
-	 *  no analysis stage is installed.
+	 *  Background analysis jobs queued for the new assets, in asset order and within an asset
+	 *  in stage order: one job per analysis stage that applies to the asset, so the number per
+	 *  file is not fixed. The stages are `index` (the frame index; it announces
+	 *  `media.indexed`), `thumbnails` (poster and filmstrip, after `index`) and `waveform`
+	 *  (peak pyramid), so a video with sound queues three jobs, a silent video two, an audio
+	 *  file one and a still picture none. A duplicate queues none, and the list is empty when
+	 *  no analysis stage is installed. Which stage a job is, is its `label` (`job.status`, or
+	 *  `job.list` with `media_id` for every job of one asset). `job.wait_all` waits for the
+	 *  whole list in one call (`job.wait` takes one id at a time). Only `index`
+	 *  gates reading frames; `thumbnails` and `waveform` fill caches, and a stage that fails
+	 *  leaves the asset usable. A proxy build the import queues is not in this list:
+	 *  `media[].proxy` is `queued` for it and `media.proxy_status` has its job.
 	 */
 	job_ids: JobId[],
 	/**  What was left out of the folders in the request. */
@@ -6711,7 +6918,10 @@ export type MovedKey = {
 	t: Time,
 	/**  Where it is now (sequence time). */
 	at: Time,
-	/**  The key lies outside the item's `[0, duration)`. */
+	/**
+	 *  The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at
+	 *  the item's length is outside. It is kept, but never shown.
+	 */
 	outside: boolean,
 };
 
@@ -6829,7 +7039,10 @@ export type PastedKey = {
 	value: KeyValue,
 	/**  A new key (`false`: it replaced a key at that time). */
 	created: boolean,
-	/**  The key lies outside the item's `[0, duration)`. */
+	/**
+	 *  The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at
+	 *  the item's length is outside. It is kept, but never shown.
+	 */
 	outside: boolean,
 };
 
@@ -6928,6 +7141,16 @@ export type PlatformInfo = {
 	checked: string,
 	/**  The fields (`limits.max_duration_secs`, `size`) nobody could verify at `checked`. */
 	unverified?: string[],
+};
+
+/**  The `playback.meters` payload. */
+export type PlaybackMeters = {
+	/**  Timeline time (flicks) of the end of the window, as heard. */
+	t: Time,
+	/**  The master bus. */
+	master: MasterMeters,
+	/**  The track buses with clips, top to bottom (at most 32). */
+	buses: BusMeters[],
 };
 
 /**  What a reload changed: plugin ids, sorted (the payload of `plugin.changed`). */
@@ -7449,6 +7672,10 @@ export type ProjectMeta = {
  *  with a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project
  *  already has media or sequences, or if a setting is given both in `settings` and as its own
  *  param.
+ * 
+ *  The sequence it makes is an ordinary sequence named "Sequence 1": a caller that then creates
+ *  one of its own has two, and `sequence.delete` removes the one it does not want. The "name
+ *  one" errors of the render and export commands say so too (#349).
  */
 export type ProjectNew = {
 	/**  Project name (1..=200 characters). */
@@ -7565,8 +7792,21 @@ export type ProjectRecoverOutput = {
 	project: ProjectStatus,
 	/**  Transactions restored from the journal (0 after a discard). */
 	applied: number,
-	/**  Replay stopped at a damaged record (everything before it was restored). */
-	damaged: boolean,
+	/**
+	 *  Replay stopped at a record it could not read or apply, so that record and every record
+	 *  after it were not restored. A torn tail does not set this: that record was never
+	 *  acknowledged, so nothing was lost with it. Nor does a restored transaction that broke a
+	 *  model invariant, which loses nothing either: see `invalid`.
+	 */
+	records_lost: boolean,
+	/**
+	 *  How many of the restored transactions left the project violating one of the model's
+	 *  invariants (#337). Nothing was lost -- the project was already in this state when the
+	 *  session died, and the engine should not have committed them. The violations are in the
+	 *  log; a client can say the project needs looking over and offer the last checkpoint,
+	 *  but must not say anything was lost.
+	 */
+	invalid: number,
 };
 
 /**  Renames the project. */
@@ -7622,8 +7862,11 @@ export type ProjectSaveAs = {
 export type ProjectSaveOutput = {
 	/**  The project document written. */
 	path: string,
-	/**  The committed revision the project file now holds. */
-	rev: Rev,
+	/**
+	 *  The committed revision the project file now holds (`project.info`'s `saved_rev`); not the
+	 *  live revision.
+	 */
+	saved_rev: Rev,
 };
 
 /**  Payload of `project.saved`. */
@@ -7891,6 +8134,36 @@ export type ProxyStatus =
 /**  The last generation failed (see `error`). */
 "failed";
 
+/**
+ *  What a piece of [quoted text](QuotedText) is, so an agent can act on it.
+ * 
+ *  A vocabulary the engine defines, which is why it is returned as it is while the text beside
+ *  it is labelled. More kinds may be added; a client that does not know one reads it as the
+ *  word it is.
+ */
+export type QuotedKind = 
+/**  A file-system path or file name, as the request or the project has it. */
+"path" | 
+/**  A name or a label a person or an agent typed: an item, a track, a collection, a style. */
+"name";
+
+/**
+ *  Text from outside the engine that a refusal is about (#347, ADR-0028 amendment 2026-12-01).
+ * 
+ *  A `message` is free-form text an AI agent reads and the MCP layer cannot label a substring
+ *  of, so a file name, a path or a string a person typed is **not** formatted into one: it is
+ *  carried here instead, where `what` says which kind of text it is and `text` holds it. MCP
+ *  returns every `text` labelled `{"untrusted": true, …}`; `what` stays as it is.
+ * 
+ *  `scripts/check-error-text.py` fails the build when a message quotes such a value again.
+ */
+export type QuotedText = {
+	/**  Which kind of text this is. */
+	what: QuotedKind,
+	/**  The text, as the engine read it. */
+	text: string,
+};
+
 /**  Which part of the sequence to export. */
 export type RangeKind = 
 /**  The whole sequence. */
@@ -7958,8 +8231,11 @@ export type RecoveryInfo = {
 	last_rev: Rev,
 	/**  When the last of them was committed. */
 	last_ts: WallTime,
-	/**  The journal ends with a damaged record (replay stops there). */
-	damaged: boolean,
+	/**
+	 *  The journal's records do not run unbroken to its end (a torn or corrupt tail, or a
+	 *  revision gap), so replay stops before the end. An ordinary crash sets this.
+	 */
+	chain_incomplete: boolean,
 };
 
 /**
@@ -7975,8 +8251,11 @@ export type RecoveryPayload = {
 	last_rev: Rev,
 	/**  When the last of those transactions was committed. */
 	last_ts: WallTime,
-	/**  The journal ends with a damaged record (replay stops there). */
-	damaged: boolean,
+	/**
+	 *  The journal's records do not run unbroken to its end (a torn or corrupt tail, or a
+	 *  revision gap), so replay stops before the end. An ordinary crash sets this.
+	 */
+	chain_incomplete: boolean,
 };
 
 /**
@@ -8683,7 +8962,10 @@ export type SetKey = {
 	value: KeyValue,
 	/**  A new key (`false`: an existing key's value changed). */
 	created: boolean,
-	/**  The key lies outside the item's `[0, duration)`. */
+	/**
+	 *  The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at
+	 *  the item's length is outside. It is kept, but never shown.
+	 */
 	outside: boolean,
 };
 
@@ -9415,6 +9697,19 @@ export type TimelineExtract = {
  *  `height` and `gain` at their defaults and an item's `media`, `linked_group`, `color_label`,
  *  `kind: "clip"` and `enabled: true` (`item.get` or a full read returns them). The sequence's
  *  own fields are the same in both.
+ * 
+ *  An item's `name` is always listed. Its properties are not, unless `include` asks for them
+ *  (depth 2 only, ADR-0056): `include: ["visual"]` adds each item's transform, opacity, crop,
+ *  flip and blend mode, `["audio"]` its gain, pan and fades, and **only the ones that are not
+ *  at their default**, so the items nobody has touched cost nothing and a read without
+ *  `include` returns exactly the bytes it did before the parameter existed. A keyed property
+ *  comes as `{"keyframes": [...]}`, the shape `item.get` serves, so verifying a reframe or a
+ *  fade needs no further call. One call returns at most [`MAX_INCLUDED_KEYS`] keys in all;
+ *  past that it fails and asks for a narrower `range` or `limit`. What `include` leaves out —
+ *  a clip's source position and speed, the fields of a newer file this version does not know,
+ *  `preserve_pitch`, `voice_effect`, and every property at its default — is in `item.get`
+ *  (`fields` picks `name`, `source`, `audio` or `visual`), and `keyframe.eval` samples one
+ *  property over a range.
  */
 export type TimelineGet = {
 	/**  The sequence. */
@@ -9434,6 +9729,8 @@ export type TimelineGet = {
 	 *  their defaults or an item's media, link and color label.
 	 */
 	detail?: Detail | null,
+	/**  Depth 2: add each item's properties that are not at their default: `visual`, `audio`. */
+	include?: ItemInclude[] | null,
 };
 
 /**  Result of `timeline.get`. */
@@ -9515,11 +9812,18 @@ export type TimelineInsertOutput = {
  *  One item of a track as `timeline.get` lists it (depth 2). With `detail: "concise"` it is
  *  `id`, `name` (when it has one), `start` and `duration`, plus `kind` when it is not `clip`
  *  and `enabled` when it is `false`; `item.get` or a full read returns the rest.
+ * 
+ *  `visual` and `audio` are there only with `include` (ADR-0056) and are the same in both
+ *  detail levels: `detail` decides how much of the item's *structure* is listed, `include`
+ *  whether its *properties* are.
  */
 export type TimelineItem = {
 	/**  The item. */
 	id: ItemId,
-	/**  Its own name, when it has one (`item.set_props`); otherwise its media's name is shown. */
+	/**
+	 *  Its own name (`item.set_props`), or a text item's first line; absent when it has
+	 *  neither; a clip never shows its media's name here.
+	 */
 	name?: string | null,
 	/**  Item kind (`clip`). Concise leaves out `clip`. */
 	kind?: string | null,
@@ -9538,6 +9842,17 @@ export type TimelineItem = {
 	 *  out.
 	 */
 	color_label?: Color | null,
+	/**
+	 *  The visual properties that are not at their default, with `include: ["visual"]`; absent
+	 *  without it, and absent when every one of them is at its default.
+	 */
+	visual?: VisualValues | null,
+	/**
+	 *  A clip's gain, pan and fades that are not at their default, with `include: ["audio"]`;
+	 *  absent without it, when every one of them is at its default, and for an item that is
+	 *  not a clip.
+	 */
+	audio?: AudioValues | null,
 };
 
 /**
@@ -10168,7 +10483,10 @@ export type TransferCharacteristics = string;
  *  clockwise.
  */
 export type Transform = {
-	/**  Offset of the anchor from the canvas center, in canvas units. */
+	/**
+	 *  Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the
+	 *  center, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).
+	 */
 	position: Animatable<Vec2>,
 	/**  Size multiplier per axis (1.0 = aspect-fit). */
 	scale: Animatable<Vec2>,
@@ -10180,7 +10498,10 @@ export type Transform = {
 
 /**  A partial transform: absent fields keep their value. */
 export type TransformPatch = {
-	/**  Offset of the anchor from the canvas center, in canvas units (+y is down). */
+	/**
+	 *  Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the
+	 *  center, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).
+	 */
 	position: Vec2 | null,
 	/**  Size multiplier per axis (1.0 = aspect-fit); finite and `>= 0`. */
 	scale: Vec2 | null,
@@ -10188,6 +10509,21 @@ export type TransformPatch = {
 	rotation: number | null,
 	/**  The item point `position` places and rotation turns around, in item units. */
 	anchor: Vec2 | null,
+};
+
+/**
+ *  Placement on the canvas that is not at its default, with `include: ["visual"]`. A keyed
+ *  property is `{"keyframes": [...]}`, as `item.get` serves it.
+ */
+export type TransformValues = {
+	/**  Offset of the anchor from the canvas center; left out while centred. */
+	position?: Animatable<Vec2> | null,
+	/**  Size multiplier per axis; left out while unscaled. */
+	scale?: Animatable<Vec2> | null,
+	/**  Clockwise rotation in degrees; left out while unrotated. */
+	rotation?: Animatable<number> | null,
+	/**  The point `position` places and rotation turns around; left out at the item's centre. */
+	anchor?: Animatable<Vec2> | null,
 };
 
 /**  One file of a tree and the directories above it. */
@@ -10622,6 +10958,24 @@ export type VisualProps = {
 	/**  How the item combines with what is below. */
 	blend_mode: BlendMode,
 } & { [key in string]: unknown };
+
+/**
+ *  An item's visual properties that are not at their default, with `include: ["visual"]`
+ *  (ADR-0056). Every member is left out at its default, and the whole object is left out when
+ *  all of them are; `item.get` returns them all, default or not.
+ */
+export type VisualValues = {
+	/**  Placement on the canvas. */
+	transform?: TransformValues | null,
+	/**  Opacity `0.0..=1.0`; left out while fully opaque. */
+	opacity?: Animatable<number> | null,
+	/**  Edges cut away. */
+	crop?: CropValues | null,
+	/**  Mirroring. */
+	flip?: FlipValues | null,
+	/**  How the item combines with what is below; left out while `normal`. */
+	blend_mode?: BlendMode | null,
+};
 
 /**
  *  A voice effect and its parameters (WP-2E.07). The units are the person's (semitones, hertz,

@@ -34,8 +34,9 @@ const BEBAS: &[u8] = include_bytes!("../../../cutweave-text/tests/fonts/BebasNeu
 struct Fonts(Arc<FontDb>);
 
 impl Fonts {
-    /// The one font set of the tests: the atlas keeps its glyphs only while the same `Arc`
-    /// comes back, as the engine's cached font set does.
+    /// The one font set of the tests. The same `Arc` comes back every time, as the engine's
+    /// cached font set does, so the atlas is never even told the set changed (a different `Arc`
+    /// makes it remap its glyphs onto the new ids, not forget them; see `Atlas::set_fonts`).
     fn bebas() -> Fonts {
         static SET: std::sync::OnceLock<Arc<FontDb>> = std::sync::OnceLock::new();
         Fonts(Arc::clone(SET.get_or_init(|| {

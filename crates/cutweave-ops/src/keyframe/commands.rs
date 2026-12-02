@@ -26,9 +26,12 @@ fn props_of(keys: &[KeyRef]) -> Vec<PropId> {
 /// A key to write.
 #[wire]
 pub struct KeyInput {
-    /// Item time (flicks, seconds like "1.5s", or "f:N" frames from the item's start).
+    /// Item time (flicks, seconds like "1.5s", or "f:N" frames from the item's start). Item
+    /// end is exclusive: the last frame an N-frame item shows is "f:N-1", so `t` equal to the
+    /// item's length is already past it.
     pub t: Option<TimeInput>,
-    /// Sequence time. Give `t` or `at`; both snap to frames.
+    /// Sequence time; inside the item is `[start, end)`, end exclusive. Give `t` or `at`;
+    /// both snap to frames.
     pub at: Option<TimeInput>,
     /// The value; omitted: the property's current value there.
     pub value: Option<KeyValue>,
@@ -59,7 +62,8 @@ pub struct SetKey {
     pub value: KeyValue,
     /// A new key (`false`: an existing key's value changed).
     pub created: bool,
-    /// The key lies outside the item's `[0, duration)`.
+    /// The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at
+    /// the item's length is outside. It is kept, but never shown.
     pub outside: bool,
 }
 
@@ -77,6 +81,12 @@ pub struct KeyframeSetOutput {
 /// A static property becomes animated with exactly these keys; a key at an occupied time is
 /// replaced; a new key inherits the previous key's easing; `replace` makes the result exactly
 /// these keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.
+///
+/// An item's range is `[0, duration)` in item time, **end exclusive**: a key at the item's
+/// length sits on a frame the item never shows, so "fade out at the end of a 5 s clip" is not
+/// `t: "5s"`. The last frame an N-frame item shows is `t: "f:N-1"` (a 5 s clip at 30 fps:
+/// `"f:149"`). Such a key is still written, and flagged `outside: true` in the result so the
+/// mistake is visible; `item_set_props` refuses an `at` outside the item instead.
 ///
 /// `track` instead of `item` keys an audio track's gain (`prop: "audio_gain"`) in sequence
 /// time: `{track, prop:"audio_gain", keys:[{at:"4s", value:0}, {at:"5s", value:-12}]}`.
@@ -342,7 +352,8 @@ pub struct MovedKey {
     pub t: Time,
     /// Where it is now (sequence time).
     pub at: Time,
-    /// The key lies outside the item's `[0, duration)`.
+    /// The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at
+    /// the item's length is outside. It is kept, but never shown.
     pub outside: bool,
 }
 

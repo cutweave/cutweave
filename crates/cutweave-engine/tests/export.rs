@@ -2,7 +2,8 @@
 //! WP-1E.03 through the engine, without FFmpeg or a GPU: `export.start` runs as an `export`
 //! job over the subsystems' export services (here `FakeBackend` decoding and encoding and a
 //! probe renderer), every frame and sample reaches the encoder, clips decode sequentially, the
-//! export renders the snapshot it was started on, a cancel stops it within a second, one
+//! export renders the snapshot it was started on and reports that snapshot's revision (issue
+//! #351), a cancel stops it within a second, one
 //! output path is written by one export at a time, and the core engine (no media subsystem)
 //! refuses exports with `Unsupported`. With a pretend hardware encoder (WP-1E.02): `hw` reaches
 //! the encoder, a mid-export hardware failure starts the export over in software from frame 0,
@@ -260,7 +261,7 @@ fn an_export_renders_the_snapshot_it_was_started_on() {
     let conn = agent(&e);
     let clips = timeline(&conn, &fake, &paths);
     let started = must(&conn, "export.start", small(&dir.file("out.mp4")));
-    let rev = started["rev"].clone();
+    let rev = started["exported_rev"].clone();
 
     // The export waits at its first frame; meanwhile the last clip goes away.
     let (last_video, last_audio) = clips[2].clone();
@@ -291,6 +292,49 @@ fn an_export_renders_the_snapshot_it_was_started_on() {
     );
     assert_eq!(again["frames"], json!(120));
     assert_succeeded(&wait(&conn, &again["job_id"], WAIT));
+    drop(conn);
+    e.shutdown();
+}
+
+/// Issue #351: the `exported_rev` of an `export.start` result is the revision the export was
+/// planned from, never a placeholder zero. With no open gesture or transaction the committed
+/// document is the live one, so it equals the revision the reply carries (what `project.info`
+/// and `timeline.get` report, and what an agent may pass back as `expected_rev`, ADR-0041).
+#[test]
+fn the_reported_revision_is_the_one_the_export_was_planned_from() {
+    let dir = TempDir::new("rev");
+    let (fake, paths) = media(&dir);
+    let late = Arc::new(LateSource::default());
+    let svc = services(
+        Arc::new(fake.clone()),
+        ProbeRenderer::new(Arc::clone(&late) as _).shared(),
+    );
+    let e = engine(dir.path(), Some(svc));
+    let conn = agent(&e);
+    timeline(&conn, &fake, &paths);
+
+    let info = conn.call(Call::new("project.info", json!({}))).unwrap();
+    assert!(
+        info.rev.0 > 0,
+        "the edits above are committed, so the document is past revision 0"
+    );
+
+    let started = conn
+        .call(Call::new("export.start", small(&dir.file("out.mp4"))))
+        .unwrap();
+    let reported = started.output["exported_rev"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("export.start reported no revision: {}", started.output));
+    assert_eq!(
+        reported, started.rev.0,
+        "export.start must report the document's revision, not 0: {}",
+        started.output
+    );
+    assert_eq!(
+        reported, info.rev.0,
+        "nothing was edited between project.info and the export"
+    );
+    assert_succeeded(&wait(&conn, &started.output["job_id"], WAIT));
     drop(conn);
     e.shutdown();
 }

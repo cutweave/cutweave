@@ -92,8 +92,8 @@ fn get_levels_measures_the_mix_and_follows_mute() {
     let master = &out["master"];
     assert!((db(&master["peak_db"]) + 20.0).abs() < 0.05, "{out}");
     assert!((db(&master["rms_db"]) + 20.0).abs() <= 0.2, "{out}");
-    assert!((db(&master["true_peak_db"]) + 20.0).abs() < 0.1, "{out}");
-    assert!(db(&master["lufs_integrated"]) < -15.0, "{out}");
+    assert!((db(&master["true_peak_dbtp"]) + 20.0).abs() < 0.1, "{out}");
+    assert!(db(&master["integrated_lufs"]) < -15.0, "{out}");
     assert!(master["lufs_momentary_max"].is_number(), "{out}");
     assert_eq!(out["limiter_reduction_db"], json!(0.0));
     assert_eq!(out["source_errors"], json!(0));
@@ -123,7 +123,7 @@ fn get_levels_measures_the_mix_and_follows_mute() {
     .unwrap();
     let muted = call(&conn, "audio.get_levels", json!({})).unwrap();
     assert_eq!(muted["master"]["peak_db"], Value::Null, "{muted}");
-    assert_eq!(muted["master"]["lufs_integrated"], Value::Null, "{muted}");
+    assert_eq!(muted["master"]["integrated_lufs"], Value::Null, "{muted}");
     assert_eq!(
         muted["tracks"][0]["levels"]["rms_db"],
         Value::Null,
@@ -251,7 +251,7 @@ fn playback_meters_follow_the_mix_while_playing() {
         "{loud}"
     );
     assert_eq!(loud["master"]["gr_db"], json!(0.0), "{loud}");
-    assert!(loud["master"]["true_peak_db"].is_number(), "{loud}");
+    assert!(loud["master"]["true_peak_dbtp"].is_number(), "{loud}");
 
     // Muted while playing: the bus and the master go silent.
     call(&conn, "track.set", json!({ "track": track, "muted": true })).unwrap();

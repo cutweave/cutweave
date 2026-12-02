@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use common::{H, P, insert_av};
-use cutweave_commands::{Access, CmdError, DocSnapshot, Rev};
+use cutweave_commands::{Access, CmdError, DocSnapshot, QuotedText, Rev};
 use cutweave_jobs::JobId;
 use cutweave_jobs::queue::TaskCodec;
 use cutweave_model::{MediaAsset, MediaId};
@@ -120,9 +120,11 @@ fn project() -> Fixture {
     Fixture { h, p, a, b }
 }
 
-fn invalid(out: Result<Value, CmdError>) -> (String, String) {
+fn invalid(out: Result<Value, CmdError>) -> (String, String, Vec<QuotedText>) {
     match out {
-        Err(CmdError::Invalid { path, msg, .. }) => (path, msg),
+        Err(CmdError::Invalid {
+            path, msg, quoted, ..
+        }) => (path, msg, quoted),
         other => panic!("expected Invalid, got {other:?}"),
     }
 }
@@ -138,14 +140,16 @@ fn missing_media_refuses_the_export_and_names_the_asset() {
             json!({ "path": dir.file("out.mp4") }),
             &["/media/b.mp4"],
         );
-        let (path, msg) = invalid(run.out);
+        let (path, msg, quoted) = invalid(run.out);
         assert_eq!(path, format!("/media/{}", f.b), "{command}");
+        // The name is `quoted` text, not part of the message (#347).
         assert_eq!(
             msg,
-            "1 media file is missing: `b.mp4`; relink them (media.relink_folder, media.relink) \
+            "1 media file is missing; relink them (media.relink_folder, media.relink) \
              or pass `allow_offline: true` to export a \"media offline\" slate in their place",
             "{command}"
         );
+        assert_eq!(quoted, vec![QuotedText::name("b.mp4")], "{command}");
         assert!(run.plans.is_empty(), "{command}: nothing is queued");
         // `allow_offline: false` is the default spelled out.
         let run = export(
@@ -168,7 +172,7 @@ fn every_missing_file_is_named_and_the_path_is_the_first_by_id() {
         json!({ "path": dir.file("out.mp4") }),
         &["/media/a.mp4", "/media/b.mp4"],
     );
-    let (path, msg) = invalid(run.out);
+    let (path, msg, quoted) = invalid(run.out);
     let first = f.a.min(f.b);
     assert_eq!(path, format!("/media/{first}"));
     let (x, y) = if first == f.a {
@@ -176,8 +180,13 @@ fn every_missing_file_is_named_and_the_path_is_the_first_by_id() {
     } else {
         ("b.mp4", "a.mp4")
     };
-    assert!(
-        msg.starts_with(&format!("2 media files are missing: `{x}`, `{y}`; ")),
+    // The names are `quoted` text, not part of the message (#347), as the sibling test above
+    // and the unit tests in `export/offline.rs` have it. The count stays in the message.
+    assert!(msg.starts_with("2 media files are missing; "), "{msg}");
+    assert!(!msg.contains(x), "{msg}");
+    assert_eq!(
+        quoted,
+        vec![QuotedText::name(x), QuotedText::name(y)],
         "{msg}"
     );
 }

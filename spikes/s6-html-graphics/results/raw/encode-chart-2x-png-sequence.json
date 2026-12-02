@@ -1,0 +1,14 @@
+{
+  "comp": "chart",
+  "size": "2160p",
+  "codec": "png-sequence (Chrome's PNGs)",
+  "bytes": 26150496,
+  "mb_per_min": 313.8,
+  "encode_s": 0,
+  "encode_fps": null,
+  "decode_fps": 43.6,
+  "png_decode_baseline_s": 3.44,
+  "fidelity": {
+    "lossless": true
+  }
+}

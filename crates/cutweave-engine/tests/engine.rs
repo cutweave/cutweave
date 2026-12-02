@@ -196,7 +196,7 @@ fn an_untitled_document_is_saved_as_a_project_closed_and_reopened() {
     must(&conn, "project.rename", json!({ "name": "Film 2" }));
     assert!(h.status().unwrap().dirty);
     let saved = must(&conn, "project.save", json!({}));
-    assert_eq!(saved["rev"], h.status().unwrap().rev.0);
+    assert_eq!(saved["saved_rev"], h.status().unwrap().rev.0);
     assert!(!h.status().unwrap().dirty);
 
     // Save-as of a journaled project moves it (with its history) to the new folder.
@@ -326,8 +326,9 @@ fn an_open_or_close_refuses_to_drop_an_untitled_documents_work_unless_asked() {
             ),
             "{err}"
         );
+        // The project's name is not in the message any more (#347).
         assert!(
-            err.to_string().contains("\"Mine\" has unsaved changes"),
+            err.to_string().contains("the project has unsaved changes"),
             "{err}"
         );
         assert!(err.to_string().contains("discard_unsaved: true"), "{err}");
@@ -429,7 +430,7 @@ fn an_open_saves_a_projects_changes_with_autosave_on_and_refuses_with_it_off() {
             .call(Call::new("project.open", json!({ "path": path_str(&a) })))
             .unwrap_err();
         assert!(
-            err.to_string().contains("\"B edited\" has unsaved changes"),
+            err.to_string().contains("the project has unsaved changes"),
             "{err}"
         );
         assert!(err.to_string().contains("project.save"), "{err}");
@@ -1129,7 +1130,7 @@ fn recovery_replays_edits_after_a_save_that_remove_media_imported_before_it() {
     assert_eq!(opened["project"]["recovery"]["records"], 2);
     let recovered = must(&conn, "project.recover", json!({}));
     assert_eq!(recovered["applied"], 2, "{recovered}");
-    assert_eq!(recovered["damaged"], false);
+    assert_eq!(recovered["records_lost"], false);
     assert_eq!(must(&conn, "project.info", json!({}))["name"], "After");
     let media = must(&conn, "media.list", json!({}));
     assert_eq!(media["media"].as_array().map(Vec::len), Some(0), "{media}");
@@ -1179,7 +1180,7 @@ fn recovery_waits_for_a_decision_then_restores_and_autosaves() {
 
     let recovered = must(&conn, "project.recover", json!({}));
     assert_eq!(recovered["applied"], 3);
-    assert_eq!(recovered["damaged"], false);
+    assert_eq!(recovered["records_lost"], false);
     assert!(recovered["project"]["recovery"].is_null());
     assert_eq!(must(&conn, "project.info", json!({}))["name"], "Edit 2");
     // Undo history came back with the journal.

@@ -801,6 +801,16 @@ const CONTRACT: &[Row] = &[
         true,
         false,
     ),
+    // Catalog on purpose, not a listed tool (#353, ADR-0056).
+    (
+        "job.wait_all",
+        EntryKind::Engine,
+        McpExposure::Catalog,
+        true,
+        false,
+        true,
+        false,
+    ),
     (
         "job.cancel",
         EntryKind::Engine,
@@ -992,6 +1002,7 @@ fn mutating_core_tools_are_not_read_only_and_queries_are() {
         "job.status",
         "job.list",
         "job.wait",
+        "job.wait_all",
     ] {
         let m = &registry.get(name).unwrap().meta;
         assert!(
@@ -1076,6 +1087,7 @@ fn optional_params_are_not_required_in_the_input_schema() {
     assert_eq!(required("project.new"), ["name"]);
     assert_eq!(required("job.status"), ["id"]);
     assert_eq!(required("job.wait"), ["job_id"]);
+    assert_eq!(required("job.wait_all"), ["job_ids"]);
     assert_eq!(required("job.cancel"), ["id"]);
     assert_eq!(required("job.list"), Vec::<String>::new());
     assert_eq!(required("export.start"), ["path"]);

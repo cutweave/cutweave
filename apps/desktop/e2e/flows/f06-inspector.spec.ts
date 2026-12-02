@@ -172,7 +172,7 @@ test.describe("F6 inspector", () => {
       await page.keyboard.type("150");
       await page.keyboard.press("Enter");
       await expect.poll(async () => (await item(page, id)).visual.transform.scale.x).toBe(1.5);
-      await expect(f.scale).toHaveAttribute("aria-valuetext", "150 %");
+      await expect(f.scale).toHaveAttribute("aria-valuetext", "150\u202f%");
       await f.rotation.focus();
       await page.keyboard.press("ArrowUp");
       await page.keyboard.press("Shift+ArrowUp");

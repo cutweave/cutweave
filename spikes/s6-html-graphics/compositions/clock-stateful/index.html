@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Determinism probe: animation that integrates velocity across rAF ticks and counts setInterval ticks (state carried between frames). -->
+<html lang="en"><head><meta charset="UTF-8" /><style>
+html, body { margin: 0; background: transparent; }
+#root { position: relative; width: 1920px; height: 1080px; }
+.b { position: absolute; width: 120px; height: 120px; border-radius: 24px; }
+</style></head>
+<body><div id="root" data-composition-id="clock-stateful" data-start="0" data-duration="1" data-width="1920" data-height="1080">
+<div class="b" id="a" style="top:100px;background:#f4b63f"></div>
+<div class="b" id="b" style="top:300px;background:#7fb3ff"></div>
+<div class="b" id="c" style="top:500px;background:#ff78a0"></div>
+<div class="b" id="d" style="top:700px;background:#8cffd2"></div>
+</div>
+<script>
+// State carried from one requestAnimationFrame tick to the next: correct only when frames are
+// rendered in order from 0, so a seek (or a shuffled render) gives a different picture.
+let x = 100, v = 0, last = null;
+function tick(t) {
+  const dt = last === null ? 0 : t - last;
+  last = t;
+  v += 0.02 * dt;
+  x += v * dt / 16;
+  document.getElementById("a").style.left = `${Math.min(x, 1700)}px`;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+// Timers fire in order as virtual time moves forward; a backwards seek does not rewind them.
+let n = 0;
+setInterval(() => { n++; document.getElementById("b").style.left = `${100 + n * 40}px`; }, 100);
+</script></body></html>

@@ -38,8 +38,8 @@ mod walk;
 use std::{cmp::Ordering, sync::Arc};
 
 use cutweave_commands::{
-    CmdError, Command, EngineCommand, Query, QueryCtx, Registry, RegistryError, Tx, command, query,
-    wire,
+    CmdError, Command, EngineCommand, Query, QueryCtx, QuotedText, Registry, RegistryError, Tx,
+    command, query, wire,
 };
 use cutweave_jobs::JobId;
 use cutweave_model::{
@@ -583,8 +583,18 @@ pub struct MediaImportOutput {
     pub media_ids: Vec<MediaId>,
     /// The paths that could not be imported, in request order.
     pub failed: Vec<ImportFailure>,
-    /// Background analysis jobs queued for the new assets (wait with `job.wait`); empty when
-    /// no analysis stage is installed.
+    /// Background analysis jobs queued for the new assets, in asset order and within an asset
+    /// in stage order: one job per analysis stage that applies to the asset, so the number per
+    /// file is not fixed. The stages are `index` (the frame index; it announces
+    /// `media.indexed`), `thumbnails` (poster and filmstrip, after `index`) and `waveform`
+    /// (peak pyramid), so a video with sound queues three jobs, a silent video two, an audio
+    /// file one and a still picture none. A duplicate queues none, and the list is empty when
+    /// no analysis stage is installed. Which stage a job is, is its `label` (`job.status`, or
+    /// `job.list` with `media_id` for every job of one asset). `job.wait_all` waits for the
+    /// whole list in one call (`job.wait` takes one id at a time). Only `index`
+    /// gates reading frames; `thumbnails` and `waveform` fill caches, and a stage that fails
+    /// leaves the asset usable. A proxy build the import queues is not in this list:
+    /// `media[].proxy` is `queued` for it and `media.proxy_status` has its job.
     pub job_ids: Vec<JobId>,
     /// What was left out of the folders in the request.
     pub skipped: ImportSkipped,
@@ -597,7 +607,8 @@ pub struct MediaImportOutput {
 /// registered in one transaction (one undo step); files that are missing, unsupported, corrupt
 /// or too slow to probe are listed in `failed` and get no asset. Files whose content is
 /// already in the project are returned as duplicates. Background analysis (frame index,
-/// thumbnails, waveform) then runs as jobs whose ids are returned in `job_ids`. Agents and
+/// thumbnails, waveform) then runs as jobs whose ids are returned in `job_ids`: one job per
+/// stage that applies to each new file, which `job.wait_all` waits for in one call. Agents and
 /// headless callers may only import from the project folder and user-approved folders; any
 /// other path fails the call with `Invalid` at `/paths/<i>`.
 ///
@@ -654,10 +665,9 @@ impl MediaImport {
             let pointer = format!("/paths/{i}");
             check_abs_path(&pointer, path)?;
             if self.paths[..i].contains(path) {
-                return Err(CmdError::invalid(
-                    pointer,
-                    format!("`{path}` is listed twice"),
-                ));
+                return Err(
+                    CmdError::invalid(pointer, "listed twice").quoting(QuotedText::path(path))
+                );
             }
             if let Some(roots) = &policy.allowed_roots
                 && !roots.allows(path)
@@ -665,10 +675,11 @@ impl MediaImport {
                 return Err(CmdError::invalid(
                     pointer,
                     format!(
-                        "`{path}` is outside the folders you may import from (the project folder \
-                         and the folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                        "outside the folders you may import from (the project folder and the \
+                         folders the user allowed); {OUTSIDE_ROOTS_HINT}"
                     ),
-                ));
+                )
+                .quoting(QuotedText::path(path)));
             }
         }
         Ok(())
@@ -683,6 +694,7 @@ fn request_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        quoted,
     } = error
     else {
         return error;
@@ -697,6 +709,9 @@ fn request_pointer(error: CmdError, origin: &[usize]) -> CmdError {
         msg,
         reason,
         limit,
+        // Only the pointer moves: the quoted texts (#347) belong to the same refusal and say
+        // nothing about where in the request it is, so they are carried through untouched.
+        quoted,
     }
 }
 

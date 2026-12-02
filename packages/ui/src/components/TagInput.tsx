@@ -232,7 +232,8 @@ export function TagInput({
       </div>
       {error === undefined ? null : (
         <p id={errorId} className="cw-taginput__error caption" role="alert">
-          {error}
+          <Icon name="circle-alert" size="sm" />
+          <span>{error}</span>
         </p>
       )}
       {open ? (

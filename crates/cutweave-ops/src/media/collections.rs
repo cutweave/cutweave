@@ -19,7 +19,8 @@
 use std::collections::{BTreeMap, HashSet};
 
 use cutweave_commands::{
-    CmdError, Command, DocPath, Query, QueryCtx, Registry, RegistryError, Tx, command, query, wire,
+    CmdError, Command, DocPath, Query, QueryCtx, QuotedText, Registry, RegistryError, Tx, command,
+    query, wire,
 };
 use cutweave_model::{
     Collection, CollectionId, CollectionKind, EntityKind, MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS,
@@ -119,8 +120,9 @@ fn check_name(doc: &Project, name: &str, except: Option<CollectionId>) -> Result
     {
         return Err(CmdError::invalid(
             "/name",
-            format!("there is already a collection named `{name}` (names ignore case)"),
-        ));
+            "there is already a collection with that name (names ignore case)",
+        )
+        .quoting(QuotedText::name(name)));
     }
     Ok(name.to_owned())
 }
@@ -189,9 +191,9 @@ fn manual_members<'a>(collection: &'a Collection, verb: &str) -> Result<&'a [Med
         CollectionKind::Smart { .. } => Err(CmdError::invalid(
             "/collection",
             format!(
-                "`{}` is a smart collection: its members come from its filter, so you cannot \
+                "collection `{}` is smart: its members come from its filter, so you cannot \
                  {verb}; change the filter with `media.set_collection_filter`",
-                collection.name
+                collection.id
             ),
         )),
     }
@@ -423,9 +425,9 @@ impl MediaAddToCollection {
             return Err(CmdError::invalid(
                 "/media",
                 format!(
-                    "`{}` would have {} members; a collection holds at most \
+                    "collection `{}` would have {} members; a collection holds at most \
                      {MAX_COLLECTION_MEMBERS}",
-                    collection.name,
+                    collection.id,
                     members.len()
                 ),
             ));
@@ -567,9 +569,9 @@ impl MediaSetCollectionFilter {
             return Err(CmdError::invalid(
                 "/collection",
                 format!(
-                    "`{}` is a manual collection and has no filter; change its members with \
+                    "collection `{}` is manual and has no filter; change its members with \
                      `media.add_to_collection` and `media.remove_from_collection`",
-                    collection.name
+                    collection.id
                 ),
             ));
         }

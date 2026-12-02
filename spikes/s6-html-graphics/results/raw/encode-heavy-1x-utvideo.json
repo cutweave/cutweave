@@ -1,0 +1,19 @@
+{
+  "comp": "heavy",
+  "size": "1080p",
+  "codec": "utvideo",
+  "bytes": 353848727,
+  "mb_per_min": 4246.2,
+  "encode_s": 1.12,
+  "encode_fps": 133.4,
+  "decode_fps": 227.2,
+  "png_decode_baseline_s": 0.52,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 0,
+    "alpha_psnr_min_db": 99.0,
+    "premul_rgb_psnr_min_db": 99.0,
+    "premul_rgb_max_err": 0.0,
+    "over_video_psnr_min_db": 99.0
+  }
+}

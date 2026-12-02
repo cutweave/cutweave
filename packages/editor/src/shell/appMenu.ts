@@ -253,6 +253,8 @@ export type AppMenuEntry =
       readonly label: string;
       readonly shortcut?: string | undefined;
       readonly enabled: boolean;
+      /** Why the item is off, in one line; set exactly when `enabled` is false. */
+      readonly reason?: string | undefined;
     }
   | {
       /** A catalog command the page runs as the palette does (`clip.split`); only its metadata names it. */
@@ -261,6 +263,10 @@ export type AppMenuEntry =
       readonly label: string;
       readonly shortcut?: string | undefined;
       readonly enabled: boolean;
+      /** Why the item is off, in one line; set exactly when `enabled` is false. */
+      readonly reason?: string | undefined;
+      /** A destructive command: drawn in the danger style (the catalog's `destructive` flag). */
+      readonly danger?: boolean | undefined;
     }
   | { readonly kind: "separator"; readonly id: string }
   | {
@@ -283,6 +289,7 @@ export type AppMenuEntry =
       readonly kind: "recent";
       readonly label: string;
       readonly enabled: boolean;
+      readonly reason?: string | undefined;
       readonly emptyLabel: string;
       readonly items: readonly { readonly path: string; readonly label: string }[];
     };
@@ -347,6 +354,50 @@ function appEnabled(command: AppCommand, state: AppMenuState): boolean {
   }
 }
 
+/**
+ * Why an item of the app's own is off, in one line, or `undefined` while it is on. It follows
+ * `appEnabled` clause by clause, naming the most specific cause first (the brand book: an item
+ * that cannot run says why).
+ */
+function appReason(command: AppCommand, state: AppMenuState, t: MenuTranslate): string | undefined {
+  if (appEnabled(command, state)) return undefined;
+  const { live, readOnly } = state;
+  switch (command) {
+    case "new":
+    case "open":
+    case "nextSequence":
+    case "previousSequence":
+      return t("menu.reason.notReady");
+    case "save":
+    case "newSequence":
+      if (!live) return t("menu.reason.notReady");
+      return readOnly ? t("contextMenu.reason.readOnly") : t("menu.reason.recovering");
+    case "saveAs":
+    case "collect":
+    case "archive":
+    case "sequenceSettings":
+    case "projectSettings":
+      return live ? t("menu.reason.recovering") : t("menu.reason.notReady");
+    case "export":
+      return live ? t("menu.reason.emptyTimeline") : t("menu.reason.notReady");
+    case "undo":
+    case "redo": {
+      if (!live) return t("menu.reason.notReady");
+      if (readOnly) return t("contextMenu.reason.readOnly");
+      return t(
+        command === "undo"
+          ? "contextMenu.reason.nothingToUndo"
+          : "contextMenu.reason.nothingToRedo",
+      );
+    }
+    case "quit":
+    case "toggleFullScreen":
+      return t("menu.reason.desktopOnly");
+    default:
+      return undefined;
+  }
+}
+
 /** The text of an app command whose item is not simply `menu.<name>`. */
 function appLabel(command: AppCommand, state: AppMenuState, t: MenuTranslate): string {
   switch (command) {
@@ -392,17 +443,30 @@ export function buildAppMenu(
           label: own ? appLabel(app, state, t) : t(menuLabelKey(declared.menu)),
           shortcut: shortcutLabel(app, platform),
           enabled: appEnabled(app, state),
+          reason: appReason(app, state, t),
         };
       }
       const chord = chordsOfId(id, platform)[0];
       const changes = declared.undoable && !declared.readOnly;
+      const enabled =
+        state.live && !state.recovering && !(changes && state.readOnly) && !unavailable.has(id);
       return {
         kind: "registry",
         id,
         label: t(menuLabelKey(declared.menu)),
         shortcut: chord === undefined ? undefined : chordLabel(chord, platform),
-        enabled:
-          state.live && !state.recovering && !(changes && state.readOnly) && !unavailable.has(id),
+        enabled,
+        reason: enabled
+          ? undefined
+          : !state.live
+            ? t("menu.reason.notReady")
+            : state.recovering
+              ? t("menu.reason.recovering")
+              : changes && state.readOnly
+                ? t("contextMenu.reason.readOnly")
+                : t("menu.reason.unavailable"),
+        // The catalog's destructive flag draws the row in the danger style, as the context menus do.
+        danger: declared.destructive || undefined,
       };
     }
     // One of the editor's own: only an id the menu model knows can be listed, and a catalog
@@ -414,6 +478,7 @@ export function buildAppMenu(
       label: appLabel(app, state, t),
       shortcut: shortcutLabel(app, platform),
       enabled: appEnabled(app, state),
+      reason: appReason(app, state, t),
     };
   };
 
@@ -429,6 +494,7 @@ export function buildAppMenu(
           kind: "recent",
           label: t("menu.openRecent"),
           enabled: state.live,
+          reason: state.live ? undefined : t("menu.reason.notReady"),
           emptyLabel: t("topbar.recentEmpty"),
           items: state.recent,
         });

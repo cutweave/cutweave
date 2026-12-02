@@ -363,7 +363,7 @@ fn plugin_list_is_reachable_over_mcp_as_a_catalog_query() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|p| p["id"].as_str().unwrap())
+            .map(|p| p["id"]["text"].as_str().unwrap())
             .collect();
         assert!(ids.contains(&"cutweave.fx-core"), "{out}");
         let described = client

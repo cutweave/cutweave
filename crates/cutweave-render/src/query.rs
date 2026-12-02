@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The agent-vision queries (arch §14 "seeing without screenshots"): `render.frame` and
 //! `render.contact_sheet`, registered with [`register`] (`readOnlyHint`, `idempotentHint`).
-//! Over MCP `render.frame` is the core tool `render_frame`; `render.contact_sheet` is a catalog
-//! query, reached through `cutweave_query`: listed as a tool of its own it does not fit the
-//! standard list's 8,000 tokens (ADR-0039; the figures are in WP-2I.02's notes).
+//! Over MCP both are core tools, `render_frame` and `render_contact_sheet`: ADR-0044 left the
+//! contact sheet in the catalog for want of 169 tokens, and ADR-0053 lists it with the standard
+//! budget raised to 8,600 tokens (WP-2I.06c).
 //!
 //! # Results
 //!
@@ -45,8 +45,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use cutweave_commands::{CmdError, Query, QueryCtx, Registry, RegistryError, Rev, query, wire};
 use cutweave_model::{
-    EntityKind, FrameRate, ItemId, Project, Rounding, Sequence, SequenceId, Time, TimeInput,
-    Timecode, TrackId, TrackKind,
+    FrameRate, ItemId, Project, Rounding, Sequence, SequenceId, Time, TimeInput, Timecode, TrackId,
+    TrackKind,
 };
 
 use crate::encode::{
@@ -135,7 +135,7 @@ pub struct FrameImage {
 #[query(
     name = "render.contact_sheet",
     summary = "Render frames across a time range as one timecode-labelled grid image",
-    mcp = "catalog"
+    mcp = "core"
 )]
 pub struct RenderContactSheet {
     /// Sequence; optional when the project has one.
@@ -297,6 +297,7 @@ fn with_current<R>(
     f: impl FnOnce(&mut dyn FrameBackend) -> Result<R, CmdError>,
 ) -> Result<R, CmdError> {
     let backend = SCOPE.with(|s| s.borrow().last().cloned()).ok_or_else(|| {
+        // error-text: allow a registry command name
         CmdError::unsupported(format!(
             "`{name}` needs the engine's renderer; call it through the engine (MCP, RPC or CLI)"
         ))
@@ -366,33 +367,14 @@ impl FrameBackend for ReferenceBackend {
     }
 }
 
-/// The sequence named by `id`, or the project's only sequence.
-fn resolve_sequence(
-    doc: &Project,
+/// The sequence named by `id`, or the project's only sequence. `verb` is what the caller does
+/// with it, for the messages ([`cutweave_commands::one_sequence`], #349).
+fn resolve_sequence<'a>(
+    doc: &'a Project,
     id: Option<SequenceId>,
-) -> Result<(SequenceId, &Sequence), CmdError> {
-    if let Some(id) = id {
-        return doc
-            .sequences
-            .get(&id)
-            .map(|s| (id, s))
-            .ok_or_else(|| CmdError::not_found(EntityKind::Sequence, id));
-    }
-    let mut all = doc.sequences.iter();
-    match (all.next(), all.next()) {
-        (Some((id, s)), None) => Ok((*id, s)),
-        (None, _) => Err(CmdError::invalid(
-            "/sequence",
-            "the project has no sequence",
-        )),
-        (Some(_), Some(_)) => Err(CmdError::invalid(
-            "/sequence",
-            format!(
-                "the project has {} sequences; name one",
-                doc.sequences.len()
-            ),
-        )),
-    }
+    verb: &str,
+) -> Result<(SequenceId, &'a Sequence), CmdError> {
+    cutweave_commands::one_sequence(doc, id, "/sequence", verb)
 }
 
 fn resolve_time(input: TimeInput, rate: FrameRate, path: &str) -> Result<Time, CmdError> {
@@ -504,7 +486,7 @@ pub fn render_full_frame(
     sequence: SequenceId,
     t: Time,
 ) -> Result<Image, CmdError> {
-    let (id, seq) = resolve_sequence(doc, Some(sequence))?;
+    let (id, seq) = resolve_sequence(doc, Some(sequence), "take a frame of")?;
     let size = (seq.format.width, seq.format.height);
     Ok(shoot(backend, doc, id, t, size, Quality::FULL)?.image)
 }
@@ -516,7 +498,7 @@ pub fn render_frame(
     params: &RenderFrame,
 ) -> Result<FrameImage, CmdError> {
     let doc = ctx.doc();
-    let (seq_id, seq) = resolve_sequence(doc, params.sequence)?;
+    let (seq_id, seq) = resolve_sequence(doc, params.sequence, "take a frame of")?;
     let rate = seq.format.frame_rate;
     let t = resolve_time(params.t, rate, "/t")?;
     let max_size = in_range(
@@ -743,7 +725,7 @@ pub fn compose_contact_sheet(
     params: &RenderContactSheet,
 ) -> Result<ComposedSheet, CmdError> {
     let doc = ctx.doc();
-    let (seq_id, seq) = resolve_sequence(doc, params.sequence)?;
+    let (seq_id, seq) = resolve_sequence(doc, params.sequence, "make a contact sheet of")?;
     let rate = seq.format.frame_rate;
     let max_size = in_range(
         params.max_size,

@@ -37,14 +37,14 @@ pub struct LevelReading {
     pub peak_db: Option<f64>,
     /// True peak in dBTP (4× oversampled; the louder channel); null when silent.
     #[serde(default)]
-    pub true_peak_db: Option<f64>,
+    pub true_peak_dbtp: Option<f64>,
     /// RMS in dBFS on the AES17 scale (a sine reads its peak level), over both channels; null
     /// when silent.
     #[serde(default)]
     pub rms_db: Option<f64>,
     /// Integrated loudness in LUFS; null when everything is below the −70 LUFS gate.
     #[serde(default)]
-    pub lufs_integrated: Option<f64>,
+    pub integrated_lufs: Option<f64>,
     /// The loudest momentary loudness (400 ms), sampled every 100 ms, in LUFS (master only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lufs_momentary_max: Option<f64>,
@@ -109,6 +109,11 @@ pub struct GetLevelsOutput {
 /// the same levels (without momentary, short-term and range) for every audio track
 /// (post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before
 /// it answers, so a long range takes a while.
+///
+/// This measures the mix **as an export would hear it**, so it is the reading that says whether
+/// a normalize met its target: `audio.analyze_loudness` measures the mix *before* the master
+/// gain and limiter, and after a `master_gain` normalize the two therefore differ by the master
+/// gain that was written.
 #[wire]
 pub struct GetLevels {
     /// Sequence; optional when the project has one.
@@ -129,7 +134,7 @@ pub struct GetLevels {
 impl Described for GetLevels {
     const SPEC: CommandSpec = CommandSpec {
         name: "audio.get_levels",
-        summary: "Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range",
+        summary: "Measure peak, true peak, RMS and LUFS of a sequence's mix and each track over a range, as exported",
         kind: EntryKind::Engine,
         undoable: false,
         view: false,

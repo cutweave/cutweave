@@ -1,0 +1,8 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Watchdog probe: memory outside the JavaScript heap (large canvases and their pixels) from frame 5 on. -->
+<html lang="en"><head><meta charset="UTF-8" /><style>html, body { margin: 0; background: transparent; }</style></head>
+<body><div id="root" data-composition-id="sandbox-mem-dom" data-start="0" data-duration="1" data-width="1920" data-height="1080"></div>
+<script>
+const keep = []; requestAnimationFrame(function tick(t) { if (t >= 5 * 1000 / 30) { for (let i = 0; i < 4000; i++) { const c = document.createElement('canvas'); c.width = 4096; c.height = 4096; const g = c.getContext('2d'); g.fillStyle = 'rgba(255,0,0,0.5)'; g.fillRect(0, 0, 4096, 4096); keep.push(c, g.getImageData(0, 0, 4096, 4096)); } } requestAnimationFrame(tick); });
+</script></body></html>

@@ -496,7 +496,7 @@ test.describe("F47 detached panels", () => {
         await expect(timeline.getByRole("menu")).toHaveCount(0);
         await expect(async () => {
           await timeline.mouse.click(header.x, header.y, { button: "right" });
-          await expect(trackMenu.getByRole("menuitemcheckbox", { name: /^Unlock/ })).toBeChecked({
+          await expect(trackMenu.getByRole("menuitemcheckbox", { name: /^Lock/ })).toBeChecked({
             timeout: 1500,
           });
         }).toPass({ timeout: 10_000 });
@@ -516,7 +516,7 @@ test.describe("F47 detached panels", () => {
         await toast(timeline, "Clip not moved").getByRole("button", { name: "Dismiss" }).click();
         await expect(toast(timeline, "Clip not moved")).toHaveCount(0);
         await timeline.mouse.click(header.x, header.y, { button: "right" });
-        await trackMenu.getByRole("menuitemcheckbox", { name: /^Unlock/ }).click();
+        await trackMenu.getByRole("menuitemcheckbox", { name: /^Lock/ }).click();
         await expect(timeline.getByRole("menu")).toHaveCount(0);
 
         // axe finds nothing in either detached window.

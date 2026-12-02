@@ -921,9 +921,8 @@ impl PresetStore {
         let list: Vec<&ExportPresetSpec> = all.values().collect();
         let text = serde_json::to_string_pretty(&list)
             .map_err(|e| CmdError::internal(format!("cannot write presets: {e}")))?;
-        let io = |e: std::io::Error| {
-            CmdError::internal(format!("cannot save presets in {}: {e}", dir.display()))
-        };
+        // No folder in the message (#347); it is this machine's preset folder.
+        let io = |e: std::io::Error| CmdError::internal(format!("cannot save the presets: {e}"));
         std::fs::create_dir_all(dir).map_err(io)?;
         let tmp = dir.join(format!("{USER_PRESETS_FILE}.tmp"));
         std::fs::write(&tmp, text).map_err(io)?;

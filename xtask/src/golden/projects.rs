@@ -729,8 +729,15 @@ fn build_one(
         &json!({"path": folder.to_string_lossy()}),
     )?;
     mcp.one("project.close", &json!({}))?;
-    saved["path"]
+    // The saved path comes back labelled: `{"untrusted": true, "text": …}`. It is built from the
+    // path this harness just passed in, so it is text from outside the engine and the
+    // label-by-default rule applies to it (#347, ADR-0028; `TRUSTED_FIELDS` lists the engine's
+    // own strings, and this is not one). A plain string is still accepted, for a build where the
+    // field is listed as trusted — that is a contract decision, not this harness's to make.
+    let saved_path = &saved["path"];
+    saved_path
         .as_str()
+        .or_else(|| saved_path.get("text").and_then(|t| t.as_str()))
         .map(PathBuf::from)
         .ok_or_else(|| format!("project.save_as returned {saved}"))
 }

@@ -1,6 +1,7 @@
 # ADR-0039: The standard MCP tool list: parameter docs, the three visual tools and the 8k token budget
 
 - **Status:** Accepted (product owner, 2026-11-27): option 1; built in WP-2I.01 (#239)
+- **Amended by:** [ADR-0053](0053-listing-six-more-mcp-tools.md) (accepted 2026-12-01), which raises the 8,000-token standard budget to 8,600 to list `render_contact_sheet` (WP-2I.06c). Everything else here stands: validation-only listed schemas, one example per tool, the 36-tool cap
 - **Date:** 2026-11-27
 - **Deciders:** Product owner
 - **Supersedes:** none
@@ -50,7 +51,7 @@ Options 1 and 2 need no new figure but leave an agent either without parameter d
 
 **Option 1** (product owner, 2026-11-27).
 
-1. The standard profile's budget stays at **8,000 tokens**.
+1. The standard profile's budget stays at **8,000 tokens**. *(Amended by ADR-0053, 2026-12-01: 8,600 tokens. The text here is the decision as made.)*
 2. Listed input schemas stay **validation-only**, as WP-2I.01 built them: no parameter descriptions in `tools/list`; each listed tool has a description of at most 300 characters with one example; `cutweave_describe_command` returns the parameter docs in full, and the server instructions say so.
 3. WP-2I.02 builds its three commands and their tests. It lists `render_contact_sheet` as a core tool if the list still fits 8,000 tokens with it; `media_filmstrip` and `audio_waveform` stay in the catalog, reached through `cutweave_query`.
 4. The list stays capped at **36 tools**. Which tools are listed once the P3 to P5 core tools arrive is decided then, not now.

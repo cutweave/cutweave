@@ -786,6 +786,7 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "job.status" | "job.cancel" => (1, job_ref("id")),
         "job.list" => (1, job_list(p)),
         "job.wait" => (1, job_wait()),
+        "job.wait_all" => (1, job_wait_all()),
         "export.start" | "export.enqueue" => (1, export_start(p)),
         "export.describe_options" => (1, describe_options()),
         "export.cancel" | "export.retry" | "export.remove" => (2, export_job_ref()),
@@ -5176,18 +5177,43 @@ fn job_wait() -> BoxedStrategy<Value> {
     prop_oneof![16 => valid, 4 => invalid].boxed()
 }
 
+/// `job.wait_all` (#353, ADR-0056) with a timeout of at most 5 ms. Not `mix`ed, for the same
+/// reason as `job_wait`: a malformed variant that dropped `timeout_ms` would wait the 30 s
+/// default, and here it would do so for every id named. An empty `job_ids` is one of the invalid
+/// arms because the command refuses it rather than treating it as "wait for nothing".
+fn job_wait_all() -> BoxedStrategy<Value> {
+    let valid = (prop::collection::vec(job_id(), 1..=3), 0..=5_u32)
+        .prop_map(|(ids, ms)| json!({"job_ids": ids, "timeout_ms": ms}))
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"job_ids": [], "timeout_ms": 0})),
+        Just(json!({"job_ids": ["job_1"], "timeout_ms": 0})),
+        job_id().prop_map(|id| json!({"job_ids": [id], "timeout_ms": -1})),
+        job_id().prop_map(|id| json!({"job_ids": [id], "timeout_ms": 1, "unexpected": true})),
+        job_id().prop_map(|id| json!({"job_id": id, "timeout_ms": 0})),
+    ]
+    .boxed();
+    prop_oneof![16 => valid, 4 => invalid].boxed()
+}
+
 // ----- export --------------------------------------------------------------------------------
 
 /// File name of the `export.start` output in the OS temp folder. Harnesses give the command a
 /// starter that queues nothing, so no file is written there (only the writability check's
 /// probe file, created and removed at once).
-pub const EXPORT_FILE_NAME: &str = "cutweave-props-export.mp4";
+///
+/// Named for this process (#318): the temp folder is shared by every checkout (#317), and the
+/// planner asks whether the path is taken, so a fixed name would let two runs meet.
+#[must_use]
+pub fn export_file_name(ext: &str) -> String {
+    format!("cutweave-props-export-{}.{ext}", std::process::id())
+}
 
-/// `export.start` to [`EXPORT_FILE_NAME`] in the OS temp folder: the whole sequence or a range
+/// `export.start` to [`export_file_name`] in the OS temp folder: the whole sequence or a range
 /// on the 30 fps grid (sometimes past the end), the preset or custom settings.
 fn export_start(p: &Pools) -> BoxedStrategy<Value> {
     let path = std::env::temp_dir()
-        .join(EXPORT_FILE_NAME)
+        .join(export_file_name("mp4"))
         .to_string_lossy()
         .into_owned();
     let custom_range =
@@ -5248,7 +5274,8 @@ fn export_start(p: &Pools) -> BoxedStrategy<Value> {
     };
     let invalid = prop_oneof![
         Just(json!({"path": "relative/out.mp4"})),
-        Just(json!({"path": in_temp("cutweave-props-export.mov")})),
+        Just(json!({"path": in_temp(&export_file_name("mov"))})),
+        // A folder that must NOT exist: nothing creates it, so no fixed-name hazard (#318).
         Just(json!({"path": in_temp("cutweave-missing-folder/out.mp4")})),
         Just(json!({"path": path, "preset": {"custom": {"width": 641}}})),
         Just(json!({"path": path, "preset": {"custom": {"fps": {"num": 1000, "den": 1}}}})),
@@ -5515,7 +5542,7 @@ pub fn export_queue(jobs: &JobManager) -> cutweave_jobs::ExportQueue<ExportPlan>
             doc: Project::new("Queued"),
         }),
         sequence: SequenceId::from_u128(1),
-        path: std::env::temp_dir().join(EXPORT_FILE_NAME),
+        path: std::env::temp_dir().join(export_file_name("mp4")),
         overwrite: true,
         allow_offline: false,
         start: cutweave_model::Time::ZERO,

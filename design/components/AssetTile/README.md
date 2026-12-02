@@ -32,7 +32,7 @@ Enter or drag dispatches `timeline.insertAsset {assetId, at:playhead}`; Relink o
 
 ## Folder variant (`FolderTile`, WP-2F.08)
 
-A folder of the media bin, drawn as a tile of the same grid (and the same listbox) as the asset tiles: `.cw-foldertile` (`surface-2`, `border-subtle`, `radius-md`, `space-2` padding) > `__glyph` (16:9 `surface-3` block with the folder icon, `radius-lg`) > `__body` with `__name` (body-strong, ellipsis) and `__meta` (caption, `text-secondary`) holding the item count ("12 items", "1 item", "Empty") and, in search results across the whole bin, the folder's path (`__path`).
+A folder of the media bin, drawn as a tile of the same grid (and the same listbox) as the asset tiles: `.cw-foldertile` (`surface-2`, `border-default`, `radius-lg`, `space-2` padding) > `__glyph` (16:9 `surface-3` block with the folder icon, `radius-md`) > `__body` with `__name` (body-strong, ellipsis) and `__meta` (caption, `text-secondary`) holding the item count ("12 items", "1 item", "Empty") and, in search results across the whole bin, the folder's path (`__path`).
 
 **States.** Default, hover (`surface-3`), selected (`aria-selected="true"`: `marigold-subtle` fill + marigold border, as the asset tile), focus-visible, **drop target** (`data-drop-target="true"`: dashed marigold border, `marigold-subtle` fill, open-folder glyph in `marigold-text`: something dragged from the bin is over it and may be dropped), **renaming** (the name becomes an `InlineRename` field: marigold edge, Enter commits, Escape cancels, blur commits).
 

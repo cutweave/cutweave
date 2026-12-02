@@ -19,6 +19,8 @@
 //! - [`playback`]: the playback, scrub, A/V sync and export benchmarks (WP-2J.03,
 //!   `cutweave-bench playback|scrub|sync|export`), which run the full engine in this process and
 //!   read the transport's counters.
+//! - [`validate`]: what one whole-document `Project::violations()` costs (`cutweave-bench
+//!   validate`, #337), on P-5K and on the two variants of it that have attached linked pairs.
 //!
 //! The UI benchmarks (WP-2J.02) open the same fixture folders and read the same
 //! [`fixture::FixtureManifest`].
@@ -33,6 +35,7 @@ pub mod playback;
 pub mod probes;
 pub mod result;
 pub mod stats;
+pub mod validate;
 pub mod workload;
 
 use std::path::{Path, PathBuf};

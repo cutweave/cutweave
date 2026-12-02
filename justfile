@@ -16,7 +16,7 @@ setup:
 dev:
     pnpm --filter @cutweave/desktop dev
 
-# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, no-literals lint, unknown-CSS-token lint, Vitest alias lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
+# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, bench gate checks, no-literals lint, unknown-CSS-token lint, Vitest alias lint, pending-snapshot lint, fixed-temp-name lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -28,8 +28,12 @@ check:
     cargo deny check
     cargo xtask tokens --check
     just wbs-lint
+    just bench-gate-check
     just lint-literals
     just lint-css-tokens
+    just lint-snapshots
+    just lint-temp-names
+    just lint-error-text
     just lint-vitest-aliases
     pnpm lint
     pnpm lint:i18n
@@ -54,15 +58,37 @@ wbs-lint:
     python scripts/wbs-to-issues/wbs_to_issues.py --check
     python -m unittest discover -s scripts/wbs-to-issues
 
+# The benchmark gate's own checks (WP-2J.04): the configuration files agree with each other (bench/gate.toml, known-misses.toml, budgets.toml, machines.toml), then the unit tests of tools/bench-compare on its sample JSON
+bench-gate-check:
+    python tools/bench-compare/bench_compare.py validate
+    python -m unittest discover -s tools/bench-compare
+
 # No literal colors, px font sizes or font stacks in packages/*/src (self-test first)
 lint-literals:
     python scripts/check-no-literals.py --self-test
     python scripts/check-no-literals.py
 
+# No command-error message quotes a path or a name from outside the engine (#347): unit tests,
+# planted fixtures, then the repository
+lint-error-text:
+    python -m unittest discover -s scripts -p "test_check_error*"
+    python scripts/check-error-text.py --self-test
+    python scripts/check-error-text.py
+
 # Every var(--token) in CSS/TSX under packages/, apps/, design/ names a generated token or a property declared in the same package (unit tests first)
 lint-css-tokens:
     python -m unittest discover -s scripts -p "test_check_css*"
     python scripts/check-css-tokens.py
+
+# No tracked insta `.snap.new` pending snapshots and no `assertion_line:` in a `.snap` (unit tests first)
+lint-snapshots:
+    python -m unittest discover -s scripts -p "test_check_snap*"
+    python scripts/check-snapshots.py
+
+# Every first name joined onto the system temp dir carries a per-process component, so two checkouts sharing one `.tmp` cannot meet (#318; unit tests first)
+lint-temp-names:
+    python -m unittest discover -s scripts -p "test_check_temp*"
+    python scripts/check-temp-names.py
 
 # Vitest inside a package resolves its workspace imports: every package whose suites import another workspace package has its own config taking the aliases from vite-shared.ts (self-test first)
 lint-vitest-aliases:
@@ -100,11 +126,10 @@ bridge *args:
 wasm *args:
     node packages/protocol/wasm/build.ts {{args}}
 
-# Playwright + Electron flows
-e2e:
-    @echo "e2e: not implemented yet (arrives in Phase 1)"
+# The whole desktop Playwright suite (security, fuses, bridge, preview, resync, supervisor, smoke, export dialog, and the user flows): the same run as `just e2e-flows`
+e2e *args: (e2e-flows args)
 
-# The user-flow suite (ADR-0018, docs/user-flows.md): builds the engine (with FFmpeg when the bundle is set up, so the real-media flows F13, F14 and F17 run; without it they skip), the CLI, the preview addon and the app, then drives it like a person (`just e2e-flows -g F8` runs one flow). On Windows the app runs on a separate desktop, so its windows never take your keyboard or mouse (scripts/hidden-desktop.py); CUTWEAVE_E2E_VISIBLE=1 shows them
+# The user-flow suite (ADR-0018, docs/user-flows.md): builds the engine (with FFmpeg when the bundle is set up, so the real-media flows F13, F14 and F17 run; without it they skip), the CLI, the preview addon and the app, then drives it like a person (`just e2e-flows -g F8` runs one flow). It also runs the specs beside the flows in apps/desktop/e2e (security, fuses, bridge, preview, resync, supervisor, smoke, export dialog); the m1 specs belong to `just m1-gate`. On Windows the app runs on a separate desktop, so its windows never take your keyboard or mouse (scripts/hidden-desktop.py); CUTWEAVE_E2E_VISIBLE=1 shows them
 e2e-flows *args: e2e-build
     { . scripts/ffmpeg/env.sh 2>/dev/null || true; } && python scripts/hidden-desktop.py -- pnpm --filter @cutweave/desktop e2e:flows {{args}}
 
@@ -112,7 +137,7 @@ e2e-flows *args: e2e-build
 e2e-build:
     if . scripts/ffmpeg/env.sh 2>/dev/null; then cargo build -p cutweave-engine --bin cutweave-engine-serve --features ffmpeg; else echo "e2e-flows: no FFmpeg bundle (just ffmpeg-fetch): the engine is built without FFmpeg and the real-media flows skip"; cargo build -p cutweave-engine --bin cutweave-engine-serve; fi
     cargo build -p cutweave-cli --bin cutweave
-    pnpm --filter @cutweave/desktop build:bridge
+    pnpm --filter @cutweave/desktop build:bridge --fixture
     pnpm --filter @cutweave/desktop build:node
     pnpm --filter @cutweave/desktop build:renderer
 

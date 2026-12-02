@@ -872,7 +872,7 @@ fn two_exports_of_one_snapshot_decode_to_identical_frames() {
         let started = rig.export(json!({ "path": path, "range": range, "hw": "off" }));
         assert_eq!(started["frames"], json!(150));
         assert_eq!(started["in"], json!(4 * SEC));
-        revs.push(started["rev"].clone());
+        revs.push(started["exported_rev"].clone());
         assert_succeeded(&wait(&rig.conn, &started["job_id"], WAIT));
         // Decoded video and audio, frame by frame.
         let md5 = ffmpeg(&["-i", &path, "-map", "0", "-f", "framemd5", "-"]);

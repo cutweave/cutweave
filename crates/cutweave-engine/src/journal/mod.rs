@@ -68,9 +68,12 @@
 //! [`ProjectStore::open`](crate::project_io::ProjectStore::open) reports
 //! [`RecoveryAvailable`] when the chain continuing the saved document holds transactions.
 //! [`ProjectStore::recover`](crate::project_io::ProjectStore::recover) replays them through the
-//! model, validating each (checksum, revision continuity, the patch's preimages, model
-//! invariants), and stops at the first record that fails: a torn tail after a crash (never an
-//! acknowledged transaction) or corruption, reported in [`ReplayReport`]. The [`Recovered`]
+//! model, validating each (checksum, revision continuity, the patch's preimages), and stops at
+//! the first record that fails: a torn tail after a crash (never an acknowledged transaction)
+//! or corruption, reported in [`ReplayReport::stopped`]. A record that breaks a model
+//! invariant does **not** stop replay: the engine committed it, so it is restored as it was
+//! and the chain after it with it, and it is reported in [`ReplayReport::invalid`] (#337). The
+//! [`Recovered`]
 //! state rebuilds the doc actor ([`Recovered::configure`]): document and revision, undo
 //! history ([`DocConfig::with_recovered_history`]), checkpoints
 //! ([`DocConfig::with_recovered_checkpoints`]), the dedup table with each request's
@@ -99,7 +102,7 @@ pub use format::{
     StopReason, TxEntry,
 };
 pub use ids::{IdState, IdTracker};
-pub use scan::{RecoveryAvailable, ReplayReport, ReplayStop};
+pub use scan::{RecoveryAvailable, ReplayInvariant, ReplayReport, ReplayStop};
 pub use writer::{
     DEFAULT_GROUP_COMMIT, Journal, JournalConfig, JournalStats, Rotation, SyncPolicy,
 };
@@ -406,11 +409,17 @@ impl PendingJournal {
             );
         }
         let file_len = self.scan.segments[resume.segment].file_len;
-        let damaged = report
+        // Records were lost: replay stopped at something it could not read or apply, so that
+        // record and everything after it are gone, which is also why the segment is preserved
+        // for inspection. A record that broke a model invariant is not that: the journal was
+        // read in full, every transaction was restored and the segment is still the one being
+        // appended to, so it is reported through `report.invalid` instead (#337). Saying work
+        // was lost when none was spends the credibility the next real warning needs.
+        let records_lost = report
             .stopped
             .as_ref()
             .is_some_and(|s| s.reason != StopReason::Truncated);
-        let preserve = (discard && file_len > resume.offset) || damaged;
+        let preserve = (discard && file_len > resume.offset) || records_lost;
         self.plan = Some(Plan {
             resume: Some(resume),
             preserve_resume: preserve,

@@ -31,6 +31,10 @@ use crate::mcp::{
 pub const TOOL: &str = "render_frame";
 /// The registry name of the query behind it.
 pub const COMMAND: &str = "render.frame";
+/// The tool name of the other picture of the timeline, listed since ADR-0053.
+pub const SHEET_TOOL: &str = "render_contact_sheet";
+/// The registry name of the query behind it.
+pub const SHEET_COMMAND: &str = "render.contact_sheet";
 /// The most bytes of JSON a `render_frame` result may have.
 pub const MAX_PAYLOAD: usize = 1_000_000;
 /// A request for a longer side than this gets a resource link instead of an image.
@@ -43,12 +47,21 @@ inside a transaction: run the batch, then call render_frame (cutweave_execute dr
 back, so nothing could be seen there either)";
 
 /// What to do about the `render.*` query `command` in a `cutweave_execute` batch:
-/// [`TRANSACTION_HINT`] for `render.frame`, and for a catalog query (`render.contact_sheet`,
-/// #256) the same advice naming its own route, `cutweave_query`.
+/// [`TRANSACTION_HINT`] for `render.frame`, the same advice naming [`SHEET_TOOL`] for
+/// `render.contact_sheet` (a listed tool since ADR-0053), and for a catalog query (#256) the
+/// same advice naming its own route, `cutweave_query`.
 #[must_use]
 pub fn transaction_hint(command: &str) -> String {
     if command == COMMAND {
         return TRANSACTION_HINT.to_owned();
+    }
+    if command == SHEET_COMMAND {
+        return format!(
+            "{SHEET_TOOL} shows the committed document, so it cannot run inside a transaction: \
+             run the batch, then call {SHEET_TOOL} ({execute} dry_run rolls back, so nothing \
+             could be seen there either)",
+            execute = crate::mcp::catalog::EXECUTE,
+        );
     }
     format!(
         "{command} shows the committed document, so it cannot run inside a transaction: run \
@@ -106,9 +119,14 @@ fn summary(output: &Value, rev: Rev) -> String {
 }
 
 /// Appends `note` to the result's `notes`.
+///
+/// `notes` is a labelled array by the time this runs — the renderer's notes quote media errors,
+/// so [`results::wrap_untrusted`] labels them — and the note joins it in the same shape, rather
+/// than leaving an array that is wrapped in places and plain in others, which the described
+/// schema cannot say (ADR-0028).
 pub fn add_note(output: &mut Value, note: String) {
     if let Some(notes) = output.get_mut("notes").and_then(Value::as_array_mut) {
-        notes.push(Value::String(note));
+        notes.push(results::untrusted(note));
     }
 }
 

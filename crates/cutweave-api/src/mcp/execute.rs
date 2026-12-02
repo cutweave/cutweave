@@ -227,6 +227,7 @@ fn check_render_steps(steps: &[Step]) -> ExecResult<()> {
         return Ok(());
     };
     Err(Box::new(ExecError {
+        // error-text: allow a registry command name
         error: CmdError::unsupported(format!(
             "`{}` cannot run inside a cutweave_execute transaction",
             step.name
@@ -263,6 +264,7 @@ fn check_engine_steps(steps: &[Step], dry_run: bool) -> ExecResult<()> {
     {
         return Err(ExecError::at(
             0,
+            // error-text: allow a registry command name
             CmdError::unsupported(format!(
                 "`{}` acts on engine state and cannot be dry-run",
                 step.name
@@ -420,6 +422,7 @@ fn cancel(conn: &dyn DispatchConn, tx: TxId) -> Option<crate::mcp::dispatch::Dis
 /// The undo entry's label: `cutweave_execute: clip.split, clip.trim`.
 fn label(steps: &[Step]) -> String {
     let names: Vec<&str> = steps.iter().map(|s| s.name).collect();
+    // error-text: allow registry command names
     let label = format!("cutweave_execute: {}", names.join(", "));
     if label.chars().count() <= MAX_LABEL_CHARS {
         return label;

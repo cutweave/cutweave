@@ -59,7 +59,7 @@ async fn one_execute_call_adds_a_titled_text_and_timeline_get_shows_it() {
         let shown = &text_track["items"][0];
         assert_eq!(shown["id"], item);
         assert_eq!(shown["kind"], "text");
-        assert_eq!(shown["name"], "Launch day");
+        assert_eq!(shown["name"]["text"], "Launch day");
 
         // The stored item through the catalog query.
         let got = client
@@ -69,8 +69,9 @@ async fn one_execute_call_adds_a_titled_text_and_timeline_get_shows_it() {
             )
             .await;
         let got: &Value = got.get("output").unwrap_or(&got);
-        assert_eq!(got["plain"], "Launch day");
-        assert_eq!(got["style"]["font"]["family"], "Inter");
+        // Text content and a font family are text from outside the engine: labelled (#347).
+        assert_eq!(got["plain"]["text"], "Launch day");
+        assert_eq!(got["style"]["font"]["family"]["text"], "Inter");
 
         // A bad size is an error with its path.
         let failed = client

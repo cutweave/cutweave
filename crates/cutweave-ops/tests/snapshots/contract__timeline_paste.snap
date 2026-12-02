@@ -1031,7 +1031,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                                 "type": "object",
                                 "properties": {
                                   "position": {
-                                    "description": "Offset of the anchor from the canvas center, in canvas units.",
+                                    "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                                     "oneOf": [
                                       {
                                         "description": "A 2D vector (positions, scales, anchors).",
@@ -5310,7 +5310,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                                 "type": "object",
                                 "properties": {
                                   "position": {
-                                    "description": "Offset of the anchor from the canvas center, in canvas units.",
+                                    "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                                     "oneOf": [
                                       {
                                         "description": "A 2D vector (positions, scales, anchors).",
@@ -8849,7 +8849,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                               "type": "object",
                               "properties": {
                                 "position": {
-                                  "description": "Offset of the anchor from the canvas center, in canvas units.",
+                                  "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                                   "oneOf": [
                                     {
                                       "description": "A 2D vector (positions, scales, anchors).",
@@ -13128,7 +13128,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                               "type": "object",
                               "properties": {
                                 "position": {
-                                  "description": "Offset of the anchor from the canvas center, in canvas units.",
+                                  "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                                   "oneOf": [
                                     {
                                       "description": "A 2D vector (positions, scales, anchors).",

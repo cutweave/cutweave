@@ -215,9 +215,19 @@ pub struct Probe {
     pub notes: Vec<String>,
     /// The budget rows this probe is meant to fill; one it did not is reported as not measured.
     pub expects: Vec<&'static str>,
+    /// Where the numbers come from (`gpu`: the adapter the engine opened); goes to the result's
+    /// `details`.
+    pub details: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Probe {
+    /// Notes the machine of the first run of a probe, in words and in the result: the adapter
+    /// the engine actually opened, not the label it was asked to wear.
+    pub fn record_machine(&mut self, rig: &rig::Rig) {
+        self.notes.push(format!("machine: {}", rig.machine_note()));
+        self.details.insert("gpu".into(), rig.machine_record());
+    }
+
     /// Adds the busiest-machine indicator of `probe`'s runs (see the module documentation).
     pub fn push_jitter(&mut self, probe: &str, jitter: &[f64]) {
         let worst = jitter.iter().copied().fold(1.0, f64::max);
@@ -319,7 +329,10 @@ pub fn finish(
     out: Option<&Path>,
 ) -> Result<(String, bool), BenchError> {
     let budgets = Budgets::load(root).map_err(BenchError::Other)?;
-    let result = BenchResult::now(root, command, probe.metrics.clone());
+    let mut result = BenchResult::now(root, command, probe.metrics.clone());
+    if !probe.details.is_empty() {
+        result = result.with_details(serde_json::Value::Object(probe.details.clone()));
+    }
     let default = root
         .join("bench-results")
         .join(&result.machine)

@@ -56,7 +56,8 @@ impl Vec2 {
 /// clockwise.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
 pub struct Transform {
-    /// Offset of the anchor from the canvas center, in canvas units.
+    /// Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the
+    /// center, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).
     pub position: Animatable<Vec2>,
     /// Size multiplier per axis (1.0 = aspect-fit).
     pub scale: Animatable<Vec2>,

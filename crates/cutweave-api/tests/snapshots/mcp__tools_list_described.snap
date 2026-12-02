@@ -1161,7 +1161,7 @@ expression: catalog.tools_json()
     },
     {
       "name": "item_set_props",
-      "description": "Set some of an item's properties: name, enabled, opacity, audio gain and pan, transform, crop, flip, blend mode. The rest stay. E.g. {\"item\":\"itm_…\",\"props\":{\"opacity\":0.5,\"transform\":{\"scale\":{\"x\":1.2,\"y\":1.2}}}}",
+      "description": "Set some of an item's properties: name, enabled, opacity, audio gain and pan, transform, crop, flip, blend mode. The rest stay. transform.position: canvas units, 1.0 = one canvas width. E.g. {\"item\":\"itm_…\",\"props\":{\"opacity\":0.5,\"transform\":{\"position\":{\"x\":0.25,\"y\":0}}}}",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1256,7 +1256,7 @@ expression: catalog.tools_json()
                       "x",
                       "y"
                     ],
-                    "description": "Offset of the anchor from the canvas center, in canvas units (+y is down)."
+                    "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down)."
                   },
                   "scale": {
                     "type": [
@@ -1426,7 +1426,7 @@ expression: catalog.tools_json()
                 "type": "null"
               }
             ],
-            "description": "Sequence time (the playhead) to key animated properties at."
+            "description": "Sequence time (the playhead) to key animated properties at: inside the item's\n`[start, end)`. Item end is exclusive, so the item's own end time is outside it."
           },
           "expected_rev": {
             "type": "integer",
@@ -1513,7 +1513,7 @@ expression: catalog.tools_json()
     },
     {
       "name": "keyframe_set",
-      "description": "Animate one property of an item: add or replace keys at sequence times (`at`) or item times (`t`), with an easing to the next key. E.g. {\"item\":\"itm_…\",\"prop\":\"opacity\",\"keys\":[{\"at\":\"6s\",\"value\":0,\"easing\":\"ease_out\"},{\"at\":\"8s\",\"value\":1}]}",
+      "description": "Animate one property of an item: add or replace keys at sequence times (`at`) or item times (`t`), with an easing to the next key. Item end is exclusive: last frame is `f:N-1`. E.g. {\"item\":\"itm_…\",\"prop\":\"opacity\",\"keys\":[{\"at\":\"6s\",\"value\":0,\"easing\":\"ease_out\"},{\"at\":\"8s\",\"value\":1}]}",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1572,7 +1572,7 @@ expression: catalog.tools_json()
               "type": "object",
               "properties": {
                 "t": {
-                  "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start).",
+                  "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start). Item\nend is exclusive: the last frame an N-frame item shows is \"f:N-1\", so `t` equal to the\nitem's length is already past it.",
                   "anyOf": [
                     {
                       "$ref": "#/$defs/time"
@@ -1583,7 +1583,7 @@ expression: catalog.tools_json()
                   ]
                 },
                 "at": {
-                  "description": "Sequence time. Give `t` or `at`; both snap to frames.",
+                  "description": "Sequence time; inside the item is `[start, end)`, end exclusive. Give `t` or `at`;\nboth snap to frames.",
                   "anyOf": [
                     {
                       "$ref": "#/$defs/time"
@@ -1852,7 +1852,7 @@ expression: catalog.tools_json()
     },
     {
       "name": "media_import",
-      "description": "Import media files by absolute path. Returns media_ids at once; analysis runs as jobs (job_ids) that job_wait waits for. E.g. {\"paths\":[\"C:/footage/a.mp4\"]}",
+      "description": "Import media files by absolute path. Returns media_ids at once; analysis runs as jobs (job_ids); cutweave_query job.wait_all waits for them all. E.g. {\"paths\":[\"C:/footage/a.mp4\"]}",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2552,7 +2552,7 @@ expression: catalog.tools_json()
     },
     {
       "name": "timeline_get",
-      "description": "Read a sequence: depth 0 summary, 1 tracks with counts (default), 2 items with ids and times. Page a long one with `range`, `limit` and `cursor`; `detail` \"concise\" is half the size. E.g. {\"sequence\":\"seq_…\",\"depth\":2,\"limit\":50}",
+      "description": "Read a sequence: depth 0 summary, 1 tracks with counts (default), 2 items with ids and times. Page a long one with `range`, `limit` and `cursor`; `detail` \"concise\" is half the size. `include` adds props not at their default. E.g. {\"sequence\":\"seq_…\",\"depth\":2,\"limit\":50,\"include\":[\"visual\"]}",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2640,6 +2640,21 @@ expression: catalog.tools_json()
               null
             ],
             "description": "`full` (default) or `concise`: ids, names and times, without track and item values at\ntheir defaults or an item's media, link and color label."
+          },
+          "include": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "description": "What `timeline.get` adds to each listed item on request (`include`, depth 2; ADR-0056):\n`visual` is the item's transform, opacity, crop, flip and blend mode, `audio` its gain, pan\nand fades. Only the properties that are *not* at their default are returned, so an item\nnobody has touched costs nothing.",
+              "type": "string",
+              "enum": [
+                "visual",
+                "audio"
+              ]
+            },
+            "description": "Depth 2: add each item's properties that are not at their default: `visual`, `audio`."
           }
         },
         "required": [

@@ -248,7 +248,10 @@ pub(crate) fn checkpoint_frame(
     Ok(out)
 }
 
-/// Why reading a segment stopped before its end.
+/// Why reading a segment stopped before its end. Every variant is a journal that could not be
+/// read; a record that *was* read and broke a model invariant is not one of them -- replay
+/// applies it and reports it in
+/// [`ReplayReport::invalid`](crate::journal::ReplayReport::invalid) (#337).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StopReason {
     /// The file does not start with the journal magic.
@@ -270,8 +273,6 @@ pub enum StopReason {
     },
     /// A transaction's patch does not apply to the document (its preimages differ).
     PatchMismatch(String),
-    /// Replaying it would leave the document violating a model invariant.
-    Invariant(String),
 }
 
 impl std::fmt::Display for StopReason {
@@ -287,7 +288,6 @@ impl std::fmt::Display for StopReason {
                 "transaction builds on revision {found}, expected {expected}"
             ),
             StopReason::PatchMismatch(e) => write!(f, "transaction does not apply: {e}"),
-            StopReason::Invariant(e) => write!(f, "transaction breaks a model invariant: {e}"),
         }
     }
 }

@@ -1,0 +1,19 @@
+{
+  "comp": "chart",
+  "size": "1080p",
+  "codec": "ffv1",
+  "bytes": 18193137,
+  "mb_per_min": 218.3,
+  "encode_s": 1.22,
+  "encode_fps": 123.4,
+  "decode_fps": 304.4,
+  "png_decode_baseline_s": 0.34,
+  "fidelity": {
+    "frames_compared": 30,
+    "alpha_max_err": 0,
+    "alpha_psnr_min_db": 99.0,
+    "premul_rgb_psnr_min_db": 99.0,
+    "premul_rgb_max_err": 0.0,
+    "over_video_psnr_min_db": 99.0
+  }
+}

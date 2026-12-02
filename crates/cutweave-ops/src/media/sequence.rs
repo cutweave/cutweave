@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use cutweave_commands::{CmdError, EngineCommand, command, wire};
+use cutweave_commands::{CmdError, EngineCommand, QuotedText, command, wire};
 use cutweave_jobs::JobId;
 use cutweave_model::{
     Extra, FolderId, FrameRate, ImageSequence, MAX_IMAGE_SEQUENCE_FRAMES, MediaId, MediaKind,
@@ -123,18 +123,29 @@ pub(super) fn parent_and_name(path: &str) -> (&str, &str) {
 
 pub(super) fn join(dir: &str, name: &str) -> String {
     if dir.is_empty() || dir.ends_with(['/', '\\']) {
+        // error-text: allow builds a file path, not a message
         format!("{dir}{name}")
     } else if dir.contains('\\') && !dir.contains('/') {
+        // error-text: allow builds a file path, not a message
         format!("{dir}\\{name}")
     } else {
+        // error-text: allow builds a file path, not a message
         format!("{dir}/{name}")
     }
 }
 
-/// The run `path` stands for: `path` is one file of it, or the directory that holds it.
-pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun, CmdError> {
-    let invalid = |msg: String| CmdError::invalid("/path", msg);
-    let (dir, prefix, ext, digits, anchor) = if let Some(names) = prober.list_files(path) {
+/// The directory, name parts and digit strings of the run `path` stands for: the one run of
+/// pictures in a directory, or the files beside `path` that share its prefix and extension.
+///
+/// Split out of [`detect`] only to keep that function inside the line limit; the two halves
+/// of the `if` are unchanged. `anchor` is `Some` only for the single-file form, where the
+/// digits of the named file say how wide the numbering is.
+type RunParts = (String, String, String, Vec<String>, Option<String>);
+
+fn run_parts(prober: &dyn MediaProbe, path: &str) -> Result<RunParts, CmdError> {
+    // The path, and any file name read from the folder, go in `quoted` (#347).
+    let invalid = |msg: String| CmdError::invalid("/path", msg).quoting(QuotedText::path(path));
+    let parts = if let Some(names) = prober.list_files(path) {
         // A directory: its one run of pictures.
         let mut runs: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
         for name in &names {
@@ -153,16 +164,20 @@ pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun,
         runs.retain(|_, digits| digits.len() >= 2);
         let mut runs = runs.into_iter();
         let Some(((prefix, ext), digits)) = runs.next() else {
-            return Err(invalid(format!(
-                "`{path}` holds no numbered run of pictures (two or more files such as \
+            return Err(invalid(
+                "the folder holds no numbered run of pictures (two or more files such as \
                  shot_0001.png, shot_0002.png)"
-            )));
+                    .to_owned(),
+            ));
         };
         if let Some(((other, other_ext), _)) = runs.next() {
-            return Err(invalid(format!(
-                "`{path}` holds more than one numbered run (`{prefix}…{ext}` and \
-                 `{other}…{other_ext}`); give one file of the run you want instead"
-            )));
+            return Err(invalid(
+                "the folder holds more than one numbered run; give one file of the run you \
+                 want instead"
+                    .to_owned(),
+            )
+            .quoting(QuotedText::path(format!("{prefix}…{ext}")))
+            .quoting(QuotedText::path(format!("{other}…{other_ext}"))));
         }
         (path.to_owned(), prefix, ext, digits, None)
     } else {
@@ -171,12 +186,13 @@ pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun,
         let names = prober
             .list_files(dir)
             .filter(|names| names.iter().any(|n| n == name))
-            .ok_or_else(|| invalid(format!("no readable file at `{path}`")))?;
+            .ok_or_else(|| invalid("no readable file there".to_owned()))?;
         let Some((prefix, anchor, ext)) = split_name(name) else {
-            return Err(invalid(format!(
-                "`{name}` has no number at the end of its name, so it is not part of a numbered \
-                 run (such as shot_0001.png)"
-            )));
+            return Err(invalid(
+                "that file has no number at the end of its name, so it is not part of a \
+                 numbered run (such as shot_0001.png)"
+                    .to_owned(),
+            ));
         };
         let digits: Vec<String> = names
             .iter()
@@ -192,16 +208,25 @@ pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun,
             Some(anchor.to_owned()),
         )
     };
+    Ok(parts)
+}
+
+/// The run `path` stands for: `path` is one file of it, or the directory that holds it.
+pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun, CmdError> {
+    // The path, and any file name read from the folder, go in `quoted` (#347).
+    let invalid = |msg: String| CmdError::invalid("/path", msg).quoting(QuotedText::path(path));
+    let (dir, prefix, ext, digits, anchor) = run_parts(prober, path)?;
     let digits: Vec<&str> = digits.iter().map(String::as_str).collect();
     let (numbers, width) = numbers_of(&digits, anchor.as_deref());
     let (Some(&first), Some(&last)) = (numbers.first(), numbers.last()) else {
-        return Err(invalid(format!("`{path}` is not part of a numbered run")));
+        return Err(invalid("not part of a numbered run".to_owned()));
     };
     if numbers.len() < 2 {
-        return Err(invalid(format!(
-            "an image sequence needs two or more numbered pictures, and `{path}` is the only one \
+        return Err(invalid(
+            "an image sequence needs two or more numbered pictures, and this is the only one \
              of its run; import it as a still with media.import instead"
-        )));
+                .to_owned(),
+        ));
     }
     let count = last - first + 1;
     if count > MAX_IMAGE_SEQUENCE_FRAMES {
@@ -327,6 +352,7 @@ fn sink_failure(error: CmdError) -> CmdError {
             msg,
             reason,
             limit,
+            quoted,
         } => CmdError::Invalid {
             path: match path.strip_prefix("/paths/0") {
                 Some("/folder") => "/folder".to_owned(),
@@ -335,6 +361,9 @@ fn sink_failure(error: CmdError) -> CmdError {
             msg,
             reason,
             limit,
+            // Only the pointer moves; the quoted texts (#347) are about the refusal, not its
+            // place in the request.
+            quoted,
         },
         other => other,
     }
@@ -370,11 +399,11 @@ impl EngineCommand for MediaImportSequence {
             return Err(CmdError::invalid(
                 "/path",
                 format!(
-                    "`{}` is outside the folders you may import from (the project folder and \
-                     the folders the user allowed); {OUTSIDE_ROOTS_HINT}",
-                    self.path
+                    "outside the folders you may import from (the project folder and the \
+                     folders the user allowed); {OUTSIDE_ROOTS_HINT}"
                 ),
-            ));
+            )
+            .quoting(QuotedText::path(&self.path)));
         }
         let copy = self.copy_to_project.unwrap_or(false);
         if copy && ctx.project.is_none() {

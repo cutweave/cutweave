@@ -43,7 +43,7 @@ Menu is a floating list of commands for a clip, track or selection, with shortcu
 - **Off with a reason (`when`).** A row is off when its `when` clause or its own check fails. Its reason is the most specific one, such as "Track is locked" or "Select one clip".
 - **Off for every edit.** Any command that changes the document is off while the project is read-only ("The project is read-only") or the engine is not running ("The engine is not running").
 - **The `when` language.** It is a small boolean language over published context keys (`selection.count`, `selection.kind`, `item.compound`, `track.locked`, `engine.live`, `project.readOnly`…): `!track.locked`, `selection.videoCount == 2`. A key that is not in the list reads as false and is logged once. The palette and plugin manifests read the same clauses.
-- **Menu bar.** It turns a catalog command off by the command's own `when` clause; while no engine is ready or a project action runs; during a recovery; and, for an edit, while the project is read-only. It shows no reason today.
+- **Menu bar.** It turns a catalog command off by the command's own `when` clause; while no engine is ready or a project action runs; during a recovery; and, for an edit, while the project is read-only. Each off row carries its reason in one line, read the same way as in a context menu ("The project is read-only", "Nothing to undo", "Add a clip to the timeline first"). A destructive catalog command (Delete) is drawn in the danger style and sits last in its menu, after a separator.
 - **Shortcuts.** They are the first key the keymap gives the command now, written out: `S`, `Shift+Delete`, `Ctrl+D` (`⌘` on macOS). A row that runs a command differently from its key shows none.
 - **Plugins.**
   - A plugin's rows form a trailing group: three at most, then a submenu named for the plugin.
@@ -59,7 +59,7 @@ Menu is a floating list of commands for a clip, track or selection, with shortcu
 **States**
 - Default; hover or keyboard-active (`surface-3`, `data-active="true"`); focus-visible.
 - Disabled: `text-disabled`, skipped by the arrows, no hover. A disabled item carries its reason: it is the row's description (`aria-describedby`, so a screen reader hears it), and a tooltip shows it on hover.
-- Checked: the check slot shows `check` in `marigold-text`.
+- Checked: the check slot shows `check` in `marigold-text`. The label never changes with the state: a muted track's row still reads "Mute", with the check showing that it is on ("Unmute" is not a label).
 - Submenu open: its row stays `surface-3`.
 - Opens with `duration-base` and `easing-enter`; no motion under reduced motion.
 

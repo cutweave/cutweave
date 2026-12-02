@@ -209,7 +209,7 @@
   width: var(--border-thick);
   height: calc(50% - var(--space-0-5));
   margin-left: calc(var(--border-thick) / -2);
-  background: var(--marigold);
+  background: var(--marigold-fill);
   border-radius: var(--radius-full);
   transform-origin: 50% 100%;
 }

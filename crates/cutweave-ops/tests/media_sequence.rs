@@ -171,7 +171,10 @@ fn what_is_not_a_run_is_invalid_and_changes_nothing() {
         (json!({"path": "/r/shot_0999.png"}), "no readable file"),
         (json!({"path": "/nowhere"}), "no readable file"),
         (json!({"path": "/m/a.mp4"}), "no number at the end"),
-        (json!({"path": "r/shot_0001.png"}), "not an absolute path"),
+        (
+            json!({"path": "r/shot_0001.png"}),
+            "the path must be absolute",
+        ),
     ] {
         match import(&h, run_of(12, &[]), params.clone()) {
             Err(CmdError::Invalid { path, msg, .. }) => {

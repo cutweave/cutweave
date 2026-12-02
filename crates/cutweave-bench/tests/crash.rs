@@ -136,7 +136,7 @@ fn edits_after_a_save_survive_a_crash_when_one_removes_media_imported_before_the
     assert_eq!(offered["records"], 3, "{offered}");
     let recovered = done(&mut editor, "project.recover", &json!({}), &id(6));
     assert_eq!(recovered["applied"], 3, "{recovered}");
-    assert_eq!(recovered["damaged"], false, "{recovered}");
+    assert_eq!(recovered["records_lost"], false, "{recovered}");
     let after = editor.query("project.snapshot", &json!({})).unwrap();
     assert_eq!(after["committed_rev"], acknowledged["committed_rev"]);
     assert_eq!(after["project"], acknowledged["project"]);

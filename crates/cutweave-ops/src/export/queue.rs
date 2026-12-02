@@ -105,8 +105,8 @@ pub struct ExportQueueJob {
     pub frames: u32,
     /// Length of the file.
     pub duration: Duration,
-    /// The document revision it renders (later edits are not in the file).
-    pub rev: Rev,
+    /// The committed revision it renders, as in `export.start` (later edits are not in it).
+    pub exported_rev: Rev,
 }
 
 /// The export queue: result of `export.queue` and the queue commands.
@@ -140,7 +140,7 @@ pub fn queue_job(entry: &QueueEntry<ExportPlan>) -> ExportQueueJob {
         frame_rate: plan.frame_rate,
         frames: plan.frames,
         duration: plan.duration,
-        rev: plan.snapshot.rev,
+        exported_rev: plan.snapshot.rev,
     }
 }
 

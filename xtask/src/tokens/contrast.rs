@@ -85,7 +85,15 @@ fn classify(name: &str, usage: &str) -> Option<Class> {
     {
         return Some(Class::Text);
     }
-    if matches!(name, "border-control" | "focus-ring" | "agent")
+    if matches!(
+        name,
+        "border-control"
+            | "focus-ring"
+            | "agent"
+            | "scrollbar-thumb"
+            | "scrollbar-thumb-hover"
+            | "marigold-fill"
+    ) || name.starts_with("graph-curve-")
         || (name.starts_with("clip-") && !name.ends_with("-body"))
     {
         return Some(Class::Mark);

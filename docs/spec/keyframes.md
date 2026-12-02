@@ -269,7 +269,7 @@ Notes:
 - **Prop IDs match `item.set_props`'s patch paths,** so the names in `keyframe.*`, in `item.set_props` and in its `changed` output are the same. `audio_gain` keeps P1's flat name. Document paths are relative to the item.
 - **Units** are the ones P1 defined (`Transform` in `cutweave-model`, confirmed by WP-1F.02). Scale stays non-negative: mirroring is `flip`. The x/y link of scale is an editing aid in the Inspector, not stored (WP-2H.02's linkable vec2 control; linked by default when x = y).
 - **Crop and flip, in item space before the transform:** crop masks edges of the source picture after its rotation tag is applied (it masks without moving the picture, WP-1F.02). Flip then mirrors the item about its centre, crop mask included, so flipping a cropped clip mirrors what you see. When `left + right ≥ 1` or `top + bottom ≥ 1` nothing is visible, and the render may cull the layer. Each edge is validated on its own because each animates on its own. WP-2C.04 implements this order; WP-2H.06's crop handles map screen edges through the flip.
-- **Model gaps.** P1's model has neither `crop`, `flip` and `blend_mode` (WP-2C.03 adds them, WBS N19) nor `audio.pan`. WP-2E.01 needs pan but its Area has no model change, so WP-2C.03 should add `audio.pan` in the same migration (integrator note).
+- **Model gaps (closed).** P1's model had neither `crop`, `flip` and `blend_mode` (WBS N19) nor `audio.pan`, and the integrator note asked WP-2C.03 to add `audio.pan` in the same migration. WP-2C.03 did: the one v2 migration step `add_visual_props` adds `visual.crop`, `visual.flip`, `visual.blend_mode` and `audio.pan`, and `Project::validate` range-checks every key (see "As built in WP-2C.03" below). Nothing is outstanding here.
 - **Audio gain in dB.** Interpolating in dB gives perceptually even level changes, which is what NLE volume keyframes do. Fades (WP-2E.01) are separate curves, not keys.
 - **Later properties** (P3 text, P4 effect and composition params, masks) declare their types from §5 and register here through their work packages.
 
@@ -376,7 +376,7 @@ item.set_props {
 | The property is | `auto_key` | Result |
 |---|---|---|
 | static | any | The static value is set (P1 behaviour), and `at` is ignored. |
-| animated | `true` | The value is keyed at `at`, exactly as `keyframe.set` with one key: snapping, replacing at an occupied time, inheriting the interp. `at` must lie in `[start, end)` of the item, otherwise `Invalid` ("the playhead is outside the item"). With no `at` it is `Invalid`: "`opacity` is animated: give `at` to key it, or call `keyframe_clear` first". |
+| animated | `true` | The value is keyed at `at`, exactly as `keyframe.set` with one key: snapping, replacing at an occupied time, inheriting the interp. `at` must lie in `[start, end)` of the item, otherwise `Invalid` ("the playhead is outside the item"), and because the end is exclusive the message names the item's span and the last frame it shows, as a frame number `at` takes (#355). With no `at` it is `Invalid`: "`opacity` is animated: give `at` to key it, or call `keyframe_clear` first". |
 | animated | `false` | `Invalid`. Callers that only mean to change static values set it, so they can never key by accident. |
 
 - **The UI** always passes the playhead as `at` (Inspector edits, WP-2H.06's handle drags, WP-2C.08's layouts). Under a gesture, the first update creates the key and later updates replace its value at the same `t`.

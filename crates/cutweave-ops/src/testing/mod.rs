@@ -48,10 +48,10 @@ mod strategies;
 pub use invariants::{check_edit_report, check_invariants, check_linked_edit};
 pub use mirror::{JsonMirror, ReplayError, replay_events};
 pub use strategies::{
-    AGENT_LABEL, BROKEN_IMPORT_PATH, BlankPictures, CHECKPOINT_NAMES, EXPORT_FILE_NAME,
-    EXPORT_JOB_ID, FakeFrames, FakeSounds, FakeTakes, IMPORT_PATHS, JOB_ID_SEED, NoDisk, NoProxies,
-    SLIDE_PATHS, analyzer, export_ctx, export_queue, fake_files, fake_probe, job_manager,
-    preset_ctx, queue_ctx,
+    AGENT_LABEL, BROKEN_IMPORT_PATH, BlankPictures, CHECKPOINT_NAMES, EXPORT_JOB_ID, FakeFrames,
+    FakeSounds, FakeTakes, IMPORT_PATHS, JOB_ID_SEED, NoDisk, NoProxies, SLIDE_PATHS, analyzer,
+    export_ctx, export_file_name, export_queue, fake_files, fake_probe, job_manager, preset_ctx,
+    queue_ctx,
 };
 
 use strategies::{Pools, args_for};

@@ -475,7 +475,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
                 "type": "boolean"
               },
               "outside": {
-                "description": "The key lies outside the item's `[0, duration)`.",
+                "description": "The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at\nthe item's length is outside. It is kept, but never shown.",
                 "type": "boolean"
               }
             },
@@ -956,7 +956,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
               "type": "boolean"
             },
             "outside": {
-              "description": "The key lies outside the item's `[0, duration)`.",
+              "description": "The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at\nthe item's length is outside. It is kept, but never shown.",
               "type": "boolean"
             }
           },

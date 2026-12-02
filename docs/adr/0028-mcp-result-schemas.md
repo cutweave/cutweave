@@ -37,7 +37,7 @@ A client that validates `structuredContent` against the described schema rejecte
 - `render_frame`'s `data` is removed from `properties` and `required`. The picture is the image content block (or, above 1568 px, a resource link); `mime` and the metadata stay in `structuredContent`.
 - Other commands' schemas are unchanged.
 
-The schema is built by `results::mcp_output_schema` from `UNTRUSTED_FIELDS` and `IMAGE_FIELDS`, the tables `wrap_untrusted` and `render_frame` use. Adding a field to a table changes both the result and its schema. The input schema, the RPC and CLI results and the registry are unchanged. `outputSchema` is still not listed in `tools/list`.
+The schema is built by `results::mcp_output_schema` from the same rule and table `wrap_untrusted` applies to a result (since 2026-12-01: free-form by default, with `TRUSTED_FIELDS` the exceptions; `UNTRUSTED_FIELDS` until then) and from `IMAGE_FIELDS`, which `render_frame` uses. A change to either changes both the result and its schema. The input schema, the RPC and CLI results and the registry are unchanged. `outputSchema` is still not listed in `tools/list`.
 
 **Decided by:** the conformance suite validates every result against the described schema with no unwrapping (the checker's `unwrap_untrusted` is removed), plus a check that the described `job_wait` error accepts the wrapper and `null` and refuses a plain string. Fallback: revert to the registry schema and the unwrapping checker.
 
@@ -57,6 +57,39 @@ The schema is built by `results::mcp_output_schema` from `UNTRUSTED_FIELDS` and 
 **Follow-ups**
 
 - Transcripts and media metadata join `UNTRUSTED_FIELDS` with the commands that return them; their schemas follow without more work.
+
+## Amendment, 2026-12-01: label by default, and two surfaces the wrapper could not reach
+
+- **Status:** Accepted (product owner, 2026-12-01)
+- **Scope:** the decision above is unchanged. What changed is *which* strings are wrapped, and two agent-facing places a wrapper cannot go. Found by #347.
+
+### What #347 found
+
+Labelling was applied from `results::UNTRUSTED_FIELDS`, a hand-maintained list of (command, JSON Pointer) rows, so a field was labelled only where someone had remembered to list it: item names were wrapped in a contact sheet and in job messages and plain in `item.get` and `timeline.get`, and so were track and sequence names, marker labels, media paths, font families, plugin text, checkpoint and undo labels, and the `cutweave://project` and timeline resources, which were never labelled at all. 282 of the 344 free-form strings the MCP surface returns needed a label; 17 had one.
+
+### The rule is inverted
+
+`results::UNTRUSTED_FIELDS` is gone. `wrap_untrusted` walks a result against that command's registry output schema and labels **every string the schema types as free-form** — one with no `enum`, `const`, `pattern` or `format` pinning its vocabulary — plus any string the schema does not describe at all (unknown is not known to be the engine's). The exceptions are `results::TRUSTED_FIELDS`, the engine's own plain-string fields (a `changed` report's field names, a MIME type, a timecode, a paging cursor, an `error_code`, the engine's own catalogues). `mcp_output_schema` walks the same rule over the schema from the same table, so result and described schema still cannot drift. A new command, or a new string field on an old one, is labelled with no table edit; a claim that a field is the engine's own needs a row, and a test over the whole registry fails on an unclassified free-form string and on a stale row.
+
+The wrapper itself is unchanged, and it cannot be spoofed: it is JSON structure, so a name that spells `{"untrusted": false, ...}` out, or carries the punctuation of one, is escaped inside `text`.
+
+### 1. A command error's human text (chosen: move the names out of the message)
+
+> "Move names out of messages (Recommended). `message` keeps only the engine's own words; every interpolated file name, path or person-typed string moves into a structured field beside it, labelled like any other untrusted string, so an agent still sees everything it needs to self-correct."
+
+`CmdError::Invalid` gains `quoted: Vec<QuotedText>` — each `{what, text}`, `what` a pinned vocabulary (`path`, `name`) and `text` the value — added with `CmdError::quoting`. It is absent on the wire when empty, so no existing error changes shape. The MCP layer labels every `/error/quoted/*/text`, and also `/error/id` where the id is text rather than an engine id (a checkpoint's name, a command name, a plugin's id: `ResourceKind::id_is_text`); those two variants' messages no longer quote such an id. `message`, `msg`, `detail` and `hint` stay plain strings and now carry only the engine's own words. Where the thing has an engine id (a track, a collection, a folder, a history record), the message names it by that id rather than by its name, which is also more useful to an agent. An `Internal` carries no `quoted`: the three io failures that named a project folder no longer name it.
+
+`scripts/check-error-text.py` (`just lint-error-text`, part of `just check`) is the gate: every `format!` that flows into a `CmdError` must not interpolate a value that names outside text. It reads one statement, a local error helper, or a `-> String` helper of a file that builds errors; it cannot see a value that reaches a message through another binding or another crate's error type, and its docstring says so.
+
+### 2. A resource's protocol metadata (chosen: use the sequence id)
+
+> "Use the sequence ID (Recommended). The protocol `name` and `title` carry the id; the human name appears only inside the resource body, labelled."
+
+`resources::timeline_resource` names a timeline `timeline seq_…` / "Timeline of sequence seq_…". A resource's `name` and `title` are MCP protocol strings with no field a label could go in, so no text from the document goes in them. The sequence's own name reaches an agent through `cutweave://project` and `timeline.get`, labelled.
+
+### The cost, accepted rather than re-litigated
+
+The wrapper adds 26 bytes per labelled string. Measured on the committed M1 timeline fixture (2 tracks, 7 unnamed items): 1,392 → 1,470 bytes, **+5.6%**. On a synthetic 1,000-item `timeline.get depth 2 detail: concise` where every item has a name: 94,873 → 120,951 bytes, **+27.5%** — the worst realistic case. A timeline **resource** page is capped at 4 KB and labelling happens before paging, so a named timeline yields roughly **20–25% more pages**. The shape of the wrapper is what would reduce this, and it is fixed by the decision above.
 
 ## Links
 

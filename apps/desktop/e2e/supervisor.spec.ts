@@ -116,7 +116,8 @@ test("a restart reopens the open project and recovers it without a prompt", asyn
     expect((await engineStatus(app))?.recovery).toEqual({
       project: "/work/film.cutweave",
       applied: 3,
-      damaged: false,
+      records_lost: false,
+      invalid: 0,
     });
   } finally {
     await close();

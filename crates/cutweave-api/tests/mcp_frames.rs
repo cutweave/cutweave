@@ -280,8 +280,9 @@ async fn the_standard_list_fits_the_standard_budget_with_render_frame() {
                 size.tokens()
             );
             if profile == Profile::Standard {
-                // WP-2I.01: the whole core table (`mcp_core.toml`) and the 4 generic tools.
-                assert_eq!(size.tools, 32);
+                // WP-2I.01: the whole core table (`mcp_core.toml`) and the 4 generic
+                // tools. 33 since ADR-0053 listed `render_contact_sheet`.
+                assert_eq!(size.tools, 33);
                 assert!(STANDARD_BUDGET.fits(size), "{size:?}");
                 let table = cutweave_api::mcp::core::CoreTable::get();
                 let listed: Vec<&str> = tools.iter().map(|t| &*t.name).collect();
@@ -462,6 +463,13 @@ async fn resources_list_and_read() {
         assert!(uris.contains(&"cutweave://catalog/commands"));
         let timeline = format!("cutweave://sequence/{seq}/timeline");
         assert!(uris.contains(&timeline.as_str()), "{uris:?}");
+        // #347: the protocol name and title carry the id, not the sequence's own name.
+        let row = listed.iter().find(|r| r.uri == timeline).unwrap();
+        assert_eq!(row.name, format!("timeline {seq}"));
+        assert_eq!(
+            row.title.as_deref(),
+            Some(&*format!("Timeline of sequence {seq}"))
+        );
         let templates = agent
             .service
             .list_resource_templates(None)
@@ -484,7 +492,8 @@ async fn resources_list_and_read() {
             }
         };
         let project = read_json("cutweave://project".into()).await;
-        assert_eq!(project["name"], "Frames");
+        // The resource carries the same labels as a tool result (#347).
+        assert_eq!(project["name"]["text"], "Frames");
         assert!(project["rev"].is_u64());
         assert_eq!(project["sequences"][0]["id"], json!(seq));
         let page = read_json(timeline.clone()).await;

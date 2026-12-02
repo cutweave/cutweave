@@ -553,7 +553,10 @@ async fn an_agent_lists_engines_and_attaches_to_a_project() {
             proxy_size.tools,
             proxy_size.tokens()
         );
-        assert_eq!(agent.ok("project_info", json!({})).await["name"], "Gamma");
+        assert_eq!(
+            agent.ok("project_info", json!({})).await["name"]["text"],
+            "Gamma"
+        );
         // B's sequence is not on the engine the agent started on.
         let missing = agent
             .err("timeline_get", json!({"sequence": sequence_b}))
@@ -573,7 +576,10 @@ async fn an_agent_lists_engines_and_attaches_to_a_project() {
         assert_eq!(attached["attached"]["pid"], engine_b.pid, "{attached}");
         assert_eq!(attached["attached"]["project"]["name"], "Beta");
         assert_eq!(attached["catalog_changed"], false);
-        assert_eq!(agent.ok("project_info", json!({})).await["name"], "Beta");
+        assert_eq!(
+            agent.ok("project_info", json!({})).await["name"]["text"],
+            "Beta"
+        );
         let timeline = agent
             .ok("timeline_get", json!({"sequence": sequence_b}))
             .await;
@@ -604,7 +610,10 @@ async fn an_agent_lists_engines_and_attaches_to_a_project() {
             .ok("engine_attach", json!({"pid": engine_a.pid}))
             .await;
         assert_eq!(again["attached"]["pid"], engine_a.pid);
-        assert_eq!(agent.ok("project_info", json!({})).await["name"], "Alpha");
+        assert_eq!(
+            agent.ok("project_info", json!({})).await["name"]["text"],
+            "Alpha"
+        );
         let same = agent
             .ok("engine_attach", json!({"pid": engine_a.pid}))
             .await;
@@ -617,7 +626,10 @@ async fn an_agent_lists_engines_and_attaches_to_a_project() {
         let empty = agent.err("engine_attach", json!({})).await;
         assert_eq!(empty["error"]["code"], "invalid");
         // A failed attach left the session where it was.
-        assert_eq!(agent.ok("project_info", json!({})).await["name"], "Alpha");
+        assert_eq!(
+            agent.ok("project_info", json!({})).await["name"]["text"],
+            "Alpha"
+        );
 
         // Closing stdin ends the session cleanly.
         agent.close().await;

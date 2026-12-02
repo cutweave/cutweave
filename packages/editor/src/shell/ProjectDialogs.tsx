@@ -74,8 +74,8 @@ function RecoveryDialog() {
           ? t("projectUi.recovery.bodyOne", { name: projectName, time })
           : t("projectUi.recovery.body", { name: projectName, count, time })}
       </p>
-      {recovery.damaged ? (
-        <DialogNote icon="triangle-alert">{t("projectUi.recovery.damaged")}</DialogNote>
+      {recovery.chain_incomplete ? (
+        <DialogNote icon="triangle-alert">{t("projectUi.recovery.chainIncomplete")}</DialogNote>
       ) : null}
       <DialogNote>{t("projectUi.recovery.note")}</DialogNote>
     </Dialog>

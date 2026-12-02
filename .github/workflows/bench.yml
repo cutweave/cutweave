@@ -1,0 +1,292 @@
+name: Bench
+
+# WP-2J.04 (#290). The benchmark gate and the trend page. Tooling: tools/bench-compare/, thresholds:
+# bench/budgets.toml (the budgets), bench/gate.toml (what the pull-request gate compares),
+# bench/known-misses.toml (tracked budget misses), bench/machines.toml (the reference machines).
+#
+#  gate          pull requests and main, GitHub-hosted runners, software rendering. Relative only: a
+#                gated metric fails the pull request when it is more than 15% worse than main's
+#                stored baseline. It never reads a budget, so a known miss cannot make it red.
+#  store-main    on a push to main: the measured results become the new baseline on `bench-data`.
+#  nightly       self-hosted reference machines (a repository variable switches it on): the
+#                absolute budgets, after proving which machine and adapter produced the numbers.
+#                A budget miss that is not in bench/known-misses.toml fails the check, with the
+#                offending metric in the annotation title; a known miss is a warning with its issue.
+#  trend         regenerates the static trend page from `bench-data` and publishes it.
+#
+# Nothing is downloaded while something is being measured: every setup step (pnpm install,
+# Playwright's Chromium, Electron's binary, the FFmpeg bundle, the release builds) runs first, and
+# `bench_compare.py preflight` fails the job if a download is still missing (#345).
+
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "apps/desktop/**"
+      - "packages/**"
+      - "bench/**"
+      - "tools/bench-compare/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/bench.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "apps/desktop/**"
+      - "packages/**"
+      - "bench/**"
+      - "tools/bench-compare/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/bench.yml"
+  schedule:
+    - cron: "37 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gate:
+    name: bench-gate (${{ matrix.os }})
+    if: github.repository == 'cutweave/cutweave' && (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    env:
+      # Hosted runners are not reference machines: the label says so, and the adapter is software.
+      CUTWEAVE_BENCH_MACHINE: ci-hosted
+      CUTWEAVE_GPU: software
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find Python
+        run: echo "PY=$(command -v python3 || command -v python)" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Enable pnpm (corepack)
+        run: corepack enable
+      - name: Resolve pnpm store path
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      # The timeline benchmark drives Playwright's Chromium: fetched here, cached, never during a run.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/AppData/Local/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm --filter @cutweave/timeline exec playwright install --with-deps chromium
+      - name: Build everything the measured steps run
+        run: cargo bench -p cutweave-bench --bench suite --no-run
+      - name: Preflight (no download may be left for the measured steps)
+        run: $PY tools/bench-compare/bench_compare.py preflight --playwright
+      - name: Measure the engine (command round trip, open project, ripple)
+        run: cargo bench -p cutweave-bench --bench suite
+      - name: Measure the timeline (pan and zoom in headless Chromium)
+        run: pnpm --filter @cutweave/timeline bench --seconds 10 --min-fps 0 --out "$GITHUB_WORKSPACE/bench-results/ci-hosted/timeline.json"
+      - name: Record where the numbers came from
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: $PY tools/bench-compare/bench_compare.py stamp bench-results/ci-hosted --runner-os "$RUNNER_OS" --run-url "$RUN_URL" --event "$GITHUB_EVENT_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-results-${{ matrix.os }}
+          path: bench-results/ci-hosted/*.json
+          if-no-files-found: error
+
+      # Pull requests: compare with main's stored baseline.
+      - name: Fetch main's baseline
+        if: github.event_name == 'pull_request'
+        run: |
+          if git ls-remote --exit-code --heads origin bench-data > /dev/null 2>&1; then
+            git fetch --quiet --depth 1 origin bench-data
+            git worktree add --quiet --detach "$RUNNER_TEMP/bench-data" FETCH_HEAD
+          else
+            echo "::notice title=Benchmark gate::No bench-data branch yet: this is a first run, nothing to compare with."
+            mkdir -p "$RUNNER_TEMP/bench-data"
+          fi
+      - name: Compare with main (fails on a regression of more than 15%)
+        id: compare
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          series="ci-hosted-$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')"
+          $PY tools/bench-compare/bench_compare.py compare \
+            --baseline "$RUNNER_TEMP/bench-data/baseline/$series" \
+            --current bench-results/ci-hosted \
+            --markdown bench-compare.md --json bench-compare.json \
+            --context "runner=$RUNNER_OS" --context "commit=${HEAD_SHA:0:7}"
+      - name: Show it in the job summary
+        if: always() && github.event_name == 'pull_request'
+        run: test -f bench-compare.md && cat bench-compare.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Comment on the pull request
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: test -f bench-compare.md && bash tools/bench-compare/pr-comment.sh "$PR" "$RUNNER_OS" bench-compare.md || true
+
+  store-main:
+    # A push to main: what the gate just measured is main's new baseline, and joins the history.
+    name: store baseline
+    needs: gate
+    if: github.repository == 'cutweave/cutweave' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-results-*
+          path: incoming
+      - name: Store
+        run: |
+          python3 tools/bench-compare/bench_compare.py store incoming --data staging --baseline
+          bash tools/bench-compare/publish.sh staging "bench: results of ${GITHUB_SHA:0:7} on main"
+
+  nightly:
+    # The absolute §19 budgets on the reference machines. Off until the runners exist: set the
+    # repository variable BENCH_REFERENCE_RUNNERS to `true` (purchasing and keeping the runners is a
+    # maintainer's process item, issue #290 "out of scope").
+    name: nightly (${{ matrix.machine }})
+    if: github.repository == 'cutweave/cutweave' && vars.BENCH_REFERENCE_RUNNERS == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, "${{ matrix.machine }}"]
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # Add ref-win-dgpu, ref-mac-m1, ref-linux-x11 when their runners exist (bench/machines.toml
+        # status) and list their `[nightly.<id>] expect` in bench/gate.toml.
+        machine: [ref-win-igpu]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
+      - name: Find Python
+        run: echo "PY=$(command -v python3 || command -v python)" >> "$GITHUB_ENV"
+      - name: Pin the machine and the adapter (from bench/machines.toml, the one source)
+        run: |
+          $PY tools/bench-compare/bench_compare.py machine-env "${{ matrix.machine }}" >> "$GITHUB_ENV"
+          rm -rf bench-results
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: "1.100.0"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # --- every download happens here, before the first measurement (#345) ---
+      - name: Fetch Electron's binary now (the install does not, until something asks for it)
+        run: cd apps/desktop && node -e "console.log(require('electron'))"
+      - name: Fetch Chromium for the timeline benchmark
+        run: pnpm --filter @cutweave/timeline exec playwright install chromium
+      - name: Fetch the FFmpeg bundle
+        run: bash scripts/ffmpeg/fetch.sh
+      - name: Build everything the measured steps run (release)
+        run: |
+          . scripts/ffmpeg/env.sh
+          cargo build --release -p cutweave-bench --features ffmpeg
+          cargo build --release -p cutweave-engine --bin cutweave-engine-serve --features ffmpeg
+          cargo build --release -p cutweave-cli --bin cutweave
+          pnpm --filter @cutweave/desktop build
+      - name: Preflight (no download may be left for the measured steps)
+        run: $PY tools/bench-compare/bench_compare.py preflight --electron --playwright
+      # --- measured. Exit codes are not judged here (a budget miss exits 1): `absolute` judges. ---
+      - name: Measure
+        run: |
+          . scripts/ffmpeg/env.sh
+          out="bench-results/$CUTWEAVE_BENCH_MACHINE/nightly"
+          mkdir -p "$out"
+          bench() { name="$1"; shift; $PY scripts/gpu-lock.py -- target/release/cutweave-bench "$@" --out "$out/$name.json" || echo "::notice title=bench $name::exited $? (judged below)"; }
+          bench playback playback
+          bench playback-nested3 playback --scene nested3
+          bench scrub scrub
+          bench sync sync
+          bench sync-soak sync --soak 30
+          bench export export
+          $PY scripts/gpu-lock.py -- pnpm --filter @cutweave/desktop perf:ui --no-build || echo "::notice title=perf:ui::exited $? (judged below)"
+      - name: Record where the numbers came from
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: $PY tools/bench-compare/bench_compare.py stamp "bench-results/$CUTWEAVE_BENCH_MACHINE" --run-url "$RUN_URL" --event "$GITHUB_EVENT_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-nightly-${{ matrix.machine }}
+          path: bench-results/${{ matrix.machine }}
+          if-no-files-found: warn
+      - name: Judge against the budgets
+        id: judge
+        continue-on-error: true
+        run: $PY tools/bench-compare/bench_compare.py absolute --result "bench-results/$CUTWEAVE_BENCH_MACHINE" --markdown bench-nightly.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Store the results (also when a budget was missed)
+        if: always()
+        run: |
+          $PY tools/bench-compare/bench_compare.py store "bench-results/$CUTWEAVE_BENCH_MACHINE" --data staging
+          bash tools/bench-compare/publish.sh staging "bench: nightly ${{ matrix.machine }} ${GITHUB_SHA:0:7}"
+      - name: Fail the check when a budget is missed (the metric is in the annotation title)
+        if: steps.judge.outcome == 'failure'
+        run: |
+          echo "A budget is missed, or a result is not proven to come from ${{ matrix.machine }}: see the annotations of this run."
+          exit 1
+
+  trend:
+    name: trend page
+    needs: [store-main, nightly]
+    if: ${{ !cancelled() && github.repository == 'cutweave/cutweave' && (needs.store-main.result == 'success' || needs.nightly.result == 'success' || needs.nightly.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch bench-data
+        run: |
+          git fetch --quiet --depth 1 origin bench-data
+          git worktree add --quiet --detach "$RUNNER_TEMP/bench-data" FETCH_HEAD
+      - name: Generate the trend page
+        run: python3 tools/bench-compare/bench_compare.py trend --data "$RUNNER_TEMP/bench-data" --out staging/site/index.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-trend
+          path: staging/site/index.html
+      - name: Publish it on bench-data
+        run: bash tools/bench-compare/publish.sh staging "bench: trend page"

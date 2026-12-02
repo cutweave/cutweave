@@ -92,8 +92,10 @@ impl EngineFrames {
         let dir = FRAMES_DIR
             .iter()
             .fold(root.to_path_buf(), |dir, part| dir.join(part));
+        // No folder in the message (#347): an `Internal` carries no `quoted`, and the frames
+        // folder is the project's own.
         let io = |what: &str, e: &std::io::Error| {
-            CmdError::internal(format!("{what} `{}`: {e}", dir.display()))
+            CmdError::internal(format!("{what} the frames folder of the project: {e}"))
         };
         std::fs::create_dir_all(&dir).map_err(|e| io("cannot create", &e))?;
         let (media_id, path) = self.fresh(&dir)?;

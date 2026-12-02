@@ -26,12 +26,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use cutweave_commands::{
-    CmdError, DocSnapshot, EngineCommand, Registry, RegistryError, Rev, command, wire,
+    CmdError, DocSnapshot, EngineCommand, QuotedText, Registry, RegistryError, Rev, command, wire,
 };
 use cutweave_jobs::JobId;
-use cutweave_model::{
-    Duration, EntityKind, FrameRate, Project, Rounding, Sequence, SequenceId, Time,
-};
+use cutweave_model::{Duration, FrameRate, Project, Rounding, Sequence, SequenceId, Time};
 
 pub mod advanced;
 pub mod encoders;
@@ -156,10 +154,11 @@ impl ExportHw {
             return Err(CmdError::invalid(
                 "/hw/force",
                 format!(
-                    "`{name}` is not an encoder name (1..={MAX_ENCODER_NAME_CHARS} lowercase \
-                     letters, digits and `_`, e.g. `hevc_nvenc`)"
+                    "not an encoder name (1..={MAX_ENCODER_NAME_CHARS} lowercase letters, \
+                     digits and `_`, e.g. `hevc_nvenc`)"
                 ),
-            ));
+            )
+            .quoting(QuotedText::name(name)));
         }
         Ok(())
     }
@@ -190,8 +189,9 @@ pub struct ExportStartOutput {
     pub frames: u32,
     /// Length of the file.
     pub duration: Duration,
-    /// The document revision exported (edits made later are not in the file).
-    pub rev: Rev,
+    /// The committed revision the export renders (later edits are not in the file); 0 is a real
+    /// revision (a session starts at 0), not "unknown".
+    pub exported_rev: Rev,
     /// Platform-limit and fit warnings of a preset (never errors; the export runs).
     pub warnings: Vec<PresetWarning>,
     /// Estimated file size in KiB when the rate control fixes a bitrate (`vbr`, `cbr`, a
@@ -495,29 +495,10 @@ pub struct ExportCtx {
 
 // ----- validation ------------------------------------------------------------------------------
 
-/// The sequence named by `id`, or the project's only sequence.
+/// The sequence named by `id`, or the project's only sequence
+/// ([`cutweave_commands::one_sequence`], #349).
 fn resolve_sequence(doc: &Project, id: Option<SequenceId>) -> Result<&Sequence, CmdError> {
-    if let Some(id) = id {
-        return doc
-            .sequences
-            .get(&id)
-            .ok_or_else(|| CmdError::not_found(EntityKind::Sequence, id));
-    }
-    let mut all = doc.sequences.values();
-    match (all.next(), all.next()) {
-        (Some(s), None) => Ok(s),
-        (None, _) => Err(CmdError::invalid(
-            "/sequence",
-            "the project has no sequence to export",
-        )),
-        (Some(_), Some(_)) => Err(CmdError::invalid(
-            "/sequence",
-            format!(
-                "the project has {} sequences; name the one to export",
-                doc.sequences.len()
-            ),
-        )),
-    }
+    cutweave_commands::one_sequence(doc, id, "/sequence", "export").map(|(_, seq)| seq)
 }
 
 /// `n` rounded down to an even number, at least 2.
@@ -659,16 +640,15 @@ fn check_target(
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case(ext));
     if !has_ext || out.file_stem().is_none_or(std::ffi::OsStr::is_empty) {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("`{path}` must name an .{ext} file"),
-        ));
+        return Err(
+            CmdError::invalid("/path", format!("must name an .{ext} file"))
+                .quoting(QuotedText::path(path)),
+        );
     }
     if out.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("`{path}` must not contain `..`"),
-        ));
+        return Err(
+            CmdError::invalid("/path", "must not contain `..`").quoting(QuotedText::path(path))
+        );
     }
     if let Some(roots) = roots
         && !roots.allows(path)
@@ -676,10 +656,11 @@ fn check_target(
         return Err(CmdError::invalid(
             "/path",
             format!(
-                "`{path}` is outside the folders you may write to (the project folder and \
-                 the folders the user allowed); {OUTSIDE_ROOTS_HINT}"
+                "outside the folders you may write to (the project folder and the folders \
+                 the user allowed); {OUTSIDE_ROOTS_HINT}"
             ),
-        ));
+        )
+        .quoting(QuotedText::path(path)));
     }
     for media in doc.media.values() {
         if let Some(source) = &media.path_abs
@@ -688,33 +669,32 @@ fn check_target(
             return Err(CmdError::invalid(
                 "/path",
                 format!(
-                    "`{path}` is the source file of media `{}`; export to another file",
+                    "it is the source file of media `{}`; export to another file",
                     media.id
                 ),
-            ));
+            )
+            .quoting(QuotedText::path(path)));
         }
     }
     let folder = out
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
-        .ok_or_else(|| CmdError::invalid("/path", format!("`{path}` has no folder")))?;
+        .ok_or_else(|| {
+            CmdError::invalid("/path", "the path has no folder").quoting(QuotedText::path(path))
+        })?;
     if !folder.is_dir() {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("the folder `{}` does not exist", folder.display()),
-        ));
+        return Err(CmdError::invalid("/path", "its folder does not exist")
+            .quoting(QuotedText::path(folder.display().to_string())));
     }
     if out.is_dir() {
-        return Err(CmdError::invalid(
-            "/path",
-            format!("`{path}` is a folder; name an .{ext} file"),
-        ));
+        return Err(
+            CmdError::invalid("/path", format!("that is a folder; name an .{ext} file"))
+                .quoting(QuotedText::path(path)),
+        );
     }
     check_writable(folder).map_err(|e| {
-        CmdError::invalid(
-            "/path",
-            format!("cannot write into `{}`: {e}", folder.display()),
-        )
+        CmdError::invalid("/path", format!("cannot write into its folder: {e}"))
+            .quoting(QuotedText::path(folder.display().to_string()))
     })?;
     Ok(out)
 }
@@ -953,7 +933,7 @@ impl ExportStartOutput {
             frame_rate: plan.frame_rate,
             frames: plan.frames,
             duration: plan.duration,
-            rev: plan.snapshot.rev,
+            exported_rev: plan.snapshot.rev,
             warnings: plan.warnings.clone(),
             estimated_kib: advanced::estimated_bytes(plan.rate, &plan.output, plan.duration)
                 .map(|b| u32::try_from(b.div_ceil(1024)).unwrap_or(u32::MAX)),

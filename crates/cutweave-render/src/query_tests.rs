@@ -86,9 +86,11 @@ fn registered_as_read_only_idempotent_core_mcp_tools() {
     for (name, tool, exposure) in [
         ("render.frame", "render_frame", McpExposure::Core),
         (
+            // Listed since ADR-0053's amendment (#357): `render_contact_sheet` is the one tool
+            // the budget raise to 8,600 was spent on, so its exposure is Core, not Catalog.
             "render.contact_sheet",
             "render_contact_sheet",
-            McpExposure::Catalog,
+            McpExposure::Core,
         ),
     ] {
         let e = r.get(name).unwrap();

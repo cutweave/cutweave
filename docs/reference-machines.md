@@ -215,12 +215,17 @@ Every result JSON follows [`bench/result.schema.json`](../bench/result.schema.js
 | `toolchain.wgpu` | Pinned wgpu version (30.0.2 in the spikes) |
 | `toolchain.electron` | Pinned Electron (45 in S1) with the Chromium version |
 
-Extra facts that the schema has no slot for go in the spike report next to the numbers (and, once
-WP-0I.03 allows, in a sidecar `machine.json`): adapter name and backend actually used (wgpu and
-Chromium separately), driver version, OS build, display mode and refresh, audio device, session type
-(`XDG_SESSION_TYPE`), power plan, ambient room temperature note if throttling was seen, and whether
-the run was `dev-machine` (a non-reference box) per the WBS fallback. A result missing its `machine`
-or toolchain fields is rejected by `cargo xtask bench-check`.
+The schema's optional `details` object is the slot for facts about the run itself (WP-2J.04). The GPU
+benchmarks (`playback`, `scrub`, `sync`, `export`) write `details.gpu`: the adapter the engine actually opened
+(name, backend, device type, software flag), `CUTWEAVE_GPU` as it was set, whether it rendered on the GPU,
+any `engine.degraded` reasons, every adapter present and the hardware encoders; CI adds `details.ci` (runner OS,
+run URL). `tools/bench-compare` refuses to judge a result against a reference machine's budgets unless
+`details.gpu` proves the adapter is that machine's (`adapter_forced`, `bench_device_type` and a pinned
+`bench_gpu` in `bench/machines.toml`), so the `machine` label is never the only evidence. Facts that still
+have no field go in the spike report next to the numbers: driver version beyond what the adapter reports, OS
+build, display mode and refresh, audio device, session type (`XDG_SESSION_TYPE`), power plan, ambient room
+temperature note if throttling was seen, and whether the run was `dev-machine` (a non-reference box) per the
+WBS fallback. A result missing its `machine` or toolchain fields is rejected by `cargo xtask bench-check`.
 
 ### 7.2 Power and thermal conditions
 

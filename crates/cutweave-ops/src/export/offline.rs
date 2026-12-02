@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use cutweave_commands::CmdError;
+use cutweave_commands::{CmdError, QuotedText};
 use cutweave_model::{MediaAsset, MediaId, MediaKind, Project, Sequence, Time, TrackKind};
 
 use super::{ExportStarter, Region};
@@ -77,23 +77,15 @@ pub fn offline_media(
         .collect()
 }
 
-/// The human sentence about `missing` (not empty): how many files, and their names.
+/// The human sentence about `missing` (not empty): how many files. Their names are text from
+/// outside the engine, so they are not in the sentence: [`refusal`] carries them as `quoted`
+/// text, which MCP labels `untrusted` (#347).
 #[must_use]
 pub fn describe(missing: &[OfflineMedia]) -> String {
-    let names: Vec<String> = missing
-        .iter()
-        .take(MAX_LISTED_NAMES)
-        .map(|m| format!("`{}`", m.name))
-        .collect();
-    let more = match missing.len().saturating_sub(MAX_LISTED_NAMES) {
-        0 => String::new(),
-        n => format!(" and {n} more"),
-    };
-    let head = match missing.len() {
+    match missing.len() {
         1 => "1 media file is missing".to_owned(),
         n => format!("{n} media files are missing"),
-    };
-    format!("{head}: {}{more}", names.join(", "))
+    }
 }
 
 /// The refusal of an export that would play `missing` (not empty): see the module docs.
@@ -102,14 +94,18 @@ pub fn refusal(missing: &[OfflineMedia]) -> CmdError {
     let pointer = missing
         .first()
         .map_or_else(|| "/media".to_owned(), |m| format!("/media/{}", m.id));
-    CmdError::invalid(
+    let mut error = CmdError::invalid(
         pointer,
         format!(
             "{}; relink them (media.relink_folder, media.relink) or pass `allow_offline: true` \
              to export a \"media offline\" slate in their place",
             describe(missing)
         ),
-    )
+    );
+    for media in missing.iter().take(MAX_LISTED_NAMES) {
+        error = error.quoting(QuotedText::name(&media.name));
+    }
+    error
 }
 
 /// `Err` with the [`refusal`] when the export of `regions` of `seq` would play offline media, as
@@ -145,35 +141,45 @@ mod tests {
         }
     }
 
+    /// #347: the names are `quoted` text, never in the message, which counts the files.
     #[test]
-    fn the_refusal_points_at_the_first_asset_and_names_them_all() {
+    fn the_refusal_points_at_the_first_asset_and_quotes_their_names() {
         let one = refusal(&[media(7, "a.mp4")]);
-        let CmdError::Invalid { path, msg, .. } = &one else {
+        let CmdError::Invalid {
+            path, msg, quoted, ..
+        } = &one
+        else {
             panic!("{one:?}")
         };
         assert_eq!(path, &format!("/media/{}", MediaId::from_u128(7)));
-        assert!(
-            msg.starts_with("1 media file is missing: `a.mp4`; "),
-            "{msg}"
-        );
+        assert!(msg.starts_with("1 media file is missing; "), "{msg}");
         assert!(msg.contains("allow_offline: true"), "{msg}");
+        assert!(!msg.contains("a.mp4"), "{msg}");
+        assert_eq!(quoted, &[QuotedText::name("a.mp4")]);
 
         let two = refusal(&[media(7, "a.mp4"), media(9, "b.wav")]);
-        let CmdError::Invalid { path, msg, .. } = &two else {
+        let CmdError::Invalid {
+            path, msg, quoted, ..
+        } = &two
+        else {
             panic!("{two:?}")
         };
         assert_eq!(path, &format!("/media/{}", MediaId::from_u128(7)));
-        assert!(
-            msg.starts_with("2 media files are missing: `a.mp4`, `b.wav`; "),
-            "{msg}"
+        assert!(msg.starts_with("2 media files are missing; "), "{msg}");
+        assert_eq!(
+            quoted,
+            &[QuotedText::name("a.mp4"), QuotedText::name("b.wav")]
         );
     }
 
     #[test]
-    fn long_lists_are_counted_not_spelled_out() {
+    fn long_lists_are_counted_and_at_most_eight_names_are_quoted() {
         let many: Vec<OfflineMedia> = (0..11).map(|n| media(n, &format!("{n}.mp4"))).collect();
-        let text = describe(&many);
-        assert!(text.starts_with("11 media files are missing: `0.mp4`, "));
-        assert!(text.ends_with("`7.mp4` and 3 more"), "{text}");
+        assert_eq!(describe(&many), "11 media files are missing");
+        let CmdError::Invalid { quoted, .. } = refusal(&many) else {
+            panic!("invalid")
+        };
+        assert_eq!(quoted.len(), MAX_LISTED_NAMES);
+        assert_eq!(quoted[0], QuotedText::name("0.mp4"));
     }
 }

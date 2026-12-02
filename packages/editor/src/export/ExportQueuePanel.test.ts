@@ -52,7 +52,7 @@ function queued(n: number, patch: Partial<ExportQueueJob> = {}): ExportQueueJob 
     frame_rate: { num: 30, den: 1 },
     frames: 120,
     duration: 4 * F,
-    rev: 1 as ExportQueueJob["rev"],
+    exported_rev: 1 as ExportQueueJob["exported_rev"],
     ...patch,
   };
 }

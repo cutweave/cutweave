@@ -130,8 +130,10 @@ fn the_conflict_names_the_holder_with_a_retry_hint_on_the_wire() {
     let (holder, retry, detail) = in_use(&err);
     assert_eq!(holder, "user");
     assert_eq!(retry, Some(idle_ms() - 10_000));
+    // The gesture's label ("Move clip") is another actor's words, so the detail names the
+    // transaction by its id instead (#347).
     assert!(
-        detail.contains(&drag.to_string()) && detail.contains("Move clip"),
+        detail.contains(&drag.to_string()) && !detail.contains("Move clip"),
         "{detail}"
     );
     let wire = serde_json::to_value(&err).unwrap();

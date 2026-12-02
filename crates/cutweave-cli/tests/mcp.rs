@@ -190,7 +190,7 @@ async fn scripted_edit(agent: &Agent, clip: &str) {
     let project = created["steps"][0]["output"].clone();
     let sequence = project["sequence"].clone();
     let info = agent.ok("project_info", json!({})).await;
-    assert_eq!(info["name"], "Stdio cut");
+    assert_eq!(info["name"]["text"], "Stdio cut");
     let imported = agent.ok("media_import", json!({ "paths": [clip] })).await;
     let media = imported["media_ids"][0].clone();
     assert!(
@@ -241,7 +241,7 @@ async fn headless_runs_the_full_engine_and_renders_a_frame() {
         let agent =
             Agent::start(&["--headless", "--allow-root", &root, "--no-log"], revision).await;
         let tools = agent.tools().await;
-        assert_eq!(tools.len(), 32, "{revision:?}");
+        assert_eq!(tools.len(), 33, "{revision:?}");
         assert!(tools.iter().any(|t| t.name == "render_frame"));
         let size = ListSize::of(&tools);
         assert!(STANDARD_BUDGET.fits(size), "{size:?}");
@@ -279,7 +279,7 @@ async fn headless_agents_read_the_cache_status_but_cannot_change_the_caches() {
         let root = dir.path().to_str().unwrap().to_owned();
         let agent =
             Agent::start(&["--headless", "--allow-root", &root, "--no-log"], revision).await;
-        assert_eq!(agent.tools().await.len(), 32, "{revision:?}");
+        assert_eq!(agent.tools().await.len(), 33, "{revision:?}");
         let status = agent
             .ok(
                 "cutweave_execute",
@@ -653,7 +653,7 @@ fn print_tools_prints_each_profiles_list() {
         tools
     };
     let standard = print("standard");
-    assert_eq!(standard.len(), 32);
+    assert_eq!(standard.len(), 33);
     assert!(standard.iter().any(|t| t.name == "render_frame"));
     assert_eq!(print("full"), standard);
     let names = |tools: &[rmcp::model::Tool]| -> Vec<String> {
@@ -761,7 +761,7 @@ async fn attach_edits_the_running_engines_document() {
     // The proxy adds its own two tools (WP-1J.04) to the engine's list; the budget is the engine's.
     assert!(engine_tools(&tools) <= 12, "{}", tools.len());
     let info = agent.ok("project_info", json!({})).await;
-    assert_eq!(info["name"], "Stdio cut");
+    assert_eq!(info["name"]["text"], "Stdio cut");
 
     // The engine goes away: the next call fails and the proxy exits 3 within 2 s.
     engine.kill();

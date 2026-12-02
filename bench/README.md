@@ -160,6 +160,34 @@ Not built yet: the **Electron-attached variant** that reads the shared-memory ri
 
 Self-tests: `cargo test -p cutweave-bench --lib playback` (the drop counter against scripted input, then the real transport in virtual time with a slow stretch: the observer's count, the transport's and the ground truth must agree; the 60 ms detector) and `cargo test -p cutweave-bench --test playback` (every command end to end at smoke scale, no FFmpeg, no GPU requirement).
 
+## The CI gate and the trend page (WP-2J.04)
+
+Workflow `.github/workflows/bench.yml`, tooling `tools/bench-compare/` (Python, standard library only; unit tests on sample JSON in `tools/bench-compare/fixtures/`, run by `just bench-gate-check`, which `just check` includes). Three files select and judge; thresholds stay in `budgets.toml` alone:
+
+- `gate.toml`: which metrics the pull-request gate compares, the tolerance (15%), the noise floor per unit, which suites open a GPU, and what each reference machine's nightly run must have measured.
+- `known-misses.toml`: budget misses that are understood and tracked in an issue (today the two of #311).
+- `machines.toml`: now also `bench_gpu` (the `CUTWEAVE_GPU` a run on that machine pins) and `bench_device_type` (what the adapter that really opened must report).
+
+**Two judgements, kept apart.**
+
+| | Pull request (`bench-gate`) | Nightly (`nightly`, self-hosted reference machines) |
+|---|---|---|
+| Where | GitHub-hosted Linux and Windows, `CUTWEAVE_GPU=software`, machine label `ci-hosted` | `ref-*` runners, adapter pinned from `machines.toml` |
+| What | engine suite (command round trip, open project, ripple, `timeline.get`) and the timeline renderer in headless Chromium | the playback, scrub, sync (and 30-minute soak), export and UI benchmarks |
+| Judged against | the stored baseline of main: a gated metric more than **15% worse** (and past the unit's noise floor) fails. Exactly 15% passes. No baseline (first run, new metric, a baseline from another OS or adapter) passes and says so. A busy machine (`*_host_jitter_ratio` above 1.5) makes a regression inconclusive, not a failure. A metric that disappeared fails | `budgets.toml`, after the machine is proven |
+| Budgets | never read | read |
+| Output | a comment per runner on the pull request, the job summary, the job's status | annotations whose title names the offending metric (`OVER BUDGET: scrub_4k_longgop_p95_ms = 912 ms (need < 150 ms) on ref-win-igpu`) and a failed check |
+
+**A known miss** is a row of `known-misses.toml` (id, machine, issue, ceiling, review date). While the figure is no worse than the ceiling the nightly reports `KNOWN MISS #311` as a warning and the trend page shows it amber; past the ceiling it fails (`WORSE THAN KNOWN MISS`); once it passes the budget the check says so and asks for the row to be removed. The budget is never changed to fit a miss. The pull-request gate is relative, so a metric that misses its budget passes while it does not get worse.
+
+**A result proves its machine.** `cutweave-bench` playback, scrub, sync and export write `details.gpu` into the result: the adapter the engine actually opened (`media.capabilities`), `CUTWEAVE_GPU` as it was set, whether it rendered on the GPU, `engine.degraded`, every adapter present and the hardware encoders. The nightly refuses to judge a GPU-suite result on a reference machine unless the adapter was pinned, really opened, is not a software renderer, has the machine's device type and is the machine's own adapter (`adapter_forced`); otherwise it fails with `WRONG MACHINE` and judges nothing from that file. The label in `CUTWEAVE_BENCH_MACHINE` is never the only evidence.
+
+**Storage.** The `bench-data` branch holds only data: `history/{series}/{date}-{commit}.{name}.json` (every stored run; a series is the machine, and for hosted runners the runner OS), `baseline/{series}/{name}.json` (main's latest, written on every push to main) and `site/index.html`. `tools/bench-compare/publish.sh` merges into it with a retry on a lost race. Every result is stamped with its run URL and runner OS (`details.ci`).
+
+**The trend page** (`bench_compare.py trend`, artifact `bench-trend` and `site/index.html` on `bench-data`) is one self-contained HTML file. It opens with the answer (how many metrics are over budget or regressed, how many are known misses), then one card per machine: what the adapter was, the metrics that need a decision first, each with its trend, its budget line and its status, the rest collapsed.
+
+**Nothing is downloaded while something is measured.** Setup steps install the packages, Playwright's Chromium, Electron's binary (`node -e "require('electron')"` in `apps/desktop`: Electron 45 fetches it lazily on first use, #345) and the FFmpeg bundle, and build the release binaries; `bench_compare.py preflight` then fails the job if a download is still missing. The nightly job is off until the repository variable `BENCH_REFERENCE_RUNNERS` is `true`.
+
 ## Adding a metric
 
 1. Add the budget row (or reuse the §19 id) in `budgets.toml`; keep §19 in sync if a §19 row changes.
