@@ -1351,6 +1351,181 @@ fn the_recovery_offer_counts_only_what_a_restore_brings_back() {
     }
 }
 
+/// The part of a journal segment a test damages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Damage {
+    /// The segment's header: nothing says which document the segment continues.
+    Header,
+    /// The first transaction after the save, behind a header that reads.
+    FirstCommit,
+}
+
+/// Flips one byte inside the payload of the newest journal segment's header frame, or of its
+/// first commit record, as a bad sector would: the frame's length stays whole, so the scan reads
+/// on to it and its checksum fails. Returns the segment's path and the damaged bytes.
+fn damage_journal(folder: &Path, damage: Damage) -> (std::path::PathBuf, Vec<u8>) {
+    let dir = folder.join(".cutweave").join("journal");
+    let frames = |bytes: &[u8]| -> Vec<(usize, serde_json::Value)> {
+        let mut out = Vec::new();
+        let mut pos = 8;
+        while pos < bytes.len() {
+            let len = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap()) as usize;
+            out.push((
+                pos,
+                serde_json::from_slice(&bytes[pos + 4..pos + 4 + len]).unwrap(),
+            ));
+            pos += len + 8;
+        }
+        out
+    };
+    let newest = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jnl"))
+        .max_by_key(|p| frames(&std::fs::read(p).unwrap())[0].1["generation"].as_u64())
+        .unwrap();
+    let mut bytes = std::fs::read(&newest).unwrap();
+    let all = frames(&bytes);
+    let (start, entry) = match damage {
+        Damage::Header => all.first().unwrap(),
+        Damage::FirstCommit => all.iter().find(|(_, e)| e["type"] == "commit").unwrap(),
+    };
+    assert!(
+        damage != Damage::FirstCommit
+            || all.iter().filter(|(_, e)| e["type"] == "commit").count() > 1,
+        "the commits after the damaged one are lost with it: {entry}"
+    );
+    bytes[start + 4 + 16] ^= 0x55;
+    std::fs::write(&newest, &bytes).unwrap();
+    (newest, bytes)
+}
+
+/// When `path` was last written, as the engine reports times.
+fn modified_ms(path: &Path) -> u64 {
+    let at = std::fs::metadata(path).unwrap().modified().unwrap();
+    u64::try_from(
+        at.duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis(),
+    )
+    .unwrap()
+}
+
+/// The file in `folder`'s backups whose name starts with `prefix`.
+fn backup_named(folder: &Path, prefix: &str) -> Option<std::path::PathBuf> {
+    std::fs::read_dir(folder.join(".cutweave").join("backups"))
+        .ok()?
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(prefix))
+        })
+}
+
+/// Issue #398: when the first record of the unsaved work cannot be read -- the segment's header,
+/// or the first transaction behind a header that reads -- the project used to open with no offer
+/// and no warning, and the segment went to the backups folder unannounced. Now that is an offer
+/// with nothing to restore and the loss flagged (#396's zero-restorable state), alike in the
+/// status and the event; saves wait for the decision; the decision reports the loss and keeps
+/// the damaged segment, byte for byte, in the project's backups folder.
+#[test]
+fn an_unreadable_journal_is_offered_with_nothing_to_restore_and_the_loss_flagged() {
+    for damage in [Damage::Header, Damage::FirstCommit] {
+        for decide in ["project.recover", "project.discard_recovery"] {
+            let t = TempDir::new("recover-unreadable");
+            let folder = empty_project(t.path(), "Unreadable");
+            leave_unsaved_work(&folder, 3);
+            let (segment, damaged) = damage_journal(&folder, damage);
+            let written = modified_ms(&segment);
+            let case = format!("{damage:?}, {decide}");
+
+            let engine = Engine::start(oneshot(t.path())).unwrap();
+            let h = engine.handle();
+            let conn = h.connect(&agent("cli")).unwrap();
+            let mut events = h.subscribe();
+            let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+            let offer = opened["project"]["recovery"].clone();
+            assert!(offer.is_object(), "{case}: no offer in {opened}");
+            assert_eq!(offer["records"], 0, "{case}: {offer}");
+            assert_eq!(offer["records_lost"], true, "{case}: {offer}");
+            // Reading stopped before the journal's end.
+            assert_eq!(offer["chain_incomplete"], true, "{case}: {offer}");
+            assert_eq!(offer["last_rev"], offer["base_rev"], "{case}: {offer}");
+            // No transaction could be read, so the time is when the journal was last written.
+            assert_eq!(offer["last_ts"], written, "{case}: {offer}");
+            let announced = wait_for(&mut events, 5 * SEC, |e| {
+                e.name() == "project.recovery_available"
+            });
+            assert_eq!(announced.payload(), offer, "{case}");
+            // Saving now would orphan the journal: it waits for the decision like any offer.
+            assert_eq!(must(&conn, "project.info", json!({}))["name"], "Saved");
+            assert_eq!(
+                conn.call(Call::new("project.save", json!({})))
+                    .unwrap_err()
+                    .code(),
+                "unsupported",
+                "{case}"
+            );
+
+            let decided = must(&conn, decide, json!({}));
+            assert_eq!(decided["applied"], 0, "{case}: {decided}");
+            if decide == "project.recover" {
+                // The restore says what the offer said (the restart path reads this).
+                assert_eq!(decided["records_lost"], true, "{case}: {decided}");
+            }
+            assert!(decided["project"]["recovery"].is_null(), "{case}");
+            assert_eq!(decided["project"]["rev"], offer["base_rev"], "{case}");
+            assert_eq!(must(&conn, "project.info", json!({}))["name"], "Saved");
+            // What the dialog tells the person: the edits are kept in the backups folder.
+            let prefix = match damage {
+                Damage::Header => "journal-unreadable-",
+                Damage::FirstCommit => "journal-replaced-",
+            };
+            let kept = backup_named(&folder, prefix)
+                .unwrap_or_else(|| panic!("{case}: no {prefix}* in the backups folder"));
+            assert_eq!(std::fs::read(&kept).unwrap(), damaged, "{case}");
+            // The project edits and saves as usual, and the damage is not offered again.
+            must(&conn, "project.rename", json!({ "name": "After" }));
+            must(&conn, "project.save", json!({}));
+            drop(conn);
+            engine.shutdown();
+            let reopened = ProjectStore::open(&folder).unwrap();
+            assert_eq!(reopened.project.meta.name, "After", "{case}");
+            assert!(reopened.report.recovery.is_none(), "{case}");
+        }
+    }
+}
+
+/// #398, the supervised restart: main reopens the project with `--project`, reads the pending
+/// offer from the status (`rpc.hello`) and calls `project.recover` itself. With an unreadable
+/// journal both used to say there was nothing to restore; now the status carries the offer and
+/// the restore reports the loss, which main passes on to the editor's restart notice.
+#[test]
+fn a_restart_over_an_unreadable_journal_reports_the_loss() {
+    for damage in [Damage::Header, Damage::FirstCommit] {
+        let t = TempDir::new("restart-unreadable");
+        let folder = empty_project(t.path(), "Restart");
+        leave_unsaved_work(&folder, 2);
+        damage_journal(&folder, damage);
+        let mut config = EngineConfig::new(EngineMode::Oneshot);
+        config.project = Some(folder.clone());
+        let engine = Engine::start(config).unwrap();
+        let h = engine.handle();
+        let status = h.status().unwrap();
+        let offer = status.recovery.as_ref().unwrap_or_else(|| {
+            panic!("{damage:?}: the status carries no offer, so main would not recover")
+        });
+        assert_eq!(offer.records, 0, "{damage:?}");
+        assert!(offer.records_lost, "{damage:?}");
+        let conn = h.connect(&agent("cli")).unwrap();
+        let out = must(&conn, "project.recover", json!({}));
+        assert_eq!(out["applied"], 0, "{damage:?}: {out}");
+        assert_eq!(out["records_lost"], true, "{damage:?}: {out}");
+        drop(conn);
+        engine.shutdown();
+    }
+}
+
 #[test]
 fn discarding_recovery_keeps_the_saved_document() {
     let t = TempDir::new("discard");
