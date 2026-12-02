@@ -800,7 +800,7 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
     a crash left behind (`cutweave_audio::input::wav::repair` existed and was unit-tested, but
     nothing scanned `generated/recordings/` on open; **since built (#380)**: the open finds the
     takes no asset refers to, repairs them and lists them in `ProjectStatus.orphaned_takes`, and
-    the editor offers Import and Not now, [ADR-0060](../adr/0060-offer-the-voiceover-takes-a-crash-left-behind.md), Proposed), and `NSMicrophoneUsageDescription` (no packaging
+    the editor offers Import and Not now, [ADR-0060](../adr/0060-offer-the-voiceover-takes-a-crash-left-behind.md)), and `NSMicrophoneUsageDescription` (no packaging
     configuration exists yet).
   - **The transport is locked during a take** (issue #296, the owner's answer to the question
     this work raised). While a take runs the engine refuses `view.pause`, `view.seek`,
