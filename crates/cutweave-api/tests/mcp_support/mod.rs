@@ -136,7 +136,7 @@ impl Harness {
         let mut probed = FakeProbe::audio(&take, 2);
         // The fake's own hash is the path, which a deep temp folder makes longer than a content
         // hash may be (128 characters).
-        probed.content_hash = "take".to_owned();
+        "take".clone_into(&mut probed.content_hash);
         probe = probe.with(&take, probed);
         let mut config = EngineConfig::new(EngineMode::Headless);
         config.port = Some(0);
