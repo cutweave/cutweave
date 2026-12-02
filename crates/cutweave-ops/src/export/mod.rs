@@ -189,8 +189,11 @@ pub struct ExportStartOutput {
     pub frames: u32,
     /// Length of the file.
     pub duration: Duration,
-    /// The committed revision the export renders (later edits are not in the file); 0 is a real
-    /// revision (a session starts at 0), not "unknown".
+    /// The committed revision the export was planned from and renders (later edits are not in
+    /// the file); 0 is a real revision (a session starts at 0), not "unknown". It is **not** the
+    /// live revision: while a gesture, a proposal or an open transaction holds changes the two
+    /// differ, so never pass it as `expected_rev`. The live one is the result's `_meta` `rev`
+    /// (MCP `io.cutweave/rev`; #361, ADR-0055).
     pub exported_rev: Rev,
     /// Platform-limit and fit warnings of a preset (never errors; the export runs).
     pub warnings: Vec<PresetWarning>,
@@ -239,6 +242,8 @@ pub struct ExportedFile {
 /// succeeds). Fails with `Invalid` when the drive has too little free space, and with `Invalid`
 /// at `/media/<id>` when a clip in the range plays a media file that is missing, unless
 /// `allow_offline` is true (such clips then show a "media offline" slate and are silent).
+/// The result's `exported_rev` is the committed revision the export renders, not the live one:
+/// never pass it as `expected_rev` (use the `rev` in the result's `_meta`).
 #[command(
     name = "export.start",
     menu = "File/Export",
