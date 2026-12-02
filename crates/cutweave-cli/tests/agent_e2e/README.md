@@ -99,8 +99,9 @@ the reason in the commit and in this section, and the shared golden stays the de
 Two exports of the same timeline on the same machine and adapter are byte-identical (the
 deterministic test). Across adapters they are not, even on one machine: the RTX 3080 and WARP
 exported different bytes of the same YouTube edit (27,444,712 and 27,443,487 bytes) while their
-frame signatures were identical. Between operating systems the FFmpeg bundles are built
-separately, and x264's output depends on its thread count as well. So the exported bytes are
+frame signatures were identical. Not even the CPU count may change: the same WARP export pinned
+to 4 of the 16 CPUs came out 27,122,728 bytes (x264 sizes its threads to the machine). Between
+operating systems the FFmpeg bundles are built separately as well. So the exported bytes are
 compared only within one run on one machine; across machines the export is held to the `ffprobe`
 checks: codecs, size, frame rate and length within one frame. `run.json` records each export's
 size and FNV-1a fingerprint, so a match across machines could be seen; no test relies on one.
@@ -133,9 +134,10 @@ and three on WARP. The rules:
 
 Measured on a 16-core Windows machine: on the RTX 3080 no wait is repeated and the suite takes
 80 s; on WARP, one test at a time as CI runs them (`RUST_TEST_THREADS=1`), the YouTube edit
-repeats 2 waits (30 of 40 calls) and the short 1 (27 of 30), and the suite takes 550 s. A runner
-with 3 or 4 vCPUs renders slower still, so the short's budget is the tightest margin of the
-three-OS run.
+repeats 2 waits (30 of 40 calls) and the short 1 (27 of 30), and the suite takes about 500 s.
+Pinned to 4 CPUs, as a CI runner has, the YouTube edit repeats 3 (31 of 40) and the short 1 (27
+of 30). A hosted runner's vCPUs are slower than these, so the short's budget is the tightest
+margin of the three-OS run.
 
 ### The adapter on each OS
 
