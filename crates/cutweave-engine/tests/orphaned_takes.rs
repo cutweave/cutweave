@@ -116,7 +116,7 @@ impl Subsystems for FakeMedia {
 
 /// A oneshot engine for `dir` that never autosaves (so unsaved work stays in the journal) and
 /// whose prober reads `takes`.
-fn engine(dir: &Path, takes: &[&Path]) -> Engine {
+fn oneshot_engine(dir: &Path, takes: &[&Path]) -> Engine {
     let mut config: EngineConfig = oneshot(dir);
     config.autosave = Some(AutosaveConfig {
         enabled: false,
@@ -147,7 +147,7 @@ fn a_take_a_crash_left_behind_is_listed_on_open_and_its_header_repaired() {
     let size = std::fs::metadata(&take).unwrap().len();
     assert_eq!(size, HEADER_BYTES + 7_200 * 4, "the file holds every frame");
 
-    let engine = engine(t.path(), &[]);
+    let engine = oneshot_engine(t.path(), &[]);
     let handle = engine.handle();
     let conn = handle.connect(&agent()).unwrap();
     let mut events = handle.subscribe();
@@ -204,7 +204,7 @@ fn a_take_the_project_refers_to_is_neither_listed_nor_touched() {
     );
     ProjectStore::create(&folder, &doc).unwrap().close().unwrap();
 
-    let engine = engine(t.path(), &[]);
+    let engine = oneshot_engine(t.path(), &[]);
     let conn = engine.handle().connect(&agent()).unwrap();
     let opened = open(&conn, &folder);
     assert!(listed(&opened).is_empty(), "{opened}");
@@ -242,7 +242,7 @@ fn a_take_whose_repair_fails_is_listed_and_left_as_it_was() {
     )))
     .unwrap();
 
-    let engine = engine(t.path(), &[]);
+    let engine = oneshot_engine(t.path(), &[]);
     let conn = engine.handle().connect(&agent()).unwrap();
     let opened = open(&conn, &folder);
     let takes = listed(&opened);
@@ -270,7 +270,7 @@ fn importing_a_take_takes_it_off_the_list() {
     let t = TempDir::new("takes-import");
     let folder = empty_project(t.path(), "Import");
     let take = crashed_take(&folder, 0x386, 4_800, 2_400);
-    let engine = engine(t.path(), &[&take]);
+    let engine = oneshot_engine(t.path(), &[take.as_path()]);
     let conn = engine.handle().connect(&agent()).unwrap();
     let opened = open(&conn, &folder);
     let takes = listed(&opened);
@@ -312,7 +312,7 @@ fn a_take_waits_for_the_recovery_decision_and_follows_the_document_it_gives() {
     let take_a = crashed_take(&restored, 0x387, 4_800, 2_400);
     let take_b = crashed_take(&discarded, 0x388, 4_800, 2_400);
     for (folder, take) in [(&restored, &take_a), (&discarded, &take_b)] {
-        let engine = engine(t.path(), &[take]);
+        let engine = oneshot_engine(t.path(), &[take.as_path()]);
         let conn = engine.handle().connect(&agent()).unwrap();
         assert_eq!(listed(&open(&conn, folder)).len(), 1);
         must(&conn, "media.import", json!({ "paths": [path_str(take)] }));
@@ -320,7 +320,7 @@ fn a_take_waits_for_the_recovery_decision_and_follows_the_document_it_gives() {
         engine.shutdown(); // never saves: the import waits in the journal
     }
 
-    let engine = engine(t.path(), &[&take_a, &take_b]);
+    let engine = oneshot_engine(t.path(), &[take_a.as_path(), take_b.as_path()]);
     let conn = engine.handle().connect(&agent()).unwrap();
 
     // While the decision waits nothing is offered: importing would be refused anyway.
@@ -358,7 +358,7 @@ fn a_read_only_project_is_not_scanned() {
     let take = crashed_take(&folder, 0x389, 4_800, 2_400);
     let before = std::fs::read(&take).unwrap();
 
-    let engine = engine(t.path(), &[]);
+    let engine = oneshot_engine(t.path(), &[]);
     let conn = engine.handle().connect(&agent()).unwrap();
     let opened = open(&conn, &folder);
     assert!(opened["project"]["read_only"].is_string(), "{opened}");
