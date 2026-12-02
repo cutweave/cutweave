@@ -1,6 +1,6 @@
 # Dogfood edit B: a 9:16 short with manual reframe, by Claude through MCP (WP-2J.11)
 
-> **Status: done; the export passes its measured checks; the reframe needs the owner's sign-off on the stills below.** WP-2J.11, issue #360. Done by Claude through the engine's MCP server alone, as in edit A ([p2-edit-a.md](p2-edit-a.md), which also describes the relay and the checks).
+> **Status: done; the export passes its checks, and the product owner approved the reframe on 2026-12-02 after watching the export.** WP-2J.11, issue #360. Done by Claude through the engine's MCP server alone, as in edit A ([p2-edit-a.md](p2-edit-a.md), which also describes the relay and the checks).
 
 | | |
 |---|---|
@@ -46,7 +46,7 @@ The final timeline, 32.875 s: engines (0.5×) 0–4, the bridge two-shot 4–10,
 | 1080×1920 | **pass** | ffprobe: 1080×1920, 24/1, H.264 High, BT.709 tags |
 | ≤ 60 s | **pass** | 32.875 s (container, video and audio streams), 789 frames |
 | Music fades audible: tail < −40 LUFS-S in the last 0.5 s | **pass** | `ebur128` on the export: S ≤ −149 (digital silence) at every reading of the last 0.5 s; M also −149.7. The fade-out: M −12.1 at 27.0 s, −23.4 at 28.2, −43.1 at 29.1, −53.7 at 29.4; the fade-in: M −30.8 at 0.5 s, −13.5 at 1.1. Integrated −14.1 LUFS, true peak −2.2 dBFS |
-| Reframe visibly tracks the subject | **for the owner's sign-off** | Stills below |
+| Reframe visibly tracks the subject | **pass** | Approved by the product owner on 2026-12-02 after watching the export; stills below |
 | No black frames | pass | `blackdetect` finds none |
 | No data loss | **pass** | 0 |
 
