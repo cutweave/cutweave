@@ -99,6 +99,9 @@ jobs:
       # Where the test writes its evidence (transcript, byte records, frames, adapter, probes); a
       # relative path is taken from the checkout's root.
       CUTWEAVE_AGENT_E2E_OUT: target/three-os/agent
+      # One test at a time: on a few vCPUs a software adapter is the bottleneck, and concurrent
+      # exports only stretch every wait (each `job_wait` is a call within the budget).
+      RUST_TEST_THREADS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
@@ -111,12 +114,13 @@ jobs:
         with:
           tool: just
       # lavapipe (Mesa's software Vulkan driver) for the software adapter; ALSA headers for the
-      # engine's audio crate (cpal), which links them even when the engine plays to nowhere.
-      - name: Linux packages (lavapipe, ALSA headers)
+      # engine's audio crate (cpal), which links them even when the engine plays to nowhere;
+      # libclang for ffmpeg-sys-next's bindgen.
+      - name: Linux packages (lavapipe, ALSA headers, libclang)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools libasound2-dev pkg-config
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools libasound2-dev pkg-config libclang-dev
       - name: Graphics adapters on this runner (informational)
         continue-on-error: true
         run: |
@@ -135,9 +139,13 @@ jobs:
         with:
           path: testdata/corpus
           key: corpus-small-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('testdata/corpus.toml', 'testdata/generate/*.sh', 'scripts/ffmpeg/versions.toml') }}
+      # env.sh puts the bundle's programs on PATH on Windows only; the generators need its ffmpeg
+      # (the programs find their libraries through their own rpath on macOS and Linux).
       - name: Test corpus (small tier)
         run: |
           . scripts/ffmpeg/env.sh
+          export PATH="$FFMPEG_DIR/bin:$PATH"
+          ffmpeg -hide_banner -version
           just corpus --tier small
       - name: Build the engine and the test
         run: |
