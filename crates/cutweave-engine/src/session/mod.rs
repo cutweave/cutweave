@@ -1047,6 +1047,7 @@ pub(crate) fn io_error(e: &ProjectIoError, pointer: &str) -> CmdError {
         ProjectIoError::NotFound(at) => refused(ProjectReason::NotFound).quoting(path(at)),
         ProjectIoError::Ambiguous(at) => refused(ProjectReason::Ambiguous).quoting(path(at)),
         ProjectIoError::AlreadyExists(at) => refused(ProjectReason::Exists).quoting(path(at)),
+        ProjectIoError::InvalidName { name, .. } if name.is_empty() => invalid(),
         ProjectIoError::InvalidName { name, .. } => invalid().quoting(QuotedText::name(name)),
         ProjectIoError::OutsideProject(at) => invalid().quoting(path(at)),
         ProjectIoError::Document(_) => invalid(),

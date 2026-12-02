@@ -143,8 +143,7 @@ fn locked_message(reason: LockedReason) -> &'static str {
             "the project is already open in another Cutweave process; close it there, then open \
              it again"
         }
-        // Nothing offers to take such a lock over (`steal_foreign_lock` is not a param of any
-        // command), so the way out is on the other computer (#400).
+        // The way out is on the other computer: the text offers no takeover (#400).
         LockedReason::ForeignHost => {
             "the project has a lock from another computer, which cannot be checked from here: it \
              is open there, or that computer did not close it; close it on that computer, then \

@@ -55,8 +55,10 @@ impl ProbeError {
     #[must_use]
     pub fn path(&self) -> &str {
         match self {
-            ProbeError::NotFound(path) | ProbeError::TimedOut(path) => path,
-            ProbeError::Unsupported { path, .. } | ProbeError::Io { path, .. } => path,
+            ProbeError::NotFound(path)
+            | ProbeError::TimedOut(path)
+            | ProbeError::Unsupported { path, .. }
+            | ProbeError::Io { path, .. } => path,
         }
     }
 
