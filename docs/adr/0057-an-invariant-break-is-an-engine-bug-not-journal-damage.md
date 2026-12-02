@@ -1,6 +1,6 @@
 # ADR-0057: An invariant break is an engine bug, not journal damage
 
-- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured
+- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Proposed**
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issue #337)
 - **Supersedes:** none
@@ -139,3 +139,80 @@ it is resolved by the prevention half rather than by picking one per-command fla
 A small owner question comes with it: once the central check refuses, `audio.extract` must either
 attach the sound itself before committing — keeping today's helpful behaviour, now explicit — or
 start refusing.
+
+## Amendment, 2026-12-02: the recovery offer says what a restore will bring back
+
+- **Status:** Proposed (drafted by the issue #396 fix; the product owner decides before it merges)
+- **Scope:** the decision above is unchanged. This adds one field to the recovery offer and
+  changes how its counts are found, so the offer and the restore cannot disagree. Found by #396.
+
+### What #396 found
+
+The offer (`project.recovery_available`, and `recovery` on `ProjectStatus` and `project.opened`)
+came from a scan that applied nothing. It counted every record that decoded and continued the
+revision chain. A record can do both and still not apply, because its patch's preimages differ
+from the document, and only replay finds that: it stops there (`StopReason::PatchMismatch`) and
+restores neither that record nor any after it. So the dialog promised every record, warned of
+nothing, and the restore brought back fewer, with `records_lost` set on a result the dialog never
+sees. The sentence above that calls `records` and `last_rev` "pre-replay facts" was the cause,
+written down as a design.
+
+The dialog's one warning was also on the wrong flag. It was gated on `chain_incomplete`, which is
+true after every ordinary crash (ADR-0055), so it warned when nothing was lost and stayed silent
+when something was.
+
+### Decision (recommended)
+
+1. **The offer is a dry run of the restore.** When a project opens with unsaved work, the engine
+   replays the chain onto the saved document, with the same function and the same document the
+   restore will use (the fast pass, without the invariant checks, which never stop a replay), and
+   offers what that replay produced. `records` is how many transactions will be restored, and
+   `last_rev` and `last_ts` belong to the last of them. Their documentation already promised this
+   ("Transactions a restore would replay", "The revision a restore reaches"), so this is a fix to
+   their values, not a new shape.
+2. **The offer gains `records_lost: bool`**, on `RecoveryAvailable`, `RecoveryInfo` and the
+   `project.recovery_available` payload. It is `ProjectRecoverOutput.records_lost` known before
+   the restore instead of after it: the same name for the same fact, computed by the same rule
+   (`ReplayReport::records_lost`) from the same replay. A torn tail does not set it, since that
+   record was never acknowledged. An invariant-breaking record does not set it either: by the
+   decision above it is restored, so it is not a loss and the dry run counts it as restored.
+3. **`chain_incomplete` keeps its meaning and stops deciding what the person is told.** It still
+   says that the chain does not run unbroken to the journal's end. The dialog warns on
+   `records_lost` alone, so an ordinary crash no longer shows a warning. When records will be
+   lost, the warning says so and says in one sentence that they are kept in the project's
+   backups folder. The engine already preserves that segment there.
+4. **An offer with nothing to restore is still an offer.** If the first transaction after the
+   save will not apply, the offer has `records: 0`, `records_lost: true`, `last_rev` equal to
+   `base_rev`, and `last_ts` set to the newest transaction the journal holds. The dialog then
+   offers Discard alone. Returning no offer would make the loss silent. An unreadable first
+   record still yields no offer: that is #398, and this change leaves it as it was.
+
+### Options considered
+
+- **Recommended: the above.** It adds one field to three carriers and moves the schema hash.
+- **No new field.** The dry run would set `chain_incomplete` on a patch mismatch and supply the
+  counts. The shape stays the same, but the warning stays pitched at the worse case and shows
+  after every ordinary crash, the false alarm ADR-0055 found. A client still could not tell
+  "nothing lost" from "records lost" before deciding.
+- **An enum in place of `chain_incomplete`** (`whole`, `torn`, `lost`). It is one field with
+  three states, but it renames a field ADR-0055 accepted a day earlier and breaks every reader
+  of it, for no fact the recommended option lacks.
+- **A cheaper check than a replay**, such as testing each record's preimages against the saved
+  document alone. Rejected as unsound: a preimage depends on every record before it, so only
+  applying them in order answers the question. The replay is cheap. The model's persistent
+  collections make each step's copy O(1), so it costs about the size of the patches, and the
+  restore pays that cost again anyway.
+
+### Consequences
+
+- An open with unsaved work replays the journal twice, once to offer and once to restore. The
+  offer's replay skips the invariant checks, so a sound journal costs one patch pass more than
+  before. An open with nothing unsaved costs nothing more, because there is nothing to replay.
+- The offer is assessed when the project opens, against the document as opened (media already
+  relinked), so it is exactly what the session's restore will replay onto. If the journal must
+  be scanned again after a failed start, the first assessment stands.
+- The schema hash changes, so the editor and the engine ship together. `records_lost` is a new
+  required field on an output, and a client that does not read it is unaffected.
+- `ProjectRecoverOutput.records_lost` is still derived by hand in the engine's
+  `decide_recovery`, alongside `ReplayReport::records_lost`. A test pins that the offer and the
+  result agree. Moving that line to the shared rule is a one-line follow-up outside this change.
