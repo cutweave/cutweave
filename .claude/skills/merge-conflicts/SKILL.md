@@ -141,6 +141,31 @@ Two more things that batch found:
 summary. `gen` stops at the **first** violation, so finding them that way costs a full round trip
 each.
 
+**An error raised while cleaning up replaces the error you needed.** In JavaScript a `finally`
+that throws discards the body's exception; the same holds for any teardown that fails after a
+failure. Batch C's F46 looked like a 90-second hang in teardown for weeks. It was a stale
+assertion at `expect(message).toContain("Move clip")` — `fix/347` had deliberately taken that
+label out of the `item_in_gesture` message — which fired **with the mouse button still down
+mid-drag**, so `finally { close() }` asked the app to quit with a gesture held and the quit
+never finished. The timeout error then replaced the assertion error. The same thing happened
+to a probe of mine the same day: it threw before `killTree`, the processes it meant to inspect
+stayed alive and locked the temp home, and the cleanup's `EPERM` replaced the real error.
+So: when a failure is in teardown, suspect that the body already failed, and make an instrument
+incapable of changing the failure it measures (wrap its own writes in `try`/`catch`).
+
+**Find out where the program writes its own log before instrumenting it.** `RUST_LOG` does
+nothing for the engine: it writes JSON lines at INFO to `<HOME>/.cutweave/logs/engine-<pid>.log`,
+and the e2e harness points `HOME` at a temp directory it deletes in `close()`'s `finally`. That
+log had been written on every failing run and thrown away each time. Also check what the log
+*can* say: only `rpc client hello` is logged at INFO, so absent lines are not absent calls —
+reasoning from the silence pointed at the wrong process entirely.
+
+**To find where two trees diverge, count events, not symptoms.** The hang reproduced identically
+on nine probes and told us nothing. Running the same flow on a built `main` and diffing the
+engine logs settled it in one pass: F46 makes three agent connections, `main` logs all three
+and C logs only the first, so the divergence was 25 ms after the first agent call rather than at
+the quit where every symptom appeared. Keep one built `main` worktree around for this.
+
 **Never read an exit code through a pipe.** `cargo build … | tail -5` reports `tail`'s status, so a
 failed build looks clean. Redirect to a file and read `$?`.
 
