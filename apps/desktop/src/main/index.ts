@@ -432,6 +432,14 @@ function openWindow(): void {
       event.preventDefault();
       logQuit("held for unsaved changes; the editor is asked");
       win.webContents.send("window:closeRequested", true);
+      return;
+    }
+    // The editor reported unsaved changes only after the quit passed its point of no return
+    // (`CloseGuard.releaseForQuit`): it is not asked, since no engine is left to settle them
+    // against. The step is logged because the run that found #343 could only be read from these
+    // lines.
+    if (closeGuard.dirty) {
+      logQuit("closing with unsaved changes that were reported after the quit began");
     }
   });
   // The engine records when its window last had the focus, so an agent that does not name an
@@ -774,6 +782,10 @@ if (!app.requestSingleInstanceLock()) {
         return;
       }
     }
+    // The quit goes ahead from here: the engine stops and every window closes. That is the
+    // point of no return, so the close guard asks nothing more (issue #343) — an editor asked
+    // once the engine has gone cannot settle anything, and the quit would stall for good.
+    closeGuard.releaseForQuit();
     if (quitting || supervisor === null) return;
     event.preventDefault();
     quitting = true;

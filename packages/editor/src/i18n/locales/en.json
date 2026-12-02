@@ -1949,7 +1949,7 @@
     },
     "recovered": {
       "title": "Changes restored",
-      "body": "{count} unsaved edits are back. They are not saved to the project file yet.",
+      "body": "{count, plural, one {# unsaved edit is back. It is not saved to the project file yet.} other {# unsaved edits are back. They are not saved to the project file yet.}}",
       "invalid": "{count} of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
       "invalidOne": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can."
     },

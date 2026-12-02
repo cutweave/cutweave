@@ -528,7 +528,9 @@ export class ProjectController {
         // being back and adds the caveat after it -- but it is a warning, which waits for the
         // person, because a note telling them to look the project over must not time out.
         const invalid = out.invalid ?? 0;
-        const message = t("projectUi.recovered.body", { count: String(out.applied) });
+        // A number, not a string: the message picks its plural form from it (ICU `plural`
+        // selects on the value, as `export.range.makes` is given one) -- issue #343.
+        const message = t("projectUi.recovered.body", { count: out.applied });
         toasts.getState().push({
           tone: invalid > 0 ? "warning" : "success",
           title: t("projectUi.recovered.title"),
