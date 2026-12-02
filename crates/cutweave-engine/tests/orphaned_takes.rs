@@ -299,11 +299,13 @@ fn importing_a_take_takes_it_off_the_list() {
     assert_eq!(must(&conn, "media.list", json!({}))["total"], 1);
     // The status follows the document at once: asking again lists nothing, an undone import
     // gives the take back to the list and a redone one takes it off again.
-    assert!(listed(&open(&conn, &folder)).is_empty());
+    let again = open(&conn, &folder);
+    assert!(listed(&again).is_empty(), "imported: {again}");
     must(&conn, "edit.undo", json!({}));
     assert_eq!(listed(&open(&conn, &folder)).len(), 1);
     must(&conn, "edit.redo", json!({}));
-    assert!(listed(&open(&conn, &folder)).is_empty());
+    let redone = open(&conn, &folder);
+    assert!(listed(&redone).is_empty(), "imported again: {redone}");
     let repaired = std::fs::read(&take).unwrap();
 
     // Saved and opened again: still nothing to offer, and the take in use is not rewritten.

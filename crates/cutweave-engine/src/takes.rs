@@ -342,7 +342,10 @@ mod tests {
         );
         // Imported since: no longer offered. Saved elsewhere: the path follows the folder.
         let imported = doc_with(vec![asset(9, &path.to_string_lossy(), None)]);
-        assert!(offered(&found, &dir.0, &imported).is_empty());
+        assert!(
+            offered(&found, &dir.0, &imported).is_empty(),
+            "an imported take is not offered"
+        );
         let moved = offered(&found, Path::new("/elsewhere"), &Project::new("Takes"));
         assert_eq!(
             PathBuf::from(&moved[0].path),
@@ -351,7 +354,10 @@ mod tests {
                 .join("recordings")
                 .join(format!("{}.wav", id(0x380)))
         );
-        assert!(offered(&[], &dir.0, &Project::new("Takes")).is_empty());
+        assert!(
+            offered(&[], &dir.0, &Project::new("Takes")).is_empty(),
+            "nothing found, nothing offered"
+        );
     }
 
     #[test]
@@ -363,7 +369,10 @@ mod tests {
         bytes[12..16].copy_from_slice(b"junk");
         std::fs::write(&path, &bytes).unwrap();
         let used = doc_with(vec![asset(0x380, &path.to_string_lossy(), None)]);
-        assert!(scan(&dir.0, &used).is_empty());
+        assert!(
+            scan(&dir.0, &used).is_empty(),
+            "a take in use is not offered"
+        );
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
         // Not in use: offered as it is, without a duration.
         let found = scan(&dir.0, &Project::new("Takes"));
@@ -419,6 +428,9 @@ mod tests {
     fn a_project_without_recordings_has_no_takes() {
         let dir = Temp::new("none");
         std::fs::remove_dir_all(folder(&dir.0)).unwrap();
-        assert!(scan(&dir.0, &Project::new("Takes")).is_empty());
+        assert!(
+            scan(&dir.0, &Project::new("Takes")).is_empty(),
+            "no folder, no takes"
+        );
     }
 }
