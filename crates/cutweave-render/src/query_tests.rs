@@ -409,6 +409,57 @@ fn hidden_items_are_reported() {
     assert!(out.notes.iter().any(|n| n.contains(&f.a.to_string())));
 }
 
+/// #371: a frame whose only content is a title is not "the sequence background". The note is
+/// about the scene, not about what a backend managed to draw (the CPU reference draws no text,
+/// #325, and says so with a note of its own).
+#[test]
+fn a_frame_with_only_a_title_is_not_reported_as_the_background() {
+    use cutweave_model::text::{RichText, TextItem};
+    use cutweave_model::{Duration, Track, TrackId, TrackKind};
+
+    const BACKGROUND_ONLY: &str = "nothing is visible at this time";
+    let mut f = three_clips(W, H);
+    // The clips end at 8 s; the title plays from 10 s to 12 s, alone.
+    let (track, item) = (TrackId::from_u128(41), ItemId::from_u128(51));
+    let title = TextItem::new(
+        item,
+        sec(10.0),
+        Duration::from_secs(2).unwrap(),
+        RichText::plain("Title"),
+    );
+    let sequence = f.project.sequences.get_mut(&f.seq).unwrap();
+    sequence.insert_track(0, Track::new(track, TrackKind::Text, "T1"));
+    sequence
+        .track_mut(&track)
+        .unwrap()
+        .items
+        .insert(title.into());
+
+    let only_title = evaluate(&f.project, f.seq, sec(11.0)).unwrap();
+    assert!(only_title.layers.is_empty() && only_title.texts.len() == 1);
+    let out = frame(&f, json!({ "t": "11s" })).unwrap();
+    assert!(
+        !out.notes.iter().any(|n| n.contains(BACKGROUND_ONLY)),
+        "{:?}",
+        out.notes
+    );
+    // Listed, visible or not, rather than nothing at all.
+    let listed: Vec<ItemId> = out
+        .items_visible
+        .iter()
+        .map(|v| v.item)
+        .chain(out.items_hidden.iter().map(|h| h.item))
+        .collect();
+    assert_eq!(listed, [item]);
+    // A time with nothing at all still says so.
+    let out = frame(&f, json!({ "t": "9s" })).unwrap();
+    assert!(
+        out.notes.iter().any(|n| n.contains(BACKGROUND_ONLY)),
+        "{:?}",
+        out.notes
+    );
+}
+
 #[test]
 fn contact_sheets_sample_lay_out_and_label() {
     let f = three_clips(W, H);
