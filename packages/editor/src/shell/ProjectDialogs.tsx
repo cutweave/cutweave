@@ -277,17 +277,23 @@ export function ProjectDialogs() {
   );
 }
 
-/** A project from a newer version opens read-only: say so, and offer the way out. */
+/**
+ * A project from a newer version, or one whose file breaks Cutweave's rules (ADR-0058), opens
+ * read-only: say so and why, and offer the way out.
+ */
 export function ReadOnlyBanner() {
   const { t } = useTranslation();
   const readOnly = useSessionStore((s) => s.readOnly);
+  const broken = useSessionStore((s) => s.violations.length > 0);
   const controller = projectController();
   if (readOnly === null) return null;
   return (
     <div className="cw-banner" role="status">
       <span className="cw-banner__text">
         <span className="body-strong">{t("projectUi.readOnlyTitle")}</span>
-        <span className="body">{t("projectUi.readOnlyBody")}</span>
+        <span className="body">
+          {t(broken ? "projectUi.readOnlyBrokenBody" : "projectUi.readOnlyBody")}
+        </span>
       </span>
       <Button variant="secondary" onClick={() => void controller.saveAs()}>
         {t("topbar.saveAs")}

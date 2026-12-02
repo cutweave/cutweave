@@ -5,7 +5,9 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use cutweave_model::{IdGen, MediaAsset, MediaKind, ProbeInfo, SeededGen};
+use cutweave_model::{
+    FolderId, IdGen, Invariant, MediaAsset, MediaFolder, MediaKind, ProbeInfo, SeededGen,
+};
 
 use super::*;
 
@@ -178,6 +180,184 @@ fn newer_schema_is_read_only_and_untouched() {
         original
     );
     assert!(!folder.join(".cutweave").exists(), "folder not touched");
+}
+
+/// A project whose document breaks two invariants (ADR-0058, #391): two top-level folders whose
+/// names differ only in case (the name is the document's own text) and a folder whose parent is
+/// gone. `ProjectStore::create` writes whatever it is given, so this is how a hand-written or
+/// generated document reaches the disk.
+fn broken_project(name: &str) -> Project {
+    let mut p = Project::new(name);
+    let mut ids = SeededGen::new(7);
+    let (a, b, c, gone): (FolderId, FolderId, FolderId, FolderId) =
+        (ids.mint(), ids.mint(), ids.mint(), ids.mint());
+    p.folders
+        .insert(a, MediaFolder::new(a, "Private Footage", None));
+    p.folders
+        .insert(b, MediaFolder::new(b, "private footage", None));
+    p.folders
+        .insert(c, MediaFolder::new(c, "Orphan", Some(gone)));
+    p
+}
+
+/// Writes `project` as `<t>/<name>` without validating it, and releases the folder.
+fn write_unchecked(t: &TempDir, name: &str, project: &Project) -> PathBuf {
+    let folder = t.0.join(name);
+    ProjectStore::create(&folder, project)
+        .expect("create")
+        .close()
+        .expect("close");
+    folder
+}
+
+#[test]
+fn a_valid_document_opens_writable() {
+    let t = TempDir::new();
+    let folder = write_unchecked(&t, "Fine", &Project::new("Fine"));
+    let mut o = ProjectStore::open(&folder).expect("open");
+    assert_eq!(o.report.read_only, None);
+    assert!(o.store.read_only().is_none());
+    assert!(o.store.lock_info().is_some(), "the lock is taken");
+    o.store.save(&o.project).expect("a valid document saves");
+}
+
+/// ADR-0058 §1: a document that breaks an invariant is not refused and not believed: it opens
+/// read-only, with every violation `Project::violations` finds, takes no lock and is never
+/// written.
+#[test]
+fn a_document_that_breaks_an_invariant_opens_read_only_with_its_violations() {
+    let t = TempDir::new();
+    let broken = broken_project("Broken");
+    let expected = broken.violations();
+    assert_eq!(expected.len(), 2, "{expected:?}");
+    let folder = write_unchecked(&t, "Broken", &broken);
+    let original = fs::read(folder.join("Broken.cutweave")).expect("doc");
+
+    let mut o = ProjectStore::open(&folder).expect("opened, not refused");
+    assert_eq!(
+        o.report.read_only,
+        Some(ReadOnlyReason::invalid(expected.clone()))
+    );
+    assert_eq!(o.store.read_only(), o.report.read_only.as_ref());
+    assert!(o.store.lock_info().is_none(), "no lock taken");
+    assert_eq!(o.project, broken, "the document is shown as it is");
+    assert!(matches!(
+        o.store.save(&o.project),
+        Err(ProjectIoError::ReadOnly(ReadOnlyReason::Invalid { .. }))
+    ));
+    assert_eq!(
+        fs::read(folder.join("Broken.cutweave")).expect("doc"),
+        original
+    );
+    assert!(
+        !folder.join(".cutweave/lock").exists(),
+        "the folder is not locked"
+    );
+}
+
+/// The reason is the engine's own sentence: a count and the rules' names, never text from the
+/// document (#347), which reaches a caller only inside the violations themselves.
+#[test]
+fn the_read_only_reason_names_rules_and_counts_not_the_documents_text() {
+    let t = TempDir::new();
+    let folder = write_unchecked(&t, "Broken", &broken_project("Broken"));
+    let o = ProjectStore::open(&folder).expect("open");
+    let reason = o.report.read_only.expect("read-only").to_string();
+    assert!(reason.contains('2'), "{reason}");
+    assert!(reason.contains("duplicate_folder_name"), "{reason}");
+    assert!(reason.contains("dangling_reference"), "{reason}");
+    for text in ["Private", "private", "Footage", "Orphan", "Broken"] {
+        assert!(!reason.contains(text), "{text:?} in {reason}");
+    }
+}
+
+/// Validation runs on the migrated document: an old document that is fine once migrated opens
+/// writable (checked before migration, its old schema version alone would be a violation), and
+/// one that is broken is reported against the current schema.
+#[test]
+fn migration_runs_before_validation() {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../cutweave-model/tests/fixtures/v0/three-clips.cutweave");
+    let original = fs::read_to_string(&fixture).expect("fixture");
+
+    let t = TempDir::new();
+    let fine = t.0.join("Old");
+    fs::create_dir_all(&fine).expect("mkdir");
+    fs::write(fine.join("Old.cutweave"), &original).expect("copy");
+    let o = ProjectStore::open(&fine).expect("open");
+    assert!(o.report.migration.is_some(), "the document was migrated");
+    assert_eq!(o.report.read_only, None);
+    assert!(o.store.lock_info().is_some());
+    drop(o);
+
+    let mut doc: serde_json::Value = serde_json::from_str(&original).expect("json");
+    doc["settings"]["default_format"]["width"] = 0.into();
+    let broken = t.0.join("OldBroken");
+    fs::create_dir_all(&broken).expect("mkdir");
+    fs::write(broken.join("OldBroken.cutweave"), doc.to_string()).expect("write");
+    let o = ProjectStore::open(&broken).expect("open");
+    assert!(o.report.migration.is_some(), "the document was migrated");
+    let Some(ReadOnlyReason::Invalid { violations, .. }) = &o.report.read_only else {
+        panic!(
+            "expected read-only for its violations: {:?}",
+            o.report.read_only
+        );
+    };
+    assert_eq!(violations, &o.project.violations());
+    assert!(
+        violations
+            .iter()
+            .all(|v| !matches!(v, Invariant::SchemaVersion { .. })),
+        "{violations:?}"
+    );
+    assert!(
+        violations.iter().any(|v| matches!(
+            v,
+            Invariant::InvalidFormat { path, .. } if path == "/settings/default_format"
+        )),
+        "{violations:?}"
+    );
+    assert!(
+        !broken.join(".cutweave/backups").exists(),
+        "a read-only document keeps no pre-migration backup: it is never written"
+    );
+}
+
+/// A newer document is read-only for its schema, and is not checked against this version's
+/// rules, which it may have outgrown.
+#[test]
+fn a_newer_document_is_read_only_for_its_schema_not_for_violations() {
+    let t = TempDir::new();
+    let folder = t.0.join("Future");
+    fs::create_dir_all(&folder).expect("mkdir");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../cutweave-model/tests/fixtures/newer/v999.cutweave");
+    fs::copy(&fixture, folder.join("Future.cutweave")).expect("copy");
+    let o = ProjectStore::open(&folder).expect("open");
+    assert!(matches!(
+        o.report.read_only,
+        Some(ReadOnlyReason::NewerSchema { .. })
+    ));
+}
+
+/// An invalid document asked for read-only, or held by another process with a read-only
+/// fallback, is still reported for its violations: they say more than either.
+#[test]
+fn violations_win_over_a_requested_read_only() {
+    let t = TempDir::new();
+    let folder = write_unchecked(&t, "Broken", &broken_project("Broken"));
+    let o = ProjectStore::open_with(
+        &folder,
+        &OpenOptions {
+            read_only: true,
+            ..OpenOptions::default()
+        },
+    )
+    .expect("open");
+    assert!(matches!(
+        o.report.read_only,
+        Some(ReadOnlyReason::Invalid { .. })
+    ));
 }
 
 #[test]

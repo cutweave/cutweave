@@ -21,6 +21,10 @@
 //! - **Never overwrite what we cannot understand:** documents from a newer schema open read-only
 //!   and refuse `save`; a migrated document's original is preserved in `.cutweave/backups/`
 //!   before the first save over it.
+//! - **A document is untrusted input (ADR-0058, #391):** once migrated, and before the lock,
+//!   the media, the journal or anything else reads it, it is checked with
+//!   [`Project::violations`]. One that breaks an invariant opens read-only
+//!   ([`ReadOnlyReason::Invalid`], with the violations), never refused and never written.
 //! - **Path safety:** every write goes to a fixed location inside the project folder; project
 //!   names are validated for all platforms.
 //! - **Moved projects:** media is resolved by absolute path, then by the folder-relative path;
@@ -44,8 +48,8 @@ use std::path::{Path, PathBuf};
 
 use cutweave_commands::{DocSnapshot, Rev};
 use cutweave_model::{
-    MediaAsset, MediaId, MediaKind, MigrationError, MigrationReport, OpenOutcome, Project,
-    open_str, to_document_string,
+    Invariant, MediaAsset, MediaId, MediaKind, MigrationError, MigrationReport, OpenOutcome,
+    Project, open_str, to_document_string,
 };
 use sha2::{Digest, Sha256};
 
@@ -95,7 +99,8 @@ pub enum ProjectIoError {
         /// Why it counts as held.
         reason: LockedReason,
     },
-    /// The store is read-only (newer schema, held by another process, or requested).
+    /// The store is read-only (newer schema, a document that breaks invariants, held by another
+    /// process, or requested).
     #[error("the project is open read-only: {0}")]
     ReadOnly(ReadOnlyReason),
     /// The project document already exists.
@@ -173,16 +178,66 @@ pub enum ReadOnlyReason {
         /// Warning text for the user.
         message: String,
     },
+    /// The document breaks invariants of this version (ADR-0058, #391): it is shown as it is,
+    /// never written and never locked, so nothing is built on it and nothing of it is lost. Takes
+    /// precedence over [`Locked`](Self::Locked) and [`Requested`](Self::Requested): it says more.
+    Invalid {
+        /// Every violation, in [`Project::violations`] order.
+        violations: Vec<Invariant>,
+        /// The engine's own sentence: how many and which rules, never the document's text
+        /// (#347), which reaches a caller only inside `violations`.
+        message: String,
+    },
     /// Another process holds the lock and the caller asked for a read-only fallback.
     Locked(Option<LockInfo>),
     /// The caller asked for read-only.
     Requested,
 }
 
+impl ReadOnlyReason {
+    /// [`Invalid`](Self::Invalid) for a non-empty `violations`.
+    #[must_use]
+    pub fn invalid(violations: Vec<Invariant>) -> ReadOnlyReason {
+        let message = invalid_message(&violations);
+        ReadOnlyReason::Invalid {
+            violations,
+            message,
+        }
+    }
+}
+
+/// "the document breaks Cutweave's rules in 2 places (see violations): overlap,
+/// dangling_reference": the count and the names of the rules broken, in the order first found.
+/// A rule's name is its invariant's tag on the wire.
+fn invalid_message(violations: &[Invariant]) -> String {
+    let mut rules: Vec<String> = Vec::new();
+    for violation in violations {
+        let rule = rule_of(violation);
+        if !rules.contains(&rule) {
+            rules.push(rule);
+        }
+    }
+    let n = violations.len();
+    let places = if n == 1 { "place" } else { "places" };
+    format!(
+        "the document breaks Cutweave's rules in {n} {places} (see violations): {}",
+        rules.join(", ")
+    )
+}
+
+/// The name of the rule `violation` breaks: its `invariant` tag on the wire (`overlap`, …).
+fn rule_of(violation: &Invariant) -> String {
+    serde_json::to_value(violation)
+        .ok()
+        .and_then(|wire| wire.get("invariant")?.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
 impl std::fmt::Display for ReadOnlyReason {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ReadOnlyReason::NewerSchema { message, .. } => f.write_str(message),
+            ReadOnlyReason::NewerSchema { message, .. }
+            | ReadOnlyReason::Invalid { message, .. } => f.write_str(message),
             ReadOnlyReason::Locked(_) => f.write_str("another Cutweave process is editing it"),
             ReadOnlyReason::Requested => f.write_str("opened read-only on request"),
         }
@@ -332,13 +387,28 @@ impl ProjectStore {
                 if m.migrated() {
                     report.migration = Some(m);
                 }
-                (project, true)
+                // Untrusted input (ADR-0058, #391): checked in this version's form, after
+                // migration, before the lock, the media, the journal or the caller see it.
+                let violations = project.violations();
+                if violations.is_empty() {
+                    (project, true)
+                } else {
+                    tracing::warn!(
+                        document = %layout.document.display(),
+                        violations = violations.len(),
+                        "the project document breaks invariants; it opens read-only"
+                    );
+                    report.read_only = Some(ReadOnlyReason::invalid(violations));
+                    (project, false)
+                }
             }
             OpenOutcome::ReadOnly {
                 project,
                 found_version,
                 reason,
             } => {
+                // Not checked against this version's invariants, which a newer document may
+                // have outgrown: it is never written either way.
                 report.read_only = Some(ReadOnlyReason::NewerSchema {
                     found_version,
                     message: reason,

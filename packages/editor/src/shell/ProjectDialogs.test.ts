@@ -4,7 +4,7 @@
 // new project, the read-only banner, the top bar's undo labels and the keyboard shortcuts. The
 // engine is a recording fake; `session/session.integration.test.ts` runs the same flows on a real
 // engine.
-import { RpcError } from "@cutweave/protocol";
+import { type ProjectStatus, RpcError } from "@cutweave/protocol";
 import { TooltipProvider } from "@cutweave/ui";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -228,6 +228,36 @@ describe("read-only banner", () => {
     expect(banner.textContent).toMatch(/Read-only project/);
     await userEvent.setup().click(within(banner).getByRole("button", { name: "Save as…" }));
     expect(sessionUiStore.getState().naming?.mode).toBe("saveAs");
+  });
+
+  it("says why a project whose file breaks Cutweave's rules is read-only (ADR-0058)", async () => {
+    render(wrap(h(ReadOnlyBanner)));
+    // The status the engine sends with `project.opened` for such a file.
+    sessionStore.getState().applyStatus(
+      status({
+        saved_rev: null,
+        read_only: "the document breaks Cutweave's rules in 1 place (see violations): overlap",
+        violations: [
+          {
+            invariant: "overlap",
+            sequence: "seq_1",
+            track: "trk_1",
+            first: "itm_1",
+            second: "itm_2",
+          },
+        ],
+      }) as ProjectStatus,
+    );
+    const banner = await screen.findByRole("status");
+    expect(banner.textContent).toMatch(/Read-only project/);
+    expect(banner.textContent).toMatch(/breaks rules Cutweave relies on/);
+    expect(banner.textContent).not.toMatch(/newer version/);
+    expect(within(banner).getByRole("button", { name: "Save as…" })).toBeTruthy();
+
+    // A newer version's file says so, as before.
+    act(() => sessionStore.getState().applyStatus(status({ read_only: "newer" }) as ProjectStatus));
+    expect(banner.textContent).toMatch(/newer version/);
+    expect(sessionStore.getState().violations).toEqual([]);
   });
 });
 
