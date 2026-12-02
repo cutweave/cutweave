@@ -7,13 +7,15 @@ name: Three-OS agents and crash harness
 #  agent   the two scripted MCP agents of WP-2I.06 (`just agent-e2e`: the YouTube edit and the
 #          9:16 short) on the full engine with FFmpeg, from the small corpus, on the software
 #          adapter (WARP on Windows, lavapipe on Linux; macOS has no software rasterizer for
-#          wgpu, so it renders with Metal on the runner's virtual GPU). Uploads the transcript,
-#          the call counts, the result byte sizes, the frame signatures with their distance to
-#          the goldens, the adapter and the export's probe and sha256 (never the media).
-#          Comparison rules: crates/cutweave-cli/tests/agent_e2e/README.md.
+#          wgpu, so it renders with Metal on the runner's virtual GPU, if it has one). Uploads the
+#          transcript, the call counts, the result byte sizes, the frame signatures with their
+#          distance to the goldens, the adapter, and the export's probe, size and fingerprint
+#          (never the media). Comparison rules: crates/cutweave-cli/tests/agent_e2e/README.md.
 #  crash   the crash-injection harness (`cutweave-bench crash`): its self-test, then three
-#          consecutive runs of 20 crashes with seeds from this run. Uploads each run's pass/fail
-#          matrix and the seeds (a failing one reproduces with `--seed`).
+#          consecutive runs of 20 crashes with seeds from this run, at the ten crash points of
+#          the stub-media engine. Uploads each run's pass/fail matrix and the seeds (a failing one
+#          reproduces with `--seed`). The export and proxy points (`--with-media`: an FFmpeg
+#          build of the harness on real media) are not run here. **Since filed (#NNN)**
 #
 # Manual dispatch ONLY: no push, pull_request or schedule trigger, and nothing reruns it. The
 # product owner approved the Actions minutes for these runs once; the workflow is switched off

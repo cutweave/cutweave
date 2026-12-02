@@ -1,7 +1,8 @@
 # Scripted-agent e2e (WP-2I.06, WP-2I.06b)
 
 Two deterministic MCP clients (no model) edit real corpus media through
-`cutweave mcp --headless --deterministic-ids 42`, using tools only:
+`cutweave mcp --headless --deterministic-ids 42` (or attached to a GUI engine, [The attach
+run](#the-attach-run)), using tools only:
 
 | script | what it does | call budget |
 |---|---|---|
@@ -70,12 +71,14 @@ a cell by a few levels at most:
 - **the adapter**: WARP (Windows CI), lavapipe (Linux CI), Metal (macOS CI) and hardware GPUs
   round the YUV-to-RGB conversion, the scaling filter and the linear-light blend differently.
   Measured on one Windows machine against the goldens, worst cell of the five frames: the RTX
-  3080 (Vulkan) 0, WARP (`CUTWEAVE_GPU=software`) 0, the CPU reference renderer MEASURED_CPU. An
-  8x8 mean over a 256x144 or 108x192 frame averages the adapters' rounding away;
+  3080 (Vulkan) 0, WARP (`CUTWEAVE_GPU=software`) 0, and the CPU reference renderer (no adapter
+  at all) 1, in 4 of 320 cells. An 8x8 mean over a 256x144 or 108x192 frame averages the
+  rounding of a render path away;
 - **the corpus**: the generated clips (`testdata/generate/*.sh`) are encoded on each machine by
-  its FFmpeg bundle, and x264's output follows the number of threads, so their bytes differ while
-  their pictures stay within a level or two; the Sintel trailer is downloaded, the same bytes
-  everywhere;
+  its own FFmpeg bundle, and the generators do not pin x264's thread count, on which its output
+  depends; so their bytes can differ from machine to machine, by the encoder's rounding of the
+  same test pattern (not measured yet: the first three-OS run's `run.json` shows it). The Sintel
+  trailer is downloaded, the same bytes everywhere;
 - **the JPEG encoder** of `render_frame` is the renderer's own (`cutweave_render::encode`), the
   same code on every OS.
 
@@ -97,7 +100,7 @@ Two exports of the same timeline on the same machine and adapter are byte-identi
 deterministic test). Across adapters they are not, even on one machine: the RTX 3080 and WARP
 exported different bytes of the same YouTube edit (27,444,712 and 27,443,487 bytes) while their
 frame signatures were identical. Between operating systems the FFmpeg bundles are built
-separately and x264's output follows its thread count as well. So the exported bytes are
+separately, and x264's output depends on its thread count as well. So the exported bytes are
 compared only within one run on one machine; across machines the export is held to the `ffprobe`
 checks: codecs, size, frame rate and length within one frame. `run.json` records each export's
 size and FNV-1a fingerprint, so a match across machines could be seen; no test relies on one.
@@ -133,6 +136,37 @@ Measured on a 16-core Windows machine: on the RTX 3080 no wait is repeated and t
 repeats 2 waits (30 of 40 calls) and the short 1 (27 of 30), and the suite takes 550 s. A runner
 with 3 or 4 vCPUs renders slower still, so the short's budget is the tightest margin of the
 three-OS run.
+
+### The adapter on each OS
+
+`CUTWEAVE_GPU` picks the adapter (`crates/cutweave-render/src/gpu/mod.rs`): `software` takes
+the first adapter wgpu reports as a CPU device, `auto` (the default) the best hardware one.
+`CUTWEAVE_GPU_REQUIRED=1` fails a run that rendered on the CPU reference renderer, the engine's
+last fallback when no adapter opens.
+
+| OS (CI runner) | `CUTWEAVE_GPU` | renders on |
+|---|---|---|
+| Windows (`windows-latest`) | `software` | WARP, the Microsoft Basic Render Driver (dx12, `Cpu`); measured here |
+| Linux (`ubuntu-24.04`) | `software` | lavapipe (Vulkan, `Cpu`) from `mesa-vulkan-drivers`, installed by the job |
+| macOS (`macos-latest`, arm64) | `auto` | Metal on the virtual machine's GPU, if the runner exposes one |
+
+macOS has no software rasterizer wgpu can use (`software` finds no adapter there), so its job
+renders with Metal, not in software. Whether the hosted runner exposes a Metal device is not
+established: the one recorded probe (`gpu-probe (macos-latest)`, CI run 45071858433) printed
+nothing for `system_profiler SPDisplaysDataType`, and the repository has no wgpu adapter list
+from that runner. The first three-OS run settles it: `run.json` names the adapter, and with
+`CUTWEAVE_GPU_REQUIRED=1` a runner without one fails instead of passing on the CPU renderer
+(whose frames would pass the goldens, see above).
+
+## Known limits
+
+- **macOS does not render in software** (#356 asks for software rendering on every OS): it uses
+  Metal when the runner has it, see [The adapter on each OS](#the-adapter-on-each-os).
+  **Since filed (#NNN)**
+- **The attach run has no desktop app in it.** It attaches to a GUI-mode engine started the way
+  the app starts it, not to an engine whose Electron window is open, so the app's own clients
+  (the preview, the timeline's live updates) are not running beside the agent.
+  **Since filed (#NNN)**
 
 ## The attach run
 
