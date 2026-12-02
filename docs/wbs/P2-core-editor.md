@@ -797,8 +797,10 @@ Schedule note: the roadmap gives 9 weeks. Total effort here is about 162 agent-d
     so the button cancels instead of stopping, and no asset, clip or file is left behind.
   - **Not built here:** the device chooser, count-in, monitoring and latency rows (WP-2E.08; the
     toolbar takes the documented 3 s count-in), input monitoring, the recovery *offer* for a take
-    a crash left behind (`cutweave_audio::input::wav::repair` exists and is unit-tested, nothing
-    scans `generated/recordings/` on open; **since filed (#380)**), and `NSMicrophoneUsageDescription` (no packaging
+    a crash left behind (`cutweave_audio::input::wav::repair` existed and was unit-tested, but
+    nothing scanned `generated/recordings/` on open; **since built (#380)**: the open finds the
+    takes no asset refers to, repairs them and lists them in `ProjectStatus.orphaned_takes`, and
+    the editor offers Import and Not now, [ADR-0060](../adr/0060-offer-the-voiceover-takes-a-crash-left-behind.md)), and `NSMicrophoneUsageDescription` (no packaging
     configuration exists yet).
   - **The transport is locked during a take** (issue #296, the owner's answer to the question
     this work raised). While a take runs the engine refuses `view.pause`, `view.seek`,

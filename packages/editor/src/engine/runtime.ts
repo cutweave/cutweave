@@ -35,6 +35,7 @@ import type { agentsStore } from "../agents/agentsStore.ts";
 import { bindCompoundTrail } from "../compound/actions.ts";
 import type { binStore } from "../media/binStore.ts";
 import type { mediaStore } from "../media/mediaStore.ts";
+import type { takesStore } from "../media/takes.ts";
 import { connectMeters } from "../mixer/feed.ts";
 import type { prefsStore } from "../prefs/prefsStore.ts";
 import { parseRingAnnouncement } from "../preview/ringPreview.ts";
@@ -91,6 +92,11 @@ export interface RuntimeStores {
   readonly recording?: typeof recordingStore;
   /** The clips whose voice effect is being prepared (`audio.voice_effects`, WP-2E.07). */
   readonly voiceEffects?: typeof voiceEffectStore;
+  /**
+   * The voiceover takes a crash left behind, from the project status of every handshake and
+   * every `project.opened` (issue #380, ADR-0060); optional for tests.
+   */
+  readonly takes?: typeof takesStore;
 }
 
 export interface EngineRuntime {
@@ -251,6 +257,7 @@ export function startEngineRuntime(
     }
     // The project status first: the events that follow (dirty, saved) are newer than the hello.
     sessionSync?.applyHello(hello);
+    stores.takes?.getState().applyStatus(hello.project);
     // How this editor wants its engine to save (File > Settings… > Saving), for every project.
     if (!mismatch) {
       await sendAutosave();
@@ -445,6 +452,8 @@ export function startEngineRuntime(
         rpc.on("media.indexed", (e) => stores.media?.getState().applyIndexed(e)),
         rpc.on("project.opened", () => stores.bin?.getState().clearSearch()),
         rpc.on("project.closed", () => stores.bin?.getState().clearSearch()),
+        rpc.on("project.opened", (status) => stores.takes?.getState().applyStatus(status)),
+        rpc.on("project.closed", () => stores.takes?.getState().clear()),
         rpc.on("project.connection_opened", (c) => stores.agents?.getState().opened(c)),
         rpc.on("project.connection_closed", (c) => stores.agents?.getState().closed(c)),
         rpc.onUntyped("playback.state", (payload) =>

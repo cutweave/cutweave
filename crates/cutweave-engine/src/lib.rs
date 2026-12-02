@@ -58,6 +58,7 @@ pub mod session;
 mod sound_import;
 mod startup;
 pub mod subsystems;
+mod takes;
 mod transport_order;
 pub mod ui_state;
 pub mod visual;
@@ -81,6 +82,7 @@ pub use subsystems::{
     CoreOnly, DEGRADED_EVENT, EngineLink, METERS_EVENT, REVERSE_SLOW_EVENT, SUBSYSTEM_EVENTS,
     SubsystemCall, SubsystemError, SubsystemEvents, SubsystemHost, SubsystemKind, Subsystems,
 };
+pub use takes::{MAX_TAKES, OrphanedTake};
 pub use transport_order::Pending;
 
 /// Returns the crate name.

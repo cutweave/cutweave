@@ -2012,6 +2012,13 @@
       "file": "Could not use that file"
     }
   },
+  "takes": {
+    "title": "{count, plural, one {# voiceover take from an interrupted recording was found} other {# voiceover takes from interrupted recordings were found}}",
+    "body": "{count, plural, one {It holds {duration} of audio that is not in the project yet. Not now keeps the file and asks again the next time the project opens.} other {They hold {duration} of audio that is not in the project yet. Not now keeps the files and asks again the next time the project opens.}}",
+    "bodyUnread": "{count, plural, one {It could not be read, so importing it may fail. Not now keeps the file and asks again the next time the project opens.} other {They could not be read, so importing them may fail. Not now keeps the files and asks again the next time the project opens.}}",
+    "import": "Import",
+    "later": "Not now"
+  },
   "collect": {
     "title": "Collect files",
     "hint": "Copies the project and every media file it uses into one folder that opens on any computer. This project and its files stay as they are.",

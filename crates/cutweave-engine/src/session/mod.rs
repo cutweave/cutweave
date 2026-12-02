@@ -23,6 +23,9 @@
 //!    the doc actor over the result with the journal as its commit sink, then the
 //!    [`AutosaveService`] with `saved_rev` = the revision of the document on disk (the
 //!    journal's base revision after a restore), its thread, and its events forwarded.
+//! 5. Then, editable at last, the voiceover takes a crash left in the project that no asset
+//!    refers to are looked for and their headers repaired ([`crate::takes`], ADR-0060); the
+//!    status lists them until they are imported.
 //!
 //! # Closing
 //!
@@ -60,6 +63,7 @@ use crate::journal::{
 };
 use crate::project_io::{Opened, ProjectIoError, ProjectLayout, ProjectStore, ReadOnlyReason};
 use crate::subsystems::Subsystems;
+use crate::takes::{self, FoundTake, OrphanedTake};
 use crate::ui_state::UiStateStore;
 
 pub use commands::{
@@ -144,6 +148,13 @@ pub struct ProjectStatus {
     pub dirty: bool,
     /// Why the project is read-only (edits are refused), if it is.
     pub read_only: Option<String>,
+    /// Voiceover takes a crash left in the project's `generated/recordings/` that no media asset
+    /// refers to (ADR-0060): `media.import` with a take's `path` puts it in the project, and
+    /// until then it is listed every time the project opens. Looked for once the project is
+    /// editable, so never while `recovery` awaits a decision nor in a read-only project. Left
+    /// out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub orphaned_takes: Vec<OrphanedTake>,
     /// Unsaved work from a previous session awaiting `project.recover` or
     /// `project.discard_recovery` (edits are refused until then).
     pub recovery: Option<RecoveryInfo>,
@@ -291,6 +302,8 @@ pub(crate) struct OpenProject {
     layout: ProjectLayout,
     store: SharedStore,
     phase: Phase,
+    /// The takes a crash left behind that the open found (empty until the project is editable).
+    takes: Vec<FoundTake>,
 }
 
 /// The running document and what belongs to it.
@@ -361,6 +374,7 @@ impl Session {
             saved_rev: None,
             dirty: true,
             read_only: None,
+            orphaned_takes: Vec::new(),
             recovery: None,
             violations: Vec::new(),
         };
@@ -386,6 +400,7 @@ impl Session {
                 Phase::Editing(e) => {
                     status.saved_rev = Some(e.autosave.saved_rev());
                     status.dirty = e.autosave.is_dirty();
+                    status.orphaned_takes = takes::offered(&p.takes, &p.layout.root, &snap.doc);
                 }
             }
         } else {
@@ -472,6 +487,14 @@ impl Session {
                 start_editing(deps, &store, &recovered, saved_rev, &view, ids)?;
             (running, tracker, Phase::Editing(editing))
         };
+        // Before `on_document`, which gives the recorder this folder to write takes into
+        // (ADR-0060).
+        let takes = match &phase {
+            Phase::Editing(_) => {
+                takes::scan(&layout.root, &running.handle.committed_snapshot().doc)
+            }
+            Phase::ReadOnly(_) | Phase::AwaitingRecovery { .. } => Vec::new(),
+        };
         deps.subsystems.on_document(&running.handle, Some(&layout));
         Ok(Session::assemble(
             running,
@@ -481,6 +504,7 @@ impl Session {
                 layout,
                 store,
                 phase,
+                takes,
             }),
         ))
     }
@@ -629,6 +653,13 @@ impl Session {
         project.phase = Phase::Editing(editing);
         let layout = project.layout.clone();
         self.swap_doc(deps, running, tracker, Some(&layout));
+        // Against the document the decision gave, which may hold a take's registration from the
+        // journal (ADR-0060); and after the swap, which ended any take recorded while the
+        // decision waited (`a_take_recorded_while_the_decision_waits_ends_with_it`).
+        let found = takes::scan(&layout.root, &self.handle.committed_snapshot().doc);
+        if let Some(project) = &mut self.project {
+            project.takes = found;
+        }
         Ok(recovered)
     }
 
@@ -727,6 +758,8 @@ impl Session {
                 layout,
                 store,
                 phase,
+                // What the open found is offered again by the next one.
+                takes: _,
             }) => {
                 if let Phase::Editing(editing) = phase {
                     editing.stop();

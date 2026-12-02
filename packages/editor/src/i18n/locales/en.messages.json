@@ -7401,6 +7401,45 @@
     "message": "Could not use that file",
     "args": []
   },
+  "takes.title": {
+    "message": "{count, plural, one {# voiceover take from an interrupted recording was found} other {# voiceover takes from interrupted recordings were found}}",
+    "args": [
+      {
+        "name": "count",
+        "kind": "plural"
+      }
+    ]
+  },
+  "takes.body": {
+    "message": "{count, plural, one {It holds {duration} of audio that is not in the project yet. Not now keeps the file and asks again the next time the project opens.} other {They hold {duration} of audio that is not in the project yet. Not now keeps the files and asks again the next time the project opens.}}",
+    "args": [
+      {
+        "name": "count",
+        "kind": "plural"
+      },
+      {
+        "name": "duration",
+        "kind": "argument"
+      }
+    ]
+  },
+  "takes.bodyUnread": {
+    "message": "{count, plural, one {It could not be read, so importing it may fail. Not now keeps the file and asks again the next time the project opens.} other {They could not be read, so importing them may fail. Not now keeps the files and asks again the next time the project opens.}}",
+    "args": [
+      {
+        "name": "count",
+        "kind": "plural"
+      }
+    ]
+  },
+  "takes.import": {
+    "message": "Import",
+    "args": []
+  },
+  "takes.later": {
+    "message": "Not now",
+    "args": []
+  },
   "collect.title": {
     "message": "Collect files",
     "args": []
