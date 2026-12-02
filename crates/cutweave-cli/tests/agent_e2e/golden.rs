@@ -2,6 +2,8 @@
 //! The rendered-frame golden compare. The agent sees a frame as a JPEG (`render_frame`); the
 //! golden is its coarse luma signature, so it survives encoder and rasterizer rounding across
 //! operating systems but not a wrong picture (a missing B-roll, a reframe off by a third).
+//! [`perturb`] makes the picture a regression would: one cell [`PERTURBATION`] levels off, which
+//! the compare must refuse (the rules are in this folder's README).
 
 use serde_json::{Value, json};
 use zune_jpeg::JpegDecoder;
@@ -21,12 +23,22 @@ pub struct Signature {
     pub cells: Vec<u8>,
 }
 
-pub fn frame_signature(jpeg: &[u8]) -> Signature {
+/// The decoded picture: `(width, height, RGB bytes)`.
+fn decode(jpeg: &[u8]) -> (usize, usize, Vec<u8>) {
     let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGB);
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(jpeg), options);
     let rgb = decoder.decode().expect("a valid JPEG");
     let info = decoder.info().unwrap();
-    let (w, h) = (usize::from(info.width), usize::from(info.height));
+    (usize::from(info.width), usize::from(info.height), rgb)
+}
+
+/// The signature cell of pixel `(x, y)` in a `w` x `h` picture.
+fn cell_of(x: usize, y: usize, w: usize, h: usize) -> usize {
+    (y * GRID / h) * GRID + x * GRID / w
+}
+
+pub fn frame_signature(jpeg: &[u8]) -> Signature {
+    let (w, h, rgb) = decode(jpeg);
     let mut sums = vec![(0u64, 0u64); GRID * GRID];
     for y in 0..h {
         for x in 0..w {
@@ -36,14 +48,14 @@ pub fn frame_signature(jpeg: &[u8]) -> Signature {
                 + 587 * u64::from(rgb[i + 1])
                 + 114 * u64::from(rgb[i + 2]))
                 / 1000;
-            let cell = (y * GRID / h) * GRID + x * GRID / w;
+            let cell = cell_of(x, y, w, h);
             sums[cell].0 += luma;
             sums[cell].1 += 1;
         }
     }
     Signature {
-        width: u32::from(info.width),
-        height: u32::from(info.height),
+        width: u32::try_from(w).unwrap(),
+        height: u32::try_from(h).unwrap(),
         cells: sums
             .iter()
             .map(|&(s, n)| u8::try_from(s / n.max(1)).unwrap())
@@ -51,9 +63,86 @@ pub fn frame_signature(jpeg: &[u8]) -> Signature {
     }
 }
 
+/// How far the perturbed-frame check moves one cell: just past the tolerance, with room for the
+/// JPEG round trip, so a picture that changed this much in 1/64th of its area must fail.
+pub const PERTURBATION: i32 = TOLERANCE + 6;
+
+/// `jpeg` with every pixel of signature cell `cell` made `delta` levels brighter (darker when
+/// negative) on each channel, encoded again with the renderer's own JPEG encoder at the quality
+/// of agent frames. `delta` 0 is the plain round trip.
+pub fn perturb(jpeg: &[u8], cell: usize, delta: i32) -> Vec<u8> {
+    let (w, h, rgb) = decode(jpeg);
+    let mut rgba = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 3;
+            let shift = if cell_of(x, y, w, h) == cell {
+                delta
+            } else {
+                0
+            };
+            for c in &rgb[i..i + 3] {
+                rgba.push(u8::try_from((i32::from(*c) + shift).clamp(0, 255)).unwrap());
+            }
+            rgba.push(255);
+        }
+    }
+    let image = cutweave_render::Image {
+        width: u32::try_from(w).unwrap(),
+        height: u32::try_from(h).unwrap(),
+        data: rgba,
+    };
+    let mut out = Vec::new();
+    cutweave_render::encode::encode_jpeg(
+        &image,
+        cutweave_render::encode::DEFAULT_JPEG_QUALITY,
+        &mut out,
+    )
+    .expect("encode the perturbed frame");
+    out
+}
+
+/// The cells to perturb, best first, each with its `delta`: the move is *away* from the cell's
+/// golden value, so the run's own drift cannot cancel it, and the cells with the most room before
+/// black or white come first (a cell whose pixels clip moves less than `delta`).
+pub fn perturbations(frame: &Signature, golden: &[u8]) -> Vec<(usize, i32)> {
+    let mut cells: Vec<(usize, i32, i32)> = frame
+        .cells
+        .iter()
+        .zip(golden)
+        .enumerate()
+        .map(|(i, (&now, &want))| {
+            let up = now >= want;
+            let room = if up {
+                255 - i32::from(now)
+            } else {
+                i32::from(now)
+            };
+            (i, room, if up { PERTURBATION } else { -PERTURBATION })
+        })
+        .collect();
+    cells.sort_by_key(|&(i, room, _)| (std::cmp::Reverse(room), i));
+    cells
+        .into_iter()
+        .map(|(cell, _, delta)| (cell, delta))
+        .collect()
+}
+
 impl Signature {
     pub fn to_json(&self) -> Value {
         json!({ "size": [self.width, self.height], "luma": self.cells })
+    }
+
+    /// The luma cells of a golden entry.
+    pub fn golden_cells(golden: &Value) -> Vec<u8> {
+        golden["luma"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|v| u8::try_from(v.as_u64().unwrap_or(0)).unwrap_or(0))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The largest cell difference to `golden`, or `None` when the picture has another shape.

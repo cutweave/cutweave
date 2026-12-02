@@ -46,6 +46,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
 
     let agent = Agent::start(seed, work, &cache).await;
     let mut frames: Vec<(String, crate::golden::Signature)> = Vec::new();
+    let mut jpegs = Vec::new();
 
     // 1. A project, a new 9:16 sequence for the short, the two files and their analysis.
     agent
@@ -212,6 +213,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
             .await;
         assert_eq!(frame.structured["items_visible"][0]["item"], video, "{t}");
         frames.push((label.to_owned(), frame_signature(&frame.images[0])));
+        jpegs.push((label.to_owned(), frame.images[0].clone()));
     }
     assert_ne!(frames[0].1, frames[2].1, "the pan must move the picture");
 
@@ -240,6 +242,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         .await;
     assert_eq!(done["state"], "succeeded", "export: {done}");
 
+    let adapter = agent.observe("media.capabilities", json!({})).await["gpu"].clone();
     let calls = agent.calls();
     let (tools_list_bytes, tools_listed) = (agent.tools_list_bytes, agent.tools_listed.clone());
     let (code, stderr) = agent.close().await;
@@ -253,6 +256,8 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         parity: json!({ "timeline": timeline, "items": [reframed, heard] }),
         raw_timeline: timeline,
         frames,
+        jpegs,
+        adapter,
         export,
         probe,
     }

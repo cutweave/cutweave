@@ -4,7 +4,9 @@
 //! whole result) so the run can be written down as a transcript and its cost tracked.
 //!
 //! The agent has exactly one door: [`Agent::call`] is `tools/call`, and `tools/list` is read once
-//! at the start. Nothing here reads the document, the engine's files or its internal APIs.
+//! at the start. Nothing here reads the document, the engine's files or its internal APIs. The
+//! test itself asks one read-only question the agent does not ([`Agent::observe`]: which adapter
+//! rendered), through the same door and outside the recording.
 
 use std::path::Path;
 use std::process::Stdio;
@@ -159,6 +161,27 @@ impl Agent {
 
     pub fn calls(&self) -> Vec<Call> {
         self.calls.lock().unwrap().clone()
+    }
+
+    /// The test's own look at the engine, not the agent's: a read-only `cutweave_query` that is
+    /// left out of the recording, so it is not in the transcript, the byte records or the call
+    /// budget. Used once, after the script's last recorded call, to name the adapter that
+    /// rendered the frames (`media.capabilities`).
+    pub async fn observe(&self, name: &str, args: Value) -> Value {
+        let Value::Object(map) = json!({ "name": name, "args": args }) else {
+            unreachable!()
+        };
+        let result = self
+            .service
+            .call_tool(CallToolRequestParams::new("cutweave_query").with_arguments(map))
+            .await
+            .unwrap_or_else(|e| panic!("cutweave_query {name}: {e}"));
+        assert_ne!(
+            result.is_error,
+            Some(true),
+            "cutweave_query {name}: {result:?}"
+        );
+        result.structured_content.unwrap_or(Value::Null)
     }
 
     /// Waits for a background job to end; each `job_wait` is a call (at most 60 s).

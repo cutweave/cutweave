@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Three-OS agents and crash harness
+
+# WP-2I.06b (#356) and the three-OS half of WP-2J.05: evidence for the M2 exit review that only
+# hosted macOS and Linux runners can give.
+#
+#  agent   the two scripted MCP agents of WP-2I.06 (`just agent-e2e`: the YouTube edit and the
+#          9:16 short) on the full engine with FFmpeg, from the small corpus, on the software
+#          adapter (WARP on Windows, lavapipe on Linux; macOS has no software rasterizer for
+#          wgpu, so it renders with Metal on the runner's virtual GPU). Uploads the transcript,
+#          the call counts, the result byte sizes, the frame signatures with their distance to
+#          the goldens, the adapter and the export's probe and sha256 (never the media).
+#          Comparison rules: crates/cutweave-cli/tests/agent_e2e/README.md.
+#  crash   the crash-injection harness (`cutweave-bench crash`): its self-test, then three
+#          consecutive runs of 20 crashes with seeds from this run. Uploads each run's pass/fail
+#          matrix and the seeds (a failing one reproduces with `--seed`).
+#
+# Manual dispatch ONLY: no push, pull_request or schedule trigger, and nothing reruns it. The
+# product owner approved the Actions minutes for these runs once; the workflow is switched off
+# afterwards. `suite` and `os` narrow a run, so one failing piece is cheap to repeat, e.g.
+#   gh workflow run three-os.yml -f suite=crash -f os=macos
+# The agent suite needs an unexpired FFmpeg bundle artifact built from main (the "FFmpeg bundle"
+# workflow, ffmpeg.yml); the crash suite needs no FFmpeg.
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Suite to run (all, agent or crash)"
+        type: choice
+        options: [all, agent, crash]
+        default: all
+      os:
+        description: "Operating system (all, windows, macos or linux)"
+        type: choice
+        options: [all, windows, macos, linux]
+        default: all
+
+permissions:
+  contents: read
+  # scripts/ffmpeg/fetch.sh downloads the CI-built FFmpeg bundle (a workflow artifact).
+  actions: read
+
+concurrency:
+  group: three-os-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The matrix the `os` input asks for. Job-level `if` cannot read `matrix`, so the selection is
+  # made here, once, for both suites. `gpu` is CUTWEAVE_GPU: `software` (WARP, lavapipe) where
+  # wgpu has a software rasterizer, `auto` on macOS (Metal on the runner's virtual GPU).
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Pick the operating systems
+        id: plan
+        env:
+          OS: ${{ inputs.os }}
+        run: |
+          targets=()
+          case "$OS" in all|windows) targets+=('{"name":"windows","runner":"windows-latest","gpu":"software"}') ;; esac
+          case "$OS" in all|macos) targets+=('{"name":"macos","runner":"macos-latest","gpu":"auto"}') ;; esac
+          case "$OS" in all|linux) targets+=('{"name":"linux","runner":"ubuntu-24.04","gpu":"software"}') ;; esac
+          if [ "${#targets[@]}" -eq 0 ]; then
+            echo "::error::unknown os input '$OS'"
+            exit 1
+          fi
+          matrix="{\"include\":[$(IFS=,; echo "${targets[*]}")]}"
+          echo "$matrix" | jq .
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  agent:
+    name: agent-e2e (${{ matrix.name }})
+    needs: plan
+    if: inputs.suite == 'all' || inputs.suite == 'agent'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CUTWEAVE_GPU: ${{ matrix.gpu }}
+      # The engine must render on a GPU adapter (software counts): a run that fell back to the
+      # CPU reference renderer fails instead of passing on another picture path.
+      CUTWEAVE_GPU_REQUIRED: "1"
+      # Where the test writes its evidence (transcript, byte records, frames, adapter, probes); a
+      # relative path is taken from the checkout's root.
+      CUTWEAVE_AGENT_E2E_OUT: target/three-os/agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: three-os-agent
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: just
+      # lavapipe (Mesa's software Vulkan driver) for the software adapter; ALSA headers for the
+      # engine's audio crate (cpal), which links them even when the engine plays to nowhere.
+      - name: Linux packages (lavapipe, ALSA headers)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools libasound2-dev pkg-config
+      - name: Graphics adapters on this runner (informational)
+        continue-on-error: true
+        run: |
+          case "$RUNNER_OS" in
+            Linux) vulkaninfo --summary ;;
+            macOS) system_profiler SPDisplaysDataType ;;
+            Windows) powershell -NoProfile -Command "Get-CimInstance Win32_VideoController | Format-List Name, DriverVersion" ;;
+          esac
+      - name: FFmpeg bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just ffmpeg-fetch --repo "${{ github.repository }}"
+      # The generated clips are made with this OS's bundle, so the cache is per OS and per
+      # generator; the Sintel trailer is downloaded once per key.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: testdata/corpus
+          key: corpus-small-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('testdata/corpus.toml', 'testdata/generate/*.sh', 'scripts/ffmpeg/versions.toml') }}
+      - name: Test corpus (small tier)
+        run: |
+          . scripts/ffmpeg/env.sh
+          just corpus --tier small
+      - name: Build the engine and the test
+        run: |
+          . scripts/ffmpeg/env.sh
+          cargo test -p cutweave-cli --features ffmpeg --test agent_e2e --no-run
+      - name: Scripted agents
+        run: |
+          mkdir -p "$CUTWEAVE_AGENT_E2E_OUT"
+          just agent-e2e 2>&1 | tee "$CUTWEAVE_AGENT_E2E_OUT/test-output.txt"
+      - name: Summary
+        if: always()
+        run: |
+          summary="$CUTWEAVE_AGENT_E2E_OUT/summary.md"
+          if [ -f "$summary" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; else echo "No agent summary was written." >> "$GITHUB_STEP_SUMMARY"; fi
+      # Text and JSON only: the exports and the staged corpus stay in the test's temp folders.
+      - name: Upload the agents' evidence (no media)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-e2e-${{ matrix.name }}
+          path: target/three-os/agent/
+          if-no-files-found: warn
+
+  crash:
+    name: crash (${{ matrix.name }})
+    needs: plan
+    if: inputs.suite == 'all' || inputs.suite == 'crash'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      # The harness's engines run on stub media and never render, but they open a device.
+      CUTWEAVE_GPU: ${{ matrix.gpu }}
+      CRASH_OUT: target/three-os/crash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: three-os-crash
+      - name: Linux packages (lavapipe, ALSA headers)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 libasound2-dev pkg-config
+      # A debug build: the crash point `commit-abort` uses the engine's CUTWEAVE_TEST_CRASH_AFTER,
+      # which only debug builds have (a release build kills instead and says so in the table).
+      - name: Build the harness
+        run: cargo build -p cutweave-bench
+      - name: Self-test (a lost acknowledged edit must be caught)
+        run: |
+          mkdir -p "$CRASH_OUT"
+          seed=$(( GITHUB_RUN_ID % 1000000007 ))
+          target/debug/cutweave-bench crash --self-test --seed "$seed" --quiet | tee "$CRASH_OUT/self-test.txt"
+      - name: Three consecutive runs of 20 crashes
+        run: |
+          mkdir -p "$CRASH_OUT"
+          failed=0
+          echo "| run | seed | result |" > "$CRASH_OUT/summary.md"
+          echo "|---|---|---|" >> "$CRASH_OUT/summary.md"
+          for run in 1 2 3; do
+            seed=$(( GITHUB_RUN_ID % 1000000007 * 10 + run ))
+            echo "::group::run $run, seed $seed"
+            if target/debug/cutweave-bench crash --count 20 --seed "$seed" --quiet > "$CRASH_OUT/run-$run.txt" 2>&1; then
+              result=PASS
+            else
+              result=FAIL
+              failed=1
+              echo "$seed" >> "$CRASH_OUT/failing-seeds.txt"
+            fi
+            cat "$CRASH_OUT/run-$run.txt"
+            echo "::endgroup::"
+            echo "| $run | $seed | $result |" >> "$CRASH_OUT/summary.md"
+          done
+          cat "$CRASH_OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
+      - name: Upload the pass/fail matrices and seeds
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crash-${{ matrix.name }}
+          path: target/three-os/crash/
+          if-no-files-found: warn
