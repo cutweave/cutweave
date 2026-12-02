@@ -128,7 +128,10 @@ export const RecoveryRecordsLost = showRecovery({
 
 /**
  * Records will be lost and none will come back: the first transaction after the save does not
- * apply. There is nothing to restore, so only Discard is offered, as the primary action.
+ * apply, or (#398) the journal cannot be read at all, its header or its first transaction. The
+ * dialog looks the same for each: there is nothing to restore, so only Discard is offered, as
+ * the primary action, and one sentence says the edits could not be read and names the backups
+ * folder, which the note under it then leaves out.
  */
 export const RecoveryNothingRestorable = showRecovery({
   ...RECOVERY,

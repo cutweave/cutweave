@@ -87,17 +87,20 @@ pub enum SessionState {
 
 /// Unsaved work from a previous session: what a restore will bring back. The engine replays the
 /// journal onto the saved document to work it out before offering it, so a restore delivers
-/// what this says.
+/// what this says. Unsaved work whose first record cannot be read is offered too, with nothing
+/// to restore and `records_lost` set (#398).
 #[wire]
 pub struct RecoveryInfo {
     /// Transactions a restore will bring back.
     pub records: u32,
-    /// The committed revision of the saved document.
+    /// The committed revision of the saved document (0, where the session starts it, when no
+    /// journal segment that can be read continues it).
     pub base_rev: Rev,
     /// The revision a restore reaches (`base_rev` when nothing will come back).
     pub last_rev: Rev,
     /// When the last of them was committed; when nothing will come back, when the newest
-    /// transaction in the journal was.
+    /// transaction in the journal was; when no transaction can be read, when the journal was
+    /// last written.
     pub last_ts: WallTime,
     /// The journal's records do not run unbroken to its end (a torn or corrupt tail, or a
     /// revision gap), so replay stops before the end. An ordinary crash sets this, and loses

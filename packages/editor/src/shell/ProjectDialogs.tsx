@@ -49,7 +49,9 @@ function recoveryBody(t: TFunction, name: string, count: number, time: string): 
  * `records_lost` says that newer edits will not come back. That flag alone decides the warning.
  * `chain_incomplete` is not read: it is also true after an ordinary crash, whose torn last record
  * was never acknowledged, so it would warn when nothing is lost. With nothing to restore, only
- * Discard is offered.
+ * Discard is offered. That is also how a journal the engine cannot read at all arrives (#398):
+ * one sentence says the edits could not be read and names the backups folder, and the note
+ * under it leaves the folder out rather than naming it twice.
  */
 function RecoveryDialog() {
   const { t } = useTranslation();
@@ -94,7 +96,9 @@ function RecoveryDialog() {
           {t(count === 0 ? "projectUi.recovery.recordsLostAll" : "projectUi.recovery.recordsLost")}
         </DialogNote>
       ) : null}
-      <DialogNote>{t("projectUi.recovery.note")}</DialogNote>
+      <DialogNote>
+        {t(count === 0 ? "projectUi.recovery.noteNone" : "projectUi.recovery.note")}
+      </DialogNote>
     </Dialog>
   );
 }

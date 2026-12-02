@@ -642,6 +642,139 @@ fn a_crash_between_rotation_and_the_document_write_loses_nothing() {
     assert_eq!(s.recovered.rev, expected.committed_rev);
 }
 
+/// A torn record is a write a crash cut short, never acknowledged, only at the journal's end.
+/// One in a segment that a later segment follows was written before the engine went on to
+/// rotate and write more, so it was acknowledged, and replay stopping there drops it and every
+/// later segment (#398, found while fixing #396). Both the offer and the restore must call that
+/// a loss, and keep the segments in the backups folder.
+#[test]
+fn a_torn_record_that_a_later_segment_follows_is_a_loss() {
+    let t = TempDir::new("torn-mid");
+    let folder = create_project(&t.0, "Torn Mid", &fixture(1));
+    let (first, cut) = {
+        let s = open_session(&folder, &SessionOptions::default());
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 1);
+        let first = s.journal.segment_path();
+        let cut = fs::metadata(&first).unwrap().len();
+        append(&s.handle, tr[0], 2);
+        // A save rotated the journal and died before writing the document; the next edit went
+        // to the new segment.
+        drop(s.journal.rotate(Rev(2), "0000-not-on-disk").unwrap());
+        append(&s.handle, tr[0], 3);
+        (first, cut)
+    };
+    assert_eq!(segments(&folder).len(), 2);
+    // Later, the disk loses the end of the first segment: the second edit's record is torn.
+    let bytes = fs::read(&first).unwrap();
+    fs::write(&first, &bytes[..usize::try_from(cut).unwrap() + 5]).unwrap();
+
+    let opened = ProjectStore::open(&folder).unwrap();
+    let offer = opened.report.recovery.clone().unwrap();
+    assert_eq!(offer.records, 1, "{offer:?}");
+    assert!(offer.chain_incomplete, "{offer:?}");
+    assert!(
+        offer.records_lost,
+        "two acknowledged edits will not come back: {offer:?}"
+    );
+    drop(opened);
+    let s = open_session(&folder, &SessionOptions::default());
+    let stop = s.recovered.report.stopped.clone().unwrap();
+    assert_eq!(stop.reason, StopReason::Truncated);
+    assert_eq!(stop.offset, cut);
+    assert_eq!(s.recovered.report.applied, 1);
+    assert!(s.recovered.report.records_lost());
+    let kept = backups(&folder);
+    assert!(
+        kept.iter().any(|b| b.starts_with("journal-replaced-")),
+        "{kept:?}"
+    );
+    assert!(
+        kept.iter().any(|b| b.starts_with("journal-unreachable-")),
+        "{kept:?}"
+    );
+}
+
+/// #398 reports an unreadable journal file only when no segment that reads continues the saved
+/// document. Beside one that does, nothing says whether the file held newer work or is the
+/// previous journal, whose work the saved document already holds (as here): warning of a loss
+/// that did not happen would spend the credibility the next real warning needs. The file still
+/// goes to the backups folder.
+#[test]
+fn a_damaged_previous_journal_beside_a_chain_that_reads_is_not_a_loss() {
+    let t = TempDir::new("damaged-previous");
+    let folder = create_project(&t.0, "Damaged Previous", &fixture(1));
+    let (previous, saved) = {
+        let mut s = open_session(&folder, &SessionOptions::default());
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 1);
+        let previous = s.journal.segment_path();
+        s.store
+            .save_snapshot(&s.handle.committed_snapshot())
+            .unwrap();
+        (previous, s.handle.committed_snapshot().doc.clone())
+    };
+    assert_eq!(segments(&folder).len(), 2, "the previous journal is kept");
+    let mut bytes = fs::read(&previous).unwrap();
+    bytes[8 + 4 + 16] ^= 0x55;
+    fs::write(&previous, &bytes).unwrap();
+
+    let opened = ProjectStore::open(&folder).unwrap();
+    assert!(
+        opened.report.recovery.is_none(),
+        "{:?}",
+        opened.report.recovery
+    );
+    drop(opened);
+    let s = open_session(&folder, &SessionOptions::default());
+    assert!(!s.recovered.report.records_lost());
+    assert_eq!(s.handle.committed_snapshot().doc, saved);
+    assert!(
+        backups(&folder)
+            .iter()
+            .any(|b| b.starts_with("journal-unreadable-")),
+        "{:?}",
+        backups(&folder)
+    );
+}
+
+/// The other side of #398: a segment cut short before anything was written after its header
+/// (empty, inside the magic, after the magic, inside the header) or before its first record
+/// was whole holds nothing that was acknowledged. That loses nothing, so there is no offer and
+/// the project opens as saved.
+#[test]
+fn a_journal_torn_before_its_first_record_loses_nothing_and_offers_nothing() {
+    let t = TempDir::new("torn-start");
+    let folder = create_project(&t.0, "Torn Start", &fixture(1));
+    let (path, full, header_end) = {
+        let s = open_session(&folder, &SessionOptions::default());
+        let path = s.journal.segment_path();
+        let header_end = fs::metadata(&path).unwrap().len();
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 1);
+        s.journal.sync().unwrap();
+        let full = fs::read(&path).unwrap();
+        (path, full, header_end)
+    };
+    let saved = ProjectStore::open(&folder).unwrap().project;
+    let header_end = usize::try_from(header_end).unwrap();
+    for len in [0, 4, 8, 13, header_end - 1, header_end + 5] {
+        fs::write(&path, &full[..len]).unwrap();
+        let opened = ProjectStore::open(&folder).unwrap();
+        assert!(
+            opened.report.recovery.is_none(),
+            "cut at {len}: {:?}",
+            opened.report.recovery
+        );
+        let mut store = opened.store;
+        let recovered = store
+            .recover(&opened.project, &RecoverOptions::at(WallTime::UNIX_EPOCH))
+            .unwrap();
+        assert!(!recovered.report.records_lost(), "cut at {len}");
+        assert_eq!(recovered.project, saved, "cut at {len}");
+    }
+}
+
 #[test]
 fn gestures_are_journaled_once_on_commit_and_cancelled_ones_never() {
     let t = TempDir::new("gesture");

@@ -68,7 +68,9 @@
 //! [`ProjectStore::open`](crate::project_io::ProjectStore::open) reports
 //! [`RecoveryAvailable`] when the chain continuing the saved document holds transactions: what a
 //! restore will bring back and whether it will lose records, found by replaying the chain onto
-//! the saved document before anything is decided (#396).
+//! the saved document before anything is decided (#396). Unsaved work whose first record cannot
+//! be read (the segment's header, or its first transaction) is offered too, with nothing to
+//! restore and the loss flagged, so it is never set aside without the person being told (#398).
 //! [`ProjectStore::recover`](crate::project_io::ProjectStore::recover) replays them through the
 //! model, validating each (checksum, revision continuity, the patch's preimages), and stops at
 //! the first record that fails: a torn tail after a crash (never an acknowledged transaction)
@@ -401,7 +403,19 @@ impl PendingJournal {
     ) -> Recovered {
         let live = |r: &DedupRecord| r.is_live(options.now, options.dedup_window);
         let Some(replayed) = replay(&self.scan, base, !discard) else {
-            // Nothing continues this document (a new project, or a stale journal).
+            // Nothing continues this document (a new project, or a stale journal), or what did
+            // cannot be read: then the report says records were lost, as the offer did (#398),
+            // and `start` keeps that file in the backups folder.
+            let report = self.scan.unreplayed_report();
+            if let Some(stop) = &report.stopped {
+                tracing::warn!(
+                    segment = %stop.segment.display(),
+                    offset = stop.offset,
+                    reason = %stop.reason,
+                    "no journal segment that can be read continues the saved document, and one \
+                     that cannot be read may have; its records are lost"
+                );
+            }
             self.plan = Some(Plan {
                 resume: None,
                 preserve_resume: false,
@@ -419,7 +433,7 @@ impl PendingJournal {
                 next_tx: TxId::new(1),
                 ids: None,
                 seed: None,
-                report: ReplayReport::default(),
+                report,
             };
         };
         let scan::Replayed {
@@ -517,8 +531,8 @@ impl PendingJournal {
             }
             result
         };
-        for path in &scan.unreadable {
-            let _ = preserve(path, "unreadable", false);
+        for segment in &scan.unreadable {
+            let _ = preserve(&segment.path, "unreadable", false);
         }
         let start = match plan.resume {
             None => {

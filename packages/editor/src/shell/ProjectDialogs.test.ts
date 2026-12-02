@@ -195,11 +195,53 @@ describe("recovery dialog", () => {
     render(wrap(h(ProjectDialogs)));
     const dialog = await screen.findByRole("dialog", { name: "Restore unsaved changes?" });
     expect(within(dialog).getByText("Cutweave closed before Film was saved.")).toBeTruthy();
-    expect(within(dialog).getByText(/None of your unsaved edits can be restored/)).toBeTruthy();
+    expect(within(dialog).getByText(/Your unsaved edits could not be read/)).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: /Restore unsaved changes/ })).toBeNull();
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Discard" }));
     await waitFor(() => expect(sessionStore.getState().recovery).toBeNull());
     expect(engine.names()).toEqual(["project.discard_recovery"]);
+  });
+
+  // #398: a journal the engine cannot read at all (its header, or the first edit after the save)
+  // arrives as an offer with nothing to restore, the loss flagged and the reading stopped before
+  // the journal's end. One plain sentence says the edits could not be read and where they are
+  // kept, the folder is named once, and Discard is the only way on.
+  it("says in one sentence that an unreadable journal's edits are in the backups folder", async () => {
+    sessionStore.setState({
+      recovery: {
+        records: 0,
+        base_rev: 0,
+        last_rev: 0,
+        last_ts: lastAt,
+        chain_incomplete: true,
+        records_lost: true,
+      },
+    });
+    render(wrap(h(ProjectDialogs)));
+    const dialog = await screen.findByRole("dialog", { name: "Restore unsaved changes?" });
+    expect(within(dialog).getByText(/could not be read/).textContent).toBe(
+      "Your unsaved edits could not be read and are kept in the project's backups folder.",
+    );
+    expect(within(dialog).getByText(/^Discard keeps/).textContent).toBe(
+      "Discard keeps the project as you last saved it.",
+    );
+    expect(dialog.textContent?.match(/backups folder/g)).toHaveLength(1);
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Discard"]);
+  });
+
+  it("keeps both mentions of the backups folder when some edits come back", async () => {
+    sessionStore.setState({
+      recovery: { ...recovery, records: 2, last_rev: 3, records_lost: true },
+    });
+    render(wrap(h(ProjectDialogs)));
+    const dialog = await screen.findByRole("dialog", { name: "Restore unsaved changes?" });
+    // The warning names the folder for what will not come back; the note names it for what
+    // Discard sets aside. Both apply, so both stay.
+    expect(dialog.textContent?.match(/backups folder/g)).toHaveLength(2);
   });
 
   it("names one edit in the singular on the button", async () => {

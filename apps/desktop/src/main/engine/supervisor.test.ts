@@ -58,6 +58,9 @@ class FakeChild extends EventEmitter {
 interface EngineSide {
   project: string | null;
   recovery: boolean;
+  /** The waiting offer `rpc.hello` reports, and what `project.recover` then answers. */
+  offer?: { records: number; records_lost: boolean };
+  recovered?: { applied: number; records_lost: boolean; invalid: number };
 }
 
 class FakeRpc implements EngineRpc {
@@ -71,14 +74,14 @@ class FakeRpc implements EngineRpc {
       return Promise.resolve({
         project: {
           path: this.side.project,
-          recovery: this.side.recovery ? { records: 3 } : null,
+          recovery: this.side.recovery ? (this.side.offer ?? { records: 3 }) : null,
         },
       });
     }
     if (method === "project.recover") {
       const applied = this.side.recovery ? 3 : 0;
       this.side.recovery = false;
-      return Promise.resolve({ applied, records_lost: false, invalid: 0 });
+      return Promise.resolve(this.side.recovered ?? { applied, records_lost: false, invalid: 0 });
     }
     return Promise.resolve({});
   }
@@ -695,6 +698,34 @@ describe("supervised restart and recovery", () => {
     });
     // `ready` (and with it the renderer's credentials) only after the recovery.
     expect(h.states()).toEqual(["starting", "ready", "crashed", "restarting", "ready"]);
+  });
+
+  // #398: a journal whose first record cannot be read is an offer with nothing to restore. It is
+  // still an offer, so main recovers and passes the loss on to the restart notice, instead of
+  // reporting a restart with nothing to restore.
+  it("recovers after a restart even when nothing can be read, and passes the loss on", async () => {
+    const h = harness();
+    void h.sup.start();
+    await flush();
+    await h.ready();
+    h.side.project = "/work/film.cutweave";
+    h.rpcs[0]?.listener?.("project.opened", {});
+    await flush();
+
+    h.last().exit(null, "SIGKILL");
+    h.side.recovery = true;
+    h.side.offer = { records: 0, records_lost: true };
+    h.side.recovered = { applied: 0, records_lost: true, invalid: 0 };
+    await flush();
+    await vi.advanceTimersByTimeAsync(500);
+    await flush();
+    h.last().ready();
+    await flush();
+    expect(h.rpcs[1]?.methods()).toContain("project.recover");
+    expect(h.sup.status).toMatchObject({
+      state: "ready",
+      recovery: { project: "/work/film.cutweave", applied: 0, records_lost: true },
+    });
   });
 
   it("leaves a recovery decision that was pending at the crash to the user", async () => {
