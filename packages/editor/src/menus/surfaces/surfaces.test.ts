@@ -333,6 +333,20 @@ describe("the clip menu", () => {
     expect(m.item("Ripple delete").variant).toBe("danger");
   });
 
+  it("draws red only what removes the person's work: Compound clip is not red though MCP hints it destructive (#395)", () => {
+    const clip = menuFor("timeline.clip", { ids: [C1] });
+    expect(clip.item("Compound clip").variant).toBeUndefined();
+    const ruler = menuFor("timeline.ruler", { place: { time: 6 * F } });
+    expect(ruler.item("Lift range").variant).toBe("danger");
+    expect(ruler.item("Extract range").variant).toBe("danger");
+    for (const name of ["compound.create", "compound.break_apart", "timeline.overwrite"]) {
+      expect(services.commands.get(name)?.destructive, `${name} keeps its MCP hint`).toBe(true);
+      expect(services.commands.get(name)?.danger, `${name} is not red`).toBeUndefined();
+    }
+    // Export… is an editor command with no danger flag of its own.
+    expect(services.ui.get("export.open")?.danger).toBeUndefined();
+  });
+
   it("deletes the whole selection with one command", async () => {
     viewStore.getState().setSelection([C1, C2].map((id) => ({ kind: "item", id }) as never));
     await menuFor("timeline.clip", { ids: [C1] }).choose("Delete 2 clips");

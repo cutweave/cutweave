@@ -175,6 +175,32 @@ describe("a fixture command with menu and when hints", () => {
     expect(b[0]?.disabledReason).toBe("The engine is not running");
   });
 
+  it("takes the danger variant from the row's own flag, not from the MCP destructive hint (#395)", () => {
+    const services = fixtureServices();
+    services.commands.register({
+      name: "fixture.hinted",
+      label: "contextMenu.command.itemDelete",
+      destructive: true,
+    });
+    services.commands.register({
+      name: "fixture.red",
+      label: "contextMenu.command.itemDelete",
+      destructive: true,
+      danger: true,
+    });
+    services.surfaces.register({
+      ...FIXTURE_SURFACE,
+      rows: [
+        { command: "fixture.hinted", group: "edit", order: 0 },
+        { command: "fixture.red", group: "edit", order: 1 },
+      ],
+    });
+    const built = buildMenu(services, { surface: "fixture.surface", ids: ["a"] }, () => {});
+    const rows = items(built?.entries ?? []);
+    expect(rows[0]?.variant).toBeUndefined();
+    expect(rows[1]?.variant).toBe("danger");
+  });
+
   it("names the object: 'Delete clip' and 'Delete 3 clips'", () => {
     const services = fixtureServices();
     services.surfaces.register({
