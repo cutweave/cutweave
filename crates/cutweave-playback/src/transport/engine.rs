@@ -139,8 +139,9 @@ fn sleep_until(host: &dyn HostClock, wake_at_ns: u64) {
 
 /// How late a timed `park_timeout` may wake. Windows ends a timed wait on its system timer
 /// tick, 15.6 ms unless the process raised the timer resolution: measured on the reference
-/// laptop, a 3 ms park took 9-12 ms at the median, and the render thread woke 11 ms late on
-/// average while playing (issue #311). Elsewhere timed waits are precise.
+/// laptop under load, a 3 ms park took 9-12 ms at the median, and the render thread's waits
+/// between playback frames ended about 6.5 ms late on average, 16 ms at most (issue #311).
+/// Elsewhere timed waits are precise.
 #[cfg(windows)]
 pub(crate) const PARK_GRANULARITY: StdDuration = StdDuration::from_millis(16);
 /// How late a timed `park_timeout` may wake (precise outside Windows).

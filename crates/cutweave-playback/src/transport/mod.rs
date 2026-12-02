@@ -47,7 +47,7 @@
 //! transport snapshot and the audio clock through seqlocks, reuses its pixel buffer and counts
 //! into atomics; it sleeps with `park_timeout` until its next deadline and is unparked by every
 //! control change. A playback frame's deadline is met on time: Windows wakes a timed park only
-//! on its system timer tick (up to 15.6 ms late, which capped 1080p60 near 38 fps, issue #311),
+//! on its system timer tick (up to 15.6 ms late, most of a 60 fps frame, issue #311),
 //! so the last stretch before such a deadline is slept in slices of a millisecond with the
 //! high-resolution `std::thread::sleep`, looking at the transport between them.
 //!
