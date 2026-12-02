@@ -1,6 +1,6 @@
 # ADR-0057: An invariant break is an engine bug, not journal damage
 
-- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Proposed**
+- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02)
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issue #337)
 - **Supersedes:** none
@@ -142,7 +142,7 @@ start refusing.
 
 ## Amendment, 2026-12-02: the recovery offer says what a restore will bring back
 
-- **Status:** Proposed (drafted by the issue #396 fix; the product owner decides before it merges)
+- **Status:** Accepted (owner's standing instruction of 2026-12-01: take the recommended option; recorded 2026-12-02). The recommended option below was chosen.
 - **Scope:** the decision above is unchanged. This adds one field to the recovery offer and
   changes how its counts are found, so the offer and the restore cannot disagree. Found by #396.
 
