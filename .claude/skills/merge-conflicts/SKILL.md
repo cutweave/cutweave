@@ -55,10 +55,18 @@ ADR numbers and flow numbers (F-n) collide when parallel agents pick "the next f
 **Before a branch joins a batch, build it on its own tip:**
 ```bash
 cargo check --workspace --all-targets      # plus `cargo test --no-run` if it touches tests
+cargo xtask gen --check                    # if it touches a #[wire] type or a command schema
 ```
 A branch that fails is fixed **on its own branch**, never inside the batch. Agents often hand over
 without running anything — gates hold the machine, so their work is edit-only — and that hand-over
 is honest. Catching it is the assembler's job.
+
+**`cargo check` cannot see a stale schema hash**, which is why the second line is there.
+`fix/351-wrong-reported-values` renamed wire fields (`integrated_lufs`, `true_peak_dbtp`) and
+touched no generated file, so it compiled perfectly and the **editor refused the engine**: the two
+computed different schema hashes, and blocking on that is designed behaviour, tested by
+`resync.spec.ts`. The symptom is `editorState(page).connection === "failed"` at launch, which
+looks nothing like its cause.
 
 Batch C skipped this and took in `fix/347-untrusted-text-labelling`, whose own tip never compiled:
 it added `quoted: Vec<QuotedText>` to two enums and left `QuotedText` out of `mod wire`'s import
