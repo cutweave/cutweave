@@ -50,7 +50,29 @@ ADR numbers and flow numbers (F-n) collide when parallel agents pick "the next f
   - replace `ADR-00NN` and the file name everywhere on that branch: ADR text, README row, arch §23 row (written `| 0NN |`), WBS, specs, code comments;
   - flows: rename the `F-n` in `docs/user-flows.md`, the spec's title, and any references.
 
-## Assembling a batch: compile after every merge
+## Assembling a batch: check each branch, then compile after every merge
+
+**Before a branch joins a batch, build it on its own tip:**
+```bash
+cargo check --workspace --all-targets      # plus `cargo test --no-run` if it touches tests
+```
+A branch that fails is fixed **on its own branch**, never inside the batch. Agents often hand over
+without running anything — gates hold the machine, so their work is edit-only — and that hand-over
+is honest. Catching it is the assembler's job.
+
+Batch C skipped this and took in `fix/347-untrusted-text-labelling`, whose own tip never compiled:
+it added `quoted: Vec<QuotedText>` to two enums and left `QuotedText` out of `mod wire`'s import
+list. That was repaired inside the batch and misreported as a merge artifact, because the shape of
+the error — a missing name in an import list — looks exactly like one.
+
+Doing this also keeps **every merge step buildable, so the batch can be bisected later.** Batch C
+could not be: F46 began failing somewhere in it, and the midpoint would not build, so twelve of its
+twenty-one merge points were untestable. A batch that is not compiled at each merge cannot be
+bisected afterwards, exactly when a bisect is what you need.
+
+For a TypeScript-only branch, `pnpm typecheck` stands in for `cargo check`.
+
+### Compile after every merge
 A conflict announces itself; an **incompatibility does not**. When one branch changes a shared type
 or a function signature and other branches were written against the old shape, every branch merges
 cleanly and nothing is wrong until something compiles the combination.
