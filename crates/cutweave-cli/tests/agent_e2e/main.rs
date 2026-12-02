@@ -689,23 +689,22 @@ async fn a_perturbed_frame_fails_the_golden_compare() {
             let shift = |cell: usize, moved: &golden::Signature| {
                 i32::from(moved.cells[cell]) - i32::from(original.cells[cell])
             };
-            let (cell, moved) = tried
-                .iter()
-                .find(|(cell, delta, moved)| {
-                    let shift = shift(*cell, moved);
-                    shift.signum() == delta.signum() && shift.abs() >= delta.abs() - 2
-                })
-                .map(|(cell, _, moved)| (*cell, moved.clone()))
-                .unwrap_or_else(|| {
-                    let seen: Vec<(usize, i32, i32)> = tried
-                        .iter()
-                        .map(|(cell, delta, moved)| (*cell, *delta, shift(*cell, moved)))
-                        .collect();
-                    panic!(
-                        "{name} `{label}`: no cell takes the perturbation; (cell, delta, moved):                          {seen:?}; cells {:?}",
-                        original.cells
-                    )
-                });
+            let found = tried.iter().find(|(cell, delta, moved)| {
+                let shift = shift(*cell, moved);
+                shift.signum() == delta.signum() && shift.abs() >= delta.abs() - 2
+            });
+            let Some((cell, _, moved)) = found else {
+                let seen: Vec<(usize, i32, i32)> = tried
+                    .iter()
+                    .map(|(cell, delta, moved)| (*cell, *delta, shift(*cell, moved)))
+                    .collect();
+                panic!(
+                    "{name} `{label}`: no cell takes the perturbation; (cell, delta, moved): \
+                     {seen:?}; cells {:?}",
+                    original.cells
+                );
+            };
+            let cell = *cell;
             let failures = golden_failures(&golden, &[(label.clone(), moved.clone())]);
             assert!(
                 !failures.is_empty(),

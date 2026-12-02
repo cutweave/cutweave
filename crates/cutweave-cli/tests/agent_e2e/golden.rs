@@ -74,52 +74,45 @@ pub const PERTURBATION: i32 = TOLERANCE + 6;
 /// and a blend never leaves 0..=255, so a saturated colour cannot clip the change away (adding
 /// `delta` to each channel would: the colour bars of the test clips sit at 0 and 255).
 pub fn perturb(jpeg: &[u8], cell: usize, delta: i32) -> Vec<u8> {
-    let (w, h, rgb) = decode(jpeg);
-    let luma = |i: usize| {
-        (299.0 * f64::from(rgb[i]) + 587.0 * f64::from(rgb[i + 1]) + 114.0 * f64::from(rgb[i + 2]))
-            / 1000.0
-    };
-    let (mut sum, mut n) = (0.0, 0.0);
-    for y in 0..h {
-        for x in 0..w {
-            if cell_of(x, y, w, h) == cell {
-                sum += luma((y * w + x) * 3);
-                n += 1.0;
-            }
+    let (width, height, rgb) = decode(jpeg);
+    let in_cell = |pixel: usize| cell_of(pixel % width, pixel / width, width, height) == cell;
+    let (mut sum, mut count) = (0.0, 0.0);
+    for (pixel, px) in rgb.as_chunks::<3>().0.iter().enumerate() {
+        if in_cell(pixel) {
+            sum += (299.0 * f64::from(px[0]) + 587.0 * f64::from(px[1]) + 114.0 * f64::from(px[2]))
+                / 1000.0;
+            count += 1.0;
         }
     }
-    let mean = sum / f64::max(n, 1.0);
-    let d = f64::from(delta);
+    let mean = sum / f64::max(count, 1.0);
     // The fraction of the way to white (brighter) or to black (darker).
-    let k = if delta >= 0 {
-        d / (255.0 - mean).max(1.0)
+    let fraction = if delta >= 0 {
+        f64::from(delta) / (255.0 - mean).max(1.0)
     } else {
-        -d / mean.max(1.0)
+        f64::from(-delta) / mean.max(1.0)
     };
     assert!(
-        k <= 1.0,
+        fraction <= 1.0,
         "cell {cell} (mean {mean:.1}) has no room for {delta}"
     );
-    let mut rgba = Vec::with_capacity(w * h * 4);
-    for y in 0..h {
-        for x in 0..w {
-            let i = (y * w + x) * 3;
-            let here = cell_of(x, y, w, h) == cell;
-            for &c in &rgb[i..i + 3] {
-                let c = f64::from(c);
-                let v = match (here, delta >= 0) {
-                    (false, _) => c,
-                    (true, true) => c + k * (255.0 - c),
-                    (true, false) => c * (1.0 - k),
-                };
-                rgba.push(v.round().clamp(0.0, 255.0) as u8);
-            }
-            rgba.push(255);
+    let mut rgba = Vec::with_capacity(width * height * 4);
+    for (pixel, px) in rgb.as_chunks::<3>().0.iter().enumerate() {
+        let here = in_cell(pixel);
+        for &channel in px {
+            let value = f64::from(channel);
+            let value = match (here, delta >= 0) {
+                (false, _) => value,
+                (true, true) => value + fraction * (255.0 - value),
+                (true, false) => value * (1.0 - fraction),
+            };
+            // In 0..=255 by construction (a blend between the value and 0 or 255).
+            rgba.push(u8::try_from(value.round() as i64).unwrap());
         }
+        rgba.push(255);
     }
     let image = cutweave_render::Image {
-        width: u32::try_from(w).unwrap(),
-        height: u32::try_from(h).unwrap(),
+        width: u32::try_from(width).unwrap(),
+        height: u32::try_from(height).unwrap(),
         data: rgba,
     };
     let mut out = Vec::new();
@@ -165,14 +158,12 @@ impl Signature {
 
     /// The luma cells of a golden entry.
     pub fn golden_cells(golden: &Value) -> Vec<u8> {
-        golden["luma"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|v| u8::try_from(v.as_u64().unwrap_or(0)).unwrap_or(0))
-                    .collect()
-            })
-            .unwrap_or_default()
+        let Some(luma) = golden["luma"].as_array() else {
+            return Vec::new();
+        };
+        luma.iter()
+            .map(|v| u8::try_from(v.as_u64().unwrap_or(0)).unwrap_or(0))
+            .collect()
     }
 
     /// The largest cell difference to `golden`, or `None` when the picture has another shape.
