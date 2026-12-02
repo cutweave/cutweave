@@ -2922,6 +2922,7 @@ fn names_labels_paths_and_metadata_are_labelled_in_every_result() {
         ("project.open", "/project/violations/*/key"),
         ("project.open", "/project/violations/*/path"),
         ("project.open", "/project/violations/*/reason"),
+        ("project.open", "/project/violations/*/id"),
         ("project.close", "/project/violations/*/name"),
         ("media.list", "/media/*/name"),
         ("media.list", "/media/*/path"),
