@@ -50,13 +50,11 @@ async function crash(app: ElectronApplication): Promise<void> {
 }
 
 /**
- * Damages the newest committed edit in the project's journal, as a bad sector would: one byte of
- * its record flips, so its checksum no longer matches and recovery cannot read it. The journal's
- * frames are `len:u32le payload[len] crc:u32le` after an 8-byte magic, and the first frame of a
- * segment is its header, which carries the segment's `generation` (the newest is the one being
- * written to).
+ * The project's newest journal segment, read into frames. The journal's frames are
+ * `len:u32le payload[len] crc:u32le` after an 8-byte magic, and the first frame of a segment is
+ * its header, which carries the segment's `generation` (the newest is the one being written to).
  */
-function damageNewestRecord(projectFolder: string): void {
+function newestSegment(projectFolder: string) {
   const dir = path.join(projectFolder, ".cutweave", "journal");
   const frames = (bytes: Buffer) => {
     const out: { start: number; entry: { type?: string; generation?: number } }[] = [];
@@ -81,12 +79,37 @@ function damageNewestRecord(projectFolder: string): void {
     })
     .sort((a, b) => (a.frames[0]?.entry.generation ?? 0) - (b.frames[0]?.entry.generation ?? 0));
   const newest = segments.at(-1);
-  const last = newest?.frames.filter((f) => f.entry.type === "commit").at(-1);
-  if (newest === undefined || last === undefined) throw new Error(`no commit in ${dir}`);
-  // Inside the payload, past the 4-byte length: the length stays whole, the checksum fails.
-  const at = last.start + 4 + 16;
-  newest.bytes[at] = (newest.bytes[at] ?? 0) ^ 0x55;
-  writeFileSync(newest.file, newest.bytes);
+  if (newest === undefined) throw new Error(`no journal segment in ${dir}`);
+  return newest;
+}
+
+/**
+ * Flips one byte inside the payload of `frame`, as a bad sector would: past the 4-byte length,
+ * so the length stays whole and the checksum fails.
+ */
+function flipInside(segment: ReturnType<typeof newestSegment>, frame: { start: number }): void {
+  const at = frame.start + 4 + 16;
+  segment.bytes[at] = (segment.bytes[at] ?? 0) ^ 0x55;
+  writeFileSync(segment.file, segment.bytes);
+}
+
+/** Damages the newest committed edit in the project's journal, so recovery cannot read it. */
+function damageNewestRecord(projectFolder: string): void {
+  const newest = newestSegment(projectFolder);
+  const last = newest.frames.filter((f) => f.entry.type === "commit").at(-1);
+  if (last === undefined) throw new Error(`no commit in ${newest.file}`);
+  flipInside(newest, last);
+}
+
+/**
+ * Damages the header of the project's newest journal segment. Nothing then says which saved
+ * project the segment continues, so none of the edits in it can be read (#398).
+ */
+function damageNewestHeader(projectFolder: string): void {
+  const newest = newestSegment(projectFolder);
+  const header = newest.frames[0];
+  if (header === undefined) throw new Error(`no header in ${newest.file}`);
+  flipInside(newest, header);
 }
 
 /** Media and clips the editor shows for the open project. */
@@ -236,6 +259,55 @@ test.describe("F12 app crash and recovery", () => {
           "backups",
         );
         expect(readdirSync(backups).some((f) => f.startsWith("journal-replaced-"))).toBe(true);
+      } finally {
+        await quitApp(second.app, second.page, "discard", second.mainLog);
+        await second.close();
+      }
+    } finally {
+      work.remove();
+      removeDir(home);
+    }
+  });
+
+  // #398: the disk damaged the journal's header after the crash, so none of the unsaved edits can
+  // be read. The project used to open as last saved with no word, and the journal went to the
+  // backups folder unannounced. The dialog now says, in one sentence, that the edits could not be
+  // read and where they are kept, and offers Discard alone.
+  test("after a crash that left the journal unreadable, the dialog says so and offers Discard alone", async () => {
+    const info = test.info();
+    const work = workspace();
+    const home = profileDir();
+    try {
+      const first = await launchFlowApp(work, home);
+      await createProject(first.app, first.page, "Unreadable", work.dir);
+      await importWithButton(first.app, first.page, [work.file("interview.mp4")]);
+      await expect(dirtyDot(first.page)).toBeVisible();
+      await crash(first.app);
+      await first.close();
+      const folder = path.dirname(projectDoc(work.dir, "Unreadable"));
+      damageNewestHeader(folder);
+
+      await waitProfileFree(home);
+      const second = await launchFlowApp(work, home);
+      try {
+        await openRecent(second.page, "Unreadable.cutweave");
+        const recovery = recoveryDialog(second.page);
+        await expect(recovery.dialog).toBeVisible();
+        await expect(recovery.dialog).toContainText("Cutweave closed before Unreadable was saved.");
+        await expect(
+          recovery.dialog.getByText(
+            "Your unsaved edits could not be read and are kept in the project's backups folder.",
+          ),
+        ).toBeVisible();
+        await expect(recovery.restore).toHaveCount(0);
+        await snapshot(second.page, info, "recovery offered with nothing readable");
+        await recovery.discard.click();
+        await expect(recovery.dialog).toBeHidden();
+        // The project as it was last saved, and the unreadable journal where the dialog said.
+        await expect(second.page.getByText("No media yet")).toBeVisible();
+        await expect(dirtyDot(second.page)).toBeHidden();
+        const backups = path.join(folder, ".cutweave", "backups");
+        expect(readdirSync(backups).some((f) => f.startsWith("journal-unreadable-"))).toBe(true);
       } finally {
         await quitApp(second.app, second.page, "discard", second.mainLog);
         await second.close();
