@@ -831,10 +831,8 @@ impl MediaBackend for FakeBackend {
                     };
                     if !same_video || !same_audio {
                         return Err(MediaError::Invalid {
-                            message: format!(
-                                "`{}` does not have the streams of the first part",
-                                path::display(part)
-                            ),
+                            message: "a part does not have the streams of the first part"
+                                .to_owned(),
                         });
                     }
                     if let (Some(a), Some(b)) = (&mut j.video, &media.video) {

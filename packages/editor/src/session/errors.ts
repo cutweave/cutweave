@@ -30,7 +30,11 @@ const REASON_KEYS: Readonly<Record<string, TKey>> = {
 /** Why a project command was refused, for a toast body. */
 export function describeProjectError(error: RpcError, t: Translate): string {
   const reason = error.data?.reason;
-  if (error.code === "invalid" && typeof reason === "string" && Object.hasOwn(REASON_KEYS, reason)) {
+  if (
+    error.code === "invalid" &&
+    typeof reason === "string" &&
+    Object.hasOwn(REASON_KEYS, reason)
+  ) {
     const key = REASON_KEYS[reason];
     if (key !== undefined) return t(key);
   }

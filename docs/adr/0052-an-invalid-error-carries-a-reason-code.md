@@ -222,7 +222,9 @@ Unix time in it (#400).
   names are the issue's; the source showed no better split. `#[non_exhaustive]` like
   `CompoundReason`.
 - **Where.** `session::io_error`, the one conversion of a `ProjectIoError` into a `CmdError`,
-  sets them for `project.open`, `project.save_as` and engine-side opens. No `limit` is set.
+  sets them, so `project.open` and `project.save_as` carry them. An engine *started* on a project
+  that will not open reports `StartError` and the launch protocol's codes, which are unchanged.
+  No `limit` is set.
 - **The messages lost their paths (#347's rule, #401).** `ProjectIoError`'s texts no longer
   quote the path, the folder or the project name; `io_error` puts the path (or the name) in
   `quoted`. A lock names neither its holder's process nor its start time in any message: they
