@@ -101,8 +101,10 @@ pub fn write(dir: &Path, sessions: &[Session<'_>]) {
         "cutweave_gpu".into(),
         json!(std::env::var("CUTWEAVE_GPU").ok()),
     );
+    let transport = crate::agent::Transport::from_env().name();
+    run.insert("transport".into(), json!(transport));
     let mut summary = format!(
-        "### Scripted agents ({}, {})\n\n\
+        "### Scripted agents ({}, {}, {transport})\n\n\
          | script | calls (budget) | tools/list bytes | result bytes | adapter | worst frame distance (limit {TOLERANCE}) | export | export bytes | fingerprint |\n\
          |---|---|---|---|---|---|---|---|---|\n",
         std::env::consts::OS,
@@ -155,7 +157,7 @@ pub fn write(dir: &Path, sessions: &[Session<'_>]) {
                 "calls": o.calls.len(),
                 "budget": s.budget,
                 "tools_list_bytes": o.tools_list_bytes,
-                "tools_listed": o.tools_listed.len(),
+                "tools_listed": o.tools_listed,
                 "result_bytes_total": o.calls.iter().map(|c| c.result_bytes).sum::<usize>(),
                 "image_bytes_total": o.calls.iter().map(|c| c.image_bytes).sum::<usize>(),
                 "waits_while_running": o.calls.iter().filter(|c| c.still_running).count(),

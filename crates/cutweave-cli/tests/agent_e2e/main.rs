@@ -203,8 +203,16 @@ pub fn example_path(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// `CUTWEAVE_UPDATE_FIXTURES`: rewrite the fixtures, goldens and `docs/examples`. Only a headless
+/// run may: the attach transport is compared with what the headless one recorded.
 pub fn updating() -> bool {
-    std::env::var_os("CUTWEAVE_UPDATE_FIXTURES").is_some()
+    let update = std::env::var_os("CUTWEAVE_UPDATE_FIXTURES").is_some();
+    assert!(
+        !update || agent::Transport::from_env() == agent::Transport::Headless,
+        "CUTWEAVE_UPDATE_FIXTURES is for the headless transport: the fixtures, the goldens and \
+         docs/examples are what an attach run is compared with"
+    );
+    update
 }
 
 /// `value` with every untrusted-text label of the MCP layer (`{"untrusted": true, "text": s}`,
@@ -577,9 +585,23 @@ async fn the_run_leaves_its_evidence() {
     );
 }
 
+/// The transcript without its "`tools/list` offered N tools" part: a GUI engine lists more tools
+/// than a headless one (the README says which), so an attach run's transcript is compared with the
+/// headless one call by call, without that count.
+fn without_tool_count(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            line.split_once(" `tools/list` offered ")
+                .map_or(line, |(calls, _)| calls)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The generated transcript and the byte records (`docs/examples`). With
 /// `CUTWEAVE_UPDATE_FIXTURES=1` they are written; otherwise the transcript must be what the
-/// scripts did (the byte records change with the platform's encoders and are not compared).
+/// scripts did (the byte records change with the platform's encoders and are not compared). Over
+/// the attach transport it is compared without the count of listed tools.
 #[tokio::test]
 async fn the_transcript_is_what_the_scripts_did() {
     let (Some(a), Some(b)) = (
@@ -605,12 +627,17 @@ async fn the_transcript_is_what_the_scripts_did() {
         .unwrap();
     }
     let on_disk = std::fs::read_to_string(&md_path)
-        .expect("docs/examples/agent-session-p2.md (CUTWEAVE_UPDATE_FIXTURES=1 writes it)");
-    assert_eq!(
-        on_disk.replace("\r\n", "\n"),
-        text,
-        "the transcript is stale"
-    );
+        .expect("docs/examples/agent-session-p2.md (CUTWEAVE_UPDATE_FIXTURES=1 writes it)")
+        .replace("\r\n", "\n");
+    if agent::Transport::from_env() == agent::Transport::Attach {
+        assert_eq!(
+            without_tool_count(&on_disk),
+            without_tool_count(&text),
+            "the attach run's calls differ from the headless transcript"
+        );
+    } else {
+        assert_eq!(on_disk, text, "the transcript is stale");
+    }
     assert!(json_path.is_file(), "the byte records are missing");
 }
 

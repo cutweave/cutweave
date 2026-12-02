@@ -18,6 +18,7 @@ run uploads.
 ```sh
 just agent-e2e                                   # FFmpeg bundle + corpus required
 CUTWEAVE_GPU=software just agent-e2e             # on the software adapter, as CI runs it
+just agent-e2e-attach                            # the attach run against a GUI engine
 CUTWEAVE_UPDATE_FIXTURES=1 just agent-e2e        # rewrite fixtures, goldens and docs/examples
 ```
 
@@ -27,6 +28,7 @@ CUTWEAVE_UPDATE_FIXTURES=1 just agent-e2e        # rewrite fixtures, goldens and
 | `CUTWEAVE_GPU` | the adapter (`software`: WARP on Windows, lavapipe on Linux; default: the best one) |
 | `CUTWEAVE_GPU_REQUIRED=1` | fail when the engine rendered on the CPU reference renderer (no adapter opened) |
 | `CUTWEAVE_AGENT_E2E_OUT=DIR` | write the run's evidence there (relative: from the checkout's root) |
+| `CUTWEAVE_AGENT_E2E_TRANSPORT` | `headless` (default) or `attach` ([The attach run](#the-attach-run)) |
 | `CUTWEAVE_CORPUS_DIR` | the corpus, else `testdata/corpus` of this checkout or of the main checkout |
 | `CUTWEAVE_UPDATE_FIXTURES=1` | regenerate; see [Changing a golden](#changing-a-golden) first |
 
@@ -43,18 +45,19 @@ compared with a value from another.
 
 | what | compared with | how | across machines |
 |---|---|---|---|
-| tools called, their arguments and order | the transcript in `docs/examples/agent-session-p2.md` | exact | yes: ids are seeded, the working folder is replaced by `<work>`, and the transcript has no sizes |
-| number of tool calls | the budget (40 and 30) | at most | yes (see [Waiting for jobs](#waiting-for-jobs)) |
+| tools called, their arguments and order | the transcript in `docs/examples/agent-session-p2.md` | exact, without the waits that found their job still running | yes: ids are seeded, the working folder is replaced by `<work>`, the transcript has no sizes, and the waits that depend on the machine's speed are left out ([Waiting for jobs](#waiting-for-jobs)) |
+| number of tool calls | the budget (40 and 30) | at most, **every** call counted | yes, but a slow machine spends more of it ([Waiting for jobs](#waiting-for-jobs)) |
 | final `timeline_get` (depth 2), ids replaced by their order | `tests/fixtures/agent_e2e_*_timeline.json` | exact | yes: the document has no floating-point results of rendering or decoding |
 | MCP run against the same edits made with the CLI | the CLI's `timeline.get` and `item.get` | exact, ids and MCP's untrusted labels removed | no: both sides come from one run |
-| a second run of each script on the same machine | the first run: calls, results, byte sizes, timeline, frame signatures, probe | exact | no |
-| exported file of that second run | the first run's file | byte for byte | **no, never across machines** |
+| a second run of each script on the same machine | the first run: calls, results, byte sizes, timeline, frame signatures, probe | exact, without the waits that found their job still running | no |
+| exported file of that second run | the first run's file | byte for byte | **no, never across machines or adapters** |
 | rendered frames (`render_frame`) | `tests/fixtures/agent_e2e_*_golden.json`, one set for every OS and adapter | 8x8 luma grid, at most **12/255** per cell | yes, within the tolerance |
 | contact sheet | its cells and size | the B-roll is in the cells at 8 s and 16 s (exact); 10 KB to 400 KB | yes |
 | loudness after `audio.normalize` | -14 LUFS | within 0.5 LU | yes |
 | export, through `ffprobe` | H.264 and AAC, 1920x1080 or 1080x1920, 30 fps, the timeline's length | exact, the length within one frame (1/30 s) | yes |
 | byte records (`bytes.json`: `tools/list`, each result, images) | nothing | recorded only | no: image sizes follow the pixels |
 | export size and fingerprint (`run.json`) | nothing | recorded only | no; they show whether two machines happened to agree |
+| the adapter that rendered (`run.json`) | with `CUTWEAVE_GPU_REQUIRED=1`: not the CPU reference renderer | present | recorded per run |
 
 ### Frames: one golden set for every OS
 
@@ -66,9 +69,9 @@ a cell by a few levels at most:
 
 - **the adapter**: WARP (Windows CI), lavapipe (Linux CI), Metal (macOS CI) and hardware GPUs
   round the YUV-to-RGB conversion, the scaling filter and the linear-light blend differently.
-  Measured on one Windows machine against the goldens: the RTX 3080 (Vulkan) 0, WARP
-  (`CUTWEAVE_GPU=software`) MEASURED_WARP, the CPU reference renderer MEASURED_CPU (worst cell, of
-  255);
+  Measured on one Windows machine against the goldens, worst cell of the five frames: the RTX
+  3080 (Vulkan) 0, WARP (`CUTWEAVE_GPU=software`) 0, the CPU reference renderer MEASURED_CPU. An
+  8x8 mean over a 256x144 or 108x192 frame averages the adapters' rounding away;
 - **the corpus**: the generated clips (`testdata/generate/*.sh`) are encoded on each machine by
   its FFmpeg bundle, and x264's output follows the number of threads, so their bytes differ while
   their pictures stay within a level or two; the Sintel trailer is downloaded, the same bytes
@@ -90,13 +93,14 @@ the reason in the commit and in this section, and the shared golden stays the de
 
 ### Exports: per machine only
 
-Two exports of the same timeline on the same machine are byte-identical (the deterministic test).
-Nothing shows that Windows, macOS and Linux produce the same bytes: the FFmpeg bundles are built
-per OS, x264's output depends on its thread count, and the frames come from different adapters.
-So the exported bytes are compared only within one machine. Across machines the export is held
-to the `ffprobe` checks: codecs, size, frame rate and length within one frame. `run.json`
-records each export's size and FNV-1a fingerprint, so a match across machines can be seen; no
-test relies on one.
+Two exports of the same timeline on the same machine and adapter are byte-identical (the
+deterministic test). Across adapters they are not, even on one machine: the RTX 3080 and WARP
+exported different bytes of the same YouTube edit (27,444,712 and 27,443,487 bytes) while their
+frame signatures were identical. Between operating systems the FFmpeg bundles are built
+separately and x264's output follows its thread count as well. So the exported bytes are
+compared only within one run on one machine; across machines the export is held to the `ffprobe`
+checks: codecs, size, frame rate and length within one frame. `run.json` records each export's
+size and FNV-1a fingerprint, so a match across machines could be seen; no test relies on one.
 
 ### The perturbed-frame check
 
@@ -108,13 +112,45 @@ itself, so the failure is the perturbation's. It runs on every OS, on that OS's 
 
 ### Waiting for jobs
 
-`job_wait` waits at most 60 s per call (the engine's cap), and the scripts call it again while a
-job runs. A machine slow enough that an analysis or an export outlasts 60 s therefore makes more
-calls: the transcript and the second-run comparison then differ by a repeated `job_wait`, and the
-budgets (35 of 40 and 29 of 30 calls on a fast machine) shrink. On the Windows machine the
-whole suite takes about MEASURED_SECONDS s and no wait is repeated. A CI failure that is only an
-extra `job_wait` is the runner's speed, not a regression; the `job_waits` count in `run.json`
-shows it.
+A wait lasts at most 60 s per call (the engine's cap on `job_wait` and `job.wait_all`), and the
+scripts wait again while the job runs. How many waits a run needs is therefore the machine's
+speed, not the script's: on one Windows machine the YouTube export took one wait on the RTX 3080
+and three on WARP. The rules:
+
+- The import's analysis is waited for with one `job.wait_all` (ADR-0056), not one `job_wait` per
+  job, so a script spends 28 (YouTube edit) and 26 (short) calls when nothing has to be waited
+  for twice.
+- A wait that returned with its job still running is marked (`still_running`). It **counts toward
+  the budget**, which stays 40 and 30, every call included.
+- It is **left out of the transcript compare and of the second-run compare**: both are about what
+  the script did and what the engine answered, and the number of extra waits differs from one
+  run to the next on the same machine.
+- `run.json` (`waits_while_running`) and `bytes.json` say how many there were. A budget failure
+  whose excess is all such waits is the runner's speed, not a regression in the script.
+
+Measured on a 16-core Windows machine: on the RTX 3080 no wait is repeated and the suite takes
+80 s; on WARP, one test at a time as CI runs them (`RUST_TEST_THREADS=1`), the YouTube edit
+repeats 2 waits (30 of 40 calls) and the short 1 (27 of 30), and the suite takes 550 s. A runner
+with 3 or 4 vCPUs renders slower still, so the short's budget is the tightest margin of the
+three-OS run.
+
+## The attach run
+
+`just agent-e2e-attach` runs the same scripts over the attach transport: each script starts
+`cutweave engine` in GUI mode (its UI credential on stdin, as the desktop app starts it; seeded
+ids with `--i-know-this-is-a-test`; `CUTWEAVE_AUDIO=null`), and the agent is `cutweave mcp
+--attach` to that engine through its run-file, so it edits the document an editor would show.
+Every test runs, against the same fixtures and goldens; the evidence goes to
+`target/agent-e2e-attach/` (`run.json` has `"transport": "attach"`), to compare with a CI run's.
+It is run by hand only, never on a schedule, and `CUTWEAVE_UPDATE_FIXTURES` refuses it: the
+fixtures come from the headless transport.
+
+One difference is expected and allowed: the attached proxy lists two more tools,
+`engines_list` and `engine_attach` (35 instead of 33, 33,798 bytes of `tools/list` instead of
+33,177), so the attach transcript is compared with the headless one call by call, without the
+"`tools/list` offered N tools" count. Measured on the RTX 3080: the same 28 and 26 calls, the
+same result bytes call for call, frame distance 0, and the same export bytes as the headless run
+on that adapter.
 
 ## Changing a golden
 

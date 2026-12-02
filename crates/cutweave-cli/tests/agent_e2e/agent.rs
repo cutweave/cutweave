@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The scripted agent's client: `cutweave mcp --headless` over stdio, one rmcp client, and a
-//! recording of every call (its arguments, the text the server answered with and the bytes of the
-//! whole result) so the run can be written down as a transcript and its cost tracked.
+//! The scripted agent's client: `cutweave mcp` over stdio, one rmcp client, and a recording of
+//! every call (its arguments, the text the server answered with and the bytes of the whole result)
+//! so the run can be written down as a transcript and its cost tracked.
+//!
+//! [`Transport`] says which engine `cutweave mcp` reaches: its own headless one (CI), or a GUI
+//! engine it attaches to, started here the way the desktop app starts it (the attach run).
 //!
 //! The agent has exactly one door: [`Agent::call`] is `tools/call`, and `tools/list` is read once
 //! at the start. Nothing here reads the document, the engine's files or its internal APIs. The
@@ -14,6 +17,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
+use cutweave_api::Token;
 use rmcp::RoleClient;
 use rmcp::{
     ClientHandler, ServiceExt as _,
@@ -21,12 +25,115 @@ use rmcp::{
     service::RunningService,
 };
 use serde_json::{Value, json};
-use tokio::io::AsyncReadExt as _;
+use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _};
 
 const BIN: &str = env!("CARGO_BIN_EXE_cutweave");
 
 /// Flicks per second.
 pub const SEC: i64 = 705_600_000;
+
+/// How the agent reaches the engine (`CUTWEAVE_AGENT_E2E_TRANSPORT`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transport {
+    /// `cutweave mcp --headless`: a one-shot engine inside the MCP process. The default; CI.
+    Headless,
+    /// `attach`: a GUI-mode engine (`cutweave engine` with its UI credential on stdin, as the
+    /// desktop app starts it, here with seeded ids and no sound), and `cutweave mcp --attach`
+    /// to it through its run-file: the agent edits the document an editor would show (#356's
+    /// attach run, `just agent-e2e-attach`).
+    Attach,
+}
+
+impl Transport {
+    /// From `CUTWEAVE_AGENT_E2E_TRANSPORT` (`headless`, the default, or `attach`).
+    pub fn from_env() -> Transport {
+        match std::env::var("CUTWEAVE_AGENT_E2E_TRANSPORT").as_deref() {
+            Ok("attach") => Transport::Attach,
+            Ok("" | "headless") | Err(_) => Transport::Headless,
+            Ok(other) => panic!("CUTWEAVE_AGENT_E2E_TRANSPORT={other}: use headless or attach"),
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Transport::Headless => "headless",
+            Transport::Attach => "attach",
+        }
+    }
+}
+
+/// The GUI engine of an attach run; its stdin is the handshake pipe, and closing it stops it.
+struct GuiEngine {
+    child: tokio::process::Child,
+    stdin: tokio::process::ChildStdin,
+}
+
+impl GuiEngine {
+    /// Starts `cutweave engine` in GUI mode on `work` with seeded ids, sends a fresh UI
+    /// credential and waits for its ready line.
+    async fn start(seed: u32, work: &Path, cache: &Path, run_dir: &Path) -> GuiEngine {
+        let mut child = tokio::process::Command::new(BIN)
+            .args([
+                "engine",
+                "--port",
+                "0",
+                "--no-log",
+                "--i-know-this-is-a-test",
+            ])
+            .args(["--deterministic-ids", &seed.to_string()])
+            .arg("--run-dir")
+            .arg(run_dir)
+            .arg("--allow-root")
+            .arg(work)
+            .arg("--cache-dir")
+            .arg(cache)
+            // A test engine is silent: no output device is opened.
+            .env("CUTWEAVE_AUDIO", "null")
+            .env_remove("CUTWEAVE_DETERMINISTIC_IDS")
+            .env_remove("CUTWEAVE_DEV_STUB_MEDIA")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("spawn cutweave engine");
+        let mut stdin = child.stdin.take().unwrap();
+        let token = Token::generate().expect("a UI credential");
+        stdin
+            .write_all(format!("{}\n", token.expose()).as_bytes())
+            .await
+            .expect("send the UI credential");
+        stdin.flush().await.unwrap();
+        let mut lines = tokio::io::BufReader::new(child.stdout.take().unwrap()).lines();
+        loop {
+            let line = tokio::time::timeout(Duration::from_secs(60), lines.next_line())
+                .await
+                .expect("the GUI engine is ready within 60 s")
+                .expect("read the engine's stdout")
+                .expect("the GUI engine said ready before closing its stdout");
+            let event: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+            match event["event"].as_str() {
+                Some("ready") => break,
+                Some("error") => panic!("the GUI engine did not start: {line}"),
+                _ => {}
+            }
+        }
+        // The engine writes nothing more that matters; keep its stdout drained.
+        tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
+        GuiEngine { child, stdin }
+    }
+
+    /// Closes the handshake pipe (the engine's signal to stop) and returns its exit code.
+    async fn stop(self) -> Option<i32> {
+        let GuiEngine { mut child, stdin } = self;
+        drop(stdin);
+        tokio::time::timeout(Duration::from_secs(60), child.wait())
+            .await
+            .expect("the GUI engine stops when its stdin closes")
+            .expect("wait")
+            .code()
+    }
+}
 
 /// What a tool call cost and said.
 #[derive(Clone, Debug)]
@@ -66,6 +173,8 @@ pub struct Reply {
 pub struct Agent {
     service: RunningService<RoleClient, Client>,
     child: Option<(tokio::process::Child, tokio::task::JoinHandle<String>)>,
+    /// The engine `cutweave mcp` attached to (attach transport only).
+    gui: Option<GuiEngine>,
     calls: Mutex<Vec<Call>>,
     /// The working folder, as the recordings must not show it.
     work: String,
@@ -74,14 +183,32 @@ pub struct Agent {
 }
 
 impl Agent {
-    /// Spawns `cutweave mcp --headless --deterministic-ids <seed>` allowed to read and write
-    /// `work`, caching in `cache`.
+    /// Spawns `cutweave mcp` over [`Transport::from_env`]: headless, `--deterministic-ids <seed>`
+    /// allowed to read and write `work`, caching in `cache`; or attached to a GUI engine started
+    /// with the same seed, folder and cache.
     pub async fn start(seed: u32, work: &Path, cache: &Path) -> Agent {
-        let mut child = tokio::process::Command::new(BIN)
-            .args(["mcp", "--headless", "--no-log"])
-            .args(["--deterministic-ids", &seed.to_string()])
-            .args(["--allow-root", work.to_str().unwrap()])
-            .args(["--cache-dir", cache.to_str().unwrap()])
+        let mut command = tokio::process::Command::new(BIN);
+        let gui = match Transport::from_env() {
+            Transport::Headless => {
+                command
+                    .args(["mcp", "--headless", "--no-log"])
+                    .args(["--deterministic-ids", &seed.to_string()])
+                    .args(["--allow-root", work.to_str().unwrap()])
+                    .args(["--cache-dir", cache.to_str().unwrap()]);
+                None
+            }
+            Transport::Attach => {
+                let run_dir = work.join("run");
+                std::fs::create_dir_all(&run_dir).unwrap();
+                let gui = GuiEngine::start(seed, work, cache, &run_dir).await;
+                command
+                    .args(["mcp", "--attach", "--run-dir"])
+                    .arg(&run_dir)
+                    .args(["--pid", &gui.child.id().unwrap().to_string()]);
+                Some(gui)
+            }
+        };
+        let mut child = command
             .env_remove("CUTWEAVE_DETERMINISTIC_IDS")
             .env_remove("CUTWEAVE_DEV_STUB_MEDIA")
             .stdin(Stdio::piped())
@@ -105,6 +232,7 @@ impl Agent {
         Agent {
             service,
             child: Some((child, stderr)),
+            gui,
             calls: Mutex::new(Vec::new()),
             work: work.to_string_lossy().replace('\\', "/"),
             tools_list_bytes,
@@ -254,16 +382,27 @@ impl Agent {
             .await
     }
 
-    /// Closes the session; returns the child's exit code and stderr.
+    /// Closes the session; returns the child's exit code and stderr. An attached GUI engine is
+    /// stopped afterwards and must exit cleanly too.
     pub async fn close(self) -> (Option<i32>, String) {
-        let Agent { service, child, .. } = self;
+        let Agent {
+            service,
+            child,
+            gui,
+            ..
+        } = self;
         let _ = service.cancel().await;
         let (mut child, stderr) = child.unwrap();
         let status = tokio::time::timeout(Duration::from_secs(30), child.wait())
             .await
             .expect("cutweave mcp exits when its stdin closes")
             .expect("wait");
-        (status.code(), stderr.await.unwrap_or_default())
+        let stderr = stderr.await.unwrap_or_default();
+        if let Some(gui) = gui {
+            let code = gui.stop().await;
+            assert_eq!(code, Some(0), "the GUI engine's exit code");
+        }
+        (status.code(), stderr)
     }
 }
 

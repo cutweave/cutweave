@@ -157,6 +157,10 @@ mcp-conformance:
 agent-e2e:
     . scripts/ffmpeg/env.sh && CUTWEAVE_AGENT_E2E_REQUIRED=1 cargo test -p cutweave-cli --features ffmpeg --test agent_e2e
 
+# The same two scripted agents over the attach transport (#356): each against a GUI-mode engine started as the desktop app starts it, through `cutweave mcp --attach`. Same checks, same fixtures; the transcript, call counts and byte sizes go to target/agent-e2e-attach/ (CUTWEAVE_AGENT_E2E_OUT) to compare with a CI run. By hand only, never scheduled
+agent-e2e-attach:
+    . scripts/ffmpeg/env.sh && CUTWEAVE_AGENT_E2E_REQUIRED=1 CUTWEAVE_AGENT_E2E_TRANSPORT=attach CUTWEAVE_AGENT_E2E_OUT="${CUTWEAVE_AGENT_E2E_OUT:-target/agent-e2e-attach}" cargo test -p cutweave-cli --features ffmpeg --test agent_e2e
+
 # MCP Inspector CLI (pinned) against `cutweave mcp --headless` (stdio) and a headless engine's /mcp (HTTP). Needs Node and network (npx); not part of `just check`.
 mcp-inspect:
     cargo build -p cutweave-cli
