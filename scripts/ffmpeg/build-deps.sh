@@ -43,7 +43,16 @@ build_amf() (
 )
 
 build_libvpl() (
-  cw_cmake "$(cw_extract libvpl)" "$CW_BLD/libvpl" \
+  local src
+  src="$(cw_extract libvpl)"
+  # v2.17.0 redefines wcscpy_s/wcscat_s whenever _MSC_VER is below 1400, which is always under
+  # MinGW, and the macros break newer mingw-w64 headers (stralign.h). Upstream fixed the guard
+  # after the release (defined(_MSC_VER) && ...); drop this when the pin moves past v2.17.0.
+  sed -i -e 's/^#if _MSC_VER < 1400$/#if defined(_MSC_VER) \&\& _MSC_VER < 1400/' \
+    "$src/libvpl/src/windows/mfx_dispatcher_defs.h"
+  grep -q '^#if defined(_MSC_VER) && _MSC_VER < 1400$' \
+    "$src/libvpl/src/windows/mfx_dispatcher_defs.h" || cw_die "libvpl: the _MSC_VER guard patch did not apply"
+  cw_cmake "$src" "$CW_BLD/libvpl" \
     -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DINSTALL_EXAMPLES=OFF
 )
 
