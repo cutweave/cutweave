@@ -19,29 +19,9 @@ name: Bench
 # `bench_compare.py preflight` fails the job if a download is still missing (#345).
 
 on:
-  pull_request:
-    paths:
-      - "crates/**"
-      - "apps/desktop/**"
-      - "packages/**"
-      - "bench/**"
-      - "tools/bench-compare/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/bench.yml"
-  push:
-    branches: [main]
-    paths:
-      - "crates/**"
-      - "apps/desktop/**"
-      - "packages/**"
-      - "bench/**"
-      - "tools/bench-compare/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/bench.yml"
-  schedule:
-    - cron: "37 1 * * *"
+  # Manual only (product owner, 2026-12-02; #421): Actions runs happen when the owner approves them,
+  # the same as nightly.yml. The pull-request and main triggers and the 01:37 schedule come back
+  # when the owner turns CI back on; the jobs below still read github.event_name for them.
   workflow_dispatch:
 
 permissions:
@@ -289,4 +269,4 @@ jobs:
           name: bench-trend
           path: staging/site/index.html
       - name: Publish it on bench-data
-        run: bash tools/bench-compare/publish.sh staging "bench: trend page"
+        run: 'bash tools/bench-compare/publish.sh staging "bench: trend page"'
