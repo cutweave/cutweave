@@ -150,20 +150,19 @@ last fallback when no adapter opens.
 |---|---|---|
 | Windows (`windows-latest`) | `software` | WARP, the Microsoft Basic Render Driver (dx12, `Cpu`); measured here |
 | Linux (`ubuntu-24.04`) | `software` | lavapipe (Vulkan, `Cpu`) from `mesa-vulkan-drivers`, installed by the job |
-| macOS (`macos-latest`, arm64) | `auto` | Metal on the virtual machine's GPU, if the runner exposes one |
+| macOS (`macos-latest`, arm64) | `auto` | Metal on the virtual machine's GPU; the hosted runner has one |
 
 macOS has no software rasterizer wgpu can use (`software` finds no adapter there), so its job
-renders with Metal, not in software. Whether the hosted runner exposes a Metal device is not
-established: the one recorded probe (`gpu-probe (macos-latest)`, CI run 45071858433) printed
-nothing for `system_profiler SPDisplaysDataType`, and the repository has no wgpu adapter list
-from that runner. The first three-OS run settles it: `run.json` names the adapter, and with
-`CUTWEAVE_GPU_REQUIRED=1` a runner without one fails instead of passing on the CPU renderer
-(whose frames would pass the goldens, see above).
+renders with Metal, not in software. The hosted runner does expose a Metal device, although
+`system_profiler SPDisplaysDataType` prints nothing there: the first three-OS run (CI run
+46930713565, 2026-12-02) passed all nine tests with `CUTWEAVE_GPU_REQUIRED=1`, which fails a
+run that falls back to the CPU renderer (whose frames would pass the goldens, see above), and
+its `run.json` names the adapter.
 
 ## Known limits
 
 - **macOS does not render in software** (#356 asks for software rendering on every OS): it uses
-  Metal when the runner has it, see [The adapter on each OS](#the-adapter-on-each-os).
+  Metal, which the hosted runner has, see [The adapter on each OS](#the-adapter-on-each-os).
   **Since filed (#423)**
 - **The attach run has no desktop app in it.** It attaches to a GUI-mode engine started the way
   the app starts it, not to an engine whose Electron window is open, so the app's own clients
