@@ -27,6 +27,7 @@ import { useNativeMenuCommands } from "./appCommands.ts";
 import { EngineNotices } from "./EngineNotices.tsx";
 import { ProjectDialogs, ReadOnlyBanner } from "./ProjectDialogs.tsx";
 import { SettingsDialog } from "./SettingsDialog.tsx";
+import { TakesNotice } from "./TakesNotice.tsx";
 import { TOAST_VIEWPORT_CLASS, Toasts } from "./Toasts.tsx";
 import { TopBar } from "./TopBar.tsx";
 
@@ -104,6 +105,7 @@ function Shell() {
           </main>
         </div>
         <EngineNotices />
+        <TakesNotice />
         <ProjectDialogs />
         <ExportDialog />
         <AboutDialog />
