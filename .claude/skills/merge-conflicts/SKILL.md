@@ -85,6 +85,23 @@ bisected afterwards, exactly when a bisect is what you need.
 
 For a TypeScript-only branch, `pnpm typecheck` stands in for `cargo check`.
 
+**A `verifyDepsBeforeRun` failure means install and rerun, never fail the branch.** A worktree with
+no `node_modules` makes `pnpm typecheck` exit 1 with `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN` before it
+type-checks anything, so the branch is **unchecked**, not broken. Three of batch D's seven branches
+reported exactly that; `pnpm install --offline --frozen-lockfile` (no network) and a rerun found
+one of them clean and gave the other two their real errors. Taking the exit code at face value
+would have sent three branches back and condemned a branch that was fine.
+
+**`impl Iterator` with two `return` sites never compiles**, whatever you do to the ranges. Each
+closure is its own type, so `Map<Range, {closure@97}>` and `Map<Range, {closure@103}>` are still
+different types: matching the range kind is not enough, and suggesting it wastes a round trip.
+Make one path produce the other's value (an empty range of the same shape), or box it.
+
+**A branch whose tip has never compiled usually has more than one error.** `wp/294`'s visible
+failure was one `E0308` in the cache crate; once that was fixed, the engine half showed a missing
+re-export, a method that does not exist, an `Arc` treated as `Copy` and a non-exhaustive match.
+Fixing the first error only tells you the second one exists.
+
 ### Compile after every merge
 A conflict announces itself; an **incompatibility does not**. When one branch changes a shared type
 or a function signature and other branches were written against the old shape, every branch merges
