@@ -117,12 +117,13 @@ jobs:
           tool: just
       # lavapipe (Mesa's software Vulkan driver) for the software adapter; ALSA headers for the
       # engine's audio crate (cpal), which links them even when the engine plays to nowhere;
-      # libclang for ffmpeg-sys-next's bindgen.
-      - name: Linux packages (lavapipe, ALSA headers, libclang)
+      # libclang for ffmpeg-sys-next's bindgen; the system libraries the Linux FFmpeg bundle links
+      # dynamically (scripts/ffmpeg/README.md: libva, libva-drm, libvdpau, libX11, libdrm, fontconfig).
+      - name: Linux packages (lavapipe, ALSA headers, libclang, the bundle's system libraries)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools libasound2-dev pkg-config libclang-dev
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools libasound2-dev pkg-config libclang-dev             libva2 libva-drm2 libvdpau1 libx11-6 libdrm2 libfontconfig1
       - name: Graphics adapters on this runner (informational)
         continue-on-error: true
         run: |
