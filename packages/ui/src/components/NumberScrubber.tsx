@@ -7,9 +7,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { withUnit } from "../units.ts";
 import { cx } from "./cx.ts";
 import { clamp, formatNumber, modifierScale, parseEntry, stepValue } from "./numberMath.ts";
-import { withUnit } from "../units.ts";
 import { useOwnerWindow } from "./PortalContainer.ts";
 
 export interface NumberScrubberProps {

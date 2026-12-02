@@ -27,13 +27,17 @@ describe("unit spelling in en.json", () => {
   it("has no ordinary space between a value and a unit word", () => {
     // A digit or a `{placeholder}`, one ordinary space, a unit word that ends there: `30 fps`, `{count} min ago`.
     const wrong = new RegExp(`(?:[0-9]|\\})[ \\u00a0](?:${WORDS})(?![A-Za-z])`);
-    const found = all.filter(([, text]) => wrong.test(text)).map(([path, text]) => `${path}: ${shown(text)}`);
+    const found = all
+      .filter(([, text]) => wrong.test(text))
+      .map(([path, text]) => `${path}: ${shown(text)}`);
     expect(found).toEqual([]);
   });
 
   it("has no separator before % or °", () => {
     const wrong = /[0-9}][   ][%°]/;
-    const found = all.filter(([, text]) => wrong.test(text)).map(([path, text]) => `${path}: ${shown(text)}`);
+    const found = all
+      .filter(([, text]) => wrong.test(text))
+      .map(([path, text]) => `${path}: ${shown(text)}`);
     expect(found).toEqual([]);
   });
 

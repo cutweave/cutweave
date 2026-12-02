@@ -170,7 +170,9 @@ describe("the project settings form", () => {
         }),
       ).sequenceFormat,
     ).toBe("1080x1920 30000/1001 48000 rec709 #000000");
-    expect(formatWords(settingsOf().default_format, t)).toBe("1920\u202f×\u202f1080 at 30\u202ffps");
+    expect(formatWords(settingsOf().default_format, t)).toBe(
+      "1920\u202f×\u202f1080 at 30\u202ffps",
+    );
     // The preference counts whole seconds, at least one.
     expect(defaultsOf(settingsOf({ still_duration: 0.2 * FLICKS_PER_SECOND })).stillSeconds).toBe(
       1,

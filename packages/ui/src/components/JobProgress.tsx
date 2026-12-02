@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { HTMLAttributes } from "react";
 import { Icon } from "../icons/index.ts";
+import { withUnit } from "../units.ts";
 import { Button } from "./Button.tsx";
 import { cx } from "./cx.ts";
 import { IconButton } from "./IconButton.tsx";
 import { ProgressBar } from "./ProgressBar.tsx";
-import { withUnit } from "../units.ts";
 import { StatusChip } from "./StatusChip.tsx";
 
 export type JobState = "running" | "queued" | "failed" | "done";

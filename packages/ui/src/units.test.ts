@@ -17,7 +17,22 @@ describe("units", () => {
   it("joins a unit word or symbol to its value with U+202F", () => {
     expect(withUnit(23.976, "fps")).toBe("23.976\u202ffps");
     expect(withUnit("-12.5", "dB")).toBe("-12.5\u202fdB");
-    for (const unit of ["s", "ms", "min", "hr", "h", "Hz", "kHz", "ch", "LUFS", "LU", "px", "KB", "MB", "GB"]) {
+    for (const unit of [
+      "s",
+      "ms",
+      "min",
+      "hr",
+      "h",
+      "Hz",
+      "kHz",
+      "ch",
+      "LUFS",
+      "LU",
+      "px",
+      "KB",
+      "MB",
+      "GB",
+    ]) {
       expect(withUnit(5, unit)).toBe(`5\u202f${unit}`);
     }
   });

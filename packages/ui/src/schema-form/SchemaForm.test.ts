@@ -174,13 +174,18 @@ describe("controls report edits", () => {
     const schema: JsonSchema = {
       type: "object",
       properties: {
-        level: { type: "number", "x-ui": { widget: "slider", min: -60, max: 12, step: 1, unit: "dB" } },
+        level: {
+          type: "number",
+          "x-ui": { widget: "slider", min: -60, max: 12, step: 1, unit: "dB" },
+        },
         gain: { type: "number", "x-ui": { min: -60, max: 12, step: 1, unit: "dB" } },
       },
     };
     render(h(Harness, { schema, initial: { level: -6, gain: -6 }, calls: [] }));
     const slider = screen.getByRole("slider", { name: "Level" }).getAttribute("aria-valuetext");
-    const scrubber = screen.getByRole("spinbutton", { name: "Gain" }).getAttribute("aria-valuetext");
+    const scrubber = screen
+      .getByRole("spinbutton", { name: "Gain" })
+      .getAttribute("aria-valuetext");
     expect(slider).toBe("-6\u202fdB");
     expect(scrubber).toBe(slider);
     expect(slider).not.toBe("-6 dB");
@@ -602,7 +607,9 @@ describe("compound widgets", () => {
     const dial = screen.getByRole("slider", { name: "Rotation dial" });
     expect(dial.getAttribute("aria-valuetext")).toBe("90\u00b0");
     // The scrubber beside it is the same property and says the same thing.
-    expect(screen.getByRole("spinbutton", { name: "Rotation" }).getAttribute("aria-valuetext")).toBe("90\u00b0");
+    expect(
+      screen.getByRole("spinbutton", { name: "Rotation" }).getAttribute("aria-valuetext"),
+    ).toBe("90\u00b0");
     dial.focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(calls.at(-1)).toEqual({ path: "rotation", value: 91, meta: {} });

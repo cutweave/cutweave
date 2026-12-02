@@ -5,6 +5,7 @@
 // thousand keys cost a thousand small fills, not a thousand components, and new data redraws the
 // canvas without rendering anything around it.
 import type { CurveValue } from "../curve-editor/CurveEditor.tsx";
+import { withUnit } from "../units.ts";
 import {
   type BezierNumbers,
   type Box,
@@ -37,7 +38,6 @@ import {
   yOf,
   zoomAbout,
 } from "./geometry.ts";
-import { withUnit } from "../units.ts";
 import { type GraphTheme, readGraphTheme } from "./theme.ts";
 
 /** One value-over-time curve: a property, or one component of a two-dimensional one. */

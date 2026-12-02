@@ -240,9 +240,9 @@ describe("Settings > Saving and backups (WP-1M.10's rows, on the store)", () => 
     });
     await user.click(within(settings).getByRole("switch", { name: "Save automatically" }));
     expect(prefsStore.getState().values["saving.autosave"]).toBe(false);
-    expect(within(settings).getByRole("radio", { name: "5\u202fmin" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(
+      within(settings).getByRole("radio", { name: "5\u202fmin" }).hasAttribute("disabled"),
+    ).toBe(true);
   });
 
   it("is disabled with a note while the engine is not connected", async () => {
@@ -594,7 +594,9 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
         "5\u202fMB in use",
       ),
     );
-    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe("300\u202fKB in use");
+    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe(
+      "300\u202fKB in use",
+    );
     const limit = within(settings).getByRole("button", {
       name: "Limit for Thumbnails and filmstrips 2\u202fGB",
     });
@@ -605,7 +607,9 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
     await user.click(screen.getByRole("menuitemradio", { name: "1\u202fGB" }));
     expect(prefsStore.getState().values["cache.thumbnails_limit"]).toBe(GB);
     expect(
-      within(settings).getByRole("button", { name: "Limit for Thumbnails and filmstrips 1\u202fGB" }),
+      within(settings).getByRole("button", {
+        name: "Limit for Thumbnails and filmstrips 1\u202fGB",
+      }),
     ).toBeTruthy();
     expect(current.calls).toContainEqual(["set", "cache.thumbnails_limit", GB]);
     // "Clear thumbnails" empties that cache only.
@@ -614,7 +618,9 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
     await waitFor(() =>
       expect(within(settings).getByTestId("cache-usage-thumbnails").textContent).toBe("Empty"),
     );
-    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe("300\u202fKB in use");
+    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe(
+      "300\u202fKB in use",
+    );
     expect(
       (within(settings).getByRole("button", { name: "Clear thumbnails" }) as HTMLButtonElement)
         .disabled,

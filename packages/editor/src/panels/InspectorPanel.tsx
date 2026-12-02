@@ -261,7 +261,9 @@ function NumberRow({ field, clips, editor, disabled }: RowProps<NumberField>) {
         max={field.max}
         step={field.step}
         disabled={disabled}
-        format={(v) => (mixed ? t("inspector.mixed") : field.unit === undefined ? `${v}` : withUnit(v, field.unit))}
+        format={(v) =>
+          mixed ? t("inspector.mixed") : field.unit === undefined ? `${v}` : withUnit(v, field.unit)
+        }
         onChange={onChange}
         onCommit={onCommit}
       />
