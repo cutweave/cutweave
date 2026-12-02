@@ -43,7 +43,16 @@ build_amf() (
 )
 
 build_libvpl() (
-  cw_cmake "$(cw_extract libvpl)" "$CW_BLD/libvpl" \
+  local src
+  src="$(cw_extract libvpl)"
+  # v2.17.0 redefines wcscpy_s/wcscat_s whenever _MSC_VER is below 1400, which is always under
+  # MinGW, and the macros break newer mingw-w64 headers (stralign.h). Upstream fixed the guard
+  # after the release (defined(_MSC_VER) && ...); drop this when the pin moves past v2.17.0.
+  sed -i -e 's/^#if _MSC_VER < 1400$/#if defined(_MSC_VER) \&\& _MSC_VER < 1400/' \
+    "$src/libvpl/src/windows/mfx_dispatcher_defs.h"
+  grep -q '^#if defined(_MSC_VER) && _MSC_VER < 1400$' \
+    "$src/libvpl/src/windows/mfx_dispatcher_defs.h" || cw_die "libvpl: the _MSC_VER guard patch did not apply"
+  cw_cmake "$src" "$CW_BLD/libvpl" \
     -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DINSTALL_EXAMPLES=OFF
 )
 
@@ -62,6 +71,12 @@ build_x265() (
   local src b common high
   src="$(cw_extract x265)/source"
   b="$CW_BLD/x265"
+  # The HDR10+ JSON parser uses uint8_t without <cstdint>, which GCC 15's libstdc++ (MSYS2) no
+  # longer includes transitively. (Prepended with cat, not `sed 1i`, which BSD sed spells differently.)
+  local json="$src/dynamicHDR10/json11/json11.cpp"
+  { printf '#include <cstdint>\n'; cat "$json"; } > "$json.patched"
+  mv "$json.patched" "$json"
+  grep -q '^#include <cstdint>$' "$json" || cw_die "x265: the <cstdint> patch did not apply"
   common=(-DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DENABLE_LIBNUMA=OFF)
   [ "$CW_OS" = windows ] || common+=(-DENABLE_PIC=ON)
   high=(-DHIGH_BIT_DEPTH=ON -DEXPORT_C_API=OFF)
