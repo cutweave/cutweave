@@ -1,6 +1,6 @@
 # ADR-0060: Offer the voiceover takes a crash left behind, in the project status
 
-- **Status:** Proposed (drafted with issue #380; the recommended option of each question is built on that branch, and the integrator records the owner's decision before merge)
+- **Status:** Accepted (owner's standing instruction of 2026-12-01: take the recommended option; recorded 2026-12-02)
 - **Date:** 2026-12-02
 - **Deciders:** Product owner (issue #380)
 - **Supersedes:** none
@@ -95,11 +95,11 @@ Adding a field to the project status changes the wire (§14), hence this ADR.
 
 ## Decision
 
-Recommended: options 1.1, 2.1, 3.1 and 4.1, as built on the branch of issue #380
+**Accepted as recommended:** options 1.1, 2.1, 3.1 and 4.1, as built on the branch of issue #380
 (`crates/cutweave-engine/src/takes.rs`, `session/mod.rs`; `packages/editor/src/media/takes.ts`,
-`shell/TakesNotice.tsx`). **Decided by:** the product owner, through the integrator, before the
-branch merges. Fallback if option 3.1 is refused: option 3.2 with the same payload, carried by
-`project.opened` only, accepting that a client that connects later misses it.
+`shell/TakesNotice.tsx`). **Decided by:** the product owner's standing instruction of 2026-12-01
+(take the recommended option), recorded by the integrator on 2026-12-02. The open points below
+took their recommended answers too, each with its issue.
 
 ## Consequences
 
@@ -134,11 +134,12 @@ branch merges. Fallback if option 3.1 is refused: option 3.2 with the same paylo
 1. **Takes the person removed are offered again.** (a) Accept it (recommended for now: it is rare,
    harmless and nothing is deleted); (b) have the recorder mark a take as recording (a sidecar
    removed at stop) and offer only marked takes; (c) a "Don't offer again" answer kept in the
-   project, which is a format change.
+   project, which is a format change. **Accepted: (a) for now. Since filed (#416).**
 2. **`project.info`** could carry the list as well (filled by the engine, like `allowed_roots`), so
    an agent attached to a project that is already open sees it without calling `project.open`.
+   **Since filed (#418).**
 3. **The imported take's name.** Rename it "Voiceover (recovered)" after the import (a second undo
-   step), or give `media.import` a name for each path.
+   step), or give `media.import` a name for each path. **Since filed (#417).**
 
 ## Links
 
