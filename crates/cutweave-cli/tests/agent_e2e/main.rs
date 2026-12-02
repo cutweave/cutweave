@@ -643,22 +643,38 @@ async fn a_perturbed_frame_fails_the_golden_compare() {
             );
             let want = golden::Signature::golden_cells(&golden[label]);
             // The first candidate cell whose pixels do not clip: it moves by the whole delta.
-            let (cell, moved) = golden::perturbations(&original, &want)
-                .into_iter()
-                .take(8)
-                .map(|(cell, delta)| {
-                    (
-                        cell,
-                        delta,
-                        frame_signature(&golden::perturb(jpeg, cell, delta)),
-                    )
-                })
+            let tried: Vec<(usize, i32, golden::Signature)> =
+                golden::perturbations(&original, &want)
+                    .into_iter()
+                    .take(8)
+                    .map(|(cell, delta)| {
+                        (
+                            cell,
+                            delta,
+                            frame_signature(&golden::perturb(jpeg, cell, delta)),
+                        )
+                    })
+                    .collect();
+            let shift = |cell: usize, moved: &golden::Signature| {
+                i32::from(moved.cells[cell]) - i32::from(original.cells[cell])
+            };
+            let (cell, moved) = tried
+                .iter()
                 .find(|(cell, delta, moved)| {
-                    let shift = i32::from(moved.cells[*cell]) - i32::from(original.cells[*cell]);
+                    let shift = shift(*cell, moved);
                     shift.signum() == delta.signum() && shift.abs() >= delta.abs() - 2
                 })
-                .map(|(cell, _, moved)| (cell, moved))
-                .unwrap_or_else(|| panic!("{name} `{label}`: no cell takes the perturbation"));
+                .map(|(cell, _, moved)| (*cell, moved.clone()))
+                .unwrap_or_else(|| {
+                    let seen: Vec<(usize, i32, i32)> = tried
+                        .iter()
+                        .map(|(cell, delta, moved)| (*cell, *delta, shift(*cell, moved)))
+                        .collect();
+                    panic!(
+                        "{name} `{label}`: no cell takes the perturbation; (cell, delta, moved):                          {seen:?}; cells {:?}",
+                        original.cells
+                    )
+                });
             let failures = golden_failures(&golden, &[(label.clone(), moved.clone())]);
             assert!(
                 !failures.is_empty(),

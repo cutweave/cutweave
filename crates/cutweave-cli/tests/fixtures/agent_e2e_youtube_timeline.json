@@ -1,6 +1,9 @@
 {
   "id": "seq#0",
-  "name": "Sequence 1",
+  "name": {
+    "untrusted": true,
+    "text": "Sequence 1"
+  },
   "format": {
     "width": 1920,
     "height": 1080,
@@ -19,7 +22,10 @@
     {
       "id": "trk#1",
       "kind": "video",
-      "name": "V2",
+      "name": {
+        "untrusted": true,
+        "text": "V2"
+      },
       "muted": false,
       "hidden": false,
       "locked": false,
@@ -32,7 +38,10 @@
       "items": [
         {
           "id": "itm#2",
-          "name": "B-roll",
+          "name": {
+            "untrusted": true,
+            "text": "B-roll"
+          },
           "kind": "clip",
           "start": 4233600000,
           "duration": 2822400000,
@@ -42,7 +51,10 @@
         },
         {
           "id": "itm#4",
-          "name": "B-roll",
+          "name": {
+            "untrusted": true,
+            "text": "B-roll"
+          },
           "kind": "clip",
           "start": 11289600000,
           "duration": 2116800000,
@@ -55,7 +67,10 @@
     {
       "id": "trk#6",
       "kind": "video",
-      "name": "V1",
+      "name": {
+        "untrusted": true,
+        "text": "V1"
+      },
       "muted": false,
       "hidden": false,
       "locked": false,
@@ -89,7 +104,10 @@
     {
       "id": "trk#12",
       "kind": "audio",
-      "name": "A1",
+      "name": {
+        "untrusted": true,
+        "text": "A1"
+      },
       "muted": false,
       "hidden": false,
       "locked": false,

@@ -193,7 +193,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         .query("audio.get_levels", json!({ "sequence": sequence }))
         .await
         .structured;
-    let lufs = levels["master"]["lufs_integrated"]
+    let lufs = levels["master"]["integrated_lufs"]
         .as_f64()
         .unwrap_or_else(|| panic!("no integrated loudness: {levels}"));
     assert!(
@@ -275,7 +275,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
     //    what `timeline_get` shows).
     let normalized_timeline = normalize_ids(&timeline, &mut std::collections::HashMap::new());
 
-    let adapter = agent.observe("media.capabilities", json!({})).await["gpu"].clone();
+    let adapter = crate::plain(&agent.observe("media.capabilities", json!({})).await["gpu"]);
     let calls = agent.calls();
     let (tools_list_bytes, tools_listed) = (agent.tools_list_bytes, agent.tools_listed.clone());
     let (code, stderr) = agent.close().await;

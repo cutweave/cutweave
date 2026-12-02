@@ -67,22 +67,52 @@ pub fn frame_signature(jpeg: &[u8]) -> Signature {
 /// JPEG round trip, so a picture that changed this much in 1/64th of its area must fail.
 pub const PERTURBATION: i32 = TOLERANCE + 6;
 
-/// `jpeg` with every pixel of signature cell `cell` made `delta` levels brighter (darker when
-/// negative) on each channel, encoded again with the renderer's own JPEG encoder at the quality
-/// of agent frames. `delta` 0 is the plain round trip.
+/// `jpeg` with signature cell `cell` made `delta` levels of luma brighter (darker when
+/// negative), encoded again with the renderer's own JPEG encoder at the quality of agent frames;
+/// `delta` 0 is the plain round trip. Every pixel of the cell is blended toward white (or black)
+/// by the one fraction that moves the cell's mean luma by `delta`: luma is linear in R, G and B,
+/// and a blend never leaves 0..=255, so a saturated colour cannot clip the change away (adding
+/// `delta` to each channel would: the colour bars of the test clips sit at 0 and 255).
 pub fn perturb(jpeg: &[u8], cell: usize, delta: i32) -> Vec<u8> {
     let (w, h, rgb) = decode(jpeg);
+    let luma = |i: usize| {
+        (299.0 * f64::from(rgb[i]) + 587.0 * f64::from(rgb[i + 1]) + 114.0 * f64::from(rgb[i + 2]))
+            / 1000.0
+    };
+    let (mut sum, mut n) = (0.0, 0.0);
+    for y in 0..h {
+        for x in 0..w {
+            if cell_of(x, y, w, h) == cell {
+                sum += luma((y * w + x) * 3);
+                n += 1.0;
+            }
+        }
+    }
+    let mean = sum / f64::max(n, 1.0);
+    let d = f64::from(delta);
+    // The fraction of the way to white (brighter) or to black (darker).
+    let k = if delta >= 0 {
+        d / (255.0 - mean).max(1.0)
+    } else {
+        -d / mean.max(1.0)
+    };
+    assert!(
+        k <= 1.0,
+        "cell {cell} (mean {mean:.1}) has no room for {delta}"
+    );
     let mut rgba = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         for x in 0..w {
             let i = (y * w + x) * 3;
-            let shift = if cell_of(x, y, w, h) == cell {
-                delta
-            } else {
-                0
-            };
-            for c in &rgb[i..i + 3] {
-                rgba.push(u8::try_from((i32::from(*c) + shift).clamp(0, 255)).unwrap());
+            let here = cell_of(x, y, w, h) == cell;
+            for &c in &rgb[i..i + 3] {
+                let c = f64::from(c);
+                let v = match (here, delta >= 0) {
+                    (false, _) => c,
+                    (true, true) => c + k * (255.0 - c),
+                    (true, false) => c * (1.0 - k),
+                };
+                rgba.push(v.round().clamp(0.0, 255.0) as u8);
             }
             rgba.push(255);
         }
@@ -104,7 +134,7 @@ pub fn perturb(jpeg: &[u8], cell: usize, delta: i32) -> Vec<u8> {
 
 /// The cells to perturb, best first, each with its `delta`: the move is *away* from the cell's
 /// golden value, so the run's own drift cannot cancel it, and the cells with the most room before
-/// black or white come first (a cell whose pixels clip moves less than `delta`).
+/// white (or black) come first.
 pub fn perturbations(frame: &Signature, golden: &[u8]) -> Vec<(usize, i32)> {
     let mut cells: Vec<(usize, i32, i32)> = frame
         .cells
@@ -165,5 +195,65 @@ impl Signature {
                 .max()
                 .unwrap_or(0),
         )
+    }
+}
+
+/// [`perturb`]'s promise without an engine: on a picture of saturated colour bars (every channel
+/// at 0 or 255, where adding to each channel would clip), the chosen cell's mean luma moves by
+/// `delta` within the JPEG round trip's 2 levels, both ways, and no other cell moves further
+/// than the round trip does.
+#[test]
+fn a_perturbation_moves_its_cell_by_delta_even_on_saturated_colours() {
+    const BARS: [[u8; 3]; 8] = [
+        [255, 255, 255],
+        [255, 255, 0],
+        [0, 255, 255],
+        [0, 255, 0],
+        [255, 0, 255],
+        [255, 0, 0],
+        [0, 0, 255],
+        [0, 0, 0],
+    ];
+    let (w, h) = (256u32, 144u32);
+    let mut data = Vec::new();
+    for _ in 0..h {
+        for x in 0..w {
+            data.extend_from_slice(&BARS[(x * 8 / w) as usize]);
+            data.push(255);
+        }
+    }
+    let mut jpeg = Vec::new();
+    cutweave_render::encode::encode_jpeg(
+        &cutweave_render::Image {
+            width: w,
+            height: h,
+            data,
+        },
+        cutweave_render::encode::DEFAULT_JPEG_QUALITY,
+        &mut jpeg,
+    )
+    .unwrap();
+    let original = frame_signature(&jpeg);
+    let round_trip = frame_signature(&perturb(&jpeg, 0, 0));
+    // Cell 2 is cyan (luma 179), cell 5 red (76): room both ways.
+    for (cell, delta) in [
+        (2, PERTURBATION),
+        (2, -PERTURBATION),
+        (5, PERTURBATION),
+        (5, -PERTURBATION),
+    ] {
+        let moved = frame_signature(&perturb(&jpeg, cell, delta));
+        let shift = i32::from(moved.cells[cell]) - i32::from(original.cells[cell]);
+        assert!(
+            (shift - delta).abs() <= 2,
+            "cell {cell} by {delta}: moved {shift}"
+        );
+        for other in (0..GRID * GRID).filter(|&c| c != cell) {
+            let off = (i32::from(moved.cells[other]) - i32::from(round_trip.cells[other])).abs();
+            assert!(
+                off <= 2,
+                "cell {other} moved by {off} when cell {cell} was perturbed"
+            );
+        }
     }
 }

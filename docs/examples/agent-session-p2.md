@@ -7,12 +7,12 @@ Two deterministic MCP clients (no model) edit real corpus media through `cutweav
 
 ## YouTube edit
 
-35 calls. `tools/list` offered 32 tools.
+35 calls. `tools/list` offered 33 tools.
 
 1. `cutweave_execute` {"steps":[{"cmd":"project.new","args":{"name":"YouTube edit","main_magnetic":true}}]}
    > 1 step(s) applied as one undo step; document at rev 1
 2. `media_import` {"paths":["<work>/media/sintel_trailer_480p.mp4","<work>/media/h264_1080p60.mp4","<work>/media/no_audio_stream.mp4"]}
-   > media.import: done; document at rev 2 (edit_undo reverts your last change)
+   > media.import: done; document at rev 2 (not undoable: edit_undo would revert an earlier change)
 3. `job_wait` {"job_id":"job_00000000000178ae8f9360662485ee5b","timeout_ms":60000}
    > job.wait: ok (document at rev 2)
 4. `job_wait` {"job_id":"job_0000000000027ab9a218d4615df586a3","timeout_ms":60000}
@@ -52,7 +52,7 @@ Two deterministic MCP clients (no model) edit real corpus media through `cutweav
 21. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
    > timeline.get: ok (document at rev 11)
 22. `edit_checkpoint` {"name":"broll-in"}
-   > edit.checkpoint: done; document at rev 11 (edit_undo reverts your last change)
+   > edit.checkpoint: checkpoint cp_1 at rev 11; edit_restore returns to it (the document did not change, so edit_undo would revert an earlier edit)
 23. `item_delete` {"items":["itm_0000000000087cc89c1cf78003a798ed"]}
    > item.delete: done; document at rev 12 (edit_undo reverts your last change)
 24. `timeline_get` {"sequence":"seq_000000000001728ea8c5c5607e51aeb3","depth":2}
@@ -76,20 +76,20 @@ Two deterministic MCP clients (no model) edit real corpus media through `cutweav
 33. `cutweave_execute` {"steps":[{"cmd":"project.save_as","args":{"path":"<work>/YouTube edit"}}]}
    > project.save_as: done; document at rev 0
 34. `export_start` {"path":"<work>/YouTube edit/YouTube edit.mp4","preset":"youtube-1080p","hw":"off"}
-   > export.start: done; document at rev 0 (edit_undo reverts your last change)
+   > export.start: done; document at rev 0 (not undoable: edit_undo would revert an earlier change)
 35. `job_wait` {"job_id":"job_00000000000a7511b035582e29697c8b","timeout_ms":60000}
    > job.wait: ok (document at rev 0)
 
 ## 9:16 short
 
-29 calls. `tools/list` offered 32 tools.
+29 calls. `tools/list` offered 33 tools.
 
 1. `cutweave_execute` {"steps":[{"cmd":"project.new","args":{"name":"Short"}}]}
    > 1 step(s) applied as one undo step; document at rev 1
 2. `sequence_create` {"name":"Short","preset":"9:16","main_magnetic":true}
    > sequence.create: done; document at rev 2 (edit_undo reverts your last change)
 3. `media_import` {"paths":["<work>/media/h264_1080p60.mp4","<work>/media/audio_48000.wav"]}
-   > media.import: done; document at rev 3 (edit_undo reverts your last change)
+   > media.import: done; document at rev 3 (not undoable: edit_undo would revert an earlier change)
 4. `job_wait` {"job_id":"job_00000000000178ae8f9360662485ee5b","timeout_ms":60000}
    > job.wait: ok (document at rev 3)
 5. `job_wait` {"job_id":"job_0000000000027ab9a218d4615df586a3","timeout_ms":60000}
@@ -103,7 +103,7 @@ Two deterministic MCP clients (no model) edit real corpus media through `cutweav
 9. `timeline_insert` {"sequence":"seq_000000000004709b90035e27460a4efb","track":"trk_00000000000674b5a94a9f653c219f74","media":"med_0000000000087cc89c1cf78003a798ed","at":0,"duration":"5s"}
    > timeline.insert: done; document at rev 5 (edit_undo reverts your last change)
 10. `edit_checkpoint` {"name":"before-reframe"}
-   > edit.checkpoint: done; document at rev 5 (edit_undo reverts your last change)
+   > edit.checkpoint: checkpoint cp_1 at rev 5; edit_restore returns to it (the document did not change, so edit_undo would revert an earlier edit)
 11. `item_set_props` {"item":"itm_000000000009738ab9233f0ca6296043","props":{"transform":{"scale":{"x":0.1,"y":0.1}}}}
    > item.set_props: done; document at rev 6 (edit_undo reverts your last change)
 12. `cutweave_query` {"name":"item.get","args":{"item":"itm_000000000009738ab9233f0ca6296043"}}
@@ -139,6 +139,6 @@ Two deterministic MCP clients (no model) edit real corpus media through `cutweav
 27. `cutweave_execute` {"steps":[{"cmd":"project.save_as","args":{"path":"<work>/Short"}}]}
    > project.save_as: done; document at rev 0
 28. `export_start` {"path":"<work>/Short/Short.mp4","sequence":"seq_000000000004709b90035e27460a4efb","preset":"youtube-shorts","hw":"off"}
-   > export.start: done; document at rev 0 (edit_undo reverts your last change)
+   > export.start: done; document at rev 0 (not undoable: edit_undo would revert an earlier change)
 29. `job_wait` {"job_id":"job_0000000000057c15b41cd41f319e1331","timeout_ms":60000}
    > job.wait: ok (document at rev 0)

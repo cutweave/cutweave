@@ -242,7 +242,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         .await;
     assert_eq!(done["state"], "succeeded", "export: {done}");
 
-    let adapter = agent.observe("media.capabilities", json!({})).await["gpu"].clone();
+    let adapter = crate::plain(&agent.observe("media.capabilities", json!({})).await["gpu"]);
     let calls = agent.calls();
     let (tools_list_bytes, tools_listed) = (agent.tools_list_bytes, agent.tools_listed.clone());
     let (code, stderr) = agent.close().await;
