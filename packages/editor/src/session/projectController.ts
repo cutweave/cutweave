@@ -35,6 +35,7 @@ import {
 } from "./desktop.ts";
 import { asRpcError, describeProjectError, isUnsavedChanges } from "./errors.ts";
 import { stepName } from "./historyLabels.ts";
+import { restoredNotice } from "./recoveryReport.ts";
 import { hasUnsavedWork, type SessionStore } from "./sessionStore.ts";
 import {
   type EngineStoppedChoice,
@@ -658,26 +659,14 @@ export class ProjectController {
           invalid?: number;
         };
         this.#applyStatus(out.project);
-        // Some of the restored edits left the document breaking a model invariant (#337): the
-        // engine should not have committed them. Nothing was lost, so this leads with the work
-        // being back and adds the caveat after it -- but it is a warning, which waits for the
-        // person, because a note telling them to look the project over must not time out.
-        const invalid = out.invalid ?? 0;
-        // A number, not a string: the message picks its plural form from it (ICU `plural`
-        // selects on the value, as `export.range.makes` is given one) -- issue #343.
-        const message = t("projectUi.recovered.body", { count: out.applied });
-        toasts.getState().push({
-          tone: invalid > 0 ? "warning" : "success",
-          title: t("projectUi.recovered.title"),
-          message:
-            invalid > 0
-              ? `${message} ${
-                  invalid === 1
-                    ? t("projectUi.recovered.invalidOne")
-                    : t("projectUi.recovered.invalid", { count: String(invalid) })
-                }`
-              : message,
-        });
+        // What came back leads, then what did not (`records_lost`: replay stopped at a record it
+        // could not read, losing it and every later one) and whether the project needs a look
+        // (`invalid`: restored edits broke a model invariant, ADR-0057). Either makes this a
+        // warning, which waits for the person instead of timing out. The restart notice says the
+        // same through the same `recoveryReport` (#394, #397); `recoveredToast.test.ts` checks
+        // every combination. The count reaches `projectUi.recovered.body` as a number, so the
+        // message picks its own plural form (#343).
+        toasts.getState().push(restoredNotice(t, out));
         return true;
       } catch (error) {
         this.#fail("projectUi.failed.recover", error);

@@ -71,7 +71,12 @@ test.describe("F11 engine crash mid-edit", () => {
       await expect(engineChip(page)).toHaveText("Reconnecting");
       // S while it is gone: the split waits for the engine and goes out once it is back.
       await page.keyboard.press("s");
-      await expect(toast(page, "Engine restarted — recovered")).toContainText("Crash.cutweave");
+      // Everything came back sound, so the notice is a success that goes by itself (#397): a
+      // warning would mean records were lost or the restored edits broke an invariant. One
+      // locator for both, since a success notice is gone a few seconds later.
+      await expect(
+        toast(page, "Engine restarted — recovered").and(page.locator('[data-tone="success"]')),
+      ).toContainText("Crash.cutweave");
       await expect(engineChip(page)).toHaveText("Engine connected");
       await expect.poll(async () => (await engineStatus(app))?.generation).toBe(2);
 

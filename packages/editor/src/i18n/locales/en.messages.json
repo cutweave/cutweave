@@ -7122,14 +7122,26 @@
     "message": "Changes restored",
     "args": []
   },
+  "projectUi.recovered.noneTitle": {
+    "message": "Changes not restored",
+    "args": []
+  },
   "projectUi.recovered.body": {
-    "message": "{count} unsaved edits are back. They are not saved to the project file yet.",
+    "message": "{count, plural, =0 {The project is as you last saved it.} one {# unsaved edit is back. It is not saved to the project file yet.} other {# unsaved edits are back. They are not saved to the project file yet.}}",
     "args": [
       {
         "name": "count",
-        "kind": "argument"
+        "kind": "plural"
       }
     ]
+  },
+  "projectUi.recovered.recordsLost": {
+    "message": "Some edits could not be read, so they are missing. Everything before them is back.",
+    "args": []
+  },
+  "projectUi.recovered.noneRead": {
+    "message": "None of the unsaved edits could be read, so they are missing.",
+    "args": []
   },
   "projectUi.recovered.invalid": {
     "message": "{count} of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
@@ -7142,6 +7154,19 @@
   },
   "projectUi.recovered.invalidOne": {
     "message": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+    "args": []
+  },
+  "projectUi.recovered.invalidAfterLoss": {
+    "message": "{count} of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can.",
+    "args": [
+      {
+        "name": "count",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.recovered.invalidOneAfterLoss": {
+    "message": "One of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can.",
     "args": []
   },
   "projectUi.migratedTitle": {
@@ -8158,6 +8183,10 @@
     "message": "Engine restarted — recovered",
     "args": []
   },
+  "engine.restarted.notRecoveredTitle": {
+    "message": "Engine restarted — not recovered",
+    "args": []
+  },
   "engine.restarted.applied": {
     "message": "{count, plural, one {# unsaved change} other {# unsaved changes}} restored from {project}.",
     "args": [
@@ -8180,9 +8209,14 @@
       }
     ]
   },
-  "engine.restarted.recordsLost": {
-    "message": "Some edits could not be read, so they are missing. Everything before them is back.",
-    "args": []
+  "engine.restarted.asSaved": {
+    "message": "{project} is as you last saved it.",
+    "args": [
+      {
+        "name": "project",
+        "kind": "argument"
+      }
+    ]
   },
   "engine.restarted.untitledTitle": {
     "message": "Engine restarted",

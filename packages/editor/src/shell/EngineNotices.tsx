@@ -22,8 +22,14 @@ import {
 } from "../engine/engineStore.ts";
 import type { TKey } from "../i18n/index.ts";
 import { ContextSurface } from "../menus/host.tsx";
+import {
+  nothingRecovered,
+  recoveryMessage,
+  recoveryNeedsReading,
+} from "../session/recoveryReport.ts";
+import { translator } from "../timeline/errors.ts";
 
-/** How long the restart notice stays when everything was recovered. */
+/** How long the restart notice stays when everything came back sound; otherwise it waits. */
 export const RESTART_NOTICE_MS = 3000;
 
 /** Each state has its own icon, so the icon-only chip reads without colour (design README). */
@@ -91,21 +97,29 @@ function RestartNotice({ notice }: { notice: EngineNotice }) {
     );
   }
   const project = projectName(recovery.project);
-  const restored =
-    recovery.applied === 0
-      ? t("engine.restarted.nothingToRestore", { project })
-      : t("engine.restarted.applied", { count: recovery.applied, project });
+  const cameBack =
+    recovery.applied > 0
+      ? t("engine.restarted.applied", { count: recovery.applied, project })
+      : recovery.records_lost
+        ? t("engine.restarted.asSaved", { project })
+        : t("engine.restarted.nothingToRestore", { project });
+  // The rule and the words the toast after Restore uses (#394, #397): records that did not come
+  // back, or restored edits that broke an invariant (ADR-0057), make it a warning that waits for
+  // the person; only a recovery that brought everything back sound goes by itself.
+  const reading = recoveryNeedsReading(recovery);
   return (
     <Toast
       open={open}
       onOpenChange={setOpen}
-      tone="success"
+      tone={reading ? "warning" : "success"}
       dismissLabel={t("ui.dismiss")}
-      duration={RESTART_NOTICE_MS}
-      title={t("engine.restarted.recoveredTitle")}
-      message={
-        recovery.records_lost ? `${restored} ${t("engine.restarted.recordsLost")}` : restored
-      }
+      duration={reading ? undefined : RESTART_NOTICE_MS}
+      title={t(
+        nothingRecovered(recovery)
+          ? "engine.restarted.notRecoveredTitle"
+          : "engine.restarted.recoveredTitle",
+      )}
+      message={recoveryMessage(translator(t), cameBack, recovery)}
     />
   );
 }

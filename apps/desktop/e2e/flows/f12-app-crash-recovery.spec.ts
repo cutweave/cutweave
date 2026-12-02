@@ -138,11 +138,14 @@ test.describe("F12 app crash and recovery", () => {
       await snapshot(second.page, info, "recovery offered");
       await recovery.restore.click();
       await expect(recovery.dialog).toBeHidden();
-      // The notice's plural form, in full; its singular is the last test's (the message is one
-      // ICU `plural`, so both forms want pinning and n=1 is where a wrong one shows).
-      await expect(toast(second.page, "Changes restored")).toContainText(
-        "3 unsaved edits are back. They are not saved to the project file yet.",
-      );
+      // Two things at once, because two issues meet here. The tone: all three came back sound, so
+      // the toast is a success (#394) -- a warning would mean edits are missing or the project
+      // needs a look. And the text in full: the message is one ICU `plural`, so both forms want
+      // pinning and the singular is the last test's (#343). One locator for both, as a success
+      // goes by itself after a few seconds.
+      await expect(
+        toast(second.page, "Changes restored").and(second.page.locator('[data-tone="success"]')),
+      ).toContainText("3 unsaved edits are back. They are not saved to the project file yet.");
       // Back as they were, ids included, and still unsaved.
       expect(await sequence(second.page)).toEqual(edited);
       expect(await contents(second.page)).toEqual({

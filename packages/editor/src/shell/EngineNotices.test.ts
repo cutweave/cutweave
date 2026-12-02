@@ -5,16 +5,19 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 import { createElement as h } from "react";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { engineStore, initialEngineState } from "../engine/engineStore.ts";
 import { i18n } from "../i18n/index.ts";
-import { EngineNotices, EngineStatusChip } from "./EngineNotices.tsx";
+import { EngineNotices, EngineStatusChip, RESTART_NOTICE_MS } from "./EngineNotices.tsx";
 
 function mount() {
   return render(
     h(I18nextProvider, { i18n }, h(ToastProvider, null, h(EngineStatusChip), h(EngineNotices))),
   );
 }
+
+/** The restart notice on screen, if any. */
+const restartToast = () => document.querySelector<HTMLElement>(".cw-toast");
 
 beforeEach(() => engineStore.setState({ ...initialEngineState }));
 afterEach(cleanup);
@@ -111,6 +114,7 @@ describe("engine notices", () => {
     act(() => engineStore.setState({ notice: { id: 2, recovery: null } }));
     expect(await screen.findByText("Engine restarted")).toBeTruthy();
     expect(screen.getByText(/untitled project were not kept/)).toBeTruthy();
+    expect(restartToast()?.getAttribute("data-tone")).toBe("warning");
   });
 
   it("blocks editing with a message while the engine failed or mismatches", async () => {
@@ -130,5 +134,116 @@ describe("engine notices", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Engine 9.9.9");
     act(() => engineStore.setState({ blocked: null }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+/**
+ * #397: the restart notice follows the rule the toast after Restore follows (#394,
+ * `session/recoveredToast.test.ts`), with the same words for what did not come back and for an
+ * invariant break: a success that goes by itself only when everything came back sound, otherwise
+ * a warning that waits for the person.
+ */
+describe("the restart notice after a recovery", () => {
+  const LOST = "Some edits could not be read, so they are missing. Everything before them is back.";
+
+  function restarted(recovery: { applied: number; records_lost: boolean; invalid?: number }): void {
+    act(() =>
+      engineStore.setState({
+        notice: { id: 7, recovery: { project: "/w/film/film.cutweave", ...recovery } },
+      }),
+    );
+  }
+
+  /** The notice's title and words, its tone, and whether it is still there after `ms`. */
+  function seen(ms: number) {
+    const toast = restartToast();
+    const read = {
+      tone: toast?.getAttribute("data-tone"),
+      title: toast?.querySelector(".cw-toast__title")?.textContent,
+      message: toast?.querySelector(".cw-toast__text")?.textContent,
+    };
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+    return { ...read, stays: restartToast() !== null };
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("is a success that goes by itself when everything came back sound", () => {
+    mount();
+    restarted({ applied: 3, records_lost: false, invalid: 0 });
+    expect(seen(RESTART_NOTICE_MS + 100)).toEqual({
+      tone: "success",
+      title: "Engine restarted — recovered",
+      message: "3 unsaved changes restored from film.cutweave.",
+      stays: false,
+    });
+  });
+
+  it("treats an engine without `invalid` as one that found no invariant break", () => {
+    mount();
+    restarted({ applied: 3, records_lost: false });
+    expect(seen(RESTART_NOTICE_MS + 100)).toMatchObject({ tone: "success", stays: false });
+  });
+
+  it("warns, and waits, when records were lost", () => {
+    mount();
+    restarted({ applied: 3, records_lost: true, invalid: 0 });
+    expect(seen(60_000)).toEqual({
+      tone: "warning",
+      title: "Engine restarted — recovered",
+      message: `3 unsaved changes restored from film.cutweave. ${LOST}`,
+      stays: true,
+    });
+  });
+
+  it("warns, and waits, when restored edits broke an invariant, and says so", () => {
+    mount();
+    restarted({ applied: 3, records_lost: false, invalid: 2 });
+    expect(seen(60_000)).toEqual({
+      tone: "warning",
+      title: "Engine restarted — recovered",
+      message:
+        "3 unsaved changes restored from film.cutweave. 2 of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+      stays: true,
+    });
+  });
+
+  it("says both when records were lost and restored edits broke an invariant", () => {
+    mount();
+    restarted({ applied: 3, records_lost: true, invalid: 1 });
+    const shown = seen(60_000);
+    expect(shown).toEqual({
+      tone: "warning",
+      title: "Engine restarted — recovered",
+      message: `3 unsaved changes restored from film.cutweave. ${LOST} One of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can.`,
+      stays: true,
+    });
+    expect(shown.message).not.toContain("Nothing is lost");
+  });
+
+  it("says the project is as it was left when there was nothing to restore", () => {
+    mount();
+    restarted({ applied: 0, records_lost: false, invalid: 0 });
+    expect(seen(RESTART_NOTICE_MS + 100)).toEqual({
+      tone: "success",
+      title: "Engine restarted — recovered",
+      message: "film.cutweave is as you left it.",
+      stays: false,
+    });
+  });
+
+  it("does not say recovered when nothing came back and records were lost", () => {
+    mount();
+    restarted({ applied: 0, records_lost: true, invalid: 0 });
+    expect(seen(60_000)).toEqual({
+      tone: "warning",
+      title: "Engine restarted — not recovered",
+      message:
+        "film.cutweave is as you last saved it. None of the unsaved edits could be read, so they are missing.",
+      stays: true,
+    });
   });
 });
