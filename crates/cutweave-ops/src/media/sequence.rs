@@ -134,11 +134,18 @@ pub(super) fn join(dir: &str, name: &str) -> String {
     }
 }
 
-/// The run `path` stands for: `path` is one file of it, or the directory that holds it.
-pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun, CmdError> {
+/// The directory, name parts and digit strings of the run `path` stands for: the one run of
+/// pictures in a directory, or the files beside `path` that share its prefix and extension.
+///
+/// Split out of [`detect`] only to keep that function inside the line limit; the two halves
+/// of the `if` are unchanged. `anchor` is `Some` only for the single-file form, where the
+/// digits of the named file say how wide the numbering is.
+type RunParts = (String, String, String, Vec<String>, Option<String>);
+
+fn run_parts(prober: &dyn MediaProbe, path: &str) -> Result<RunParts, CmdError> {
     // The path, and any file name read from the folder, go in `quoted` (#347).
     let invalid = |msg: String| CmdError::invalid("/path", msg).quoting(QuotedText::path(path));
-    let (dir, prefix, ext, digits, anchor) = if let Some(names) = prober.list_files(path) {
+    let parts = if let Some(names) = prober.list_files(path) {
         // A directory: its one run of pictures.
         let mut runs: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
         for name in &names {
@@ -201,6 +208,14 @@ pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun,
             Some(anchor.to_owned()),
         )
     };
+    Ok(parts)
+}
+
+/// The run `path` stands for: `path` is one file of it, or the directory that holds it.
+pub(crate) fn detect(prober: &dyn MediaProbe, path: &str) -> Result<DetectedRun, CmdError> {
+    // The path, and any file name read from the folder, go in `quoted` (#347).
+    let invalid = |msg: String| CmdError::invalid("/path", msg).quoting(QuotedText::path(path));
+    let (dir, prefix, ext, digits, anchor) = run_parts(prober, path)?;
     let digits: Vec<&str> = digits.iter().map(String::as_str).collect();
     let (numbers, width) = numbers_of(&digits, anchor.as_deref());
     let (Some(&first), Some(&last)) = (numbers.first(), numbers.last()) else {

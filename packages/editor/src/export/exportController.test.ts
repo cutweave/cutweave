@@ -310,10 +310,17 @@ describe("ExportController", () => {
     call.mockRejectedValueOnce(
       new RpcError(
         "invalid",
-        "invalid value at `/media/med_2`: 2 media files are missing: `a.mp4`, `b.wav`; relink " +
-          "them (media.relink_folder, media.relink) or pass `allow_offline: true` to export a " +
+        "invalid value at `/media/med_2`: 2 media files are missing; relink them " +
+          "(media.relink_folder, media.relink) or pass `allow_offline: true` to export a " +
           '"media offline" slate in their place',
         "/media/med_2",
+        // The names travel beside the message, never in it (#347).
+        {
+          quoted: [
+            { what: "name", text: "a.mp4" },
+            { what: "name", text: "b.wav" },
+          ],
+        },
       ),
     );
     expect(await controller.start(request)).toEqual({

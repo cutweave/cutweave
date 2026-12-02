@@ -3336,7 +3336,7 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         },
         "position": {
           "$ref": "#/$defs/Animatable_Vec2",
-          "description": "Offset of the anchor from the canvas center, in canvas units."
+          "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down)."
         },
         "rotation": {
           "$ref": "#/$defs/Animatable_double",

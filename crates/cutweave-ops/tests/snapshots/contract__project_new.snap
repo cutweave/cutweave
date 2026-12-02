@@ -374,7 +374,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
       "required": [
         "name"
       ],
-      "description": "Initializes an empty project: sets the project name and settings and creates one sequence\nwith a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project\nalready has media or sequences, or if a setting is given both in `settings` and as its own\nparam.",
+      "description": "Initializes an empty project: sets the project name and settings and creates one sequence\nwith a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project\nalready has media or sequences, or if a setting is given both in `settings` and as its own\nparam.\n\nThe sequence it makes is an ordinary sequence named \"Sequence 1\": a caller that then creates\none of its own has two, and `sequence.delete` removes the one it does not want. The \"name\none\" errors of the render and export commands say so too (#349).",
       "title": "ProjectNew"
     },
     "output_schema": {
@@ -761,7 +761,7 @@ expression: "json!({\n    \"meta\": serde_json::to_value(meta).unwrap(), \"input
     "required": [
       "name"
     ],
-    "description": "Initializes an empty project: sets the project name and settings and creates one sequence\nwith a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project\nalready has media or sequences, or if a setting is given both in `settings` and as its own\nparam.",
+    "description": "Initializes an empty project: sets the project name and settings and creates one sequence\nwith a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project\nalready has media or sequences, or if a setting is given both in `settings` and as its own\nparam.\n\nThe sequence it makes is an ordinary sequence named \"Sequence 1\": a caller that then creates\none of its own has two, and `sequence.delete` removes the one it does not want. The \"name\none\" errors of the render and export commands say so too (#349).",
     "title": "ProjectNew"
   },
   "output": {

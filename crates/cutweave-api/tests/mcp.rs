@@ -1109,19 +1109,39 @@ fn the_budget_check_fails_a_list_that_leaves_its_budget() {
         let over = profile.budget_in(&real).check(ListSize::of(&grown));
         assert!(over.is_err(), "{profile:?}: {over:?}");
     }
-    // The standard list is close to its budget: its largest tool listed once more leaves it.
+    // The standard list has little room: a few more copies of its largest tool leave the budget,
+    // and they leave it on **tokens** rather than on the 36-tool cap, which is the path that
+    // actually gates the list.
+    //
+    // This used to assert that *one* more copy was enough. ADR-0053 (#357) deliberately raised the
+    // standard budget from 8,000 tokens to 8,600 to list `render_contact_sheet`, which left real
+    // headroom, so that assertion became false — not because the list grew but because the budget
+    // did. Counting the copies keeps the canary (the room is bounded and the token path is the one
+    // that trips) without pinning a slack figure that an accepted budget change moves.
     let standard = Catalog::new(registry, Profile::Standard);
-    let mut grown = standard.tools().to_vec();
-    let largest = grown
+    let largest = standard
+        .tools()
         .iter()
         .max_by_key(|t| ListSize::of(std::slice::from_ref(*t)).bytes)
         .unwrap()
         .clone();
-    grown.push(largest);
-    assert!(matches!(
-        Profile::Standard.budget().check(ListSize::of(&grown)),
-        Err(catalog::OverBudget::Tokens { .. })
-    ));
+    let mut grown = standard.tools().to_vec();
+    let mut copies = 0;
+    let over = loop {
+        assert!(
+            copies < 8,
+            "the standard list has far more room than expected"
+        );
+        grown.push(largest.clone());
+        copies += 1;
+        if let Err(over) = Profile::Standard.budget().check(ListSize::of(&grown)) {
+            break over;
+        }
+    };
+    assert!(
+        matches!(over, catalog::OverBudget::Tokens { .. }),
+        "left the budget on {over:?} after {copies} more copies of the largest tool, not on tokens"
+    );
 }
 
 /// Full lists exactly the standard tools; minimal lists a part of them, the same definitions in
@@ -2263,7 +2283,9 @@ async fn an_unknown_command_names_the_closest_commands() {
         let e = described.structured_content.clone().unwrap();
         assert_eq!(e["error"]["code"], "not_found");
         assert_eq!(e["error"]["kind"], "command");
-        assert_eq!(e["error"]["id"], "clip.speed");
+        // The id is the name the *caller* asked for, so it is text from outside the engine
+        // and the label applies to it (#347) — it is not a registry name the engine chose.
+        assert_eq!(e["error"]["id"]["text"], "clip.speed");
         let mut fields: Vec<&str> = e["error"]
             .as_object()
             .unwrap()
@@ -2654,8 +2676,26 @@ fn is_free_string(node: &Value) -> bool {
     }
 }
 
+/// Whether `node` is the schema of an untrusted wrapper: `{untrusted: const true, text: string}`.
+///
+/// A labelled string is an **object** in a described schema, so the walk below would otherwise
+/// descend into it and report its inner `text` as a free-form string nobody labelled — the
+/// opposite of the truth, since reaching that `text` means the label is already there.
+fn is_wrapper_schema(node: &Value) -> bool {
+    let properties = node.get("properties");
+    properties
+        .and_then(|p| p.get("untrusted"))
+        .and_then(|u| u.get("const"))
+        == Some(&Value::Bool(true))
+        && properties.and_then(|p| p.get("text")).is_some()
+}
+
 /// The field paths (`/tracks/*/name`) of the free-form strings left in a described schema.
 fn plain_strings(node: &Value, path: &str, found: &mut Vec<String>) {
+    // A wrapped string is labelled by construction; its `text` is not one anyone forgot.
+    if is_wrapper_schema(node) {
+        return;
+    }
     if is_free_string(node) {
         found.push(path.to_owned());
         return;
@@ -2696,10 +2736,11 @@ fn one_field(pointer: &str, text: &str) -> (Value, String) {
             Value::Object(map)
         };
     }
-    let read: String = tokens
-        .iter()
-        .map(|token| format!("/{}", if *token == "*" { "0" } else { token }))
-        .collect();
+    let mut read = String::new();
+    for token in tokens {
+        read.push('/');
+        read.push_str(if token == "*" { "0" } else { token });
+    }
     (value, read)
 }
 

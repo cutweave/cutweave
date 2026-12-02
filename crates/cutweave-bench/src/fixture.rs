@@ -487,7 +487,14 @@ impl Builder<'_> {
     }
 
     /// Places `count` items on `track` and returns them in time order.
+    ///
+    /// A count of zero is an ordinary outcome, not a mistake: `shares` can give a track nothing
+    /// when `main_items` and `attached_pairs` take the whole item budget, and the slot width
+    /// below divides by the count.
     fn place(&mut self, track: &FixtureTrack, count: u32) -> Result<Vec<FixtureItem>, BenchError> {
+        if count == 0 {
+            return Ok(Vec::new());
+        }
         let total = i64::from(self.spec.duration_secs) * i64::from(self.spec.fps);
         let source = SOURCE_SECS * i64::from(self.spec.fps);
         let count = i64::from(count);

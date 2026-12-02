@@ -435,7 +435,8 @@ async fn a_removed_folder_stops_open_agent_connections_at_once() {
         info["allowed_roots"]
             .as_array()
             .unwrap()
-            .contains(&canonical[0]),
+            .iter()
+            .any(|root| root["text"] == canonical[0]),
         "{info}"
     );
     // A script's RPC socket too, kept open across the change.

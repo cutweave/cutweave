@@ -47,23 +47,50 @@ const seqOf = (project: ReturnType<typeof exportProject>) =>
   Object.values(project.sequences)[0] as Sequence;
 
 describe("offlineFacts", () => {
-  it("reads the count and the names of the engine's refusal", () => {
+  const RELINK =
+    "; relink them (media.relink_folder, media.relink) or pass `allow_offline: true` to " +
+    'export a "media offline" slate in their place';
+
+  it("takes the names from `quoted` and the count from the sentence", () => {
     expect(
-      offlineFacts(
-        "1 media file is missing: `beach day.mp4`; relink them (media.relink_folder, " +
-          "media.relink) or pass `allow_offline: true` to export a slate",
-      ),
+      offlineFacts(`1 media file is missing${RELINK}`, [{ what: "name", text: "beach day.mp4" }]),
     ).toEqual({ count: 1, names: ["beach day.mp4"] });
     expect(
-      offlineFacts(
-        "invalid value at `/media/med_1`: 11 media files are missing: `0.mp4`, `1.mp4` and 9 " +
-          "more; relink them or pass `allow_offline: true`",
-      ),
-    ).toEqual({ count: 11, names: ["0.mp4", "1.mp4"] });
+      offlineFacts(`2 media files are missing${RELINK}`, [
+        { what: "name", text: "a.mp4" },
+        { what: "name", text: "b.wav" },
+      ]),
+    ).toEqual({ count: 2, names: ["a.mp4", "b.wav"] });
   });
 
-  it("counts one unnamed file when the message has another form", () => {
+  it("keeps the engine's count when `quoted` is capped at eight names", () => {
+    // `MAX_LISTED_NAMES` is 8, so a longer list is truncated and its length is not the count.
+    const quoted = Array.from({ length: 8 }, (_, i) => ({ what: "name", text: `${i}.mp4` }));
+    const facts = offlineFacts(`11 media files are missing${RELINK}`, quoted);
+    expect(facts.count).toBe(11);
+    expect(facts.names).toHaveLength(8);
+  });
+
+  it("never claims fewer files than it was given names for", () => {
+    expect(
+      offlineFacts("media is offline", [
+        { what: "name", text: "a.mp4" },
+        { what: "name", text: "b.wav" },
+      ]),
+    ).toEqual({ count: 2, names: ["a.mp4", "b.wav"] });
+  });
+
+  it("counts one unnamed file when there is neither a number nor a name", () => {
     expect(offlineFacts("media is offline")).toEqual({ count: 1, names: [] });
+  });
+
+  it("does not read a name out of the message", () => {
+    // The pre-#347 shape: if the names were ever formatted back into the prose, this fails
+    // rather than quietly reading them from there again (ADR-0052).
+    expect(offlineFacts("1 media file is missing: `beach day.mp4`; relink them")).toEqual({
+      count: 1,
+      names: [],
+    });
   });
 });
 

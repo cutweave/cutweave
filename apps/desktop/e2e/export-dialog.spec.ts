@@ -127,7 +127,7 @@ test.describe("export dialog (fake engine)", () => {
       await expect(
         progress(page).getByRole("progressbar", { name: "Export progress" }),
       ).toBeVisible();
-      await expect(progress(page).getByText(/24\.5 fps · about 0:01 left/)).toBeVisible();
+      await expect(progress(page).getByText(/24\.5\u202ffps · about 0:01 left/)).toBeVisible();
       await progress(page).getByRole("button", { name: "Hide" }).click();
       await expect(progress(page)).toBeHidden();
       const chip = page.getByTestId("export-chip");

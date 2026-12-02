@@ -190,7 +190,7 @@ async fn scripted_edit(agent: &Agent, clip: &str) {
     let project = created["steps"][0]["output"].clone();
     let sequence = project["sequence"].clone();
     let info = agent.ok("project_info", json!({})).await;
-    assert_eq!(info["name"], "Stdio cut");
+    assert_eq!(info["name"]["text"], "Stdio cut");
     let imported = agent.ok("media_import", json!({ "paths": [clip] })).await;
     let media = imported["media_ids"][0].clone();
     assert!(
@@ -761,7 +761,7 @@ async fn attach_edits_the_running_engines_document() {
     // The proxy adds its own two tools (WP-1J.04) to the engine's list; the budget is the engine's.
     assert!(engine_tools(&tools) <= 12, "{}", tools.len());
     let info = agent.ok("project_info", json!({})).await;
-    assert_eq!(info["name"], "Stdio cut");
+    assert_eq!(info["name"]["text"], "Stdio cut");
 
     // The engine goes away: the next call fails and the proxy exits 3 within 2 s.
     engine.kill();

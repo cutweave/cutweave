@@ -1661,7 +1661,10 @@ export type TransferCharacteristics = string;
  *  clockwise.
  */
 export type Transform = {
-	/**  Offset of the anchor from the canvas center, in canvas units. */
+	/**
+	 *  Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the
+	 *  center, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).
+	 */
 	position: Animatable<Vec2>,
 	/**  Size multiplier per axis (1.0 = aspect-fit). */
 	scale: Animatable<Vec2>,

@@ -13,7 +13,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Measures loudness: of clips (`item` or `items`; each alone at its own settings, volume keys\nand fades aside) or, without them, of the whole mix over `in`..`out` of `sequence` as the\ntracks have it, before the master gain and limiter. Gives integrated loudness (LUFS), true\npeak (dBTP) and loudness range (LU); silent audio reads null. A picture clip is measured by\nits linked sound. Runs as a background `analysis` job labelled `loudness` and waits for it;\na clip measured before (same media content, range, speed, pan) is answered at once from the\ncache. Read-only: `audio.normalize` is the command that changes gain.",
+        "description": "Measures loudness: of clips (`item` or `items`; each alone at its own settings, volume keys\nand fades aside) or, without them, of the whole mix over `in`..`out` of `sequence` as the\ntracks have it, before the master gain and limiter. Gives integrated loudness (LUFS), true\npeak (dBTP) and loudness range (LU); silent audio reads null. A picture clip is measured by\nits linked sound. Runs as a background `analysis` job labelled `loudness` and waits for it;\na clip measured before (same media content, range, speed, pan) is answered at once from the\ncache. Read-only: `audio.normalize` is the command that changes gain.\n\nEvery reading here is **before the master gain and limiter**, which is what makes a gain\ncomputed from it absolute. To read the mix as an export would hear it, and so to check that a\n`master_gain` normalize met its target, use `audio.get_levels`: after such a normalize the\ntwo queries differ by the master gain that was written.",
         "properties": {
           "in": {
             "anyOf": [
@@ -231,7 +231,7 @@ expression: text
       },
       "scope": "any",
       "secret_fields": [],
-      "summary": "Measure the integrated loudness (LUFS) and true peak of clips or of the mix, cached",
+      "summary": "Measure integrated loudness (LUFS) and true peak of clips, or the pre-master mix; cached",
       "undoable": false,
       "view": false
     },
@@ -864,7 +864,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Measures the audio of a sequence over a range, mixed as an export would be (track gain, pan,\nmute and solo, the sequence's master gain and limiter from `audio.set_master`; `limiter`\nswitches the limiter for this measurement): sample peak, true peak (dBTP), RMS (dBFS,\nAES17: a sine reads its peak level), integrated loudness (LUFS),\nthe loudest momentary and short-term loudness and the loudness range of the master, and\nthe same levels (without momentary, short-term and range) for every audio track\n(post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before\nit answers, so a long range takes a while.",
+        "description": "Measures the audio of a sequence over a range, mixed as an export would be (track gain, pan,\nmute and solo, the sequence's master gain and limiter from `audio.set_master`; `limiter`\nswitches the limiter for this measurement): sample peak, true peak (dBTP), RMS (dBFS,\nAES17: a sine reads its peak level), integrated loudness (LUFS),\nthe loudest momentary and short-term loudness and the loudness range of the master, and\nthe same levels (without momentary, short-term and range) for every audio track\n(post-fader). Silent values are null. Read-only; it decodes and mixes the whole range before\nit answers, so a long range takes a while.\n\nThis measures the mix **as an export would hear it**, so it is the reading that says whether\na normalize met its target: `audio.analyze_loudness` measures the mix *before* the master\ngain and limiter, and after a `master_gain` normalize the two therefore differ by the master\ngain that was written.",
         "properties": {
           "in": {
             "anyOf": [
@@ -961,17 +961,17 @@ expression: text
             "additionalProperties": false,
             "description": "The master output.",
             "properties": {
-              "loudness_range_lu": {
-                "description": "Loudness range in LU (master only).",
+              "integrated_lufs": {
+                "default": null,
+                "description": "Integrated loudness in LUFS; null when everything is below the −70 LUFS gate.",
                 "format": "double",
                 "type": [
                   "number",
                   "null"
                 ]
               },
-              "lufs_integrated": {
-                "default": null,
-                "description": "Integrated loudness in LUFS; null when everything is below the −70 LUFS gate.",
+              "loudness_range_lu": {
+                "description": "Loudness range in LU (master only).",
                 "format": "double",
                 "type": [
                   "number",
@@ -1012,7 +1012,7 @@ expression: text
                   "null"
                 ]
               },
-              "true_peak_db": {
+              "true_peak_dbtp": {
                 "default": null,
                 "description": "True peak in dBTP (4× oversampled; the louder channel); null when silent.",
                 "format": "double",
@@ -1024,9 +1024,9 @@ expression: text
             },
             "required": [
               "peak_db",
-              "true_peak_db",
+              "true_peak_dbtp",
               "rms_db",
-              "lufs_integrated"
+              "integrated_lufs"
             ],
             "type": "object"
           },
@@ -1057,17 +1057,17 @@ expression: text
                   "additionalProperties": false,
                   "description": "Its levels after its gain, pan, mute and solo.",
                   "properties": {
-                    "loudness_range_lu": {
-                      "description": "Loudness range in LU (master only).",
+                    "integrated_lufs": {
+                      "default": null,
+                      "description": "Integrated loudness in LUFS; null when everything is below the −70 LUFS gate.",
                       "format": "double",
                       "type": [
                         "number",
                         "null"
                       ]
                     },
-                    "lufs_integrated": {
-                      "default": null,
-                      "description": "Integrated loudness in LUFS; null when everything is below the −70 LUFS gate.",
+                    "loudness_range_lu": {
+                      "description": "Loudness range in LU (master only).",
                       "format": "double",
                       "type": [
                         "number",
@@ -1108,7 +1108,7 @@ expression: text
                         "null"
                       ]
                     },
-                    "true_peak_db": {
+                    "true_peak_dbtp": {
                       "default": null,
                       "description": "True peak in dBTP (4× oversampled; the louder channel); null when silent.",
                       "format": "double",
@@ -1120,9 +1120,9 @@ expression: text
                   },
                   "required": [
                     "peak_db",
-                    "true_peak_db",
+                    "true_peak_dbtp",
                     "rms_db",
-                    "lufs_integrated"
+                    "integrated_lufs"
                   ],
                   "type": "object"
                 },
@@ -1156,7 +1156,7 @@ expression: text
       },
       "scope": "any",
       "secret_fields": [],
-      "summary": "Measure peak, true peak, RMS and LUFS loudness of a sequence's mix (and each track) over a range",
+      "summary": "Measure peak, true peak, RMS and LUFS of a sequence's mix and each track over a range, as exported",
       "undoable": false,
       "view": false
     },
@@ -4420,7 +4420,7 @@ expression: text
             "additionalProperties": false,
             "description": "Peaks, silences and (on request) loudness of the range.",
             "properties": {
-              "lufs_integrated": {
+              "integrated_lufs": {
                 "description": "Integrated loudness in LUFS (with `loudness`; null below the gate).",
                 "format": "double",
                 "type": [
@@ -11205,6 +11205,12 @@ expression: text
               "null"
             ]
           },
+          "exported_rev": {
+            "description": "The committed revision it renders, as in `export.start` (later edits are not in it).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "frame_rate": {
             "additionalProperties": false,
             "description": "Frame rate of the file.",
@@ -11328,12 +11334,6 @@ expression: text
             ],
             "type": "object"
           },
-          "rev": {
-            "description": "The document revision it renders (later edits are not in the file).",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
           "sequence": {
             "description": "The exported sequence.",
             "pattern": "^seq_[0-9a-f]{32}$",
@@ -11392,7 +11392,7 @@ expression: text
           "frame_rate",
           "frames",
           "duration",
-          "rev"
+          "exported_rev"
         ],
         "title": "ExportQueueJob",
         "type": "object"
@@ -12037,6 +12037,12 @@ expression: text
               "null"
             ]
           },
+          "exported_rev": {
+            "description": "The committed revision the export renders (later edits are not in the file); 0 is a real\nrevision (a session starts at 0), not \"unknown\".",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "frame_rate": {
             "additionalProperties": false,
             "description": "Frame rate of the file.",
@@ -12150,12 +12156,6 @@ expression: text
             "description": "The output file.",
             "type": "string"
           },
-          "rev": {
-            "description": "The document revision exported (edits made later are not in the file).",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
           "sequence": {
             "description": "The exported sequence.",
             "pattern": "^seq_[0-9a-f]{32}$",
@@ -12233,7 +12233,7 @@ expression: text
           "frame_rate",
           "frames",
           "duration",
-          "rev",
+          "exported_rev",
           "warnings"
         ],
         "title": "ExportStartOutput",
@@ -13192,6 +13192,12 @@ expression: text
                     "null"
                   ]
                 },
+                "exported_rev": {
+                  "description": "The committed revision it renders, as in `export.start` (later edits are not in it).",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "frame_rate": {
                   "additionalProperties": false,
                   "description": "Frame rate of the file.",
@@ -13315,12 +13321,6 @@ expression: text
                   ],
                   "type": "object"
                 },
-                "rev": {
-                  "description": "The document revision it renders (later edits are not in the file).",
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
                 "sequence": {
                   "description": "The exported sequence.",
                   "pattern": "^seq_[0-9a-f]{32}$",
@@ -13379,7 +13379,7 @@ expression: text
                 "frame_rate",
                 "frames",
                 "duration",
-                "rev"
+                "exported_rev"
               ],
               "type": "object"
             },
@@ -13462,6 +13462,12 @@ expression: text
                     "null"
                   ]
                 },
+                "exported_rev": {
+                  "description": "The committed revision it renders, as in `export.start` (later edits are not in it).",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "frame_rate": {
                   "additionalProperties": false,
                   "description": "Frame rate of the file.",
@@ -13585,12 +13591,6 @@ expression: text
                   ],
                   "type": "object"
                 },
-                "rev": {
-                  "description": "The document revision it renders (later edits are not in the file).",
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
                 "sequence": {
                   "description": "The exported sequence.",
                   "pattern": "^seq_[0-9a-f]{32}$",
@@ -13649,7 +13649,7 @@ expression: text
                 "frame_rate",
                 "frames",
                 "duration",
-                "rev"
+                "exported_rev"
               ],
               "type": "object"
             },
@@ -13743,6 +13743,12 @@ expression: text
                     "null"
                   ]
                 },
+                "exported_rev": {
+                  "description": "The committed revision it renders, as in `export.start` (later edits are not in it).",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "frame_rate": {
                   "additionalProperties": false,
                   "description": "Frame rate of the file.",
@@ -13866,12 +13872,6 @@ expression: text
                   ],
                   "type": "object"
                 },
-                "rev": {
-                  "description": "The document revision it renders (later edits are not in the file).",
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
                 "sequence": {
                   "description": "The exported sequence.",
                   "pattern": "^seq_[0-9a-f]{32}$",
@@ -13930,7 +13930,7 @@ expression: text
                 "frame_rate",
                 "frames",
                 "duration",
-                "rev"
+                "exported_rev"
               ],
               "type": "object"
             },
@@ -14033,6 +14033,12 @@ expression: text
                     "null"
                   ]
                 },
+                "exported_rev": {
+                  "description": "The committed revision it renders, as in `export.start` (later edits are not in it).",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "frame_rate": {
                   "additionalProperties": false,
                   "description": "Frame rate of the file.",
@@ -14156,12 +14162,6 @@ expression: text
                   ],
                   "type": "object"
                 },
-                "rev": {
-                  "description": "The document revision it renders (later edits are not in the file).",
-                  "format": "uint64",
-                  "minimum": 0,
-                  "type": "integer"
-                },
                 "sequence": {
                   "description": "The exported sequence.",
                   "pattern": "^seq_[0-9a-f]{32}$",
@@ -14220,7 +14220,7 @@ expression: text
                 "frame_rate",
                 "frames",
                 "duration",
-                "rev"
+                "exported_rev"
               ],
               "type": "object"
             },
@@ -14710,6 +14710,12 @@ expression: text
               "null"
             ]
           },
+          "exported_rev": {
+            "description": "The committed revision it renders, as in `export.start` (later edits are not in it).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "frame_rate": {
             "additionalProperties": false,
             "description": "Frame rate of the file.",
@@ -14833,12 +14839,6 @@ expression: text
             ],
             "type": "object"
           },
-          "rev": {
-            "description": "The document revision it renders (later edits are not in the file).",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
           "sequence": {
             "description": "The exported sequence.",
             "pattern": "^seq_[0-9a-f]{32}$",
@@ -14897,7 +14897,7 @@ expression: text
           "frame_rate",
           "frames",
           "duration",
-          "rev"
+          "exported_rev"
         ],
         "title": "ExportQueueJob",
         "type": "object"
@@ -15951,6 +15951,12 @@ expression: text
               "null"
             ]
           },
+          "exported_rev": {
+            "description": "The committed revision the export renders (later edits are not in the file); 0 is a real\nrevision (a session starts at 0), not \"unknown\".",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "frame_rate": {
             "additionalProperties": false,
             "description": "Frame rate of the file.",
@@ -16064,12 +16070,6 @@ expression: text
             "description": "The output file.",
             "type": "string"
           },
-          "rev": {
-            "description": "The document revision exported (edits made later are not in the file).",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
           "sequence": {
             "description": "The exported sequence.",
             "pattern": "^seq_[0-9a-f]{32}$",
@@ -16147,7 +16147,7 @@ expression: text
           "frame_rate",
           "frames",
           "duration",
-          "rev",
+          "exported_rev",
           "warnings"
         ],
         "title": "ExportStartOutput",
@@ -18961,7 +18961,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Set item properties (partial). An animated property is keyed at `at` (sequence time,\nrequired then). Example: `{item, props:{opacity:0.5, crop:{left:0.25}}}`.\n\nAbsent fields keep their value; setting a value it already has is a no-op. Static properties\nare set as before and `at` is ignored. With `auto_key: false` an animated property is\n`Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.",
+        "description": "Set item properties (partial). An animated property is keyed at `at` (sequence time,\nrequired then). Example: `{item, props:{opacity:0.5, crop:{left:0.25}}}`.\n\nAbsent fields keep their value; setting a value it already has is a no-op. Static properties\nare set as before and `at` is ignored. With `auto_key: false` an animated property is\n`Invalid`: `keyframe_clear` makes it static first. `Locked` if the track is locked.\n\n`at` must lie in the item's `[start, end)`. Item end is exclusive, so the item's own end\ntime is outside it: to key \"the end\" of an N-frame item, give its last frame (`\"f:N-1\"` in\nitem time through `keyframe_set`, or the matching sequence time here). `at` outside the item\nis `Invalid`, and the message names the last frame.",
         "properties": {
           "at": {
             "anyOf": [
@@ -18984,7 +18984,7 @@ expression: text
               }
             ],
             "default": null,
-            "description": "Sequence time (the playhead) to key animated properties at."
+            "description": "Sequence time (the playhead) to key animated properties at: inside the item's\n`[start, end)`. Item end is exclusive, so the item's own end time is outside it."
           },
           "auto_key": {
             "default": null,
@@ -19269,7 +19269,7 @@ expression: text
                   },
                   "position": {
                     "additionalProperties": false,
-                    "description": "Offset of the anchor from the canvas center, in canvas units (+y is down).",
+                    "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                     "properties": {
                       "x": {
                         "description": "Horizontal component.",
@@ -20482,7 +20482,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),\nand returns its state: at once for a finished job, as soon as it finishes, or still\n`queued`/`running` with its progress when the time is up (call again to keep waiting).",
+        "description": "Waits for a background job to finish, at most `timeout_ms` (default 30 s, capped at 60 s),\nand returns its state: at once for a finished job, as soon as it finishes, or still\n`queued`/`running` with its progress when the time is up (call again to keep waiting).\n\nIt waits for one job. For several — `media.import` returns one job per analysis stage of\neach new file in `job_ids` — `job.wait_all` waits for the whole list in one call, and\n`job.list` with the asset's `media_id`, or its `active` count, says what is still\nunfinished without waiting. A job's `label` names what it does (`index`, `thumbnails`,\n`waveform`), so a caller that only needs frames can wait for the `index` job alone.",
         "properties": {
           "job_id": {
             "description": "The job.",
@@ -20690,6 +20690,297 @@ expression: text
       "scope": "any",
       "secret_fields": [],
       "summary": "Wait up to timeout_ms (max 60 s) for a background job to finish; returns its state",
+      "undoable": false,
+      "view": false
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "description": "Waits for the background jobs you name, and only those (ADR-0056): it returns when every\none of them is `succeeded`, `failed` or `cancelled`, or when `timeout_ms` passes, whichever\ncomes first. One call waits for everything an import queued — `media.import` returns one\njob per analysis stage of each new file in `job_ids` — instead of one `job.wait` per id.\n\n`timeout_ms` is one deadline for the **whole** call (default 30 s, capped at 60 s), not per\njob; `0` reports the current state of each without waiting. When the deadline passes first,\nthe result still accounts for every job named, with `pending` above 0 and `all_done` false:\ncall again with the ids that are still queued or running. A job that fails does not end the\nwait — the others are still waited for, and `failed` counts it — and the call cannot hang on\na stage whose prerequisite failed, because such a stage is itself marked `failed`.\n\nThere is deliberately no way to wait for \"every job\": jobs can be queued while this call\nwaits (by the desktop app, another connection, or an import's own proxy build), so \"all\" is\nnot a set a caller can name. Name the ids you were given.\n\nAn id the job manager does not know — never minted, or a finished job it no longer\nremembers (it keeps the last few hundred) — fails the call with `NotFound` naming that id,\nbefore anything is waited for, so a forgotten job is never mistaken for a pending one.",
+        "properties": {
+          "detail": {
+            "default": null,
+            "description": "`concise` (default) lists only the jobs that did not succeed, which is nothing at all\nwhen the wait is done; `full` lists every job named.",
+            "enum": [
+              "concise",
+              "full",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job_ids": {
+            "description": "The jobs to wait for (1..=1024, no repeats), e.g. all of `media.import`'s `job_ids`.",
+            "items": {
+              "description": "A job id: `^job_[0-9a-f]{32}$`.",
+              "pattern": "^job_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "timeout_ms": {
+            "default": null,
+            "description": "How long to wait in milliseconds for all of them together (default 30000; values above\n60000 are capped; 0 returns the current states).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "job_ids"
+        ],
+        "title": "JobWaitAll",
+        "type": "object"
+      },
+      "kind": "engine",
+      "mcp": "catalog",
+      "mcp_tool": "job_wait_all",
+      "name": "job.wait_all",
+      "namespace": "job",
+      "output_schema": {
+        "additionalProperties": false,
+        "description": "Result of `job.wait_all`.",
+        "properties": {
+          "all_done": {
+            "description": "Whether every job the request named has finished (`pending == 0`), however it ended.",
+            "type": "boolean"
+          },
+          "cancelled": {
+            "description": "How many were cancelled.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "description": "How many failed (a stage whose required stage failed counts here too).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "jobs": {
+            "description": "The jobs that are not `succeeded`, in request order: what is still queued or running\nand what failed or was cancelled, with the progress and error of each. With\n`detail: \"full\"` it is every job named in the request instead, in request order.",
+            "items": {
+              "additionalProperties": false,
+              "description": "A job as reported by `job.status`, `job.list`, `job.wait`, `job.cancel` and the\n`job.progress` event.",
+              "properties": {
+                "cancel_requested": {
+                  "description": "Whether cancellation was requested; a running job stops when it next checks.",
+                  "type": "boolean"
+                },
+                "error": {
+                  "description": "Why it failed, was skipped or was cancelled.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "error_code": {
+                  "description": "The kind of failure as a short stable code (`disk_full`, `media_offline`, …; `failed`\nwhen nothing more specific is known). null unless the job failed.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "description": "The job.",
+                  "pattern": "^job_[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "What kind of work it is.",
+                  "oneOf": [
+                    {
+                      "const": "analysis",
+                      "description": "Background analysis of an imported asset (index, thumbnails, waveform): decodes media.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "export",
+                      "description": "Rendering and encoding a sequence to a file (WP-1E.03).",
+                      "type": "string"
+                    },
+                    {
+                      "const": "proxy",
+                      "description": "Making a media asset's proxy (WP-2F.01): decodes the original and encodes a smaller\nintra-frame copy.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "collect",
+                      "description": "Copying a project's files into another folder (WP-2F.04): disk work, no decoding.",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "label": {
+                  "description": "What it does, e.g. the analysis stage (`index`, `thumbnails`, `waveform`).",
+                  "type": "string"
+                },
+                "media_id": {
+                  "description": "The media asset it works on, if any.",
+                  "pattern": "^med_[0-9a-f]{32}$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "progress": {
+                  "additionalProperties": false,
+                  "description": "How far it got.",
+                  "properties": {
+                    "bytes": {
+                      "description": "Bytes written so far.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "eta_ms": {
+                      "description": "Estimated time left, in milliseconds.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "fps": {
+                      "description": "Speed in units per second.",
+                      "format": "double",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "fraction": {
+                      "description": "Done fraction, `0..=1` (1 once the job succeeded).",
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "frame": {
+                      "description": "Units done so far (an export: frames handed to the encoder).",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "frames": {
+                      "description": "Units in all (an export: frames in the file).",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "message": {
+                      "description": "What it is doing, for status lines.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fraction",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "state": {
+                  "description": "Where it is in its lifecycle.",
+                  "oneOf": [
+                    {
+                      "const": "queued",
+                      "description": "Waiting for the jobs it depends on or for a budget slot.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "running",
+                      "description": "Running.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "succeeded",
+                      "description": "Finished its work.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "failed",
+                      "description": "Stopped with an error (see `error`), or skipped because a job it needs failed.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "cancelled",
+                      "description": "Cancelled before or while running.",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "label",
+                "media_id",
+                "state",
+                "progress",
+                "cancel_requested",
+                "error",
+                "error_code"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "description": "How many are still queued or running: 0 when the wait ran out of jobs rather than out\nof time.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "succeeded": {
+            "description": "How many of them succeeded.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many jobs the request named.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs",
+          "total",
+          "succeeded",
+          "failed",
+          "cancelled",
+          "pending",
+          "all_done"
+        ],
+        "title": "JobWaitAllOutput",
+        "type": "object"
+      },
+      "scope": "any",
+      "secret_fields": [],
+      "summary": "Wait up to timeout_ms (max 60 s) for all the jobs you name; returns what is pending or failed",
       "undoable": false,
       "view": false
     },
@@ -21241,7 +21532,7 @@ expression: text
                   "type": "integer"
                 },
                 "outside": {
-                  "description": "The key lies outside the item's `[0, duration)`.",
+                  "description": "The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at\nthe item's length is outside. It is kept, but never shown.",
                   "type": "boolean"
                 },
                 "prop": {
@@ -21695,7 +21986,7 @@ expression: text
                   ]
                 },
                 "outside": {
-                  "description": "The key lies outside the item's `[0, duration)`.",
+                  "description": "The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at\nthe item's length is outside. It is kept, but never shown.",
                   "type": "boolean"
                 },
                 "prop": {
@@ -21801,7 +22092,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
+        "description": "Add or replace keys on one property. `t` = item time, `at` = sequence time; both snap to\nframes. A key's `easing` shapes the move to the next key. Example: `{item, prop:\"opacity\",\nkeys:[{at:\"10s\", value:0, easing:\"ease_out\"}, {at:\"12s\", value:1}]}`.\n\nA static property becomes animated with exactly these keys; a key at an occupied time is\nreplaced; a new key inherits the previous key's easing; `replace` makes the result exactly\nthese keys; `fine` snaps audio properties to samples. `Locked` if the track is locked.\n\nAn item's range is `[0, duration)` in item time, **end exclusive**: a key at the item's\nlength sits on a frame the item never shows, so \"fade out at the end of a 5 s clip\" is not\n`t: \"5s\"`. The last frame an N-frame item shows is `t: \"f:N-1\"` (a 5 s clip at 30 fps:\n`\"f:149\"`). Such a key is still written, and flagged `outside: true` in the result so the\nmistake is visible; `item_set_props` refuses an `at` outside the item instead.\n\n`track` instead of `item` keys an audio track's gain (`prop: \"audio_gain\"`) in sequence\ntime: `{track, prop:\"audio_gain\", keys:[{at:\"4s\", value:0}, {at:\"5s\", value:-12}]}`.",
         "properties": {
           "fine": {
             "default": null,
@@ -21859,7 +22150,7 @@ expression: text
                       "type": "null"
                     }
                   ],
-                  "description": "Sequence time. Give `t` or `at`; both snap to frames."
+                  "description": "Sequence time; inside the item is `[start, end)`, end exclusive. Give `t` or `at`;\nboth snap to frames."
                 },
                 "easing": {
                   "description": "A preset name, `linear` or `hold`.",
@@ -22056,7 +22347,7 @@ expression: text
                       "type": "null"
                     }
                   ],
-                  "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start)."
+                  "description": "Item time (flicks, seconds like \"1.5s\", or \"f:N\" frames from the item's start). Item\nend is exclusive: the last frame an N-frame item shows is \"f:N-1\", so `t` equal to the\nitem's length is already past it."
                 },
                 "value": {
                   "anyOf": [
@@ -22184,7 +22475,7 @@ expression: text
                   ]
                 },
                 "outside": {
-                  "description": "The key lies outside the item's `[0, duration)`.",
+                  "description": "The key lies outside the item's `[0, duration)`, whose end is exclusive: a key at\nthe item's length is outside. It is kept, but never shown.",
                   "type": "boolean"
                 },
                 "prop": {
@@ -24606,7 +24897,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Imports media files and returns their `media_ids` at once (arch §7, R21). Each file is\nprobed synchronously (up to 4 at a time, 5 s each by default) and every readable one is\nregistered in one transaction (one undo step); files that are missing, unsupported, corrupt\nor too slow to probe are listed in `failed` and get no asset. Files whose content is\nalready in the project are returned as duplicates. Background analysis (frame index,\nthumbnails, waveform) then runs as jobs whose ids are returned in `job_ids`. Agents and\nheadless callers may only import from the project folder and user-approved folders; any\nother path fails the call with `Invalid` at `/paths/<i>`.\n\nA path may also be a folder (WP-2F.09): the engine imports the files it can read inside it\n(up to 16 levels down, no links, no hidden files, at most 2,000 files per call; more fails\nwith `Invalid`), counts the rest in `skipped`, and with `keep_structure` (default true)\ncreates a bin folder for each directory that holds new media, named after it, inside\n`folder`. One undo removes the media and those folders; files already in the project stay\nwhere they are.\n\nWith `copy_to_project` (WP-2F.04c) each new file is first copied into the project's\n`media/` folder (`media/<source folder name>/<file>`, a taken name gets ` (2)`; a file from\nan imported folder keeps its place in that folder's tree) and the asset points at the copy,\nso the project keeps working when the original moves. The copy is compared with the\noriginal before it is used. A file already inside the project folder is not copied, and\nneither is one whose content the project already has (it is returned as a duplicate). The\ncall fails with `Invalid` at `/copy_to_project` when the project has not been saved yet (it\nhas no folder) or when the files do not fit on its drive; nothing is copied then. A file\nthat cannot be copied is listed in `failed`. Undoing the import removes the assets; the\ncopied files stay on disk (undo never deletes a file).",
+        "description": "Imports media files and returns their `media_ids` at once (arch §7, R21). Each file is\nprobed synchronously (up to 4 at a time, 5 s each by default) and every readable one is\nregistered in one transaction (one undo step); files that are missing, unsupported, corrupt\nor too slow to probe are listed in `failed` and get no asset. Files whose content is\nalready in the project are returned as duplicates. Background analysis (frame index,\nthumbnails, waveform) then runs as jobs whose ids are returned in `job_ids`: one job per\nstage that applies to each new file, which `job.wait_all` waits for in one call. Agents and\nheadless callers may only import from the project folder and user-approved folders; any\nother path fails the call with `Invalid` at `/paths/<i>`.\n\nA path may also be a folder (WP-2F.09): the engine imports the files it can read inside it\n(up to 16 levels down, no links, no hidden files, at most 2,000 files per call; more fails\nwith `Invalid`), counts the rest in `skipped`, and with `keep_structure` (default true)\ncreates a bin folder for each directory that holds new media, named after it, inside\n`folder`. One undo removes the media and those folders; files already in the project stay\nwhere they are.\n\nWith `copy_to_project` (WP-2F.04c) each new file is first copied into the project's\n`media/` folder (`media/<source folder name>/<file>`, a taken name gets ` (2)`; a file from\nan imported folder keeps its place in that folder's tree) and the asset points at the copy,\nso the project keeps working when the original moves. The copy is compared with the\noriginal before it is used. A file already inside the project folder is not copied, and\nneither is one whose content the project already has (it is returned as a duplicate). The\ncall fails with `Invalid` at `/copy_to_project` when the project has not been saved yet (it\nhas no folder) or when the files do not fit on its drive; nothing is copied then. A file\nthat cannot be copied is listed in `failed`. Undoing the import removes the assets; the\ncopied files stay on disk (undo never deletes a file).",
         "properties": {
           "copy_to_project": {
             "default": null,
@@ -24717,7 +25008,7 @@ expression: text
             "type": "integer"
           },
           "job_ids": {
-            "description": "Background analysis jobs queued for the new assets (wait with `job.wait`); empty when\nno analysis stage is installed.",
+            "description": "Background analysis jobs queued for the new assets, in asset order and within an asset\nin stage order: one job per analysis stage that applies to the asset, so the number per\nfile is not fixed. The stages are `index` (the frame index; it announces\n`media.indexed`), `thumbnails` (poster and filmstrip, after `index`) and `waveform`\n(peak pyramid), so a video with sound queues three jobs, a silent video two, an audio\nfile one and a still picture none. A duplicate queues none, and the list is empty when\nno analysis stage is installed. Which stage a job is, is its `label` (`job.status`, or\n`job.list` with `media_id` for every job of one asset). `job.wait_all` waits for the\nwhole list in one call (`job.wait` takes one id at a time). Only `index`\ngates reading frames; `thumbnails` and `waveform` fill caches, and a stage that fails\nleaves the asset usable. A proxy build the import queues is not in this list:\n`media[].proxy` is `queued` for it and `media.proxy_status` has its job.",
             "items": {
               "description": "A job id: `^job_[0-9a-f]{32}$`.",
               "pattern": "^job_[0-9a-f]{32}$",
@@ -30129,8 +30420,8 @@ expression: text
                     "minimum": 0,
                     "type": "integer"
                   },
-                  "damaged": {
-                    "description": "The journal ends with a damaged record (replay stops there).",
+                  "chain_incomplete": {
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
                     "type": "boolean"
                   },
                   "last_rev": {
@@ -30157,7 +30448,7 @@ expression: text
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "damaged"
+                  "chain_incomplete"
                 ],
                 "type": [
                   "object",
@@ -30685,9 +30976,11 @@ expression: text
             "minimum": 0,
             "type": "integer"
           },
-          "damaged": {
-            "description": "Replay stopped at a damaged record (everything before it was restored).",
-            "type": "boolean"
+          "invalid": {
+            "description": "How many of the restored transactions left the project violating one of the model's\ninvariants (#337). Nothing was lost -- the project was already in this state when the\nsession died, and the engine should not have committed them. The violations are in the\nlog; a client can say the project needs looking over and offer the last checkpoint,\nbut must not say anything was lost.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           },
           "project": {
             "additionalProperties": false,
@@ -30725,8 +31018,8 @@ expression: text
                     "minimum": 0,
                     "type": "integer"
                   },
-                  "damaged": {
-                    "description": "The journal ends with a damaged record (replay stops there).",
+                  "chain_incomplete": {
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
                     "type": "boolean"
                   },
                   "last_rev": {
@@ -30753,7 +31046,7 @@ expression: text
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "damaged"
+                  "chain_incomplete"
                 ],
                 "type": [
                   "object",
@@ -30807,12 +31100,17 @@ expression: text
               "recovery"
             ],
             "type": "object"
+          },
+          "records_lost": {
+            "description": "Replay stopped at a record it could not read or apply, so that record and every record\nafter it were not restored. A torn tail does not set this: that record was never\nacknowledged, so nothing was lost with it. Nor does a restored transaction that broke a\nmodel invariant, which loses nothing either: see `invalid`.",
+            "type": "boolean"
           }
         },
         "required": [
           "project",
           "applied",
-          "damaged"
+          "records_lost",
+          "invalid"
         ],
         "title": "ProjectRecoverOutput",
         "type": "object"
@@ -30832,7 +31130,7 @@ expression: text
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Initializes an empty project: sets the project name and settings and creates one sequence\nwith a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project\nalready has media or sequences, or if a setting is given both in `settings` and as its own\nparam.",
+        "description": "Initializes an empty project: sets the project name and settings and creates one sequence\nwith a video track `V1` on top of an audio track `A1`. Fails with `Invalid` if the project\nalready has media or sequences, or if a setting is given both in `settings` and as its own\nparam.\n\nThe sequence it makes is an ordinary sequence named \"Sequence 1\": a caller that then creates\none of its own has two, and `sequence.delete` removes the one it does not want. The \"name\none\" errors of the render and export commands say so too (#349).",
         "properties": {
           "format": {
             "additionalProperties": false,
@@ -31323,8 +31621,8 @@ expression: text
                     "minimum": 0,
                     "type": "integer"
                   },
-                  "damaged": {
-                    "description": "The journal ends with a damaged record (replay stops there).",
+                  "chain_incomplete": {
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
                     "type": "boolean"
                   },
                   "last_rev": {
@@ -31351,7 +31649,7 @@ expression: text
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "damaged"
+                  "chain_incomplete"
                 ],
                 "type": [
                   "object",
@@ -31450,9 +31748,11 @@ expression: text
             "minimum": 0,
             "type": "integer"
           },
-          "damaged": {
-            "description": "Replay stopped at a damaged record (everything before it was restored).",
-            "type": "boolean"
+          "invalid": {
+            "description": "How many of the restored transactions left the project violating one of the model's\ninvariants (#337). Nothing was lost -- the project was already in this state when the\nsession died, and the engine should not have committed them. The violations are in the\nlog; a client can say the project needs looking over and offer the last checkpoint,\nbut must not say anything was lost.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           },
           "project": {
             "additionalProperties": false,
@@ -31490,8 +31790,8 @@ expression: text
                     "minimum": 0,
                     "type": "integer"
                   },
-                  "damaged": {
-                    "description": "The journal ends with a damaged record (replay stops there).",
+                  "chain_incomplete": {
+                    "description": "The journal's records do not run unbroken to its end (a torn or corrupt tail, or a\nrevision gap), so replay stops before the end. An ordinary crash sets this.",
                     "type": "boolean"
                   },
                   "last_rev": {
@@ -31518,7 +31818,7 @@ expression: text
                   "base_rev",
                   "last_rev",
                   "last_ts",
-                  "damaged"
+                  "chain_incomplete"
                 ],
                 "type": [
                   "object",
@@ -31572,12 +31872,17 @@ expression: text
               "recovery"
             ],
             "type": "object"
+          },
+          "records_lost": {
+            "description": "Replay stopped at a record it could not read or apply, so that record and every record\nafter it were not restored. A torn tail does not set this: that record was never\nacknowledged, so nothing was lost with it. Nor does a restored transaction that broke a\nmodel invariant, which loses nothing either: see `invalid`.",
+            "type": "boolean"
           }
         },
         "required": [
           "project",
           "applied",
-          "damaged"
+          "records_lost",
+          "invalid"
         ],
         "title": "ProjectRecoverOutput",
         "type": "object"
@@ -31706,8 +32011,8 @@ expression: text
             "description": "The project document written.",
             "type": "string"
           },
-          "rev": {
-            "description": "The committed revision the project file now holds.",
+          "saved_rev": {
+            "description": "The committed revision the project file now holds (`project.info`'s `saved_rev`); not the\nlive revision.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -31715,7 +32020,7 @@ expression: text
         },
         "required": [
           "path",
-          "rev"
+          "saved_rev"
         ],
         "title": "ProjectSaveOutput",
         "type": "object"
@@ -31763,8 +32068,8 @@ expression: text
             "description": "The project document written.",
             "type": "string"
           },
-          "rev": {
-            "description": "The committed revision the project file now holds.",
+          "saved_rev": {
+            "description": "The committed revision the project file now holds (`project.info`'s `saved_rev`); not the\nlive revision.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -31772,7 +32077,7 @@ expression: text
         },
         "required": [
           "path",
-          "rev"
+          "saved_rev"
         ],
         "title": "ProjectSaveOutput",
         "type": "object"
@@ -43939,7 +44244,7 @@ expression: text
                                       ]
                                     },
                                     "position": {
-                                      "description": "Offset of the anchor from the canvas center, in canvas units.",
+                                      "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                                       "oneOf": [
                                         {
                                           "additionalProperties": false,
@@ -48218,7 +48523,7 @@ expression: text
                                       ]
                                     },
                                     "position": {
-                                      "description": "Offset of the anchor from the canvas center, in canvas units.",
+                                      "description": "Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the\ncenter, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).",
                                       "oneOf": [
                                         {
                                           "additionalProperties": false,
@@ -52915,7 +53220,7 @@ expression: text
     },
     {
       "code": "locked",
-      "summary": "The target is locked (a locked track, or soft-locked by another transaction)"
+      "summary": "The target is locked (a locked track, or another connection's open transaction)"
     },
     {
       "code": "conflict",

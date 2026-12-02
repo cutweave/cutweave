@@ -7009,8 +7009,8 @@
       }
     ]
   },
-  "projectUi.recovery.damaged": {
-    "message": "The journal ends with a damaged entry. Everything before it can be restored.",
+  "projectUi.recovery.chainIncomplete": {
+    "message": "The journal stops before its end, so the newest edits may be missing. The rest can be restored.",
     "args": []
   },
   "projectUi.recovery.restoreCount": {
@@ -7117,6 +7117,19 @@
         "kind": "argument"
       }
     ]
+  },
+  "projectUi.recovered.invalid": {
+    "message": "{count} of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+    "args": [
+      {
+        "name": "count",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.recovered.invalidOne": {
+    "message": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+    "args": []
   },
   "projectUi.migratedTitle": {
     "message": "Project updated",
@@ -8154,8 +8167,8 @@
       }
     ]
   },
-  "engine.restarted.damaged": {
-    "message": "The journal ended with a damaged entry; everything before it is back.",
+  "engine.restarted.recordsLost": {
+    "message": "Some edits could not be read, so they are missing. Everything before them is back.",
     "args": []
   },
   "engine.restarted.untitledTitle": {

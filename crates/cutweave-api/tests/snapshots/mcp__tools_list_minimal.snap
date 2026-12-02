@@ -282,7 +282,7 @@ expression: catalog.tools_json()
     },
     {
       "name": "timeline_get",
-      "description": "Read a sequence: depth 0 summary, 1 tracks with counts (default), 2 items with ids and times. Page a long one with `range`, `limit` and `cursor`; `detail` \"concise\" is half the size. E.g. {\"sequence\":\"seq_…\",\"depth\":2,\"limit\":50}",
+      "description": "Read a sequence: depth 0 summary, 1 tracks with counts (default), 2 items with ids and times. Page a long one with `range`, `limit` and `cursor`; `detail` \"concise\" is half the size. `include` adds props not at their default. E.g. {\"sequence\":\"seq_…\",\"depth\":2,\"limit\":50,\"include\":[\"visual\"]}",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -361,6 +361,19 @@ expression: catalog.tools_json()
               "full",
               null
             ]
+          },
+          "include": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "enum": [
+                "visual",
+                "audio"
+              ],
+              "type": "string"
+            }
           }
         },
         "required": [

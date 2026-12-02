@@ -118,8 +118,8 @@ fn set_only<T: PartialEq>(value: T, default: &T) -> Option<T> {
 }
 
 /// Keys of one included property, or 0 when it is absent or static ([`MAX_INCLUDED_KEYS`]).
-fn key_count<T>(value: &Option<Animatable<T>>) -> usize {
-    value.as_ref().map_or(0, |v| v.sample_times().count())
+fn key_count<T>(value: Option<&Animatable<T>>) -> usize {
+    value.map_or(0, |v| v.sample_times().count())
 }
 
 /// Placement on the canvas that is not at its default, with `include: ["visual"]`. A keyed
@@ -550,11 +550,7 @@ impl ItemPage {
                 "a cursor continues a paged read: pass the same `limit` again",
             ));
         }
-        let asked = |what: ItemInclude| {
-            get.include
-                .as_ref()
-                .is_some_and(|i| i.iter().any(|x| *x == what))
-        };
+        let asked = |what: ItemInclude| get.include.as_ref().is_some_and(|i| i.contains(&what));
         Ok(ItemPage {
             range,
             limit,
@@ -716,22 +712,24 @@ fn included_keys(item: &TimelineItem) -> usize {
     let mut n = 0;
     if let Some(v) = &item.visual {
         if let Some(t) = &v.transform {
-            n += key_count(&t.position)
-                + key_count(&t.scale)
-                + key_count(&t.rotation)
-                + key_count(&t.anchor);
+            n += key_count(t.position.as_ref())
+                + key_count(t.scale.as_ref())
+                + key_count(t.rotation.as_ref())
+                + key_count(t.anchor.as_ref());
         }
-        n += key_count(&v.opacity);
+        n += key_count(v.opacity.as_ref());
         if let Some(c) = &v.crop {
-            n +=
-                key_count(&c.left) + key_count(&c.top) + key_count(&c.right) + key_count(&c.bottom);
+            n += key_count(c.left.as_ref())
+                + key_count(c.top.as_ref())
+                + key_count(c.right.as_ref())
+                + key_count(c.bottom.as_ref());
         }
         if let Some(f) = &v.flip {
-            n += key_count(&f.horizontal) + key_count(&f.vertical);
+            n += key_count(f.horizontal.as_ref()) + key_count(f.vertical.as_ref());
         }
     }
     if let Some(a) = &item.audio {
-        n += key_count(&a.gain) + key_count(&a.pan);
+        n += key_count(a.gain.as_ref()) + key_count(a.pan.as_ref());
     }
     n
 }

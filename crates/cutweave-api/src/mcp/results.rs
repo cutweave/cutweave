@@ -415,9 +415,18 @@ fn wrap_schema(node: &mut Value) {
 }
 
 /// `text` as an untrusted string, the one place the wrapper is built.
+///
+/// Built by hand rather than with `json!` so that `text` is **moved** into the value. Three of
+/// the callers reach it through `std::mem::take`, precisely to hand over the string they already
+/// own; `json!` serialises through a reference, which both copies that string again and makes
+/// `needless_pass_by_value` fire, whose suggested `&str` would add the copy at every call site
+/// instead of removing it.
 #[must_use]
 pub fn untrusted(text: String) -> Value {
-    json!({ "untrusted": true, "text": text })
+    let mut wrapper = serde_json::Map::with_capacity(2);
+    wrapper.insert("untrusted".to_owned(), Value::Bool(true));
+    wrapper.insert("text".to_owned(), Value::String(text));
+    Value::Object(wrapper)
 }
 
 /// Wraps the untrusted strings of `command`'s `output` in place: every string `schema` (the
@@ -435,9 +444,30 @@ pub fn wrap_untrusted(command: &str, schema: &Value, output: &mut Value) {
     wrap_at(schema, &here, output, &mut path, &plain);
 }
 
+/// Whether `value` is already a wrapper this module built: `{"untrusted": true, "text": …}`.
+///
+/// Checked by shape rather than by schema, because the point is to recognise our own output on a
+/// second pass. A field whose value merely *looks* like a wrapper is not at risk of being
+/// mistaken for one: it reaches here as a `Value::String` holding that text, and a string is
+/// wrapped, which is what `a_name_that_imitates_the_wrapper_stays_inside_it` pins.
+fn is_wrapper(value: &Value) -> bool {
+    value.as_object().is_some_and(|map| {
+        map.len() == 2
+            && map.get("untrusted") == Some(&Value::Bool(true))
+            && map.contains_key("text")
+    })
+}
+
 /// Wraps the free-form strings of `value`, which the schemas `here` (of `root`) describe and
 /// `path` locates in the [`TRUSTED_FIELDS`] form.
 fn wrap_at(root: &Value, here: &[&Value], value: &mut Value, path: &mut String, plain: &[&str]) {
+    // Wrapping is idempotent: a value this module already wrapped is left alone rather than
+    // recursed into, whose `text` is a string and would be wrapped again. The MCP layer labels a
+    // result in more than one place (a batch step's output and then the batch), so a second pass
+    // over the same value is an ordinary thing to happen, not a mistake to guard against.
+    if is_wrapper(value) {
+        return;
+    }
     if let Value::String(text) = value {
         // Labelled unless the field is the engine's by the table, or a schema here pins the
         // string's vocabulary. A string nothing describes is labelled: unknown is not safe.

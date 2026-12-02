@@ -12,6 +12,8 @@
 //! export fails here; the list and the hint are what it needs to get out of that without
 //! searching the catalog first.
 
+use std::fmt::Write as _;
+
 use cutweave_model::{Duration, EntityKind, Project, Sequence, SequenceId};
 
 use crate::{CmdError, QuotedText};
@@ -75,12 +77,12 @@ fn several(doc: &Project, path: &str, verb: &str) -> CmdError {
             ""
         };
         // error-text: allow an engine-minted sequence id
-        msg.push_str(&format!("{id}{empty}"));
+        let _ = write!(msg, "{id}{empty}");
         names.push(QuotedText::name(seq.name.clone()));
     }
     let rest = total.saturating_sub(MAX_LISTED_SEQUENCES);
     if rest > 0 {
-        msg.push_str(&format!(" and {rest} more (project.info lists them all)"));
+        let _ = write!(msg, " and {rest} more (project.info lists them all)");
     }
     msg.push_str(
         ". project.new makes a sequence of its own, so a project you added one to has two; \

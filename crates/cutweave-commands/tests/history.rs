@@ -435,7 +435,10 @@ fn scenario_2_undo_conflicts_when_another_actor_changed_the_same_field_since() {
     let err = undo(&mut s, &a, None).unwrap_err();
     assert_eq!(reason(&err), Some(ConflictReason::HistoryTargetModified));
     let detail = detail(&err);
-    assert!(detail.contains("item.rename"), "{detail}");
+    // The detail names the **path** that changed, not the command that changed it: a command
+    // name is the engine's own word but the path is what a caller acts on, and #347 took the
+    // registry name out of this message. The item id below is the part that says *which* item.
+    assert!(detail.contains(&x.to_string()), "{detail}");
     assert!(
         detail.contains(&format!("user in {}", users.tx_id.unwrap())),
         "{detail}"
@@ -1045,11 +1048,15 @@ fn restore_refuses_to_revert_other_actors_changes_unless_forced() {
     )
     .unwrap_err();
     assert_eq!(reason(&err), Some(ConflictReason::HistoryTargetModified));
+    // The conflict names the transactions and **not** their authors: an `Actor::Agent`'s label
+    // is free text chosen by whoever minted the token, so naming it here would put a stranger's
+    // words inside a command error (#347).
+    let conflict = detail(&err);
     assert!(
-        detail(&err).contains(&format!("user ({})", users.tx_id.unwrap())),
-        "{}",
-        detail(&err)
+        conflict.contains(&users.tx_id.unwrap().to_string()),
+        "{conflict}"
     );
+    assert!(!conflict.contains("user ("), "{conflict}");
     assert_eq!(observable(&s), before);
     let forced = run(
         &mut s,

@@ -1362,9 +1362,12 @@ mod tests {
         };
         assert_eq!(size.tokens(), 5_000);
         assert!(STANDARD_BUDGET.fits(size));
+        // One token over the budget does not fit. Derived from the budget rather than written
+        // out: as a literal this was 32_001 bytes, meaning 8_001 tokens, and it silently started
+        // passing when #357 raised the standard budget from 8_000 to 8_600.
         assert!(!STANDARD_BUDGET.fits(ListSize {
             tools: 20,
-            bytes: 32_001
+            bytes: (STANDARD_BUDGET.max_tokens + 1) * 4
         }));
         assert!(!STANDARD_BUDGET.fits(ListSize {
             tools: 37,

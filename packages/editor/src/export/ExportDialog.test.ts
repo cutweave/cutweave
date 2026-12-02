@@ -146,9 +146,12 @@ const lastCall = (name: string) =>
 
 /**
  * Makes the engine refuse the next export that does not allow offline media, the way it does
- * when `text` names missing files (other calls, like the preset's resolve, go through).
+ * when files are missing (other calls, like the preset's resolve, go through).
+ *
+ * `names` travel beside the message in `quoted`, never inside it: since #347 the engine does not
+ * format a file name into a refusal, and the dialog reads them from there.
  */
-function refuseOffline(text: string): void {
+function refuseOffline(text: string, names: readonly string[] = []): void {
   const answer = call.getMockImplementation() as
     | ((name: string, input: Record<string, unknown>) => Promise<unknown>)
     | undefined;
@@ -157,7 +160,9 @@ function refuseOffline(text: string): void {
     const starts = name === "export.start" || name === "export.enqueue";
     if (starts && !refused && input.allow_offline !== true) {
       refused = true;
-      throw new RpcError("invalid", text, "/media/med_1");
+      throw new RpcError("invalid", text, "/media/med_1", {
+        quoted: names.map((name) => ({ what: "name", text: name })),
+      });
     }
     return answer?.(name, input);
   });
@@ -437,9 +442,9 @@ describe("ExportDialog", () => {
   it("says media files are missing, with Relink… and Export anyway (allow_offline)", async () => {
     const user = userEvent.setup();
     const dialog = await openDialog();
-    refuseOffline(
-      "1 media file is missing: `beach.mp4`; relink them or pass `allow_offline: true`",
-    );
+    refuseOffline("1 media file is missing; relink them or pass `allow_offline: true`", [
+      "beach.mp4",
+    ]);
     await user.click(within(dialog).getByRole("button", { name: "Export" }));
     const notice = await within(dialog).findByTestId("export-offline");
     expect(notice.getAttribute("role")).toBe("alert");
@@ -459,7 +464,7 @@ describe("ExportDialog", () => {
     act(() => jobStore.getState().applyProgress({ ...running(1, ""), state: "succeeded" }));
     act(() => exportController().open());
     const again = await settings();
-    refuseOffline("3 media files are missing: `a.mp4`, `b.mp4`, `c.wav`; relink them");
+    refuseOffline("3 media files are missing; relink them", ["a.mp4", "b.mp4", "c.wav"]);
     await user.click(within(again).getByRole("button", { name: "Add to queue" }));
     const many = await within(again).findByTestId("export-offline");
     expect(many.textContent).toContain("3 media files are missing.");
@@ -480,7 +485,9 @@ describe("ExportDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Add to queue" }));
     const replace = await screen.findByRole("dialog", { name: "Replace Film.mp4?" });
     refuseStart(
-      new RpcError("invalid", "1 media file is missing: `beach.mp4`; relink", "/media/med_1"),
+      new RpcError("invalid", "1 media file is missing; relink", "/media/med_1", {
+        quoted: [{ what: "name", text: "beach.mp4" }],
+      }),
     );
     await user.click(within(replace).getByRole("button", { name: "Replace" }));
     const back = await settings();
