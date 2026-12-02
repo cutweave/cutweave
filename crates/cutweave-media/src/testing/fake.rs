@@ -705,10 +705,7 @@ impl MediaBackend for FakeBackend {
             };
             if index.frame_count() as u64 != video.frames {
                 return Err(MediaError::Invalid {
-                    message: format!(
-                        "the frame index passed for `{}` is another file's",
-                        p.display()
-                    ),
+                    message: "the frame index passed for this file is another file's".to_owned(),
                 });
             }
             // One segment over the whole run: the fake needs no files, and the sequence
@@ -743,10 +740,7 @@ impl MediaBackend for FakeBackend {
         };
         if index.frame_count() as u64 != video.frames || index.time_base() != TimeBase::FLICKS {
             return Err(MediaError::Invalid {
-                message: format!(
-                    "the frame index passed for `{}` is another file's",
-                    p.display()
-                ),
+                message: "the frame index passed for this file is another file's".to_owned(),
             });
         }
         Ok(Box::new(self.video_decoder(video, index, opts)))
@@ -791,14 +785,15 @@ impl MediaBackend for FakeBackend {
         for codec in codecs {
             if !self.caps.can_encode(codec) {
                 return Err(MediaError::Unsupported {
+                    path: None,
                     message: format!("no encoder for `{codec}`"),
                 });
             }
         }
         // No hardware here: `Auto` encodes in "software", a forced hardware encoder is missing.
-        if let (Some(_), crate::HwEncode::Force(name)) = (&spec.video, &spec.hw) {
+        if let (Some(_), crate::HwEncode::Force(_)) = (&spec.video, &spec.hw) {
             return Err(MediaError::HwUnavailable {
-                reason: format!("the fake backend has no hardware encoder `{name}`"),
+                reason: "the fake backend has no hardware encoder".to_owned(),
             });
         }
         Ok(Box::new(FakeEncoder {

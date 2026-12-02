@@ -104,6 +104,7 @@ impl Drop for ReplySender {
         if !self.sent {
             self.slot.put(Reply {
                 result: Err(MediaError::Backend {
+                    path: None,
                     message: "the decoder thread stopped".to_owned(),
                 }),
                 is_hw: false,
@@ -155,6 +156,7 @@ impl Worker {
                 }
             })
             .map_err(|e| MediaError::Backend {
+                path: None,
                 message: format!("cannot start a decoder thread: {e}"),
             })?;
         Ok(Worker {
@@ -572,6 +574,7 @@ impl DecoderLease {
     fn run(&mut self, call: Call) -> Result<Option<VideoFrame>, MediaError> {
         let Some(worker) = self.worker.as_mut() else {
             return Err(MediaError::Backend {
+                path: None,
                 message: "the decoder lease was already released".to_owned(),
             });
         };
@@ -600,6 +603,7 @@ impl VideoDecoder for DecoderLease {
 
     fn seek_exact(&mut self, t: Time) -> Result<VideoFrame, MediaError> {
         self.run(Call::Seek(t))?.ok_or_else(|| MediaError::Backend {
+            path: None,
             message: "the decoder answered a seek without a frame".to_owned(),
         })
     }

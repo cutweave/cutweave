@@ -27,11 +27,31 @@ What it does not reject, because the value is the engine's own:
 A line carrying `error-text: allow <why>` is skipped. Use it only when the value is the
 engine's and the rules above cannot see that, and say why on the line.
 
+Nested errors (#368). A `CmdError` often carries another crate's error as `{e}`, and that text
+was composed one crate earlier, where the rule above cannot see it. So the crates whose errors
+reach a `CmdError` that way are held to the same rule for their own error types (`NESTED`): a
+`format!` that builds a `MediaError` in `cutweave-media`, or a `TextError`, `SpeedError` or
+`KeyframeError` in `cutweave-model`, is read like one that builds a `CmdError` -- in the same
+statement, inside a struct literal of the type (`MediaError::Corrupt { message: format!(..) }`)
+or through a local helper that returns one. The path or name such an error is about goes in a
+field of its own (`MediaError::path`, `TextError::name`, `SpeedError::text`), which the
+conversion into a `CmdError` can put in `quoted`. Their `#[error(..)]` attributes are not read:
+`Display` composes those fields, for logs.
+
 What it cannot see, by construction: a value that reaches the format string through another
 local binding or another function (`let what = asset.name; ... format!("{what}")`), and text a
-nested error carries (`{e}`). Rust's `io::Error` does not include the path it failed on, so
-`{e}` is normally engine text; a child process's stderr is not, and the sites that format one
-are reviewed by hand, not by this lint.
+nested error of a crate not in `NESTED` carries (`{e}`). Rust's `io::Error` does not include the
+path it failed on, so `{e}` is normally engine text; a child process's stderr is not, and the
+sites that format one are reviewed by hand, not by this lint. And it does not make a conversion
+use a nested error's fields: a `CmdError` that formats one with `{e}` still flattens its path
+into the message. **Since filed (#368)**: `media.import_sequence`'s probe refusal reads the
+fields (`ProbeError::{path, reason}`, `MediaError::reason`); a `CacheError` (`cutweave-cache`,
+not in `NESTED`) formats paths of its own and a `MediaError`'s `Display`, and the engine's
+`Internal` wrappers of it (`full/mod.rs` `cache_failure`, `full/proxy.rs` `failure`) still carry
+that text. The keyframe parser's KF-5/KF-7 messages (`animate/interp.rs` `parse`) and a text
+style patch's unknown key (`text_patch.rs`) still echo the caller's own JSON at the pointer they
+name: they reach a `CmdError` through serde's error text, where no field survives, and the wasm
+parity fixture pins their wording.
 
 Usage:
   python scripts/check-error-text.py              # scan the repository
@@ -55,13 +75,36 @@ OUTSIDE = {
     "caption", "family", "plain", "text",
 }
 
+#: The error type every crate's refusals end up in.
+COMMAND_ERROR = "CmdError"
+
+#: Nested error types (#368), by the crate that defines them: a `CmdError` of another crate
+#: carries their text one hop later, so a `format!` that builds one in its own crate is read as
+#: error text too.
+NESTED = {
+    "cutweave-media": ("MediaError",),
+    "cutweave-model": ("TextError", "SpeedError", "KeyframeError"),
+}
+
 #: Macros whose result is human text.
 MACROS = re.compile(r"\b(?:format|write|writeln)!\s*\(")
 #: A format placeholder, with its inline capture when it has one.
 PLACEHOLDER = re.compile(r"\{([a-zA-Z_][\w.]*(?:\(\))?)?[^{}]*\}")
-#: `let name = |args| ... CmdError ...` and `fn name(...) -> CmdError`.
+#: `let name = |args| ... CmdError ...` (or a nested error type).
 HELPER_CLOSURE = re.compile(r"let\s+(\w+)\s*=\s*\|[^|]*\|\s*([^;]{0,200})")
-HELPER_FN = re.compile(r"fn\s+(\w+)\s*\([^)]*\)\s*->\s*(?:CmdError|Result<[^;]{0,120}CmdError)")
+
+
+def helper_fn(names: tuple[str, ...]) -> re.Pattern:
+    """`fn name(...) -> E` and `fn name(...) -> Result<.., E>` for each error type `E`."""
+    alt = "|".join(re.escape(n) for n in names)
+    return re.compile(rf"fn\s+(\w+)\s*\([^)]*\)\s*->\s*(?:(?:{alt})|Result<[^;]{{0,120}}(?:{alt}))")
+
+
+def literal_of(names: tuple[str, ...]) -> re.Pattern:
+    """The text before a `{` that opens a struct literal of one of `names`
+    (`MediaError::Corrupt {`, `SpeedError {`)."""
+    alt = "|".join(re.escape(n) for n in names)
+    return re.compile(rf"\b(?:{alt})(?:::\w+)?\s*$")
 #: A string literal (escapes honoured, including the `\<newline>` that continues a long one).
 STRING = re.compile(r'"((?:[^"\\]|\\[\s\S])*)"')
 #: A format string that addresses a param instead of describing a refusal.
@@ -129,10 +172,55 @@ def macro_calls(text: str):
         yield m.start(), j + 1, text[m.start() : j + 1]
 
 
-def error_helpers(text: str) -> set[str]:
-    """Local names of this file whose call builds a `CmdError`."""
-    names = {m.group(1) for m in HELPER_CLOSURE.finditer(text) if "CmdError" in m.group(2)}
-    return names | {m.group(1) for m in HELPER_FN.finditer(text)}
+def error_helpers(text: str, errors: tuple[str, ...] = (COMMAND_ERROR,)) -> set[str]:
+    """Local names of this file whose call builds one of `errors` (a `CmdError`)."""
+    names = {
+        m.group(1)
+        for m in HELPER_CLOSURE.finditer(text)
+        if any(e in m.group(2) for e in errors)
+    }
+    return names | {m.group(1) for m in helper_fn(errors).finditer(text)}
+
+
+def blank_strings(code: str) -> str:
+    """`code` with the inside of every string literal blanked, so its braces can be counted."""
+    out, i, n = [], 0, len(code)
+    while i < n:
+        if code[i] == '"':
+            j = i + 1
+            while j < n and code[j] != '"':
+                j += 2 if code[j] == BACKSLASH else 1
+            out.append('"' + re.sub(r"[^\n]", " ", code[i + 1 : j]) + '"')
+            i = j + 1
+        else:
+            out.append(code[i])
+            i += 1
+    return "".join(out)
+
+
+#: How far back the `{` of a struct literal is looked for: one constructor's worth.
+LITERAL_WINDOW = 800
+
+
+def in_literal(blank: str, start: int, rx: re.Pattern) -> bool:
+    """Whether `start` is inside a struct literal `rx` names (`MediaError::Io { .. }`): the
+    innermost unclosed `{` before it follows the type's name."""
+    depth, low = 0, max(0, start - LITERAL_WINDOW)
+    for i in range(start - 1, low - 1, -1):
+        c = blank[i]
+        if c == "}":
+            depth += 1
+        elif c == "{":
+            if depth == 0:
+                return bool(rx.search(blank[max(0, i - 80) : i]))
+            depth -= 1
+    return False
+
+
+def nested_errors(rel: str) -> tuple[str, ...]:
+    """The nested error types (`NESTED`) of the crate a repository path is in."""
+    parts = rel.split("/")
+    return NESTED.get(parts[1], ()) if len(parts) > 1 and parts[0] == "crates" else ()
 
 
 def statement(text: str, start: int, end: int) -> str:
@@ -199,16 +287,27 @@ def outside_text(expr: str) -> str | None:
     return None
 
 
-def scan_text(text: str) -> list[tuple[int, str, str]]:
-    """`(line, expression, format string)` for every outside-text interpolation in an error."""
+def scan_text(text: str, nested: tuple[str, ...] = ()) -> list[tuple[int, str, str]]:
+    """`(line, expression, format string)` for every outside-text interpolation in an error.
+
+    `nested` are the error types of this file's own crate that are read like a `CmdError`
+    (`NESTED`, #368): in a statement that names one, in a struct literal of one, or through a
+    local helper that builds one. `-> String` producers are read for `CmdError` files only.
+    """
     raw_lines = text.splitlines()
     code = strip_comments(text)
-    helpers = error_helpers(code)
+    errors = (COMMAND_ERROR, *nested)
+    helpers = error_helpers(code, errors)
     helper_rx = (
         re.compile(r"\b(" + "|".join(re.escape(h) for h in sorted(helpers)) + r")\s*\(")
         if helpers
         else None
     )
+    nested_rx = (
+        re.compile(r"\b(?:" + "|".join(re.escape(e) for e in nested) + r")\b") if nested else None
+    )
+    literal_rx = literal_of(nested) if nested else None
+    blank = blank_strings(code) if nested else ""
     text_bodies = producers(code)
     findings = []
     for start, end, call in macro_calls(code):
@@ -220,7 +319,13 @@ def scan_text(text: str) -> list[tuple[int, str, str]]:
             continue
         around = statement(code, start, end)
         in_producer = any(a <= start < b for a, b in text_bodies)
-        if not in_producer and "CmdError" not in around and not (helper_rx and helper_rx.search(around)):
+        if not (
+            in_producer
+            or COMMAND_ERROR in around
+            or (nested_rx and nested_rx.search(around))
+            or (helper_rx and helper_rx.search(around))
+            or (literal_rx and in_literal(blank, start, literal_rx))
+        ):
             continue
         literal = STRING.search(call)
         if not literal:
@@ -282,10 +387,15 @@ def scan_paths(paths: list[Path]) -> int:
             rel = p.resolve().relative_to(ROOT).as_posix()
         except ValueError:
             rel = p.as_posix()
-        for line, expr, template in scan_text(p.read_text(encoding="utf-8")):
+        nested = nested_errors(rel)
+        for line, expr, template in scan_text(p.read_text(encoding="utf-8"), nested):
             print(f'{rel}:{line}: `{expr}` in an error message: "{template}"')
             bad += 1
     return bad
+
+
+#: The fixtures are read as a crate with every nested error type (#368).
+FIXTURE_NESTED = tuple(sorted({e for names in NESTED.values() for e in names}))
 
 
 def self_test() -> int:
@@ -296,17 +406,21 @@ def self_test() -> int:
         return 1
     failures = []
     src = bad_file.read_text(encoding="utf-8")
-    found = {line for line, _, _ in scan_text(src)}
+    found = {line for line, _, _ in scan_text(src, FIXTURE_NESTED)}
     for line, text in enumerate(src.splitlines(), 1):
         # The marker sits above the macro, like the `allow` one; `//!` is the fixture's prose.
         if text.strip().startswith("// expect: error-text") and not {line, line + 1} & found:
             failures.append(f"bad.rs:{line}: expected a finding, got none")
-    for line, expr, template in scan_text(good_file.read_text(encoding="utf-8")):
+    for line, expr, template in scan_text(good_file.read_text(encoding="utf-8"), FIXTURE_NESTED):
         failures.append(f'good.rs:{line}: false positive `{expr}` in "{template}"')
     # The headline case from the amendment: a path formatted into an `Invalid`.
     planted = 'Err(CmdError::invalid("/path", format!("`{path}` is not a folder")));'
     if not scan_text(planted):
         failures.append("a planted path interpolation was not rejected")
+    # And its nested form (#368): a path formatted into a media error's message.
+    planted = 'MediaError::Backend { path: None, message: format!("`{path}`: {e}") }'
+    if not scan_text(planted, ("MediaError",)):
+        failures.append("a planted path in a nested error was not rejected")
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1

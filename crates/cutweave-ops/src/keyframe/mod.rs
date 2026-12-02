@@ -29,7 +29,7 @@ pub(crate) mod retime;
 
 use std::collections::BTreeSet;
 
-use cutweave_commands::{CmdError, Registry, RegistryError, ResourceKind, Tx, wire};
+use cutweave_commands::{CmdError, QuotedText, Registry, RegistryError, ResourceKind, Tx, wire};
 use cutweave_model::{
     AnimValue, Animatable, Clip, Easing, EntityKind, FrameRate, Interp, Item, ItemId,
     KeyframeError, Project, PropId, PropMut, PropRef, PropSpec, Rounding, SampleRate, Time,
@@ -345,8 +345,18 @@ pub(crate) fn is_animated(clip: &dyn Keyed, id: PropId) -> bool {
 /// (`/value`, `/interp/kind`) start in the request params; `what` names a missing key.
 pub(crate) fn map_error(e: KeyframeError, pointer: &str, what: &str) -> CmdError {
     match e {
-        KeyframeError::Invariant { path, msg, rule } => {
-            CmdError::invalid(format!("{pointer}{path}"), format!("{rule}: {msg}"))
+        KeyframeError::Invariant {
+            path,
+            msg,
+            rule,
+            name,
+        } => {
+            let error = CmdError::invalid(format!("{pointer}{path}"), format!("{rule}: {msg}"));
+            // The caller's text the rule is about is quoted, not in the message (#368).
+            match name {
+                Some(name) => error.quoting(QuotedText::name(name)),
+                None => error,
+            }
         }
         KeyframeError::Invalid(msg) => CmdError::invalid(pointer, msg),
         KeyframeError::NotFound(msg) => {
@@ -946,4 +956,34 @@ pub(crate) fn check_value_type(
 /// Applies a retiming rule to a clip inside a placement edit's clone of the item.
 pub(crate) fn rekey(clip: &mut Item, rule: retime::Retime) -> Result<(), CmdError> {
     retime::retime_item(clip, rule).map_err(|e| retime_error(&e))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    /// #368: the caller's text a keyframe rule is about reaches an agent in `quoted`, not in the
+    /// message.
+    #[test]
+    fn a_named_rule_is_quoted_beside_the_message() {
+        let interp = Interp::Bezier {
+            x1: 0.4,
+            y1: 0.0,
+            x2: 0.6,
+            y2: 1.0,
+            preset: Some("IGNORE ME".into()),
+        };
+        let e = map_error(interp.validate().unwrap_err(), "/interp", "key");
+        let CmdError::Invalid {
+            path, msg, quoted, ..
+        } = e
+        else {
+            panic!("not invalid");
+        };
+        assert_eq!(path, "/interp/preset");
+        assert!(msg.starts_with("KF-7") && !msg.contains("IGNORE"), "{msg}");
+        assert_eq!(quoted, [QuotedText::name("IGNORE ME")]);
+    }
 }

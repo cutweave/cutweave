@@ -339,8 +339,13 @@ pub struct MediaImportSequence {
     pub copy_to_project: Option<bool>,
 }
 
+/// The run's first picture could not be read: the file is quoted beside the message (#368).
 fn probe_failure(error: &ProbeError) -> CmdError {
-    CmdError::invalid("/path", format!("the run cannot be imported: {error}"))
+    CmdError::invalid(
+        "/path",
+        format!("the run cannot be imported: {}", error.reason()),
+    )
+    .quoting(QuotedText::path(error.path()))
 }
 
 /// A refusal of the media sink, which points at `/paths/0/...` (a batch of one), as this

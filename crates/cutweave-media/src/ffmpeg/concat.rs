@@ -38,9 +38,9 @@ fn container(path: &Path) -> Result<&'static str, MediaError> {
         Some("mov") => Ok("mov"),
         Some("mp4" | "m4v") => Ok("mp4"),
         other => Err(MediaError::Unsupported {
+            path: Some(display(path)),
             message: format!(
-                "`{}`: cannot join into the {} container (MOV or MP4)",
-                display(path),
+                "cannot join into the {} container (MOV or MP4)",
                 other.unwrap_or("unnamed")
             ),
         }),
@@ -111,7 +111,8 @@ fn cancelled(cancel: Option<&CancelCheck>) -> Result<(), MediaError> {
 
 fn write_error(path: &Path, e: Error) -> MediaError {
     MediaError::Backend {
-        message: format!("writing `{}`: {e}", display(path)),
+        path: Some(display(path)),
+        message: format!("writing the file failed: {e}"),
     }
 }
 

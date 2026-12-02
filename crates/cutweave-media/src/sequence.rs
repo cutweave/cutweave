@@ -207,6 +207,7 @@ impl SequenceDecoder {
             .map_err(|_| MediaError::OutOfRange { t: Time::MAX })?;
         let Some((_, decoder)) = self.current.as_mut() else {
             return Err(MediaError::Backend {
+                path: None,
                 message: "the image sequence decoder is not open".to_owned(),
             });
         };
