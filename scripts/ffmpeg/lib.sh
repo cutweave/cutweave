@@ -127,13 +127,14 @@ cw_env() {
   export PKG_CONFIG_LIBDIR CPPFLAGS LDFLAGS
 }
 
-# C++ runtime that static C++ dependencies (x265, zimg, libvpl, SVT-AV1) need at link time. On
-# Linux also libm, which static libsoxr needs and FFmpeg's configure check does not add (macOS has
-# it in libSystem, MinGW in the CRT).
+# C++ runtime that static C++ dependencies (x265, zimg, libvpl, SVT-AV1) need at link time, plus
+# system libraries FFmpeg's configure finds but does not put on every link line: on Linux libm,
+# which static libsoxr needs (macOS has it in libSystem, MinGW in the CRT); on macOS libiconv,
+# which libavcodec's subtitle decoding calls (/usr/lib/libiconv.2.dylib).
 cw_cxx_libs() {
   case "$CW_OS" in
     linux) echo "-lstdc++ -lm" ;;
-    macos) echo "-lc++" ;;
+    macos) echo "-lc++ -liconv" ;;
     windows) echo "-lstdc++ -lwinpthread" ;;
   esac
 }
