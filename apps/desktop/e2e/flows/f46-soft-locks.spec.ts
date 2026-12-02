@@ -199,7 +199,12 @@ test.describe("F46 soft locks", () => {
       });
       expect(refused.error.retry_after_ms).toBeGreaterThan(0);
       expect(refused.error.retry_after_ms).toBeLessThanOrEqual(30_000);
-      expect(String(refused.error.message)).toContain("Move clip");
+      // The gesture's label ("Move clip") is the person's own words, so it is no longer in an
+      // agent-facing message (#347, ADR-0028); the open gesture is named by its id instead, which
+      // is what an agent can act on. `crates/cutweave-commands/tests/doc_gesture.rs` asserts the
+      // same thing from the other side.
+      expect(String(refused.error.message)).toContain("is being edited in open gesture");
+      expect(String(refused.error.message)).not.toContain("Move clip");
       // Nothing moved under the person's hand.
       expect(await clips(page)).toEqual([[2, 10]]);
       await snapshot(page, info, "dragging while the agent is refused");
