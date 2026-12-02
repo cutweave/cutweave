@@ -105,8 +105,7 @@ pub struct ExportQueueJob {
     pub frames: u32,
     /// Length of the file.
     pub duration: Duration,
-    /// The committed revision it renders, as in `export.start` (later edits are not in it): not
-    /// the live revision, so never an `expected_rev` (#361).
+    /// The committed revision it renders, as in `export.start` (later edits are not in it).
     pub exported_rev: Rev,
 }
 

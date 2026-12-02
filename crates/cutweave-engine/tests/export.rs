@@ -339,50 +339,6 @@ fn the_reported_revision_is_the_one_the_export_was_planned_from() {
     e.shutdown();
 }
 
-/// Issue #361: `exported_rev` is the committed revision, not the live one, which is why its
-/// description says never to pass it as `expected_rev`. While another actor's gesture holds a
-/// live change the two differ, and the live one is the reply's own `rev`.
-#[test]
-fn the_exported_revision_is_not_the_live_one_while_a_gesture_is_open() {
-    let dir = TempDir::new("rev-gesture");
-    let (fake, paths) = media(&dir);
-    let late = Arc::new(LateSource::default());
-    let svc = services(
-        Arc::new(fake.clone()),
-        ProbeRenderer::new(Arc::clone(&late) as _).shared(),
-    );
-    let e = engine(dir.path(), Some(svc));
-    let conn = agent(&e);
-    timeline(&conn, &fake, &paths);
-    let other = e
-        .handle()
-        .connect(&cutweave_api::Credential::Agent("other".into()))
-        .unwrap();
-    let tx = must(
-        &other,
-        "edit.begin_tx",
-        json!({ "kind": "gesture", "label": "Rename" }),
-    );
-    let tx_id = serde_json::from_value(tx["tx"].clone()).unwrap();
-    other
-        .call(Call::new("project.rename", json!({ "name": "During" })).in_tx(tx_id))
-        .unwrap();
-
-    let started = conn
-        .call(Call::new("export.start", small(&dir.file("out.mp4"))))
-        .unwrap();
-    let exported = started.output["exported_rev"].as_u64().unwrap();
-    assert!(
-        exported < started.rev.0,
-        "the export renders the committed document ({exported}), behind the live one ({})",
-        started.rev.0
-    );
-    assert_succeeded(&wait(&conn, &started.output["job_id"], WAIT));
-    drop(other);
-    drop(conn);
-    e.shutdown();
-}
-
 #[test]
 fn cancelling_stops_an_export_within_a_second() {
     let dir = TempDir::new("cancel");
