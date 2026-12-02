@@ -1924,10 +1924,11 @@
       "bodyOne": "Cutweave closed before {name} was saved. 1 edit from {time} can be restored.",
       "bodyNone": "Cutweave closed before {name} was saved.",
       "recordsLost": "Your newest edits cannot be restored. They are kept in the project's backups folder.",
-      "recordsLostAll": "None of your unsaved edits can be restored. They are kept in the project's backups folder.",
+      "recordsLostAll": "Your unsaved edits could not be read and are kept in the project's backups folder.",
       "restoreCount": "Restore unsaved changes ({count, plural, one {# edit} other {# edits}}, last at {time})",
       "discard": "Discard",
-      "note": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder."
+      "note": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder.",
+      "noteNone": "Discard keeps the project as you last saved it."
     },
     "failed": {
       "open": "Project not opened",

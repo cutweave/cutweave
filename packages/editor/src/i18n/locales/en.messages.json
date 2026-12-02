@@ -7023,7 +7023,7 @@
     "args": []
   },
   "projectUi.recovery.recordsLostAll": {
-    "message": "None of your unsaved edits can be restored. They are kept in the project's backups folder.",
+    "message": "Your unsaved edits could not be read and are kept in the project's backups folder.",
     "args": []
   },
   "projectUi.recovery.restoreCount": {
@@ -7045,6 +7045,10 @@
   },
   "projectUi.recovery.note": {
     "message": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder.",
+    "args": []
+  },
+  "projectUi.recovery.noteNone": {
+    "message": "Discard keeps the project as you last saved it.",
     "args": []
   },
   "projectUi.failed.open": {
