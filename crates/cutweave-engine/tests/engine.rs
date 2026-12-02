@@ -308,7 +308,7 @@ fn a_refused_open_says_why_in_a_reason_code_and_quotes_what_it_is_about() {
     let holder = ProjectStore::open(&busy).unwrap();
     let wire = refusal("project.open", &busy);
     assert_eq!(wire["reason"], "project.locked");
-    assert!(quoted(&wire).is_empty(), "{wire}");
+    assert_eq!(quoted(&wire), Vec::<(String, String)>::new(), "{wire}");
     let pid = holder.store.lock_info().unwrap().pid.to_string();
     let message = wire["message"].as_str().unwrap();
     assert!(

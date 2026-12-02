@@ -1129,7 +1129,7 @@ mod tests {
         let CmdError::Invalid { quoted, reason, .. } = io_error(&e, "/path") else {
             panic!("a lock is invalid");
         };
-        assert!(quoted.is_empty());
+        assert_eq!(quoted, Vec::<QuotedText>::new());
         assert_eq!(reason, Some(ProjectReason::LockedElsewhere.into()));
     }
 
