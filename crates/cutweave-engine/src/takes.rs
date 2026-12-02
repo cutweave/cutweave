@@ -62,6 +62,7 @@ pub struct OrphanedTake {
     /// left as it was, and an import may refuse it.
     pub duration: Option<Duration>,
     /// The size of the file in bytes.
+    #[specta(type = specta_typescript::Number)]
     pub size: u64,
 }
 

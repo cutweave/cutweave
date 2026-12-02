@@ -758,6 +758,8 @@ impl Session {
                 layout,
                 store,
                 phase,
+                // What the open found is offered again by the next one.
+                takes: _,
             }) => {
                 if let Phase::Editing(editing) = phase {
                     editing.stop();

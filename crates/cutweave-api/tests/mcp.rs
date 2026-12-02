@@ -3392,9 +3392,7 @@ async fn an_agent_sees_a_take_a_crash_left_and_imports_it() {
     assert_eq!(seen, engine);
 
     // The import every file goes through, with the path as given.
-    let imported = client
-        .ok("media_import", json!({ "paths": [path] }))
-        .await;
+    let imported = client.ok("media_import", json!({ "paths": [path] })).await;
     assert_eq!(imported["failed"], json!([]), "{imported}");
     assert_eq!(imported["media"][0]["duplicate"], false, "{imported}");
     // Asked again, and after a save and another open: nothing left to offer.

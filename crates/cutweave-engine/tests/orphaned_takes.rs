@@ -143,7 +143,11 @@ fn a_take_a_crash_left_behind_is_listed_on_open_and_its_header_repaired() {
     let t = TempDir::new("takes-found");
     let folder = empty_project(t.path(), "Voiceover");
     let take = crashed_take(&folder, 0x380, 4_800, 2_400);
-    assert_eq!(declared(&take), 4_800 * 4, "the header knows the checkpoint only");
+    assert_eq!(
+        declared(&take),
+        4_800 * 4,
+        "the header knows the checkpoint only"
+    );
     let size = std::fs::metadata(&take).unwrap().len();
     assert_eq!(size, HEADER_BYTES + 7_200 * 4, "the file holds every frame");
 
@@ -158,7 +162,11 @@ fn a_take_a_crash_left_behind_is_listed_on_open_and_its_header_repaired() {
     assert_eq!(takes.len(), 1, "{opened}");
     assert_eq!(takes[0]["path"], path_str(&take));
     assert_eq!(takes[0]["path_rel"], rel(0x380));
-    assert_eq!(takes[0]["duration"], flicks(7_200), "every frame, not the checkpoint's");
+    assert_eq!(
+        takes[0]["duration"],
+        flicks(7_200),
+        "every frame, not the checkpoint's"
+    );
     assert_eq!(takes[0]["size"], size);
     // `project.opened` carries the same status, so a client that did not ask hears of it.
     let announced = wait_for(&mut events, 5 * SEC, |e| e.name() == "project.opened");
@@ -202,7 +210,10 @@ fn a_take_the_project_refers_to_is_neither_listed_nor_touched() {
         other,
         MediaAsset::file(other, MediaKind::Audio, path_str(&imported), probe),
     );
-    ProjectStore::create(&folder, &doc).unwrap().close().unwrap();
+    ProjectStore::create(&folder, &doc)
+        .unwrap()
+        .close()
+        .unwrap();
 
     let engine = oneshot_engine(t.path(), &[]);
     let conn = engine.handle().connect(&agent()).unwrap();
@@ -236,11 +247,8 @@ fn a_take_whose_repair_fails_is_listed_and_left_as_it_was() {
     drop(WavWriter::create(&empty, RATE, 1).unwrap());
     let foreign = recordings(&folder).join("my notes.wav");
     std::fs::write(&foreign, &junk).unwrap();
-    std::fs::create_dir_all(recordings(&folder).join(format!(
-        "{}.wav",
-        MediaId::from_u128(0x385)
-    )))
-    .unwrap();
+    std::fs::create_dir_all(recordings(&folder).join(format!("{}.wav", MediaId::from_u128(0x385))))
+        .unwrap();
 
     let engine = oneshot_engine(t.path(), &[]);
     let conn = engine.handle().connect(&agent()).unwrap();
@@ -254,7 +262,11 @@ fn a_take_whose_repair_fails_is_listed_and_left_as_it_was() {
         "how long it is cannot be read: {opened}"
     );
     assert_eq!(takes[0]["size"], 200);
-    assert_eq!(std::fs::read(&broken).unwrap(), junk, "the original bytes are kept");
+    assert_eq!(
+        std::fs::read(&broken).unwrap(),
+        junk,
+        "the original bytes are kept"
+    );
     assert_eq!(std::fs::read(&foreign).unwrap(), junk);
     assert_eq!(
         std::fs::metadata(&empty).unwrap().len(),
@@ -277,7 +289,11 @@ fn importing_a_take_takes_it_off_the_list() {
     assert_eq!(takes.len(), 1, "{opened}");
 
     // The existing import, with the path the status gave: one asset, in the bin like any import.
-    let imported = must(&conn, "media.import", json!({ "paths": [takes[0]["path"]] }));
+    let imported = must(
+        &conn,
+        "media.import",
+        json!({ "paths": [takes[0]["path"]] }),
+    );
     assert_eq!(imported["media"][0]["duplicate"], false, "{imported}");
     assert_eq!(imported["failed"], json!([]));
     assert_eq!(must(&conn, "media.list", json!({}))["total"], 1);
@@ -352,7 +368,8 @@ fn a_read_only_project_is_not_scanned() {
     let t = TempDir::new("takes-read-only");
     let folder = empty_project(t.path(), "Newer");
     let document = folder.join("Newer.cutweave");
-    let mut doc: Value = serde_json::from_str(&std::fs::read_to_string(&document).unwrap()).unwrap();
+    let mut doc: Value =
+        serde_json::from_str(&std::fs::read_to_string(&document).unwrap()).unwrap();
     doc["meta"]["schema_version"] = json!(9_999);
     std::fs::write(&document, serde_json::to_string(&doc).unwrap()).unwrap();
     let take = crashed_take(&folder, 0x389, 4_800, 2_400);
@@ -363,7 +380,11 @@ fn a_read_only_project_is_not_scanned() {
     let opened = open(&conn, &folder);
     assert!(opened["project"]["read_only"].is_string(), "{opened}");
     assert!(listed(&opened).is_empty(), "{opened}");
-    assert_eq!(std::fs::read(&take).unwrap(), before, "a read-only project is not written");
+    assert_eq!(
+        std::fs::read(&take).unwrap(),
+        before,
+        "a read-only project is not written"
+    );
     drop(conn);
     engine.shutdown();
 }
@@ -414,7 +435,11 @@ fn a_take_recorded_while_the_decision_waits_ends_with_it() {
         let engine = recording_engine(t.path(), &clip);
         let conn = engine.handle().connect(&agent()).unwrap();
         let made = must(&conn, "project.new", json!({ "name": "Waiting" }));
-        must(&conn, "project.save_as", json!({ "path": path_str(&folder) }));
+        must(
+            &conn,
+            "project.save_as",
+            json!({ "path": path_str(&folder) }),
+        );
         let imported = must(&conn, "media.import", json!({ "paths": [path_str(&clip)] }));
         must(
             &conn,
@@ -451,7 +476,11 @@ fn a_take_recorded_while_the_decision_waits_ends_with_it() {
     let stop = conn
         .call(Call::new("audio.record_stop", json!({})))
         .unwrap_err();
-    assert_eq!(stop.code(), "conflict", "nothing is recording any more: {stop}");
+    assert_eq!(
+        stop.code(),
+        "conflict",
+        "nothing is recording any more: {stop}"
+    );
     drop(conn);
     engine.shutdown();
 }
