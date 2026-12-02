@@ -285,7 +285,9 @@ export const MAX_CLOSE_CANCEL_DETAIL = 200;
  */
 export interface CloseCancelRequest {
   readonly reason: CloseCancelReason;
-  readonly detail?: string;
+  // `| undefined` because the IPC schema's `.optional()` infers it, and the repo runs
+  // `exactOptionalPropertyTypes`; the preload still omits the key rather than sending undefined.
+  readonly detail?: string | undefined;
 }
 
 /**
