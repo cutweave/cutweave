@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::cli::{
     Cli, CommandsCmd, DescribeCmd, EngineCmd, EnginesCmd, ExecCmd, McpCmd, QueryCmd, RenderCmd,
-    Sub, Target,
+    SpawnLog, Sub, Target,
 };
 use crate::failure::{EXIT_OK, Failure};
 use crate::remote;
@@ -152,6 +152,28 @@ fn plan(target: &Target) -> Result<Plan, Failure> {
     spawn_plan(target).map(Plan::Spawn)
 }
 
+/// `exec` and `query`: the one-shot engine `plan` may start logs into `--log-dir`. A plan that
+/// can only attach has no engine of its own to log, so the flag is a usage error there.
+fn with_log(mut plan: Plan, log: &SpawnLog) -> Result<Plan, Failure> {
+    let Some(dir) = &log.log_dir else {
+        return Ok(plan);
+    };
+    match &mut plan {
+        Plan::Spawn(spawn)
+        | Plan::Attach {
+            fallback: Some(spawn),
+            ..
+        } => spawn.log_dir = Some(dir.clone()),
+        Plan::Attach { fallback: None, .. } => {
+            return Err(Failure::usage(
+                "--log-dir is the log of a one-shot engine (--headless, or --project with a path \
+                 no running engine has open); an attached engine logs on its own",
+            ));
+        }
+    }
+    Ok(plan)
+}
+
 /// The one-shot engine `target` describes (`--project` is the project it opens).
 fn spawn_plan(target: &Target) -> Result<SpawnPlan, Failure> {
     let seed = match target.deterministic_ids {
@@ -176,6 +198,7 @@ fn spawn_plan(target: &Target) -> Result<SpawnPlan, Failure> {
         cache_dir: target.cache_dir.clone(),
         dev_stub_media: target.dev_stub_media
             || env_enables(std::env::var(DEV_STUB_MEDIA_ENV).ok().as_deref()),
+        log_dir: None,
     })
 }
 
@@ -272,7 +295,7 @@ fn exec(cmd: &ExecCmd) -> Result<Value, Failure> {
         }
     };
     let request = parse_request(&text)?;
-    let plan = plan(&cmd.target)?;
+    let plan = with_log(plan(&cmd.target)?, &cmd.log)?;
     let registry = registry()?;
     let mut session = Session::open(plan)?;
     let mut result = run_request(&mut session, &registry, request, cmd.expected_rev);
@@ -307,7 +330,7 @@ fn query(cmd: &QueryCmd) -> Result<Value, Failure> {
             cmd.name
         )));
     }
-    let plan = plan(&cmd.target)?;
+    let plan = with_log(plan(&cmd.target)?, &cmd.log)?;
     let mut session = Session::open(plan)?;
     let result = session.call(&cmd.name, params, None, None);
     session.close();

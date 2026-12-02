@@ -229,6 +229,19 @@ pub struct ExecCmd {
     /// Which engine to talk to.
     #[command(flatten)]
     pub target: Target,
+    /// The log folder of a one-shot engine.
+    #[command(flatten)]
+    pub log: SpawnLog,
+}
+
+/// Where a one-shot engine of `exec` or `query` logs.
+#[derive(Debug, Args, Default)]
+pub struct SpawnLog {
+    /// Write the one-shot engine's log into this folder (`engine-<pid>.log`, JSON lines), to see
+    /// what it did and where it stopped. Without it a one-shot engine writes no log. An engine
+    /// the command attaches to keeps its own log.
+    #[arg(long, value_name = "DIR", help_heading = "Spawned engine")]
+    pub log_dir: Option<PathBuf>,
 }
 
 /// `cutweave query`.
@@ -242,6 +255,9 @@ pub struct QueryCmd {
     /// Which engine to talk to.
     #[command(flatten)]
     pub target: Target,
+    /// The log folder of a one-shot engine.
+    #[command(flatten)]
+    pub log: SpawnLog,
 }
 
 /// `cutweave engines`.

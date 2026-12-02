@@ -11,7 +11,7 @@ use cutweave_api::mcp::execute::{check_step_refs, resolve_refs};
 use cutweave_commands::{CmdError, EntryKind, Registry, Rev, TxId};
 use cutweave_engine::{
     AudioConfig, Call, Connection, DevStubMedia, Engine, EngineConfig, EngineMode, FullConfig,
-    FullSubsystems, Subsystems,
+    FullSubsystems, LogConfig, Subsystems,
 };
 use serde_json::{Map, Value, json};
 
@@ -65,6 +65,9 @@ pub struct SpawnPlan {
     pub cache_dir: Option<PathBuf>,
     /// `--dev-stub-media` or `CUTWEAVE_DEV_STUB_MEDIA`.
     pub dev_stub_media: bool,
+    /// `exec` and `query`: `--log-dir`, the folder the one-shot engine logs into (`None`: no
+    /// log). `mcp` starts its log on its own (`--log-dir`, `--no-log`).
+    pub log_dir: Option<PathBuf>,
 }
 
 impl SpawnPlan {
@@ -127,6 +130,9 @@ impl Session {
                 // `--dev-stub-media` keeps the stub.
                 config.audio = AudioConfig::Null;
                 config.subsystems = Some(subsystems);
+                if let Some(dir) = spawn.log_dir {
+                    config.log = LogConfig::in_dir(dir);
+                }
                 let engine =
                     Engine::start(config).map_err(|e| Failure::error(e.code(), e.to_string()))?;
                 let conn = engine

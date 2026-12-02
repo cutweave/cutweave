@@ -42,3 +42,6 @@ Spawned engine:
 
       --dev-stub-media
           Dev only: fake media probing in the spawned engine (implies --headless). `CUTWEAVE_DEV_STUB_MEDIA=1` does the same
+
+      --log-dir <DIR>
+          Write the one-shot engine's log into this folder (`engine-<pid>.log`, JSON lines), to see what it did and where it stopped. Without it a one-shot engine writes no log. An engine the command attaches to keeps its own log

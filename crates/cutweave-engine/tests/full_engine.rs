@@ -6,6 +6,8 @@
 //!   sends `engine.degraded`.
 //! - `render.frame` renders on the engine's renderer; imports probe with the media backend and
 //!   queue the analysis stages.
+//! - #420: a one-shot engine warms up nothing (no GPU device, no hardware probe) and so never
+//!   waits for one when it stops; the first frame it renders opens the device.
 //! - Playback on a manual clock: frames are rendered and delivered as the clock advances; pause,
 //!   step and seek keep the view's playhead in step; preview sizes apply.
 //! - `Gui` mode announces the preview ring in `rpc.hello` and the run-file and removes it at
@@ -22,13 +24,16 @@ mod engine_support;
 mod full_support;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 
 use cutweave_api::{Credential, Token};
 use cutweave_engine::{AudioMode, Connection, Engine, EngineMode, FullConfig, FullSubsystems};
-use cutweave_media::Capabilities;
 use cutweave_media::testing::{FakeAudio, FakeBackend, FakeMedia, FakeVideo};
-use cutweave_model::{Duration, FrameRate, SampleRate, StreamKind};
+use cutweave_media::{
+    AudioDecoder, Capabilities, DecodeOpts, EncodeSpec, Encoder, FrameIndex, MediaBackend,
+    MediaError, VideoDecoder,
+};
+use cutweave_model::{Duration, FrameRate, ProbeInfo, SampleRate, StreamKind};
 use cutweave_playback::shm::{FramePublisher, PixelFormat, RingConfig, RingName};
 use engine_support::{TempDir, settle_threads, thread_count};
 use full_support::{
@@ -328,6 +333,159 @@ fn a_command_that_needs_the_gpu_waits_for_it_while_the_rest_of_the_engine_alread
         handle.gpu_settled(),
         "the frame came back while the GPU was still opening (waited {:?})",
         began.elapsed()
+    );
+    drop(conn);
+    engine.shutdown();
+}
+
+/// A media backend whose hardware probe ([`MediaBackend::capabilities`]) does not return until
+/// the test opens its gate: a driver that never answers, as the GPU driver of #420 did.
+struct UnansweredProbe {
+    inner: FakeBackend,
+    /// Whether the probe was asked for, and whether the gate is open.
+    gate: Arc<(Mutex<(bool, bool)>, Condvar)>,
+}
+
+impl UnansweredProbe {
+    fn open(gate: &(Mutex<(bool, bool)>, Condvar)) {
+        gate.0.lock().unwrap().1 = true;
+        gate.1.notify_all();
+    }
+}
+
+impl MediaBackend for UnansweredProbe {
+    fn probe(&self, path: &Path) -> Result<ProbeInfo, MediaError> {
+        self.inner.probe(path)
+    }
+
+    fn index_media(&self, path: &Path) -> Result<FrameIndex, MediaError> {
+        self.inner.index_media(path)
+    }
+
+    fn open_decoder(
+        &self,
+        path: &Path,
+        opts: &DecodeOpts,
+    ) -> Result<Box<dyn VideoDecoder>, MediaError> {
+        self.inner.open_decoder(path, opts)
+    }
+
+    fn open_audio_decoder(
+        &self,
+        path: &Path,
+        stream: Option<u32>,
+    ) -> Result<Box<dyn AudioDecoder>, MediaError> {
+        self.inner.open_audio_decoder(path, stream)
+    }
+
+    fn open_encoder(&self, spec: &EncodeSpec) -> Result<Box<dyn Encoder>, MediaError> {
+        self.inner.open_encoder(spec)
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        let (state, opened) = &*self.gate;
+        let mut state = state.lock().unwrap();
+        state.0 = true;
+        while !state.1 {
+            state = opened.wait(state).unwrap();
+        }
+        drop(state);
+        self.inner.capabilities()
+    }
+
+    fn software_capabilities(&self) -> Capabilities {
+        self.inner.software_capabilities()
+    }
+}
+
+/// #420: a one-shot engine (`cutweave exec`, `query`) runs one request and stops, so it warms up
+/// nothing. It used to open the GPU device and probe the hardware codecs on threads of their own
+/// at start, and its shutdown joined them: where a driver never answered, `cutweave exec` hung
+/// after its command had long run (the user flows, F12). Here the hardware probe never answers
+/// until the test lets it. The request runs, the engine stops without waiting for the probe,
+/// which was never even started, and no GPU device was asked for.
+#[test]
+fn a_one_shot_engine_waits_for_no_warm_up_when_it_stops() {
+    let t = TempDir::new("oneshot-warm-up");
+    let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
+    let backend = UnansweredProbe {
+        inner: FakeBackend::new(),
+        gate: Arc::clone(&gate),
+    };
+    let config = full_config(t.path(), AudioMode::FromEngine).with_media(Arc::new(backend));
+    let full = FullSubsystems::new(config);
+    let handle = full.handle();
+    let config = engine_config(t.path(), EngineMode::Oneshot, Box::new(full));
+    // The whole engine runs on a thread of its own, so a stop that hangs fails the test rather
+    // than holding it.
+    let (done, finished) = mpsc::channel();
+    let one_shot = std::thread::spawn(move || {
+        let engine = Engine::start(config).unwrap();
+        let conn = agent(&engine);
+        let renamed = call(&conn, "project.rename", json!({ "name": "renamed" })).unwrap();
+        // Nothing asked for a device, so none is opening.
+        let gpu_settled = handle.gpu_settled();
+        drop(conn);
+        engine.shutdown();
+        let _ = done.send((renamed, gpu_settled));
+    });
+    let stopped = finished.recv_timeout(std::time::Duration::from_secs(30));
+    // A probe that did start may finish now, so a failure does not leave the engine stuck.
+    UnansweredProbe::open(&gate);
+    one_shot.join().unwrap();
+    let (renamed, gpu_settled) =
+        stopped.expect("the one-shot engine's stop waited for a warm-up that never finished");
+    assert_eq!(renamed["name"], "renamed");
+    assert!(
+        !gate.0.lock().unwrap().0,
+        "the one-shot engine probed the hardware codecs although nothing asked for them"
+    );
+    assert!(
+        !gpu_settled,
+        "the one-shot engine opened a GPU device although nothing asked for one"
+    );
+}
+
+/// #420: a one-shot engine opens the GPU when a request first needs it, and that request waits
+/// for the device and renders, as in any engine (ADR-0051). Until then nothing opens it: not the
+/// commands that build a timeline, not the analysis jobs of an import, not the preview (which a
+/// one-shot engine renders into nothing).
+#[test]
+fn a_one_shot_engine_opens_the_gpu_when_a_frame_first_needs_it() {
+    let t = TempDir::new("oneshot-gpu");
+    let (fake, clip) = fake_clip(t.path(), "a.mp4", FakeBackend::new());
+    let config = full_config(t.path(), AudioMode::FromEngine).with_media(Arc::new(fake));
+    let full = FullSubsystems::new(config);
+    let handle = full.handle();
+    let engine =
+        Engine::start(engine_config(t.path(), EngineMode::Oneshot, Box::new(full))).unwrap();
+    let conn = agent(&engine);
+    let (_, item, imported) = build_timeline(&conn, &clip);
+    for job in imported["job_ids"].as_array().unwrap() {
+        let info = call(
+            &conn,
+            "job.wait",
+            json!({ "job_id": job, "timeout_ms": 30_000 }),
+        )
+        .unwrap();
+        assert_eq!(info["state"], "succeeded", "{info}");
+    }
+    assert!(
+        !handle.gpu_settled(),
+        "a one-shot engine opened a GPU device before anything needed one"
+    );
+
+    let frame = call(
+        &conn,
+        "render.frame",
+        json!({ "t": "1s", "max_size": 64, "format": "png" }),
+    )
+    .unwrap();
+    assert_eq!(frame["mime"], "image/png");
+    assert_eq!(frame["items_visible"][0]["item"], item, "{frame}");
+    assert!(
+        handle.gpu_settled(),
+        "the frame came back before the GPU device it asked for had settled"
     );
     drop(conn);
     engine.shutdown();
