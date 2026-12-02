@@ -95,11 +95,12 @@ lint-vitest-aliases:
     python scripts/check-vitest-aliases.py --self-test
     python scripts/check-vitest-aliases.py
 
-# Storybook build + Playwright visual regression, axe, offline fonts (`just ui-snapshots --update` on Linux rewrites baselines)
+# Storybook build + Playwright visual regression, axe, offline fonts (`just ui-snapshots --update` rewrites this OS's baselines; the committed set is Windows, packages/ui/__screenshots__/windows-chromium-sw)
+[positional-arguments]
 ui-snapshots *args:
     # Worktrees get LFS pointer files; materialize the baselines from the shared LFS store first.
     git lfs checkout packages/ui/__screenshots__
-    pnpm --filter @cutweave/ui run test:visual {{args}}
+    pnpm --filter @cutweave/ui run test:visual "$@"
 
 # Regenerate the committed docs/wbs/wbs.json snapshot
 wbs-json:
@@ -127,11 +128,14 @@ wasm *args:
     node packages/protocol/wasm/build.ts {{args}}
 
 # The whole desktop Playwright suite (security, fuses, bridge, preview, resync, supervisor, smoke, export dialog, and the user flows): the same run as `just e2e-flows`
-e2e *args: (e2e-flows args)
+[positional-arguments]
+e2e *args:
+    just e2e-flows "$@"
 
 # The user-flow suite (ADR-0018, docs/user-flows.md): builds the engine (with FFmpeg when the bundle is set up, so the real-media flows F13, F14 and F17 run; without it they skip), the CLI, the preview addon and the app, then drives it like a person (`just e2e-flows -g F8` runs one flow). It also runs the specs beside the flows in apps/desktop/e2e (security, fuses, bridge, preview, resync, supervisor, smoke, export dialog); the m1 specs belong to `just m1-gate`. On Windows the app runs on a separate desktop, so its windows never take your keyboard or mouse (scripts/hidden-desktop.py); CUTWEAVE_E2E_VISIBLE=1 shows them
+[positional-arguments]
 e2e-flows *args: e2e-build
-    { . scripts/ffmpeg/env.sh 2>/dev/null || true; } && python scripts/hidden-desktop.py -- pnpm --filter @cutweave/desktop e2e:flows {{args}}
+    { . scripts/ffmpeg/env.sh 2>/dev/null || true; } && python scripts/hidden-desktop.py -- pnpm --filter @cutweave/desktop e2e:flows "$@"
 
 # Everything the user flows run against: the engine (with FFmpeg when the bundle is there), the CLI, the preview addon and the app
 e2e-build:
