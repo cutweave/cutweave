@@ -163,7 +163,7 @@ its `run.json` names the adapter.
 
 - **macOS does not render in software** (#356 asks for software rendering on every OS): it uses
   Metal, which the hosted runner has, see [The adapter on each OS](#the-adapter-on-each-os).
-  **Since filed (#423)**
+  The product owner accepted Metal on macOS as meeting that requirement on 2026-12-02 (#423).
 - **The attach run has no desktop app in it.** It attaches to a GUI-mode engine started the way
   the app starts it, not to an engine whose Electron window is open, so the app's own clients
   (the preview, the timeline's live updates) are not running beside the agent.
