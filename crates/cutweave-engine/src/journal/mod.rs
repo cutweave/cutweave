@@ -71,6 +71,10 @@
 //! the saved document before anything is decided (#396). Unsaved work whose first record cannot
 //! be read (the segment's header, or its first transaction) is offered too, with nothing to
 //! restore and the loss flagged, so it is never set aside without the person being told (#398).
+//! So is a segment whose header cannot be read beside a chain that reads, when its name says a
+//! save after the document on disk started it: the document write of that save did not land,
+//! and the work after it is lost (#412). The previous journal a clean save keeps is named for an
+//! earlier revision (or the same one, when a revision is saved twice), so it is never reported.
 //! [`ProjectStore::recover`](crate::project_io::ProjectStore::recover) replays them through the
 //! model, validating each (checksum, revision continuity, the patch's preimages), and stops at
 //! the first record that fails: a torn tail after a crash (never an acknowledged transaction)

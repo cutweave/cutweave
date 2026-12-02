@@ -78,6 +78,23 @@ fn stop_loses_records(reason: &StopReason, at_end: bool) -> bool {
     *reason != StopReason::Truncated || !at_end
 }
 
+/// The revision a journal file's name says its segment builds on: the writer names a segment
+/// `<base-rev>.jnl`, or `<base-rev>-<k>.jnl` when that name is taken. `None` for any other name.
+///
+/// For a file whose header cannot be read, this is the only thing left that places it (#412):
+/// a save starts its segment at the revision it saves, so a name past the saved document's
+/// revision means a save after the one on disk started it, and a document write that never
+/// landed left the work in it newer than the document.
+fn named_base_rev(path: &Path) -> Option<Rev> {
+    let stem = path.file_stem()?.to_str()?;
+    let (rev, k) = stem.split_once('-').map_or((stem, None), |(r, k)| (r, Some(k)));
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(rev) || !k.is_none_or(digits) {
+        return None;
+    }
+    rev.parse().ok().map(Rev)
+}
+
 /// Every segment of a journal directory, and which of them continue the saved document.
 #[derive(Debug, Default)]
 pub(crate) struct DirScan {
@@ -155,6 +172,8 @@ impl DirScan {
     /// file whose header cannot be read past a torn end ([`unreadable_loss`](Self::unreadable_loss)).
     /// Either is unsaved work with no transaction to count, so the person is told rather than
     /// the project opening as saved while the journal goes to the backups folder unannounced.
+    /// Beside a chain that reads, a later save's segment whose header cannot be read
+    /// ([`newer_unreadable`](Self::newer_unreadable), #412) is records lost the same way.
     fn read_unsaved(&self) -> Option<Unsaved> {
         let chain = self.chain();
         let Some(first) = chain.first() else {
@@ -204,6 +223,11 @@ impl DirScan {
                 break;
             }
         }
+        // A later save's segment that cannot be read holds work newer than the chain (#412).
+        if self.newer_unreadable().is_some() {
+            chain_incomplete = true;
+            lost = true;
+        }
         if records == 0 && !lost {
             return None;
         }
@@ -237,10 +261,8 @@ impl DirScan {
     /// in its magic or its header, holds nothing that was acknowledged). Of several, the one
     /// written last.
     ///
-    /// A file beside a chain that reads is left out: nothing says whether it holds work newer
-    /// than the chain or is an older segment whose work is in the saved document, and
-    /// warning of a loss when none happened spends the credibility the next real warning
-    /// needs.
+    /// A file beside a chain that reads is left to [`newer_unreadable`](Self::newer_unreadable),
+    /// which tells a later save's segment from an older one by its name.
     fn unreadable_loss(&self) -> Option<ReplayStop> {
         if self.chain_start.is_some() {
             return None;
@@ -251,6 +273,39 @@ impl DirScan {
                 let (offset, reason) = s.stop.as_ref()?;
                 // Its place in the journal is unknown; only a reason that loses records at the
                 // journal's end counts, so a torn file never does.
+                stop_loses_records(reason, true).then_some((s.modified, s, *offset, reason))
+            })
+            .max_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.path.cmp(&b.1.path)))
+            .map(|(_, s, offset, reason)| ReplayStop {
+                segment: s.path.clone(),
+                offset,
+                reason: reason.clone(),
+                at_end: true,
+            })
+    }
+
+    /// Where reading stopped in a journal file whose header cannot be read, past a torn end, that
+    /// a save after the saved document started (#412): beside a chain that reads, a file whose
+    /// name says it builds on a later revision than the chain's first segment, which names the
+    /// document on disk ([`named_base_rev`]). Every segment builds on a revision at least that of
+    /// the one before it, so such a file is newer than the document: a save rotated the journal
+    /// to it, the document write did not land, and the edits after it went there. `None` when no
+    /// segment continues the saved document ([`unreadable_loss`](Self::unreadable_loss) speaks
+    /// then), or when no such file is there. Of several, the one written last.
+    ///
+    /// An older segment is never reported, so a clean save stays silent: the previous journal it
+    /// keeps builds on an earlier revision, or on the same one when the same revision was saved
+    /// twice. That last case is also the one this cannot see: a save of the revision already on
+    /// disk whose document write failed names its segment like the previous journal of a clean
+    /// save, so an unreadable one is not reported (ADR-0057's #412 addendum).
+    fn newer_unreadable(&self) -> Option<ReplayStop> {
+        let base = self.chain().first()?.header.as_ref()?.base_rev;
+        self.unreadable
+            .iter()
+            .filter(|s| named_base_rev(&s.path).is_some_and(|rev| rev > base))
+            .filter_map(|s| {
+                let (offset, reason) = s.stop.as_ref()?;
+                // A torn file never counts: it was cut short before anything was acknowledged.
                 stop_loses_records(reason, true).then_some((s.modified, s, *offset, reason))
             })
             .max_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.path.cmp(&b.1.path)))
@@ -729,6 +784,13 @@ fn replay_inner(scan: &DirScan, base: &Project, apply: bool, check_each: bool) -
             });
             break;
         }
+    }
+    // A later save's segment whose header cannot be read follows the chain (#412): the work in
+    // it is lost, unless reading already stopped at a loss of its own, which comes first.
+    if !out.report.records_lost()
+        && let Some(stop) = scan.newer_unreadable()
+    {
+        out.report.stopped = Some(stop);
     }
     // Ids are never reused, whatever was replayed: also past the transactions a discard or a
     // stop left out.
