@@ -16,11 +16,12 @@
 //!   ones when a document is attached; scrub frames of the preview use them.
 //! - **Render** ([`gpu`]): a wgpu device per `EngineConfig::gpu` (`auto`: the best adapter,
 //!   honouring `CUTWEAVE_GPU`; `software`: WARP / lavapipe), opened on its own thread while the
-//!   rest starts, which no engine waits for (ADR-0051). One compositor serves `render.frame` and
-//!   export (its lock is the GPU budget), a second one preview. A GPU that cannot be opened
-//!   leaves the engine serving: it falls back to the software adapter, then to the CPU reference
-//!   renderer, and says so with `engine.degraded{subsystem: "gpu"}`. A device lost for good is
-//!   reported the same way.
+//!   rest starts, which no engine waits for (ADR-0051); a one-shot engine opens it only when a
+//!   `render.frame`, export or frame import first needs it (#420). One compositor serves
+//!   `render.frame` and export (its lock is the GPU budget), a second one preview. A GPU that
+//!   cannot be opened leaves the engine serving: it falls back to the software adapter, then to
+//!   the CPU reference renderer, and says so with `engine.degraded{subsystem: "gpu"}`. A device
+//!   lost for good is reported the same way.
 //! - **Audio** ([`audio`]): the mixer over the current document's clips, on the output
 //!   `EngineConfig::audio` names (`CUTWEAVE_AUDIO` picks the device); when the device fails the
 //!   mixer plays on the null clock and `engine.degraded{subsystem: "audio"}` is sent.
@@ -99,7 +100,7 @@ pub use gpu::RENDER_WAIT;
 pub use media::{BackendProbe, CurrentDoc, MediaFile, MediaState, total_ram};
 
 use self::audio::{Audio, AudioFeed, LivePcm, TargetedAudio};
-use self::gpu::{LateGpu, LateRenderer};
+use self::gpu::{LateGpu, LateRenderer, OpenGpu};
 use self::media::{Caches, IndexStage, ThumbStage, WaveformStage};
 use self::preview::{CompositorSlot, DocSources, PreviewSource};
 use self::proxy::FullProxies;
@@ -250,9 +251,8 @@ struct Started {
     caches: Caches,
     frames: Arc<MediaFrames>,
     renderer: SharedBackend,
+    /// The device, and the thread opening it (joined at shutdown).
     gpu: Arc<LateGpu>,
-    /// Opens the GPU (joined at shutdown).
-    gpu_thread: Option<JoinHandle<()>>,
     audio: Audio,
     /// Records voiceovers (WP-2E.04): it owns the input device and the one take that may run.
     recorder: Arc<EngineRecorder>,
@@ -266,7 +266,7 @@ struct Started {
     /// Voice-effect renders (WP-2E.07), when there is a cache folder to keep them in.
     voicefx: Option<Arc<FullVoiceFx>>,
     lost_reported: Arc<AtomicBool>,
-    /// Warms the backend's capabilities (joined at shutdown).
+    /// Warms the backend's capabilities (joined at shutdown); never in a one-shot engine.
     caps_thread: Option<JoinHandle<()>>,
 }
 
@@ -494,66 +494,64 @@ impl FullSubsystems {
         degrade(&self.inner, events, subsystem, reason);
     }
 
-    /// Opens the wgpu device per `gpu` and `mode` on its own thread ([`gpu`] module docs).
-    fn spawn_gpu(
-        &self,
-        host: &SubsystemHost,
-    ) -> Result<(Arc<LateGpu>, JoinHandle<()>), SubsystemError> {
+    /// The wgpu device per `gpu`, opened on its own thread ([`gpu`] module docs): from the
+    /// start when `warm`, else when something first needs it.
+    fn spawn_gpu(&self, host: &SubsystemHost, warm: bool) -> Result<Arc<LateGpu>, SubsystemError> {
         let choice = match host.gpu {
             GpuConfig::Software => AdapterChoice::Software,
             GpuConfig::Auto => AdapterChoice::from_env_or(AdapterChoice::Auto),
         };
-        let late = Arc::new(LateGpu::new());
-        let (inner, events, gpu) = (
-            Arc::clone(&self.inner),
-            host.events.clone(),
-            Arc::clone(&late),
-        );
-        let thread = std::thread::Builder::new()
-            .name("cw-gpu-init".into())
-            .spawn(move || {
-                let began = std::time::Instant::now();
-                let opened = gpu::open(&choice).inspect_err(|reason| {
-                    tracing::warn!(
-                        reason = %reason,
-                        elapsed_ms = crate::startup::ms(began.elapsed()),
-                        "the GPU did not open"
+        let (inner, events) = (Arc::clone(&self.inner), host.events.clone());
+        let open: OpenGpu = Box::new(move |gpu: Arc<LateGpu>| {
+            std::thread::Builder::new()
+                .name("cw-gpu-init".into())
+                .spawn(move || {
+                    let began = std::time::Instant::now();
+                    let opened = gpu::open(&choice).inspect_err(|reason| {
+                        tracing::warn!(
+                            reason = %reason,
+                            elapsed_ms = crate::startup::ms(began.elapsed()),
+                            "the GPU did not open"
+                        );
+                    });
+                    // The engine is already serving (ADR-0051), so a failure is reported from here
+                    // rather than failing the start: the software adapter, then the CPU, and
+                    // `engine.degraded{gpu}` either way, which the desktop app surfaces.
+                    let opened = match opened {
+                        Ok(opened) => Some(opened),
+                        Err(reason) => {
+                            let software = (choice != AdapterChoice::Software)
+                                .then(|| gpu::open(&AdapterChoice::Software).ok())
+                                .flatten();
+                            let fallback = if software.is_some() {
+                                "rendering on the software adapter"
+                            } else {
+                                "rendering on the CPU (slow)"
+                            };
+                            degrade(&inner, &events, "gpu", &format!("{reason}; {fallback}"));
+                            software
+                        }
+                    };
+                    tracing::info!(
+                        adapter = opened.as_ref().map(|(ctx, _, _)| ctx.info().key.clone()),
+                        elapsed_ms = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX),
+                        "GPU ready"
                     );
-                });
-                // The engine is already serving (ADR-0051), so a failure is reported from here
-                // rather than failing the start: the software adapter, then the CPU, and
-                // `engine.degraded{gpu}` either way, which the desktop app surfaces.
-                let opened = match opened {
-                    Ok(opened) => Some(opened),
-                    Err(reason) => {
-                        let software = (choice != AdapterChoice::Software)
-                            .then(|| gpu::open(&AdapterChoice::Software).ok())
-                            .flatten();
-                        let fallback = if software.is_some() {
-                            "rendering on the software adapter"
-                        } else {
-                            "rendering on the CPU (slow)"
-                        };
-                        degrade(&inner, &events, "gpu", &format!("{reason}; {fallback}"));
-                        software
+                    gpu.settle(opened);
+                    // A frame shown while the GPU was opening was black: render it again.
+                    if let Some(per_doc) = lock(&inner.per_doc).as_ref() {
+                        per_doc.transport.refresh();
                     }
-                };
-                tracing::info!(
-                    adapter = opened.as_ref().map(|(ctx, _, _)| ctx.info().key.clone()),
-                    elapsed_ms = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX),
-                    "GPU ready"
-                );
-                gpu.settle(opened);
-                // A frame shown while the GPU was opening was black: render it again.
-                if let Some(per_doc) = lock(&inner.per_doc).as_ref() {
-                    per_doc.transport.refresh();
-                }
-            })
-            .map_err(|e| SubsystemError {
+                })
+        });
+        let gpu = Arc::new(LateGpu::deferred(open));
+        if warm {
+            gpu.demand().map_err(|e| SubsystemError {
                 kind: SubsystemKind::Gpu,
                 message: format!("cannot start the GPU thread: {e}"),
             })?;
-        Ok((late, thread))
+        }
+        Ok(gpu)
     }
 
     /// The recorder of voiceovers (WP-2E.04). No device is opened here: it waits for an
@@ -1086,14 +1084,19 @@ impl Subsystems for FullSubsystems {
         // own thread while the caches, audio and the ring start, and whoever needs a device
         // waits for it then (`gpu` module docs). The start therefore fails only on the devices
         // that are quick to open, or if the GPU thread cannot be started at all.
+        //
+        // A one-shot engine warms up nothing (#420): it runs one request and stops, and its
+        // shutdown would wait for a device and a hardware probe that request never used — for
+        // ever, where a driver does not answer. It opens the GPU when a request first needs it.
+        let warm = host.mode != EngineMode::Oneshot;
         let mut phases = Phases::new();
-        let (gpu, gpu_thread) = self.spawn_gpu(host)?;
+        let gpu = self.spawn_gpu(host, warm)?;
         phases.mark("gpu_spawn");
         let (caches, audio, ring) = match self.start_devices(host, &mut phases) {
             Ok(devices) => devices,
             Err(e) => {
                 *lock(&self.inner.ring) = None;
-                let _ = gpu_thread.join();
+                gpu.stop();
                 gpu.close();
                 return Err(e);
             }
@@ -1146,7 +1149,6 @@ impl Subsystems for FullSubsystems {
             frames,
             renderer,
             gpu,
-            gpu_thread: Some(gpu_thread),
             audio,
             recorder,
             sink_home,
@@ -1156,7 +1158,7 @@ impl Subsystems for FullSubsystems {
             proxies,
             voicefx,
             lost_reported: Arc::new(AtomicBool::new(false)),
-            caps_thread: self.warm_capabilities(),
+            caps_thread: if warm { self.warm_capabilities() } else { None },
         };
         phases.mark("frames");
         if let Some(doc) = self.inner.doc.handle() {
@@ -1432,7 +1434,6 @@ impl Subsystems for FullSubsystems {
             frames,
             renderer,
             gpu,
-            gpu_thread,
             caps_thread,
             audio,
             recorder,
@@ -1455,14 +1456,14 @@ impl Subsystems for FullSubsystems {
         drop(clock_writer);
         drop(sink_home);
         *lock(&self.inner.ring) = None;
-        // 4. Decoders, GPU (a device still opening is waited for), caches.
+        // 4. Decoders, GPU (a device still opening is waited for; one never asked for is not
+        // opened), caches.
         frames.clear();
-        for (name, thread) in [("GPU", gpu_thread), ("capabilities", caps_thread)] {
-            if let Some(thread) = thread
-                && thread.join().is_err()
-            {
-                tracing::error!("the {name} thread panicked");
-            }
+        gpu.stop();
+        if let Some(thread) = caps_thread
+            && thread.join().is_err()
+        {
+            tracing::error!("the capabilities thread panicked");
         }
         drop(renderer);
         gpu.close();

@@ -85,11 +85,30 @@ async function editWithAnEngineThatExits(
   const { CUTWEAVE_DEV_STUB_MEDIA: _stub, ...inherited } = process.env;
   const env = { ...inherited, HOME: home, USERPROFILE: home };
   const step = JSON.stringify({ cmd: "project.rename", args: { name } });
-  const { stdout } = await run(cliBin, ["exec", "--project", folder, step], {
-    env,
-    timeout: 60_000,
-  });
-  return JSON.parse(stdout) as unknown;
+  // The engine's own log says where it got to if the command ever fails or stalls (#420).
+  const logs = path.join(home, "cli-logs");
+  try {
+    const { stdout } = await run(
+      cliBin,
+      ["exec", "--project", folder, "--log-dir", logs, step],
+      { env, timeout: 60_000 },
+    );
+    return JSON.parse(stdout) as unknown;
+  } catch (error) {
+    throw new Error(`cutweave exec failed: ${String(error)}\n${engineLog(logs)}`);
+  }
+}
+
+/** The one-shot engine's log lines (JSON), for a failure report. */
+function engineLog(dir: string): string {
+  try {
+    return readdirSync(dir)
+      .filter((f) => f.endsWith(".log"))
+      .map((f) => readFileSync(path.join(dir, f), "utf8"))
+      .join("\n");
+  } catch {
+    return `(no engine log in ${dir})`;
+  }
 }
 
 /** The project name in the document on disk (what was last saved). */
@@ -423,10 +442,7 @@ test.describe("F12 app crash and recovery", () => {
   // one-shot `cutweave` engine is the honest way to stage that: no fault injection, no hook and
   // nothing to race (#343 leaves work behind in exactly this state, but only in a window too
   // narrow to drive from a test, so the edit is left here by an engine whose exit is the point).
-  // Parked (#420): the one-shot `cutweave exec --project` below hangs when it runs right after
-  // the app quit, though the same command on a copy of the same files finishes in a second.
-  // This case has never passed; it comes back when #420 finds the hang.
-  test.fixme("an engine that exits without saving leaves the edit for the next open to offer", async () => {
+  test("an engine that exits without saving leaves the edit for the next open to offer", async () => {
     const info = test.info();
     test.skip(!hasCli, "the cutweave CLI is not built (cargo build -p cutweave-cli)");
     const work = workspace();

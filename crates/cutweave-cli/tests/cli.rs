@@ -614,6 +614,91 @@ fn a_spawned_engine_edits_and_saves_a_project() {
     assert_eq!(stdout_json(&out)["output"]["name"], "hello");
 }
 
+/// The lines of the engine logs in `dir` (`engine-<pid>.log`, one JSON object a line).
+fn engine_log(dir: &Path) -> Vec<Value> {
+    let mut lines = Vec::new();
+    for entry in std::fs::read_dir(dir).expect("the log folder") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_some_and(|e| e == "log") {
+            let text = std::fs::read_to_string(&path).expect("read log");
+            lines.extend(
+                text.lines()
+                    .map(|l| serde_json::from_str::<Value>(l).expect("JSON")),
+            );
+        }
+    }
+    lines
+}
+
+/// #420: `exec --project` on a folder no engine has open runs the edit in a one-shot engine of
+/// its own, which `--log-dir` gives a log. That engine opens no GPU device for a request that
+/// draws nothing. It used to open one at start and its stop waited for it, so where the driver
+/// never answered the command hung after its edit was done (the user flows, F12). The log shows
+/// the edit, the engine stopping, and nothing from the thread that opens the device.
+#[test]
+fn a_one_shot_exec_logs_into_log_dir_and_opens_no_gpu_it_does_not_need() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().to_str().expect("utf8").to_owned();
+    let project = dir.path().join("proj");
+    let save_as = serde_json::json!({
+        "cmd": "project.save_as",
+        "args": {"path": project.to_str().expect("utf8")},
+    });
+    let out = cutweave(&[
+        "exec",
+        &save_as.to_string(),
+        "--headless",
+        "--allow-root",
+        &root,
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+
+    // No engine runs in this run-file folder, so `--project` starts a one-shot engine.
+    let run_dir = dir.path().join("run");
+    let logs = dir.path().join("logs");
+    let (run_arg, log_arg) = (
+        run_dir.to_str().expect("utf8"),
+        logs.to_str().expect("utf8"),
+    );
+    let out = cutweave(&[
+        "exec",
+        r#"{"cmd":"project.rename","args":{"name":"logged"}}"#,
+        "--project",
+        project.to_str().expect("utf8"),
+        "--run-dir",
+        run_arg,
+        "--log-dir",
+        log_arg,
+    ]);
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert_eq!(stdout_json(&out)["output"]["name"], "logged");
+
+    let log = engine_log(&logs);
+    let said = |msg: &str| log.iter().any(|l| l["msg"] == msg);
+    assert!(said("engine ready") && said("engine stopped"), "{log:#?}");
+    let gpu: Vec<&Value> = log
+        .iter()
+        .filter(|l| l["thread"] == "cw-gpu-init" || l["msg"] == "GPU ready")
+        .collect();
+    assert!(
+        gpu.is_empty(),
+        "the one-shot engine opened a GPU device: {gpu:#?}"
+    );
+
+    // An engine the command attaches to keeps its own log: with no engine of its own to start,
+    // `--log-dir` is a usage error.
+    let out = cutweave(&[
+        "query",
+        "project.info",
+        "--run-dir",
+        run_arg,
+        "--log-dir",
+        log_arg,
+    ]);
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    assert_eq!(stderr_json(&out)["code"], "usage");
+}
+
 #[test]
 fn engine_speaks_the_launch_protocol_like_the_desktop_supervisor() {
     let dir = tempfile::tempdir().expect("tempdir");
