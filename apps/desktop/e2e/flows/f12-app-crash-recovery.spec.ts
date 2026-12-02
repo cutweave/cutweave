@@ -88,11 +88,10 @@ async function editWithAnEngineThatExits(
   // The engine's own log says where it got to if the command ever fails or stalls (#420).
   const logs = path.join(home, "cli-logs");
   try {
-    const { stdout } = await run(
-      cliBin,
-      ["exec", "--project", folder, "--log-dir", logs, step],
-      { env, timeout: 60_000 },
-    );
+    const { stdout } = await run(cliBin, ["exec", "--project", folder, "--log-dir", logs, step], {
+      env,
+      timeout: 60_000,
+    });
     return JSON.parse(stdout) as unknown;
   } catch (error) {
     throw new Error(`cutweave exec failed: ${String(error)}\n${engineLog(logs)}`);
