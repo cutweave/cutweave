@@ -134,9 +134,15 @@ test.describe("F9 unsaved changes on quit", () => {
         await expect(dirtyDot(first.page)).toBeVisible();
         await expect.poll(() => windowDirty(first.app)).toBe(true);
 
-        // File > Exit asks the notice, not "Save changes to …?": neither Save nor Discard could
-        // be honoured with no engine to run them.
-        await chooseMenu(first.page, first.app, "File", "Exit");
+        // The blocked-editing dialog ("The engine stopped", WP-1L.03) covers the window, menu bar
+        // included, so the person closes the window with its close button, which stays on top of the
+        // page. Closing asks the notice, not "Save changes to …?": neither Save nor Discard could
+        // be honoured with no engine to run them. This is the OS close request that button sends.
+        await first.app.evaluate(({ BrowserWindow }) => {
+          BrowserWindow.getAllWindows()
+            .find((w) => !w.webContents.getURL().endsWith("/popout.html"))
+            ?.close();
+        });
         const notice = engineStoppedPrompt(first.page);
         await expect(notice.dialog).toBeVisible();
         await expect(notice.dialog).toContainText("Cutweave cannot save Engine gone");
