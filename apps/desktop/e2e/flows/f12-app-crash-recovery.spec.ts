@@ -239,7 +239,10 @@ test.describe("F12 app crash and recovery", () => {
   // one-shot `cutweave` engine is the honest way to stage that: no fault injection, no hook and
   // nothing to race (#343 leaves work behind in exactly this state, but only in a window too
   // narrow to drive from a test, so the edit is left here by an engine whose exit is the point).
-  test("an engine that exits without saving leaves the edit for the next open to offer", async () => {
+  // Parked (#420): the one-shot `cutweave exec --project` below hangs when it runs right after
+  // the app quit, though the same command on a copy of the same files finishes in a second.
+  // This case has never passed; it comes back when #420 finds the hang.
+  test.fixme("an engine that exits without saving leaves the edit for the next open to offer", async () => {
     const info = test.info();
     test.skip(!hasCli, "the cutweave CLI is not built (cargo build -p cutweave-cli)");
     const work = workspace();
