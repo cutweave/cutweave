@@ -61,12 +61,17 @@ A branch that fails is fixed **on its own branch**, never inside the batch. Agen
 without running anything — gates hold the machine, so their work is edit-only — and that hand-over
 is honest. Catching it is the assembler's job.
 
-**`cargo check` cannot see a stale schema hash**, which is why the second line is there.
-`fix/351-wrong-reported-values` renamed wire fields (`integrated_lufs`, `true_peak_dbtp`) and
-touched no generated file, so it compiled perfectly and the **editor refused the engine**: the two
-computed different schema hashes, and blocking on that is designed behaviour, tested by
-`resync.spec.ts`. The symptom is `editorState(page).connection === "failed"` at launch, which
-looks nothing like its cause.
+**`cargo check` compiles stale generated files perfectly happily**, which is why the second line is
+there. `fix/351-wrong-reported-values` renamed wire fields (`integrated_lufs`, `true_peak_dbtp`)
+and touched no generated file: `schema/commands.json`, the generated TypeScript types and both
+`SCHEMA_HASH` constants still describe the old names. It builds, and the gate then fails on
+`gen --check` at the far end of a long run, after the batch has already absorbed it.
+
+Note what this does **not** cause: a runtime schema-hash mismatch. Both `SCHEMA_HASH` constants —
+`crates/cutweave-commands/src/schema_hash.rs` and `packages/protocol/src/generated/schema-hash.ts`
+— are the sha256 of `schema/commands.json`, written by the same `gen` run, so a tree that never
+regenerates has both stale and therefore **agreeing**. An engine and an editor built from one tree
+cannot disagree about it.
 
 Batch C skipped this and took in `fix/347-untrusted-text-labelling`, whose own tip never compiled:
 it added `quoted: Vec<QuotedText>` to two enums and left `QuotedText` out of `mod wire`'s import
