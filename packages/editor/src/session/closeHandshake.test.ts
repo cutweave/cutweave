@@ -270,7 +270,9 @@ const PATHS: readonly (Setup & { readonly what: string; readonly answer: Answer 
     what: "the editor's own settle flow threw",
     dirty: true,
     broken: true,
-    answer: { kind: "cancel", reason: "internal_error" },
+    // `internal_error` carries the truncated exception text for main's quit log, as
+    // `CloseCancelRequest.detail` documents; main never shows it to anyone.
+    answer: { kind: "cancel", reason: "internal_error", detail: "the unsaved dialog is broken" },
   },
 ];
 
