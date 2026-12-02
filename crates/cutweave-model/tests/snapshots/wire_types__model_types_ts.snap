@@ -648,7 +648,13 @@ bounce: boolean;
 /**  The preset these numbers came from (§4.6). Never read by evaluation. */
 preset?: string | null };
 
-/**  A broken document invariant: what [`Project::validate`] reports. */
+/**
+ *  A broken document invariant: what [`Project::validate`] reports.
+ * 
+ *  Also a wire type: a project whose document breaks invariants opens read-only and lists them
+ *  in its status (ADR-0058, #391). Text fields (`path`, `key`, `name`, `reason`, a text `id`)
+ *  may carry the document's own words, so MCP labels them like any free-form string (#347).
+ */
 export type Invariant = 
 /**
  *  The document is not at the schema version this build edits (open it through

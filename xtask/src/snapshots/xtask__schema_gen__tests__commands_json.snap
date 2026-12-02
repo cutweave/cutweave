@@ -30489,6 +30489,819 @@ expression: text
                     "type": "string"
                   }
                 ]
+              },
+              "violations": {
+                "description": "What the project's document breaks, when that is why it is read-only (ADR-0058): the\nfirst 100 broken invariants in validation order (`read_only` says how many there are).\nTheir text fields are the document's own words. Absent otherwise.",
+                "items": {
+                  "description": "A broken document invariant: what [`Project::validate`] reports.\n\nAlso a wire type: a project whose document breaks invariants opens read-only and lists them\nin its status (ADR-0058, #391). Text fields (`path`, `key`, `name`, `reason`, a text `id`)\nmay carry the document's own words, so MCP labels them like any free-form string (#347).",
+                  "oneOf": [
+                    {
+                      "description": "The document is not at the schema version this build edits (open it through\n`open`/`migrate_to_current`, which migrate older documents).",
+                      "properties": {
+                        "expected": {
+                          "description": "`CURRENT_SCHEMA_VERSION`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "found": {
+                          "description": "The document's `meta.schema_version`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "invariant": {
+                          "const": "schema_version",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "found",
+                        "expected"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A map key differs from the ID inside the entity.",
+                      "properties": {
+                        "id": {
+                          "description": "The entity's own ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "key_mismatch",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The map (`/media`, `/sequences/<id>/tracks`, …).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A reference to an entity that does not exist.",
+                      "properties": {
+                        "id": {
+                          "description": "The missing ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "dangling_reference",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "description": "The kind of entity referred to.",
+                          "oneOf": [
+                            {
+                              "const": "media",
+                              "description": "A `MediaAsset` (`med_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence",
+                              "description": "A `Sequence` (`seq_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "track",
+                              "description": "A `Track` (`trk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "item",
+                              "description": "A timeline `Item` (`itm_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "group",
+                              "description": "A linked group of items that edit together (`grp_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "marker",
+                              "description": "A timeline or item marker (`mrk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "folder",
+                              "description": "A folder of the media bin (`fld_`, ADR-0020).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "collection",
+                              "description": "A collection of media (`col_`, ADR-0036).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "description": "Where the reference is.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "kind",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media asset whose fields contradict its kind.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_media",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "media",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A sequence format (or the default format) outside the supported range.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_format",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The format.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "`track_order` is not exactly the keys of `tracks`.",
+                      "properties": {
+                        "invariant": {
+                          "const": "track_order",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip whose media cannot play on its track (e.g. audio on a video track).",
+                      "properties": {
+                        "invariant": {
+                          "const": "incompatible_media",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_kind": {
+                          "description": "The media kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "A video file (may also carry audio).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "An audio-only file.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image",
+                              "description": "A still image (no duration).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image_sequence",
+                              "description": "A numbered run of pictures that plays like video (ADR-0035); the asset's\n`image_sequence` field describes the run.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence_ref",
+                              "description": "Another sequence of this project, used as a compound clip (arch §4.3).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "track": {
+                          "description": "Its track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track_kind": {
+                          "description": "The track kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "Picture layers.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "Sound.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "text",
+                              "description": "Titles (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "caption",
+                              "description": "Captions (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "adjustment",
+                              "description": "Adjustment layers (later versions).",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "track",
+                        "track_kind",
+                        "media",
+                        "media_kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An item with a non-positive duration, a negative start or source position, or an end\npast the largest representable time.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_timing",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip that reads past the end of its media (`source_in + duration × speed > media\nduration`, or a freeze frame at or past the end).",
+                      "properties": {
+                        "invariant": {
+                          "const": "source_out_of_bounds",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_duration": {
+                          "description": "The media duration.",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "source_end": {
+                          "description": "`source_in + duration × speed` (a freeze frame's position).",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "media",
+                        "source_end",
+                        "media_duration"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two items of one track overlap (arch §4.3: never).",
+                      "properties": {
+                        "first": {
+                          "description": "The earlier item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "overlap",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "The item starting inside it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Sequences that contain each other through compound clips (arch §4.3).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The sequences on the cycle; the first is repeated at the end.",
+                          "items": {
+                            "description": "A Sequence id: `^seq_[0-9a-f]{32}$`.",
+                            "pattern": "^seq_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "compound_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "One frame of this sequence would draw more nested sequences than compound clips allow\n(arch §4.3): they multiply, so depth alone does not bound what a frame costs.",
+                      "properties": {
+                        "invariant": {
+                          "const": "compound_too_wide",
+                          "type": "string"
+                        },
+                        "limit": {
+                          "description": "The limit, `MAX_COMPOUND_SCENES`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "scenes": {
+                          "description": "How many nested canvases one of its frames would need.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "sequence": {
+                          "description": "The sequence whose frame costs too much.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "scenes",
+                        "limit"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with items in two sequences.",
+                      "properties": {
+                        "first": {
+                          "description": "One sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_spans_sequences",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A number that is not finite or outside its range (e.g. opacity above 1).",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_value",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The value.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "The magnetic main track rules (spec INV-6, INV-7): at most one per sequence, a video\ntrack, gap-free from 0.",
+                      "properties": {
+                        "invariant": {
+                          "const": "magnetic_track",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The offending track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with fewer than two members (spec INV-8).",
+                      "properties": {
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_too_small",
+                          "type": "string"
+                        },
+                        "members": {
+                          "description": "How many items carry it.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "members"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Linked items that are not aligned: members differ in `start` or `duration` (spec INV-8).",
+                      "properties": {
+                        "first": {
+                          "description": "The first member (lowest ID).",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_misaligned",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "A member that differs from it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An attachment that breaks spec INV-9.",
+                      "properties": {
+                        "invariant": {
+                          "const": "attachment",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The child.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The item it is attached to.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "parent",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Media folders whose parents form a cycle (ADR-0020).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The folders on the cycle, each followed by its parent; the first is repeated at the\nend.",
+                          "items": {
+                            "description": "A Folder id: `^fld_[0-9a-f]{32}$`.",
+                            "pattern": "^fld_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "folder_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder nested deeper than `MAX_FOLDER_DEPTH` levels (ADR-0020).",
+                      "properties": {
+                        "depth": {
+                          "description": "Its depth (1 at the top level).",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "folder_too_deep",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "depth"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder name that is empty, too long, or holds `/` or control characters\n(ADR-0020).",
+                      "properties": {
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_folder_name",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two folders of one parent whose names are equal ignoring case (ADR-0020).",
+                      "properties": {
+                        "first": {
+                          "description": "The folder with the lower ID.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_folder_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The parent; absent at the top level.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "second": {
+                          "description": "Another folder with the same name.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "parent",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A collection that breaks ADR-0036: a bad name, too many members or a repeated one, a\nsmart filter that cannot be used or that names a collection, or more collections than\nallowed. (A member that names no asset is allowed.)",
+                      "properties": {
+                        "collection": {
+                          "description": "The collection.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_collection",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "collection",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two collections whose names are equal ignoring case (ADR-0036).",
+                      "properties": {
+                        "first": {
+                          "description": "The collection with the lower ID.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_collection_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another collection with the same name.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Plugin data under a key that is not a namespace (arch §4.3).",
+                      "properties": {
+                        "invariant": {
+                          "const": "custom_namespace",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The custom map.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -31087,6 +31900,819 @@ expression: text
                     "type": "string"
                   }
                 ]
+              },
+              "violations": {
+                "description": "What the project's document breaks, when that is why it is read-only (ADR-0058): the\nfirst 100 broken invariants in validation order (`read_only` says how many there are).\nTheir text fields are the document's own words. Absent otherwise.",
+                "items": {
+                  "description": "A broken document invariant: what [`Project::validate`] reports.\n\nAlso a wire type: a project whose document breaks invariants opens read-only and lists them\nin its status (ADR-0058, #391). Text fields (`path`, `key`, `name`, `reason`, a text `id`)\nmay carry the document's own words, so MCP labels them like any free-form string (#347).",
+                  "oneOf": [
+                    {
+                      "description": "The document is not at the schema version this build edits (open it through\n`open`/`migrate_to_current`, which migrate older documents).",
+                      "properties": {
+                        "expected": {
+                          "description": "`CURRENT_SCHEMA_VERSION`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "found": {
+                          "description": "The document's `meta.schema_version`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "invariant": {
+                          "const": "schema_version",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "found",
+                        "expected"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A map key differs from the ID inside the entity.",
+                      "properties": {
+                        "id": {
+                          "description": "The entity's own ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "key_mismatch",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The map (`/media`, `/sequences/<id>/tracks`, …).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A reference to an entity that does not exist.",
+                      "properties": {
+                        "id": {
+                          "description": "The missing ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "dangling_reference",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "description": "The kind of entity referred to.",
+                          "oneOf": [
+                            {
+                              "const": "media",
+                              "description": "A `MediaAsset` (`med_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence",
+                              "description": "A `Sequence` (`seq_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "track",
+                              "description": "A `Track` (`trk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "item",
+                              "description": "A timeline `Item` (`itm_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "group",
+                              "description": "A linked group of items that edit together (`grp_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "marker",
+                              "description": "A timeline or item marker (`mrk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "folder",
+                              "description": "A folder of the media bin (`fld_`, ADR-0020).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "collection",
+                              "description": "A collection of media (`col_`, ADR-0036).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "description": "Where the reference is.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "kind",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media asset whose fields contradict its kind.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_media",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "media",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A sequence format (or the default format) outside the supported range.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_format",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The format.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "`track_order` is not exactly the keys of `tracks`.",
+                      "properties": {
+                        "invariant": {
+                          "const": "track_order",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip whose media cannot play on its track (e.g. audio on a video track).",
+                      "properties": {
+                        "invariant": {
+                          "const": "incompatible_media",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_kind": {
+                          "description": "The media kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "A video file (may also carry audio).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "An audio-only file.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image",
+                              "description": "A still image (no duration).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image_sequence",
+                              "description": "A numbered run of pictures that plays like video (ADR-0035); the asset's\n`image_sequence` field describes the run.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence_ref",
+                              "description": "Another sequence of this project, used as a compound clip (arch §4.3).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "track": {
+                          "description": "Its track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track_kind": {
+                          "description": "The track kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "Picture layers.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "Sound.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "text",
+                              "description": "Titles (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "caption",
+                              "description": "Captions (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "adjustment",
+                              "description": "Adjustment layers (later versions).",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "track",
+                        "track_kind",
+                        "media",
+                        "media_kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An item with a non-positive duration, a negative start or source position, or an end\npast the largest representable time.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_timing",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip that reads past the end of its media (`source_in + duration × speed > media\nduration`, or a freeze frame at or past the end).",
+                      "properties": {
+                        "invariant": {
+                          "const": "source_out_of_bounds",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_duration": {
+                          "description": "The media duration.",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "source_end": {
+                          "description": "`source_in + duration × speed` (a freeze frame's position).",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "media",
+                        "source_end",
+                        "media_duration"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two items of one track overlap (arch §4.3: never).",
+                      "properties": {
+                        "first": {
+                          "description": "The earlier item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "overlap",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "The item starting inside it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Sequences that contain each other through compound clips (arch §4.3).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The sequences on the cycle; the first is repeated at the end.",
+                          "items": {
+                            "description": "A Sequence id: `^seq_[0-9a-f]{32}$`.",
+                            "pattern": "^seq_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "compound_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "One frame of this sequence would draw more nested sequences than compound clips allow\n(arch §4.3): they multiply, so depth alone does not bound what a frame costs.",
+                      "properties": {
+                        "invariant": {
+                          "const": "compound_too_wide",
+                          "type": "string"
+                        },
+                        "limit": {
+                          "description": "The limit, `MAX_COMPOUND_SCENES`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "scenes": {
+                          "description": "How many nested canvases one of its frames would need.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "sequence": {
+                          "description": "The sequence whose frame costs too much.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "scenes",
+                        "limit"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with items in two sequences.",
+                      "properties": {
+                        "first": {
+                          "description": "One sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_spans_sequences",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A number that is not finite or outside its range (e.g. opacity above 1).",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_value",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The value.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "The magnetic main track rules (spec INV-6, INV-7): at most one per sequence, a video\ntrack, gap-free from 0.",
+                      "properties": {
+                        "invariant": {
+                          "const": "magnetic_track",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The offending track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with fewer than two members (spec INV-8).",
+                      "properties": {
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_too_small",
+                          "type": "string"
+                        },
+                        "members": {
+                          "description": "How many items carry it.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "members"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Linked items that are not aligned: members differ in `start` or `duration` (spec INV-8).",
+                      "properties": {
+                        "first": {
+                          "description": "The first member (lowest ID).",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_misaligned",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "A member that differs from it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An attachment that breaks spec INV-9.",
+                      "properties": {
+                        "invariant": {
+                          "const": "attachment",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The child.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The item it is attached to.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "parent",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Media folders whose parents form a cycle (ADR-0020).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The folders on the cycle, each followed by its parent; the first is repeated at the\nend.",
+                          "items": {
+                            "description": "A Folder id: `^fld_[0-9a-f]{32}$`.",
+                            "pattern": "^fld_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "folder_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder nested deeper than `MAX_FOLDER_DEPTH` levels (ADR-0020).",
+                      "properties": {
+                        "depth": {
+                          "description": "Its depth (1 at the top level).",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "folder_too_deep",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "depth"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder name that is empty, too long, or holds `/` or control characters\n(ADR-0020).",
+                      "properties": {
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_folder_name",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two folders of one parent whose names are equal ignoring case (ADR-0020).",
+                      "properties": {
+                        "first": {
+                          "description": "The folder with the lower ID.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_folder_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The parent; absent at the top level.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "second": {
+                          "description": "Another folder with the same name.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "parent",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A collection that breaks ADR-0036: a bad name, too many members or a repeated one, a\nsmart filter that cannot be used or that names a collection, or more collections than\nallowed. (A member that names no asset is allowed.)",
+                      "properties": {
+                        "collection": {
+                          "description": "The collection.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_collection",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "collection",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two collections whose names are equal ignoring case (ADR-0036).",
+                      "properties": {
+                        "first": {
+                          "description": "The collection with the lower ID.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_collection_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another collection with the same name.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Plugin data under a key that is not a namespace (arch §4.3).",
+                      "properties": {
+                        "invariant": {
+                          "const": "custom_namespace",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The custom map.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -31690,6 +33316,819 @@ expression: text
                     "type": "string"
                   }
                 ]
+              },
+              "violations": {
+                "description": "What the project's document breaks, when that is why it is read-only (ADR-0058): the\nfirst 100 broken invariants in validation order (`read_only` says how many there are).\nTheir text fields are the document's own words. Absent otherwise.",
+                "items": {
+                  "description": "A broken document invariant: what [`Project::validate`] reports.\n\nAlso a wire type: a project whose document breaks invariants opens read-only and lists them\nin its status (ADR-0058, #391). Text fields (`path`, `key`, `name`, `reason`, a text `id`)\nmay carry the document's own words, so MCP labels them like any free-form string (#347).",
+                  "oneOf": [
+                    {
+                      "description": "The document is not at the schema version this build edits (open it through\n`open`/`migrate_to_current`, which migrate older documents).",
+                      "properties": {
+                        "expected": {
+                          "description": "`CURRENT_SCHEMA_VERSION`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "found": {
+                          "description": "The document's `meta.schema_version`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "invariant": {
+                          "const": "schema_version",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "found",
+                        "expected"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A map key differs from the ID inside the entity.",
+                      "properties": {
+                        "id": {
+                          "description": "The entity's own ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "key_mismatch",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The map (`/media`, `/sequences/<id>/tracks`, …).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A reference to an entity that does not exist.",
+                      "properties": {
+                        "id": {
+                          "description": "The missing ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "dangling_reference",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "description": "The kind of entity referred to.",
+                          "oneOf": [
+                            {
+                              "const": "media",
+                              "description": "A `MediaAsset` (`med_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence",
+                              "description": "A `Sequence` (`seq_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "track",
+                              "description": "A `Track` (`trk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "item",
+                              "description": "A timeline `Item` (`itm_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "group",
+                              "description": "A linked group of items that edit together (`grp_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "marker",
+                              "description": "A timeline or item marker (`mrk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "folder",
+                              "description": "A folder of the media bin (`fld_`, ADR-0020).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "collection",
+                              "description": "A collection of media (`col_`, ADR-0036).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "description": "Where the reference is.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "kind",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media asset whose fields contradict its kind.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_media",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "media",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A sequence format (or the default format) outside the supported range.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_format",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The format.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "`track_order` is not exactly the keys of `tracks`.",
+                      "properties": {
+                        "invariant": {
+                          "const": "track_order",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip whose media cannot play on its track (e.g. audio on a video track).",
+                      "properties": {
+                        "invariant": {
+                          "const": "incompatible_media",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_kind": {
+                          "description": "The media kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "A video file (may also carry audio).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "An audio-only file.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image",
+                              "description": "A still image (no duration).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image_sequence",
+                              "description": "A numbered run of pictures that plays like video (ADR-0035); the asset's\n`image_sequence` field describes the run.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence_ref",
+                              "description": "Another sequence of this project, used as a compound clip (arch §4.3).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "track": {
+                          "description": "Its track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track_kind": {
+                          "description": "The track kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "Picture layers.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "Sound.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "text",
+                              "description": "Titles (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "caption",
+                              "description": "Captions (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "adjustment",
+                              "description": "Adjustment layers (later versions).",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "track",
+                        "track_kind",
+                        "media",
+                        "media_kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An item with a non-positive duration, a negative start or source position, or an end\npast the largest representable time.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_timing",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip that reads past the end of its media (`source_in + duration × speed > media\nduration`, or a freeze frame at or past the end).",
+                      "properties": {
+                        "invariant": {
+                          "const": "source_out_of_bounds",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_duration": {
+                          "description": "The media duration.",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "source_end": {
+                          "description": "`source_in + duration × speed` (a freeze frame's position).",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "media",
+                        "source_end",
+                        "media_duration"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two items of one track overlap (arch §4.3: never).",
+                      "properties": {
+                        "first": {
+                          "description": "The earlier item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "overlap",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "The item starting inside it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Sequences that contain each other through compound clips (arch §4.3).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The sequences on the cycle; the first is repeated at the end.",
+                          "items": {
+                            "description": "A Sequence id: `^seq_[0-9a-f]{32}$`.",
+                            "pattern": "^seq_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "compound_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "One frame of this sequence would draw more nested sequences than compound clips allow\n(arch §4.3): they multiply, so depth alone does not bound what a frame costs.",
+                      "properties": {
+                        "invariant": {
+                          "const": "compound_too_wide",
+                          "type": "string"
+                        },
+                        "limit": {
+                          "description": "The limit, `MAX_COMPOUND_SCENES`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "scenes": {
+                          "description": "How many nested canvases one of its frames would need.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "sequence": {
+                          "description": "The sequence whose frame costs too much.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "scenes",
+                        "limit"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with items in two sequences.",
+                      "properties": {
+                        "first": {
+                          "description": "One sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_spans_sequences",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A number that is not finite or outside its range (e.g. opacity above 1).",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_value",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The value.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "The magnetic main track rules (spec INV-6, INV-7): at most one per sequence, a video\ntrack, gap-free from 0.",
+                      "properties": {
+                        "invariant": {
+                          "const": "magnetic_track",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The offending track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with fewer than two members (spec INV-8).",
+                      "properties": {
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_too_small",
+                          "type": "string"
+                        },
+                        "members": {
+                          "description": "How many items carry it.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "members"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Linked items that are not aligned: members differ in `start` or `duration` (spec INV-8).",
+                      "properties": {
+                        "first": {
+                          "description": "The first member (lowest ID).",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_misaligned",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "A member that differs from it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An attachment that breaks spec INV-9.",
+                      "properties": {
+                        "invariant": {
+                          "const": "attachment",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The child.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The item it is attached to.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "parent",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Media folders whose parents form a cycle (ADR-0020).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The folders on the cycle, each followed by its parent; the first is repeated at the\nend.",
+                          "items": {
+                            "description": "A Folder id: `^fld_[0-9a-f]{32}$`.",
+                            "pattern": "^fld_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "folder_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder nested deeper than `MAX_FOLDER_DEPTH` levels (ADR-0020).",
+                      "properties": {
+                        "depth": {
+                          "description": "Its depth (1 at the top level).",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "folder_too_deep",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "depth"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder name that is empty, too long, or holds `/` or control characters\n(ADR-0020).",
+                      "properties": {
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_folder_name",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two folders of one parent whose names are equal ignoring case (ADR-0020).",
+                      "properties": {
+                        "first": {
+                          "description": "The folder with the lower ID.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_folder_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The parent; absent at the top level.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "second": {
+                          "description": "Another folder with the same name.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "parent",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A collection that breaks ADR-0036: a bad name, too many members or a repeated one, a\nsmart filter that cannot be used or that names a collection, or more collections than\nallowed. (A member that names no asset is allowed.)",
+                      "properties": {
+                        "collection": {
+                          "description": "The collection.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_collection",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "collection",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two collections whose names are equal ignoring case (ADR-0036).",
+                      "properties": {
+                        "first": {
+                          "description": "The collection with the lower ID.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_collection_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another collection with the same name.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Plugin data under a key that is not a namespace (arch §4.3).",
+                      "properties": {
+                        "invariant": {
+                          "const": "custom_namespace",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The custom map.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -31859,6 +34298,819 @@ expression: text
                     "type": "string"
                   }
                 ]
+              },
+              "violations": {
+                "description": "What the project's document breaks, when that is why it is read-only (ADR-0058): the\nfirst 100 broken invariants in validation order (`read_only` says how many there are).\nTheir text fields are the document's own words. Absent otherwise.",
+                "items": {
+                  "description": "A broken document invariant: what [`Project::validate`] reports.\n\nAlso a wire type: a project whose document breaks invariants opens read-only and lists them\nin its status (ADR-0058, #391). Text fields (`path`, `key`, `name`, `reason`, a text `id`)\nmay carry the document's own words, so MCP labels them like any free-form string (#347).",
+                  "oneOf": [
+                    {
+                      "description": "The document is not at the schema version this build edits (open it through\n`open`/`migrate_to_current`, which migrate older documents).",
+                      "properties": {
+                        "expected": {
+                          "description": "`CURRENT_SCHEMA_VERSION`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "found": {
+                          "description": "The document's `meta.schema_version`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "invariant": {
+                          "const": "schema_version",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "found",
+                        "expected"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A map key differs from the ID inside the entity.",
+                      "properties": {
+                        "id": {
+                          "description": "The entity's own ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "key_mismatch",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The map (`/media`, `/sequences/<id>/tracks`, …).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A reference to an entity that does not exist.",
+                      "properties": {
+                        "id": {
+                          "description": "The missing ID.",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "dangling_reference",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "description": "The kind of entity referred to.",
+                          "oneOf": [
+                            {
+                              "const": "media",
+                              "description": "A `MediaAsset` (`med_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence",
+                              "description": "A `Sequence` (`seq_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "track",
+                              "description": "A `Track` (`trk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "item",
+                              "description": "A timeline `Item` (`itm_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "group",
+                              "description": "A linked group of items that edit together (`grp_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "marker",
+                              "description": "A timeline or item marker (`mrk_`).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "folder",
+                              "description": "A folder of the media bin (`fld_`, ADR-0020).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "collection",
+                              "description": "A collection of media (`col_`, ADR-0036).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "description": "Where the reference is.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "kind",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media asset whose fields contradict its kind.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_media",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "media",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A sequence format (or the default format) outside the supported range.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_format",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The format.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "`track_order` is not exactly the keys of `tracks`.",
+                      "properties": {
+                        "invariant": {
+                          "const": "track_order",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip whose media cannot play on its track (e.g. audio on a video track).",
+                      "properties": {
+                        "invariant": {
+                          "const": "incompatible_media",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_kind": {
+                          "description": "The media kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "A video file (may also carry audio).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "An audio-only file.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image",
+                              "description": "A still image (no duration).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "image_sequence",
+                              "description": "A numbered run of pictures that plays like video (ADR-0035); the asset's\n`image_sequence` field describes the run.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "sequence_ref",
+                              "description": "Another sequence of this project, used as a compound clip (arch §4.3).",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "track": {
+                          "description": "Its track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track_kind": {
+                          "description": "The track kind.",
+                          "oneOf": [
+                            {
+                              "const": "video",
+                              "description": "Picture layers.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "audio",
+                              "description": "Sound.",
+                              "type": "string"
+                            },
+                            {
+                              "const": "text",
+                              "description": "Titles (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "caption",
+                              "description": "Captions (later versions).",
+                              "type": "string"
+                            },
+                            {
+                              "const": "adjustment",
+                              "description": "Adjustment layers (later versions).",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "track",
+                        "track_kind",
+                        "media",
+                        "media_kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An item with a non-positive duration, a negative start or source position, or an end\npast the largest representable time.",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_timing",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A clip that reads past the end of its media (`source_in + duration × speed > media\nduration`, or a freeze frame at or past the end).",
+                      "properties": {
+                        "invariant": {
+                          "const": "source_out_of_bounds",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media": {
+                          "description": "The media.",
+                          "pattern": "^med_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "media_duration": {
+                          "description": "The media duration.",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "source_end": {
+                          "description": "`source_in + duration × speed` (a freeze frame's position).",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "media",
+                        "source_end",
+                        "media_duration"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two items of one track overlap (arch §4.3: never).",
+                      "properties": {
+                        "first": {
+                          "description": "The earlier item.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "overlap",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "The item starting inside it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Sequences that contain each other through compound clips (arch §4.3).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The sequences on the cycle; the first is repeated at the end.",
+                          "items": {
+                            "description": "A Sequence id: `^seq_[0-9a-f]{32}$`.",
+                            "pattern": "^seq_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "compound_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "One frame of this sequence would draw more nested sequences than compound clips allow\n(arch §4.3): they multiply, so depth alone does not bound what a frame costs.",
+                      "properties": {
+                        "invariant": {
+                          "const": "compound_too_wide",
+                          "type": "string"
+                        },
+                        "limit": {
+                          "description": "The limit, `MAX_COMPOUND_SCENES`.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "scenes": {
+                          "description": "How many nested canvases one of its frames would need.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "sequence": {
+                          "description": "The sequence whose frame costs too much.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "scenes",
+                        "limit"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with items in two sequences.",
+                      "properties": {
+                        "first": {
+                          "description": "One sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_spans_sequences",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A number that is not finite or outside its range (e.g. opacity above 1).",
+                      "properties": {
+                        "invariant": {
+                          "const": "invalid_value",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The value.",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "The magnetic main track rules (spec INV-6, INV-7): at most one per sequence, a video\ntrack, gap-free from 0.",
+                      "properties": {
+                        "invariant": {
+                          "const": "magnetic_track",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        },
+                        "sequence": {
+                          "description": "The sequence.",
+                          "pattern": "^seq_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "track": {
+                          "description": "The offending track.",
+                          "pattern": "^trk_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "sequence",
+                        "track",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A linked group with fewer than two members (spec INV-8).",
+                      "properties": {
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_too_small",
+                          "type": "string"
+                        },
+                        "members": {
+                          "description": "How many items carry it.",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "members"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Linked items that are not aligned: members differ in `start` or `duration` (spec INV-8).",
+                      "properties": {
+                        "first": {
+                          "description": "The first member (lowest ID).",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "group": {
+                          "description": "The group.",
+                          "pattern": "^grp_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "linked_group_misaligned",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "A member that differs from it.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "group",
+                        "first",
+                        "second"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "An attachment that breaks spec INV-9.",
+                      "properties": {
+                        "invariant": {
+                          "const": "attachment",
+                          "type": "string"
+                        },
+                        "item": {
+                          "description": "The child.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The item it is attached to.",
+                          "pattern": "^itm_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "item",
+                        "parent",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Media folders whose parents form a cycle (ADR-0020).",
+                      "properties": {
+                        "cycle": {
+                          "description": "The folders on the cycle, each followed by its parent; the first is repeated at the\nend.",
+                          "items": {
+                            "description": "A Folder id: `^fld_[0-9a-f]{32}$`.",
+                            "pattern": "^fld_[0-9a-f]{32}$",
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "invariant": {
+                          "const": "folder_cycle",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "cycle"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder nested deeper than `MAX_FOLDER_DEPTH` levels (ADR-0020).",
+                      "properties": {
+                        "depth": {
+                          "description": "Its depth (1 at the top level).",
+                          "format": "uint32",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "folder_too_deep",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "depth"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A media folder name that is empty, too long, or holds `/` or control characters\n(ADR-0020).",
+                      "properties": {
+                        "folder": {
+                          "description": "The folder.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_folder_name",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "folder",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two folders of one parent whose names are equal ignoring case (ADR-0020).",
+                      "properties": {
+                        "first": {
+                          "description": "The folder with the lower ID.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_folder_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "parent": {
+                          "description": "The parent; absent at the top level.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "second": {
+                          "description": "Another folder with the same name.",
+                          "pattern": "^fld_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "parent",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "A collection that breaks ADR-0036: a bad name, too many members or a repeated one, a\nsmart filter that cannot be used or that names a collection, or more collections than\nallowed. (A member that names no asset is allowed.)",
+                      "properties": {
+                        "collection": {
+                          "description": "The collection.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "invalid_collection",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "What is wrong.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "collection",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Two collections whose names are equal ignoring case (ADR-0036).",
+                      "properties": {
+                        "first": {
+                          "description": "The collection with the lower ID.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        },
+                        "invariant": {
+                          "const": "duplicate_collection_name",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "The name of `second`.",
+                          "type": "string"
+                        },
+                        "second": {
+                          "description": "Another collection with the same name.",
+                          "pattern": "^col_[0-9a-f]{32}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "first",
+                        "second",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Plugin data under a key that is not a namespace (arch §4.3).",
+                      "properties": {
+                        "invariant": {
+                          "const": "custom_namespace",
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "The key.",
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "The custom map.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "invariant",
+                        "path",
+                        "key"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
               }
             },
             "required": [
