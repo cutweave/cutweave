@@ -6,7 +6,8 @@
 //! `clip_trim`, `track_add`, `item_set_props`, `edit_checkpoint`, `edit_restore`, `timeline_get`,
 //! `render_frame`, `export_start`. Reached through the generic tools (they are not listed
 //! tools): `cutweave_execute` for `project.new`, `audio.normalize` and `project.save_as`;
-//! `cutweave_query` for `render.contact_sheet`, `audio.get_levels`, `item.get` and `edit.history`.
+//! `cutweave_query` for `job.wait_all` (the import's analysis, ADR-0056), `render.contact_sheet`,
+//! `audio.get_levels`, `item.get` and `edit.history`.
 
 use std::path::Path;
 use std::time::Duration;
@@ -32,7 +33,7 @@ pub fn layout(timeline: &Value, name: &str) -> Vec<(f64, f64)> {
         .as_array()
         .unwrap()
         .iter()
-        .find(|t| t["name"] == name)
+        .find(|t| crate::text(&t["name"]) == name)
         .unwrap_or_else(|| panic!("no track {name}: {timeline}"));
     let mut spans: Vec<(i64, i64)> = track["items"]
         .as_array()
@@ -64,6 +65,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
 
     let agent = Agent::start(seed, work, &cache).await;
     let mut frames = Vec::new();
+    let mut jpegs = Vec::new();
 
     // 1. A project (the one command that is not a listed tool and that an agent needs first),
     //    the three files, and their analysis.
@@ -80,10 +82,13 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
     let imported = agent.call("media_import", json!({ "paths": paths })).await;
     let media = imported["media_ids"].as_array().unwrap().clone();
     assert_eq!(media.len(), 3, "{imported}");
-    for job in imported["job_ids"].as_array().unwrap() {
-        let done = agent.wait_job(job, Duration::from_mins(5)).await;
-        assert_eq!(done["state"], "succeeded", "analysis: {done}");
-    }
+    let analysed = agent
+        .wait_all(&imported["job_ids"], Duration::from_mins(5))
+        .await;
+    assert_eq!(
+        analysed["succeeded"], analysed["total"],
+        "analysis: {analysed}"
+    );
 
     // 2. The rough cut: the trailer on V1, the span 12-20 s taken out (the main track closes
     //    up), the end trimmed to 24 s.
@@ -147,7 +152,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         .query("item.get", json!({ "item": b1 }))
         .await
         .structured;
-    assert_eq!(named["name"], "B-roll", "{named}");
+    assert_eq!(crate::text(&named["name"]), "B-roll", "{named}");
 
     // 4. Checkpoint, then a mistake (the first half of the cut deleted), then restore: the
     //    timeline is exactly what it was, ids included.
@@ -160,7 +165,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         .as_array()
         .unwrap()
         .iter()
-        .find(|t| t["name"] == "V1")
+        .find(|t| crate::text(&t["name"]) == "V1")
         .unwrap()["items"][0]["id"]
         .clone();
     agent
@@ -192,7 +197,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         .query("audio.get_levels", json!({ "sequence": sequence }))
         .await
         .structured;
-    let lufs = levels["master"]["lufs_integrated"]
+    let lufs = levels["master"]["integrated_lufs"]
         .as_f64()
         .unwrap_or_else(|| panic!("no integrated loudness: {levels}"));
     assert!(
@@ -234,6 +239,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
             assert_eq!(frame.structured["items_visible"][0]["item"], *clip);
         }
         frames.push((label.to_owned(), frame_signature(&frame.images[0])));
+        jpegs.push((label.to_owned(), frame.images[0].clone()));
     }
 
     // 7. Attribution: every edit is the agent's.
@@ -273,6 +279,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
     //    what `timeline_get` shows).
     let normalized_timeline = normalize_ids(&timeline, &mut std::collections::HashMap::new());
 
+    let adapter = crate::plain(&agent.observe("media.capabilities", json!({})).await["gpu"]);
     let calls = agent.calls();
     let (tools_list_bytes, tools_listed) = (agent.tools_list_bytes, agent.tools_listed.clone());
     let (code, stderr) = agent.close().await;
@@ -287,6 +294,8 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         raw_timeline: timeline,
         timeline: normalized_timeline,
         frames,
+        jpegs,
+        adapter,
         export,
         probe,
     }

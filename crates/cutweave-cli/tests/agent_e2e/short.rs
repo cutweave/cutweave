@@ -6,8 +6,9 @@
 //! Listed tools used: `sequence_create`, `media_import`, `job_wait`, `timeline_insert`,
 //! `item_set_props`, `keyframe_set`, `audio_set`, `edit_checkpoint`, `edit_restore`,
 //! `timeline_get`, `render_frame`, `export_start`. Reached through the generic tools:
-//! `cutweave_execute` for `project.new` and `project.save_as`; `cutweave_query` for `item.get`,
-//! `keyframe.eval`, `render.contact_sheet` and `edit.history`.
+//! `cutweave_execute` for `project.new` and `project.save_as`; `cutweave_query` for `job.wait_all`
+//! (the import's analysis, ADR-0056), `item.get`, `keyframe.eval`, `render.contact_sheet` and
+//! `edit.history`.
 
 use std::path::Path;
 use std::time::Duration;
@@ -46,6 +47,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
 
     let agent = Agent::start(seed, work, &cache).await;
     let mut frames: Vec<(String, crate::golden::Signature)> = Vec::new();
+    let mut jpegs = Vec::new();
 
     // 1. A project, a new 9:16 sequence for the short, the two files and their analysis.
     agent
@@ -61,10 +63,13 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
     let imported = agent.call("media_import", json!({ "paths": paths })).await;
     let media = imported["media_ids"].as_array().unwrap().clone();
     assert_eq!(media.len(), 2, "{imported}");
-    for job in imported["job_ids"].as_array().unwrap() {
-        let done = agent.wait_job(job, Duration::from_mins(5)).await;
-        assert_eq!(done["state"], "succeeded", "analysis: {done}");
-    }
+    let analysed = agent
+        .wait_all(&imported["job_ids"], Duration::from_mins(5))
+        .await;
+    assert_eq!(
+        analysed["succeeded"], analysed["total"],
+        "analysis: {analysed}"
+    );
     // 2. The picture on V1 (the tracks come with the new sequence) (its own sound left out), the music on A1, both 5 s.
     let video = agent
         .call(
@@ -212,6 +217,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
             .await;
         assert_eq!(frame.structured["items_visible"][0]["item"], video, "{t}");
         frames.push((label.to_owned(), frame_signature(&frame.images[0])));
+        jpegs.push((label.to_owned(), frame.images[0].clone()));
     }
     assert_ne!(frames[0].1, frames[2].1, "the pan must move the picture");
 
@@ -240,6 +246,7 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         .await;
     assert_eq!(done["state"], "succeeded", "export: {done}");
 
+    let adapter = crate::plain(&agent.observe("media.capabilities", json!({})).await["gpu"]);
     let calls = agent.calls();
     let (tools_list_bytes, tools_listed) = (agent.tools_list_bytes, agent.tools_listed.clone());
     let (code, stderr) = agent.close().await;
@@ -253,6 +260,8 @@ pub async fn run(env: &Env, work: &Path, seed: u32) -> Outcome {
         parity: json!({ "timeline": timeline, "items": [reframed, heard] }),
         raw_timeline: timeline,
         frames,
+        jpegs,
+        adapter,
         export,
         probe,
     }

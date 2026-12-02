@@ -40,9 +40,15 @@
 //! (`. scripts/ffmpeg/env.sh`) and the corpus (`CUTWEAVE_CORPUS_DIR`, else `testdata/corpus`).
 //! Without them the tests say why and pass, unless `CUTWEAVE_AGENT_E2E_REQUIRED=1` (CI): then
 //! they are required.
+//!
+//! WP-2I.06b: the same tests run on three operating systems (`.github/workflows/three-os.yml`,
+//! with [`evidence`] for the upload) and over the attach transport against a GUI engine
+//! ([`agent::Transport`]). What is compared exactly, what with tolerance and what only within
+//! one machine is written down in this folder's README.
 
 mod agent;
 mod cli;
+mod evidence;
 mod golden;
 mod short;
 mod transcript;
@@ -70,6 +76,12 @@ pub struct Outcome {
     pub parity: Value,
     /// Rendered frames the script saw: `(label, signature)`.
     pub frames: Vec<(String, golden::Signature)>,
+    /// The same frames as the engine sent them (JPEG), for the perturbed-frame check.
+    pub jpegs: Vec<(String, Vec<u8>)>,
+    /// `media.capabilities`'s `gpu` after the script: the adapter that rendered its frames and
+    /// its export (`{name, backend, device_type, software}`); null when the engine rendered on
+    /// the CPU reference renderer.
+    pub adapter: Value,
     /// The exported file and what `ffprobe` says about it.
     pub export: PathBuf,
     pub probe: Value,
@@ -196,8 +208,47 @@ pub fn example_path(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// `CUTWEAVE_UPDATE_FIXTURES`: rewrite the fixtures, goldens and `docs/examples`. Only a headless
+/// run may: the attach transport is compared with what the headless one recorded.
 pub fn updating() -> bool {
-    std::env::var_os("CUTWEAVE_UPDATE_FIXTURES").is_some()
+    let update = std::env::var_os("CUTWEAVE_UPDATE_FIXTURES").is_some();
+    assert!(
+        !update || agent::Transport::from_env() == agent::Transport::Headless,
+        "CUTWEAVE_UPDATE_FIXTURES is for the headless transport: the fixtures, the goldens and \
+         docs/examples are what an attach run is compared with"
+    );
+    update
+}
+
+/// `value` with every untrusted-text label of the MCP layer (`{"untrusted": true, "text": s}`,
+/// #347) replaced by its text. The label is how MCP hands a free-form string to an agent, not part
+/// of the document: comparisons with the CLI, which prints the engine's output unlabelled, read
+/// through it.
+pub fn plain(value: &Value) -> Value {
+    match value {
+        Value::Object(o) if is_untrusted(value) => o["text"].clone(),
+        Value::Array(a) => Value::Array(a.iter().map(plain).collect()),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), plain(v))).collect()),
+        _ => value.clone(),
+    }
+}
+
+/// Whether `value` is the MCP layer's untrusted-text label.
+fn is_untrusted(value: &Value) -> bool {
+    value.as_object().is_some_and(|o| {
+        o.len() == 2 && o.get("untrusted") == Some(&Value::Bool(true)) && o.contains_key("text")
+    })
+}
+
+/// A free-form string of an MCP result (a name), through its untrusted label; `""` when `value`
+/// is neither.
+pub fn text(value: &Value) -> &str {
+    let value = if is_untrusted(value) {
+        &value["text"]
+    } else {
+        value
+    };
+    value.as_str().unwrap_or("")
 }
 
 /// Replaces every entity id (`itm_<32 hex>`, ...) with `<prefix>#<n>`, n in order of first
@@ -323,47 +374,76 @@ fn check_calls(outcome: &Outcome, budget: usize) {
             call.tool
         );
     }
+    // Every call counts, the waits that found their job still running too: those depend on the
+    // machine's speed, and the message says how many there were.
     assert!(
         outcome.calls.len() <= budget,
-        "{} tool calls, the budget is {budget}",
-        outcome.calls.len()
+        "{} tool calls ({} of them waits that found the job still running), the budget is {budget}",
+        outcome.calls.len(),
+        outcome.calls.iter().filter(|c| c.still_running).count()
     );
+}
+
+/// The golden fixture `name` (the frames' luma signatures by label).
+fn read_golden(name: &str) -> Value {
+    serde_json::from_slice(
+        &std::fs::read(fixture_path(name)).expect("golden (CUTWEAVE_UPDATE_FIXTURES=1 writes it)"),
+    )
+    .unwrap()
+}
+
+/// What of `frames` the golden compare refuses: one line per frame that has another shape than
+/// its golden or differs from it by more than [`golden::TOLERANCE`] in a cell. Empty: they pass.
+fn golden_failures(golden: &Value, frames: &[(String, golden::Signature)]) -> Vec<String> {
+    frames
+        .iter()
+        .filter_map(|(label, sig)| match sig.distance(&golden[label]) {
+            None => Some(format!("frame `{label}` has another shape than its golden")),
+            Some(d) if d > golden::TOLERANCE => Some(format!(
+                "frame `{label}` differs from its golden by {d} of 255 (limit {})\n{:?}",
+                golden::TOLERANCE,
+                sig.cells
+            )),
+            Some(_) => None,
+        })
+        .collect()
 }
 
 /// The golden compare: each frame's luma signature against the fixture `name`.
 fn assert_golden(name: &str, frames: &[(String, golden::Signature)]) {
-    let path = fixture_path(name);
     if updating() {
         let map: serde_json::Map<String, Value> = frames
             .iter()
             .map(|(label, sig)| (label.clone(), sig.to_json()))
             .collect();
         std::fs::write(
-            &path,
+            fixture_path(name),
             format!("{}\n", serde_json::to_string_pretty(&map).unwrap()),
         )
         .unwrap();
     }
-    let golden: Value = serde_json::from_slice(
-        &std::fs::read(&path).expect("golden (CUTWEAVE_UPDATE_FIXTURES=1 writes it)"),
-    )
-    .unwrap();
-    for (label, sig) in frames {
-        let distance = sig
-            .distance(&golden[label])
-            .unwrap_or_else(|| panic!("frame `{label}` has another shape than its golden"));
-        assert!(
-            distance <= golden::TOLERANCE,
-            "frame `{label}` differs from its golden by {distance} of 255 (limit {})\n{:?}",
-            golden::TOLERANCE,
-            sig.cells
-        );
-    }
+    let golden = read_golden(name);
+    let failures = golden_failures(&golden, frames);
+    assert!(failures.is_empty(), "{name}: {}", failures.join("\n"));
     assert_eq!(
         golden.as_object().unwrap().len(),
         frames.len(),
         "{name}: the frame set changed"
     );
+}
+
+/// With `CUTWEAVE_GPU_REQUIRED=1` (CI) the frames must come from a GPU adapter, a software one
+/// included: an engine that could open none renders on the CPU reference renderer, and a run on
+/// that other picture path fails here instead of passing unnoticed.
+fn check_adapter(o: &Outcome) {
+    if std::env::var("CUTWEAVE_GPU_REQUIRED").as_deref() == Ok("1") {
+        assert!(
+            o.adapter.is_object(),
+            "the engine rendered on the CPU reference renderer: no GPU adapter opened \
+             (CUTWEAVE_GPU={:?})",
+            std::env::var("CUTWEAVE_GPU").ok()
+        );
+    }
 }
 
 #[tokio::test]
@@ -373,6 +453,7 @@ async fn youtube_edit_is_done_with_mcp_tools_only() {
     };
     let o = &run.outcome;
     check_calls(o, youtube::MAX_CALLS);
+    check_adapter(o);
     assert_eq!(
         youtube::layout(&o.raw_timeline, "V1"),
         [(0.0, 12.0), (12.0, 12.0)]
@@ -401,6 +482,7 @@ async fn short_is_done_with_mcp_tools_only() {
     };
     let o = &run.outcome;
     check_calls(o, short::MAX_CALLS);
+    check_adapter(o);
     assert_eq!(o.raw_timeline["format"]["width"], 1080);
     assert_eq!(o.raw_timeline["format"]["height"], 1920);
     assert_eq!(
@@ -416,10 +498,11 @@ async fn short_is_done_with_mcp_tools_only() {
     check_export(&o.probe, (1080, 1920), short::LENGTH_SECS);
 }
 
-/// What of a run must be the same every time.
+/// What of a run must be the same every time: everything but the waits that found their job
+/// still running, whose number is the machine's speed.
 fn stable(o: &Outcome) -> Value {
     json!({
-        "calls": o.calls.iter().map(|c| json!({
+        "calls": o.calls.iter().filter(|c| !c.still_running).map(|c| json!({
             "tool": c.tool, "args": c.args, "summary": c.summary,
             "result_bytes": c.result_bytes, "image_bytes": c.image_bytes,
         })).collect::<Vec<_>>(),
@@ -473,9 +556,57 @@ async fn both_scripts_are_deterministic() {
     );
 }
 
+/// The CI run's evidence (#356; `.github/workflows/three-os.yml` uploads it): with
+/// `CUTWEAVE_AGENT_E2E_OUT` set, [`evidence`] writes the transcript, the byte records, the
+/// adapter, the frame distances and the export probes there. Nothing is asserted here: the other
+/// tests do that, and the record is wanted most when one of them fails.
+#[tokio::test]
+async fn the_run_leaves_its_evidence() {
+    let Some(dir) = evidence::dir() else {
+        return;
+    };
+    let (Some(a), Some(b)) = (
+        YOUTUBE.get_or_init(run_youtube).await,
+        SHORT.get_or_init(run_short).await,
+    ) else {
+        return;
+    };
+    evidence::write(
+        &dir,
+        &[
+            evidence::Session {
+                title: "YouTube edit",
+                outcome: &a.outcome,
+                budget: youtube::MAX_CALLS,
+                golden: read_golden("agent_e2e_youtube_golden.json"),
+            },
+            evidence::Session {
+                title: "9:16 short",
+                outcome: &b.outcome,
+                budget: short::MAX_CALLS,
+                golden: read_golden("agent_e2e_short_golden.json"),
+            },
+        ],
+    );
+}
+
+/// The transcript without its "`tools/list` offered N tools" part: a GUI engine lists more tools
+/// than a headless one (the README says which), so an attach run's transcript is compared with the
+/// headless one call by call, without that count.
+fn without_tool_count(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            line.split_once(" `tools/list` offered ")
+                .map_or(line, |(calls, _)| calls)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The generated transcript and the byte records (`docs/examples`). With
 /// `CUTWEAVE_UPDATE_FIXTURES=1` they are written; otherwise the transcript must be what the
-/// scripts did (the byte records change with the platform's encoders and are not compared).
+/// scripts did (the byte records change with the platform's encoders and are not compared). Over
+/// the attach transport it is compared without the count of listed tools.
 #[tokio::test]
 async fn the_transcript_is_what_the_scripts_did() {
     let (Some(a), Some(b)) = (
@@ -501,18 +632,103 @@ async fn the_transcript_is_what_the_scripts_did() {
         .unwrap();
     }
     let on_disk = std::fs::read_to_string(&md_path)
-        .expect("docs/examples/agent-session-p2.md (CUTWEAVE_UPDATE_FIXTURES=1 writes it)");
-    assert_eq!(
-        on_disk.replace("\r\n", "\n"),
-        text,
-        "the transcript is stale"
-    );
+        .expect("docs/examples/agent-session-p2.md (CUTWEAVE_UPDATE_FIXTURES=1 writes it)")
+        .replace("\r\n", "\n");
+    if agent::Transport::from_env() == agent::Transport::Attach {
+        assert_eq!(
+            without_tool_count(&on_disk),
+            without_tool_count(&text),
+            "the attach run's calls differ from the headless transcript"
+        );
+    } else {
+        assert_eq!(on_disk, text, "the transcript is stale");
+    }
     assert!(json_path.is_file(), "the byte records are missing");
+}
+
+/// The tolerance is not so wide that it hides a regression (#356): each frame this machine
+/// rendered, with one signature cell moved [`golden::PERTURBATION`] levels away from its golden
+/// and encoded again, fails the golden compare. The same frame encoded again unchanged moves no
+/// cell by more than 2, so the failure is the perturbation's, not the round trip's.
+#[tokio::test]
+async fn a_perturbed_frame_fails_the_golden_compare() {
+    let (Some(a), Some(b)) = (
+        YOUTUBE.get_or_init(run_youtube).await,
+        SHORT.get_or_init(run_short).await,
+    ) else {
+        return;
+    };
+    for (name, o) in [
+        ("agent_e2e_youtube_golden.json", &a.outcome),
+        ("agent_e2e_short_golden.json", &b.outcome),
+    ] {
+        let golden = read_golden(name);
+        for (label, jpeg) in &o.jpegs {
+            let original = frame_signature(jpeg);
+            let round_trip = frame_signature(&golden::perturb(jpeg, 0, 0));
+            let drift = original
+                .cells
+                .iter()
+                .zip(&round_trip.cells)
+                .map(|(&x, &y)| (i32::from(x) - i32::from(y)).abs())
+                .max()
+                .unwrap();
+            assert!(
+                drift <= 2,
+                "{name} `{label}`: the JPEG round trip alone moves a cell by {drift}"
+            );
+            let want = golden::Signature::golden_cells(&golden[label]);
+            // The first candidate cell whose pixels do not clip: it moves by the whole delta.
+            let tried: Vec<(usize, i32, golden::Signature)> =
+                golden::perturbations(&original, &want)
+                    .into_iter()
+                    .take(8)
+                    .map(|(cell, delta)| {
+                        (
+                            cell,
+                            delta,
+                            frame_signature(&golden::perturb(jpeg, cell, delta)),
+                        )
+                    })
+                    .collect();
+            let shift = |cell: usize, moved: &golden::Signature| {
+                i32::from(moved.cells[cell]) - i32::from(original.cells[cell])
+            };
+            let found = tried.iter().find(|(cell, delta, moved)| {
+                let shift = shift(*cell, moved);
+                shift.signum() == delta.signum() && shift.abs() >= delta.abs() - 2
+            });
+            let Some((cell, _, moved)) = found else {
+                let seen: Vec<(usize, i32, i32)> = tried
+                    .iter()
+                    .map(|(cell, delta, moved)| (*cell, *delta, shift(*cell, moved)))
+                    .collect();
+                panic!(
+                    "{name} `{label}`: no cell takes the perturbation; (cell, delta, moved): \
+                     {seen:?}; cells {:?}",
+                    original.cells
+                );
+            };
+            let cell = *cell;
+            let failures = golden_failures(&golden, &[(label.clone(), moved.clone())]);
+            assert!(
+                !failures.is_empty(),
+                "{name} `{label}`: cell {cell} moved {} levels from {} to {} (golden {}) and the \
+                 golden compare still passes it",
+                golden::PERTURBATION,
+                original.cells[cell],
+                moved.cells[cell],
+                want[cell]
+            );
+        }
+    }
 }
 
 /// Parity: the same edits made with `cutweave exec` / `cutweave query` against a headless engine
 /// leave the same timeline as the MCP run, ids aside (the timeline, and `item.get` of the clips
 /// whose properties were set: the B-roll names; the reframe, the pan keys and the music fades).
+/// MCP labels free-form strings as untrusted (#347) and the CLI does not; both sides are read
+/// through the label ([`plain`]).
 #[tokio::test]
 async fn the_mcp_run_equals_the_cli_script_ignoring_ids() {
     let (Some(a), Some(b)) = (
@@ -525,15 +741,15 @@ async fn the_mcp_run_equals_the_cli_script_ignoring_ids() {
     let work = tempfile::tempdir().unwrap();
     let by_cli = cli::youtube(&env, work.path());
     assert_eq!(
-        normalize_ids(&a.outcome.parity, &mut HashMap::new()),
-        normalize_ids(&by_cli, &mut HashMap::new()),
+        normalize_ids(&plain(&a.outcome.parity), &mut HashMap::new()),
+        normalize_ids(&plain(&by_cli), &mut HashMap::new()),
         "youtube: MCP and CLI differ"
     );
     let work = tempfile::tempdir().unwrap();
     let by_cli = cli::short(&env, work.path());
     assert_eq!(
-        normalize_ids(&b.outcome.parity, &mut HashMap::new()),
-        normalize_ids(&by_cli, &mut HashMap::new()),
+        normalize_ids(&plain(&b.outcome.parity), &mut HashMap::new()),
+        normalize_ids(&plain(&by_cli), &mut HashMap::new()),
         "short: MCP and CLI differ"
     );
 }
