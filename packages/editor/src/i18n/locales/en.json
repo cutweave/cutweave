@@ -375,7 +375,7 @@
         "description": "The frame size, frame rate, audio sample rate and background a new project's sequences start with. To set it, choose \"Use as defaults for new projects\" in File > Project settings….",
         "keywords": "format, resolution, size, frame rate, fps, vertical, sequence, default, new project",
         "button": "Use Cutweave's format",
-        "none": "Cutweave's format: 1920 × 1080 at 30 fps"
+        "none": "Cutweave's format: 1920 × 1080 at 30 fps"
       },
       "qualityPlaying": {
         "label": "Preview quality while playing",
@@ -425,9 +425,9 @@
         "description": "While you edit. Cutweave also saves 2 s after your last change.",
         "keywords": "autosave, automatic, interval, how often, frequency, time",
         "s30": "30 s",
-        "m1": "1 min",
-        "m2": "2 min",
-        "m5": "5 min"
+        "m1": "1 min",
+        "m2": "2 min",
+        "m5": "5 min"
       },
       "backups": {
         "label": "Backups to keep",
@@ -534,17 +534,17 @@
         "description": "How long the record button counts down before it starts to record.",
         "keywords": "countdown, 3 2 1, record, voiceover, wait",
         "off": "Off",
-        "s1": "1 s",
-        "s3": "3 s",
-        "s5": "5 s"
+        "s1": "1 s",
+        "s3": "3 s",
+        "s5": "5 s"
       },
       "loudnessTarget": {
         "label": "Loudness target",
-        "description": "How loud Normalize aims to make a clip: the Normalize buttons and the clip menu's \"My target\" use it. Social media and music streaming are about −14 LUFS, podcasts −16, broadcast −23.",
+        "description": "How loud Normalize aims to make a clip: the Normalize buttons and the clip menu's \"My target\" use it. Social media and music streaming are about −14 LUFS, podcasts −16, broadcast −23.",
         "keywords": "lufs, normalize, loudness, volume, level, target, streaming, podcast, broadcast, youtube, spotify",
-        "social": "−14 LUFS (social media, streaming)",
-        "podcast": "−16 LUFS (podcast)",
-        "broadcast": "−23 LUFS (broadcast)",
+        "social": "−14 LUFS (social media, streaming)",
+        "podcast": "−16 LUFS (podcast)",
+        "broadcast": "−23 LUFS (broadcast)",
         "custom": "A value…",
         "value": "Loudness target in LUFS",
         "unit": "LUFS"
@@ -1161,9 +1161,9 @@
       "durationHeading": "Length",
       "durationAny": "Any length",
       "under10s": "Under 10 s",
-      "10sTo1m": "10 s to 1 min",
-      "1To5m": "1 to 5 min",
-      "over5m": "Over 5 min",
+      "10sTo1m": "10 s to 1 min",
+      "1To5m": "1 to 5 min",
+      "over5m": "Over 5 min",
       "useHeading": "Use",
       "useAny": "Any",
       "used": "On the timeline",
@@ -1473,7 +1473,7 @@
       "platform": "Safe zone for",
       "platformNone": "Generic only",
       "pixelRatio": "Zoom and pixel ratio",
-      "pixelReadout": "Zoom {zoom} % ({ratio} sequence px per screen px)",
+      "pixelReadout": "Zoom {zoom}% ({ratio} sequence px per screen px)",
       "history": {
         "move": "Move clip in the picture",
         "scale": "Scale clip",
@@ -1531,7 +1531,7 @@
     "pause": "Pause",
     "unmute": "Unmute",
     "volume": "Volume",
-    "volumeValue": "{value} %",
+    "volumeValue": "{value}%",
     "qualityValue": "Preview quality: {quality}",
     "quality": {
       "auto": "Auto",
@@ -1606,7 +1606,7 @@
       "frameRate": "Frame rate",
       "video": "Video",
       "audioStream": "Audio",
-      "audioValue": "{rate} Hz, {channels} ch",
+      "audioValue": "{rate} Hz, {channels} ch",
       "path": "File",
       "preview": {
         "picture": "Preview of {name}",
@@ -1680,12 +1680,12 @@
       "fadeShapeName": "fade shape",
       "normalize": "Normalize loudness",
       "normalizeName": "loudness",
-      "normalizeTarget": "My target, {target} LUFS",
+      "normalizeTarget": "My target, {target} LUFS",
       "normalizePresets": {
-        "social": "Social, -14 LUFS",
-        "podcast": "Podcast, -16 LUFS",
-        "broadcast": "Broadcast, -23 LUFS",
-        "streamingMusic": "Music, -14 LUFS"
+        "social": "Social, -14 LUFS",
+        "podcast": "Podcast, -16 LUFS",
+        "broadcast": "Broadcast, -23 LUFS",
+        "streamingMusic": "Music, -14 LUFS"
       },
       "curves": {
         "linear": "Linear",
@@ -1850,9 +1850,9 @@
       "rowUndone": "{step}, {who}, {when}, undone",
       "ago": {
         "now": "just now",
-        "minute": "{count} min ago",
-        "hour": "{count} hr ago",
-        "day": "{count} d ago"
+        "minute": "{count} min ago",
+        "hour": "{count} hr ago",
+        "day": "{count} d ago"
       },
       "stoppedTitle": "Stopped part way",
       "dismiss": "Dismiss"
@@ -2067,7 +2067,7 @@
     "useAsDefaults": "Use as defaults for new projects",
     "defaultsSaved": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
     "defaultsSavedWithoutFormat": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
-    "formatValue": "{width} × {height} at {fps} fps",
+    "formatValue": "{width} × {height} at {fps} fps",
     "defaultsFailed": "The defaults could not be saved.",
     "refused": "The change was not made.",
     "noProject": "Open or create a project to change its settings.",
@@ -2240,7 +2240,7 @@
     },
     "summary": {
       "label": "What the file will be",
-      "size": "{width} × {height}",
+      "size": "{width} × {height}",
       "fps": "{fps} fps",
       "length": "Length {length}",
       "about": "about {size}",
@@ -2249,7 +2249,7 @@
     },
     "warnings": {
       "label": "Platform notes",
-      "aspect": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
+      "aspect": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
       "duration": "{platform} takes videos up to {limit}; this export is {length}. You can still export it.",
       "size": "The file would be about {size}; {platform} takes files up to {limit}.",
       "fps": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
@@ -2763,11 +2763,11 @@
       "speedDouble": "2x",
       "speedCustom": "Custom…",
       "normalizeAudio": "Normalize audio",
-      "normalizeTarget": "My target ({target} LUFS)",
-      "normalizeSocial": "Social media (−14 LUFS)",
-      "normalizePodcast": "Podcast (−16 LUFS)",
-      "normalizeBroadcast": "Broadcast (−23 LUFS)",
-      "normalizeStreamingMusic": "Music streaming (−14 LUFS)",
+      "normalizeTarget": "My target ({target} LUFS)",
+      "normalizeSocial": "Social media (−14 LUFS)",
+      "normalizePodcast": "Podcast (−16 LUFS)",
+      "normalizeBroadcast": "Broadcast (−23 LUFS)",
+      "normalizeStreamingMusic": "Music streaming (−14 LUFS)",
       "rippleTrimToPlayhead": "Ripple trim to playhead",
       "rollToPlayhead": "Roll to playhead",
       "extendToNext": "Extend to next clip",
@@ -2963,7 +2963,7 @@
       "pipBottomRight": "Picture in picture, bottom right",
       "columns3": "Three columns",
       "oneLargeTwoSmall": "One large, two small",
-      "grid2x2": "2 × 2 grid"
+      "grid2x2": "2 × 2 grid"
     }
   },
   "easing": {
@@ -3069,7 +3069,7 @@
     "newName": "Sequence {n}",
     "new": "New sequence",
     "newWithSize": "New sequence with a size",
-    "presetSize": "{ratio} ({width} × {height})",
+    "presetSize": "{ratio} ({width} × {height})",
     "addMenu": "Add or open a sequence",
     "reopen": "Closed sequences",
     "rename": "Rename",

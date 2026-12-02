@@ -145,7 +145,11 @@ describe("ExportQueuePanel", () => {
     expect(order()).toEqual(["job_1", "job_2", "job_3", "job_4", "job_5"]);
     const running = within(list).getByRole("listitem", { name: "clip1.mp4, Exporting" });
     expect(within(running).getByText("25%")).toBeTruthy();
-    expect(within(running).getByText("1080 × 1920 · 0:04 · 48 fps · about 0:15 left")).toBeTruthy();
+    expect(
+      within(running).getByText("1080\u202f×\u202f1920 · 0:04 · 48\u202ffps · about 0:15 left", {
+        normalizer: (s) => s,
+      }),
+    ).toBeTruthy();
     const failed = within(list).getByRole("listitem", { name: "clip4.mp4, Failed" });
     // The engine's code, as code text, before the message people read (ADR-0038).
     const alert = within(failed).getByRole("alert");

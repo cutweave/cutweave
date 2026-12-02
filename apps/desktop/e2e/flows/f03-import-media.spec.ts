@@ -59,8 +59,8 @@ test.describe("F3 import media", () => {
       const interview = mediaCard(page, "interview.mp4");
       await expect(interview).toContainText("Video");
       await expect(interview).toContainText("0:10");
-      await expect(interview).toContainText("1920×1080");
-      await expect(interview).toContainText("30 fps");
+      await expect(interview).toContainText("1920\u202f×\u202f1080");
+      await expect(interview).toContainText("30\u202ffps");
       await expect(mediaCard(page, "music.wav")).toContainText("Audio");
       await expect(mediaCard(page, "music.wav")).toContainText("0:10");
       await expect(mediaCard(page, "logo.png")).toContainText("Image");

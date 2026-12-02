@@ -207,7 +207,9 @@ describe("MediaPanel cards", () => {
     const beach = options[0] as HTMLElement;
     expect(within(beach).getByText("beach.mp4")).toBeTruthy();
     expect(within(beach).getByText("0:10")).toBeTruthy();
-    expect(within(beach).getByText("1920×1080 · 29.97 fps")).toBeTruthy();
+    expect(
+      within(beach).getByText("1920\u202f×\u202f1080 · 29.97\u202ffps", { normalizer: (s) => s }),
+    ).toBeTruthy();
     expect(within(beach).getByText("H264")).toBeTruthy();
     expect(within(options[1] as HTMLElement).getByText("1:35")).toBeTruthy();
     // A still has no duration chip.
@@ -716,9 +718,9 @@ describe("MediaPanel search, filters and sort", () => {
     load(p);
     view();
     await openMenu("Filters");
-    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Over 5 min" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Over 5\u202fmin" }));
     expect(names()).toEqual([]);
-    await userEvent.click(screen.getByRole("menuitemradio", { name: "10 s to 1 min" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "10\u202fs to 1 min" }));
     expect(names()).toEqual(["beach.mp4"]);
     await userEvent.click(screen.getByRole("menuitemradio", { name: "Any length" }));
     await userEvent.click(
@@ -762,7 +764,7 @@ describe("MediaPanel search, filters and sort", () => {
     view();
     await openMenu("Filters");
     await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Image" }));
-    await userEvent.click(screen.getByRole("menuitemradio", { name: "Over 5 min" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Over 5\u202fmin" }));
     await userEvent.keyboard("{Escape}");
     expect(screen.getByText("No media matches these filters")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));

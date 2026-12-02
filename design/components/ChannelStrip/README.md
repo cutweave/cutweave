@@ -28,7 +28,7 @@ The tracks come from the document; the panel needs nothing but the shown sequenc
 
 **Keyboard & accessibility**
 - Each strip is a `group` named by its track; the master is "Master".
-- Faders and the knob are `slider`s with the level or pan in words (`aria-valuetext` "-6.0 dB", "30 L"). Arrows step, Shift takes five steps, Home or a double-click puts it back, Esc during a drag rolls it back.
+- Faders and the knob are `slider`s with the level or pan in words (`aria-valuetext` "-6.0 dB", "30 L"). Arrows step, Shift takes five steps, Home or a double-click puts it back, Esc during a drag rolls it back.
 - M, S, R and Duck are toggle buttons with full names ("Mute A1", "Record voiceover on A1", "Duck A1 under the voice tracks") and tooltips. The limiter is a `switch` named "Master limiter".
 - The scales and the readouts under the fader and meter are pictures of numbers the sliders already say; the meter is an `img` named "A1 meter", and its Clip button is a real button.
 

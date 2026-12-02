@@ -104,23 +104,23 @@ describe("the sequence tab's menu", () => {
       "Delete sequence",
     ]);
     expect(sizes.map((s) => s.label)).toEqual([
-      "16:9 (1920 × 1080)",
-      "16:9 (3840 × 2160)",
-      "9:16 (1080 × 1920)",
-      "1:1 (1080 × 1080)",
-      "4:5 (1080 × 1350)",
-      "21:9 (2560 × 1080)",
+      "16:9 (1920\u202f×\u202f1080)",
+      "16:9 (3840\u202f×\u202f2160)",
+      "9:16 (1080\u202f×\u202f1920)",
+      "1:1 (1080\u202f×\u202f1080)",
+      "4:5 (1080\u202f×\u202f1350)",
+      "21:9 (2560\u202f×\u202f1080)",
     ]);
     // The size the sequence has is the checked one.
     expect(sizes.filter((s) => s.checked === true).map((s) => s.label)).toEqual([
-      "16:9 (1920 × 1080)",
+      "16:9 (1920\u202f×\u202f1080)",
     ]);
     expect(rows.find((r) => r.label === "Delete sequence")?.variant).toBe("danger");
   });
 
   it("an Aspect choice is one sequence.set_format on the tab's sequence, shown or not", async () => {
     transport.handle("sequence.set_format", () => ({}));
-    const vertical = menuFor(B).sizes.find((s) => s.label === "9:16 (1080 × 1920)");
+    const vertical = menuFor(B).sizes.find((s) => s.label === "9:16 (1080\u202f×\u202f1920)");
     if (vertical === undefined) throw new Error("no 9:16");
     await choose(vertical);
     expect(sent()).toEqual([

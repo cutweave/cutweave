@@ -25,8 +25,8 @@ import type {
   VideoCodec,
 } from "@cutweave/protocol";
 import { FLICKS_PER_SECOND } from "@cutweave/timeline";
+import { withUnit } from "@cutweave/ui";
 import type { TKey } from "../i18n/index.ts";
-import { UNIT_SPACE } from "../i18n/units.ts";
 import { parseTimeInput } from "../time/timeInput.ts";
 import { MAX_SIDE, MIN_SIDE, parseFps, safeFileStem } from "./exportSettings.ts";
 
@@ -228,8 +228,8 @@ export function fpsLabel(rate: FrameRate): string {
 export function humanBytes(n: number): string {
   const MB = 1_000_000;
   const GB = 1_000_000_000;
-  if (n >= GB) return `${Math.floor(n / GB)}.${Math.floor((n % GB) / (GB / 10))}${UNIT_SPACE}GB`;
-  return `${Math.max(1, Math.ceil(n / MB))}${UNIT_SPACE}MB`;
+  if (n >= GB) return withUnit(`${Math.floor(n / GB)}.${Math.floor((n % GB) / (GB / 10))}`, "GB");
+  return withUnit(Math.max(1, Math.ceil(n / MB)), "MB");
 }
 
 /** Seconds as `m:ss` (`h:mm:ss` from an hour). */
