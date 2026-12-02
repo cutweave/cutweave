@@ -463,7 +463,7 @@ describe("TransportBar in a narrow panel (#225)", () => {
     // The volume: a few fixed steps while the slider is away.
     await openMore(user);
     await openSub(user, "Volume");
-    await user.click(await screen.findByRole("menuitemradio", { name: /^50\s%$/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "50%" }));
     expect(mock.requests.at(-1)).toMatchObject({
       method: "view.set",
       params: { patch: { master_gain: 0.5 } },

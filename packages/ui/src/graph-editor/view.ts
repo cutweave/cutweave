@@ -5,6 +5,7 @@
 // thousand keys cost a thousand small fills, not a thousand components, and new data redraws the
 // canvas without rendering anything around it.
 import type { CurveValue } from "../curve-editor/CurveEditor.tsx";
+import { withUnit } from "../units.ts";
 import {
   type BezierNumbers,
   type Box,
@@ -706,7 +707,7 @@ export class GraphView {
       ctx.lineTo(w, y);
       ctx.stroke();
       ctx.fillStyle = th.text;
-      const shown = this.#normalized ? `${Math.round(v * 100)}%` : o.formatValue(v);
+      const shown = this.#normalized ? withUnit(Math.round(v * 100), "%") : o.formatValue(v);
       ctx.fillText(shown, plot.left - th.pad * 2, y);
     }
   }

@@ -1189,7 +1189,7 @@
     "args": []
   },
   "settings.rows.sequenceFormat.none": {
-    "message": "Cutweave's format: 1920 × 1080 at 30 fps",
+    "message": "Cutweave's format: 1920 × 1080 at 30 fps",
     "args": []
   },
   "settings.rows.qualityPlaying.label": {
@@ -1317,15 +1317,15 @@
     "args": []
   },
   "settings.rows.interval.m1": {
-    "message": "1 min",
+    "message": "1 min",
     "args": []
   },
   "settings.rows.interval.m2": {
-    "message": "2 min",
+    "message": "2 min",
     "args": []
   },
   "settings.rows.interval.m5": {
-    "message": "5 min",
+    "message": "5 min",
     "args": []
   },
   "settings.rows.backups.label": {
@@ -1627,15 +1627,15 @@
     "args": []
   },
   "settings.rows.countIn.s1": {
-    "message": "1 s",
+    "message": "1 s",
     "args": []
   },
   "settings.rows.countIn.s3": {
-    "message": "3 s",
+    "message": "3 s",
     "args": []
   },
   "settings.rows.countIn.s5": {
-    "message": "5 s",
+    "message": "5 s",
     "args": []
   },
   "settings.rows.loudnessTarget.label": {
@@ -1643,7 +1643,7 @@
     "args": []
   },
   "settings.rows.loudnessTarget.description": {
-    "message": "How loud Normalize aims to make a clip: the Normalize buttons and the clip menu's \"My target\" use it. Social media and music streaming are about −14 LUFS, podcasts −16, broadcast −23.",
+    "message": "How loud Normalize aims to make a clip: the Normalize buttons and the clip menu's \"My target\" use it. Social media and music streaming are about −14 LUFS, podcasts −16, broadcast −23.",
     "args": []
   },
   "settings.rows.loudnessTarget.keywords": {
@@ -1651,15 +1651,15 @@
     "args": []
   },
   "settings.rows.loudnessTarget.social": {
-    "message": "−14 LUFS (social media, streaming)",
+    "message": "−14 LUFS (social media, streaming)",
     "args": []
   },
   "settings.rows.loudnessTarget.podcast": {
-    "message": "−16 LUFS (podcast)",
+    "message": "−16 LUFS (podcast)",
     "args": []
   },
   "settings.rows.loudnessTarget.broadcast": {
-    "message": "−23 LUFS (broadcast)",
+    "message": "−23 LUFS (broadcast)",
     "args": []
   },
   "settings.rows.loudnessTarget.custom": {
@@ -3800,15 +3800,15 @@
     "args": []
   },
   "mediaBin.filters.10sTo1m": {
-    "message": "10 s to 1 min",
+    "message": "10 s to 1 min",
     "args": []
   },
   "mediaBin.filters.1To5m": {
-    "message": "1 to 5 min",
+    "message": "1 to 5 min",
     "args": []
   },
   "mediaBin.filters.over5m": {
-    "message": "Over 5 min",
+    "message": "Over 5 min",
     "args": []
   },
   "mediaBin.filters.useHeading": {
@@ -5292,7 +5292,7 @@
     "args": []
   },
   "preview.overlay.pixelReadout": {
-    "message": "Zoom {zoom} % ({ratio} sequence px per screen px)",
+    "message": "Zoom {zoom}% ({ratio} sequence px per screen px)",
     "args": [
       {
         "name": "ratio",
@@ -5528,7 +5528,7 @@
     "args": []
   },
   "transport.volumeValue": {
-    "message": "{value} %",
+    "message": "{value}%",
     "args": [
       {
         "name": "value",
@@ -5823,7 +5823,7 @@
     "args": []
   },
   "inspector.media.audioValue": {
-    "message": "{rate} Hz, {channels} ch",
+    "message": "{rate} Hz, {channels} ch",
     "args": [
       {
         "name": "channels",
@@ -6087,7 +6087,7 @@
     "args": []
   },
   "inspector.audio.normalizeTarget": {
-    "message": "My target, {target} LUFS",
+    "message": "My target, {target} LUFS",
     "args": [
       {
         "name": "target",
@@ -6096,19 +6096,19 @@
     ]
   },
   "inspector.audio.normalizePresets.social": {
-    "message": "Social, -14 LUFS",
+    "message": "Social, -14 LUFS",
     "args": []
   },
   "inspector.audio.normalizePresets.podcast": {
-    "message": "Podcast, -16 LUFS",
+    "message": "Podcast, -16 LUFS",
     "args": []
   },
   "inspector.audio.normalizePresets.broadcast": {
-    "message": "Broadcast, -23 LUFS",
+    "message": "Broadcast, -23 LUFS",
     "args": []
   },
   "inspector.audio.normalizePresets.streamingMusic": {
-    "message": "Music, -14 LUFS",
+    "message": "Music, -14 LUFS",
     "args": []
   },
   "inspector.audio.curves.linear": {
@@ -6720,7 +6720,7 @@
     "args": []
   },
   "history.panel.ago.minute": {
-    "message": "{count} min ago",
+    "message": "{count} min ago",
     "args": [
       {
         "name": "count",
@@ -6729,7 +6729,7 @@
     ]
   },
   "history.panel.ago.hour": {
-    "message": "{count} hr ago",
+    "message": "{count} hr ago",
     "args": [
       {
         "name": "count",
@@ -6738,7 +6738,7 @@
     ]
   },
   "history.panel.ago.day": {
-    "message": "{count} d ago",
+    "message": "{count} d ago",
     "args": [
       {
         "name": "count",
@@ -6885,6 +6885,10 @@
     "message": "This project was saved by a newer version of Cutweave, so editing is off. Use Save as to keep an editable copy.",
     "args": []
   },
+  "projectUi.readOnlyBrokenBody": {
+    "message": "This project file breaks rules Cutweave relies on, so editing is off and the file is left as it was. You can still look through it.",
+    "args": []
+  },
   "projectUi.new.title": {
     "message": "New project",
     "args": []
@@ -6975,6 +6979,31 @@
     "message": "Cancel",
     "args": []
   },
+  "projectUi.engineStopped.title": {
+    "message": "The engine stopped",
+    "args": []
+  },
+  "projectUi.engineStopped.body": {
+    "message": "Cutweave cannot save {name}: the engine that writes the project is not running.",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.engineStopped.kept": {
+    "message": "Your unsaved edits are kept and will be offered the next time you open this project.",
+    "args": []
+  },
+  "projectUi.engineStopped.restart": {
+    "message": "Restart engine",
+    "args": []
+  },
+  "projectUi.engineStopped.close": {
+    "message": "Close window",
+    "args": []
+  },
   "projectUi.recovery.title": {
     "message": "Restore unsaved changes?",
     "args": []
@@ -7009,16 +7038,29 @@
       }
     ]
   },
-  "projectUi.recovery.chainIncomplete": {
-    "message": "The journal stops before its end, so the newest edits may be missing. The rest can be restored.",
+  "projectUi.recovery.bodyNone": {
+    "message": "Cutweave closed before {name} was saved.",
+    "args": [
+      {
+        "name": "name",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.recovery.recordsLost": {
+    "message": "Your newest edits cannot be restored. They are kept in the project's backups folder.",
+    "args": []
+  },
+  "projectUi.recovery.recordsLostAll": {
+    "message": "Your unsaved edits could not be read and are kept in the project's backups folder.",
     "args": []
   },
   "projectUi.recovery.restoreCount": {
-    "message": "Restore unsaved changes ({count} edits, last at {time})",
+    "message": "Restore unsaved changes ({count, plural, one {# edit} other {# edits}}, last at {time})",
     "args": [
       {
         "name": "count",
-        "kind": "argument"
+        "kind": "plural"
       },
       {
         "name": "time",
@@ -7032,6 +7074,10 @@
   },
   "projectUi.recovery.note": {
     "message": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder.",
+    "args": []
+  },
+  "projectUi.recovery.noteNone": {
+    "message": "Discard keeps the project as you last saved it.",
     "args": []
   },
   "projectUi.failed.open": {
@@ -7052,6 +7098,10 @@
   },
   "projectUi.failed.discard": {
     "message": "Changes not discarded",
+    "args": []
+  },
+  "projectUi.failed.close": {
+    "message": "Window not closed",
     "args": []
   },
   "projectUi.failed.undo": {
@@ -7105,18 +7155,39 @@
       }
     ]
   },
+  "projectUi.reason.closeInternal": {
+    "message": "The unsaved changes could not be settled, so the window stayed open: {detail}",
+    "args": [
+      {
+        "name": "detail",
+        "kind": "argument"
+      }
+    ]
+  },
   "projectUi.recovered.title": {
     "message": "Changes restored",
     "args": []
   },
+  "projectUi.recovered.noneTitle": {
+    "message": "Changes not restored",
+    "args": []
+  },
   "projectUi.recovered.body": {
-    "message": "{count} unsaved edits are back. They are not saved to the project file yet.",
+    "message": "{count, plural, =0 {The project is as you last saved it.} one {# unsaved edit is back. It is not saved to the project file yet.} other {# unsaved edits are back. They are not saved to the project file yet.}}",
     "args": [
       {
         "name": "count",
-        "kind": "argument"
+        "kind": "plural"
       }
     ]
+  },
+  "projectUi.recovered.recordsLost": {
+    "message": "Some edits could not be read, so they are missing. Everything before them is back.",
+    "args": []
+  },
+  "projectUi.recovered.noneRead": {
+    "message": "None of the unsaved edits could be read, so they are missing.",
+    "args": []
   },
   "projectUi.recovered.invalid": {
     "message": "{count} of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
@@ -7129,6 +7200,19 @@
   },
   "projectUi.recovered.invalidOne": {
     "message": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+    "args": []
+  },
+  "projectUi.recovered.invalidAfterLoss": {
+    "message": "{count} of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can.",
+    "args": [
+      {
+        "name": "count",
+        "kind": "argument"
+      }
+    ]
+  },
+  "projectUi.recovered.invalidOneAfterLoss": {
+    "message": "One of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can.",
     "args": []
   },
   "projectUi.migratedTitle": {
@@ -7658,7 +7742,7 @@
     ]
   },
   "projectSettings.formatValue": {
-    "message": "{width} × {height} at {fps} fps",
+    "message": "{width} × {height} at {fps} fps",
     "args": [
       {
         "name": "fps",
@@ -8184,6 +8268,10 @@
     "message": "Engine restarted — recovered",
     "args": []
   },
+  "engine.restarted.notRecoveredTitle": {
+    "message": "Engine restarted — not recovered",
+    "args": []
+  },
   "engine.restarted.applied": {
     "message": "{count, plural, one {# unsaved change} other {# unsaved changes}} restored from {project}.",
     "args": [
@@ -8206,9 +8294,14 @@
       }
     ]
   },
-  "engine.restarted.recordsLost": {
-    "message": "Some edits could not be read, so they are missing. Everything before them is back.",
-    "args": []
+  "engine.restarted.asSaved": {
+    "message": "{project} is as you last saved it.",
+    "args": [
+      {
+        "name": "project",
+        "kind": "argument"
+      }
+    ]
   },
   "engine.restarted.untitledTitle": {
     "message": "Engine restarted",
@@ -8298,7 +8391,7 @@
     "args": []
   },
   "export.summary.size": {
-    "message": "{width} × {height}",
+    "message": "{width} × {height}",
     "args": [
       {
         "name": "height",
@@ -8355,7 +8448,7 @@
     "args": []
   },
   "export.warnings.aspect": {
-    "message": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
+    "message": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
     "args": [
       {
         "name": "height",
@@ -10572,7 +10665,7 @@
     "args": []
   },
   "contextMenu.item.normalizeTarget": {
-    "message": "My target ({target} LUFS)",
+    "message": "My target ({target} LUFS)",
     "args": [
       {
         "name": "target",
@@ -10581,19 +10674,19 @@
     ]
   },
   "contextMenu.item.normalizeSocial": {
-    "message": "Social media (−14 LUFS)",
+    "message": "Social media (−14 LUFS)",
     "args": []
   },
   "contextMenu.item.normalizePodcast": {
-    "message": "Podcast (−16 LUFS)",
+    "message": "Podcast (−16 LUFS)",
     "args": []
   },
   "contextMenu.item.normalizeBroadcast": {
-    "message": "Broadcast (−23 LUFS)",
+    "message": "Broadcast (−23 LUFS)",
     "args": []
   },
   "contextMenu.item.normalizeStreamingMusic": {
-    "message": "Music streaming (−14 LUFS)",
+    "message": "Music streaming (−14 LUFS)",
     "args": []
   },
   "contextMenu.item.rippleTrimToPlayhead": {
@@ -11339,7 +11432,7 @@
     "args": []
   },
   "layout.names.grid2x2": {
-    "message": "2 × 2 grid",
+    "message": "2 × 2 grid",
     "args": []
   },
   "easing.presets.hold": {
@@ -11718,7 +11811,7 @@
     "args": []
   },
   "sequences.presetSize": {
-    "message": "{ratio} ({width} × {height})",
+    "message": "{ratio} ({width} × {height})",
     "args": [
       {
         "name": "height",

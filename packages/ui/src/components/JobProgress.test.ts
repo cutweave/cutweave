@@ -20,7 +20,7 @@ describe("JobProgress", () => {
           name: "Exporting Shorts_final.mp4",
           state: "running",
           progress: 64,
-          eta: "20 s left",
+          eta: "20\u202fs left",
           onCancel,
         }),
       ),
@@ -33,7 +33,7 @@ describe("JobProgress", () => {
     expect(bar.getAttribute("aria-valuemax")).toBe("100");
     expect((bar as HTMLElement).style.getPropertyValue("--value")).toBe("64%");
     expect(screen.getByText("64%")).toBeTruthy();
-    expect(screen.getByText("20 s left")).toBeTruthy();
+    expect(screen.getByText("20\u202fs left", { normalizer: (s) => s })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Cancel Exporting Shorts_final.mp4" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });

@@ -190,6 +190,19 @@ export function unsavedPrompt(page: Page) {
 }
 
 /**
+ * The editor's "The engine stopped" notice (issue #367): what a close with unsaved edits asks
+ * instead of "Save changes to …?" when no engine can save or discard them.
+ */
+export function engineStoppedPrompt(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "The engine stopped" });
+  return {
+    dialog,
+    close: dialog.getByRole("button", { name: "Close window" }),
+    restart: dialog.getByRole("button", { name: "Restart engine" }),
+  };
+}
+
+/**
  * Quit the app the way a person does: ask it to quit, and when the editor asks about unsaved
  * changes, press `answer` in that dialog ("discard" by default, so a test's leftovers don't
  * pile up; tests that care about the outcome pass "save"). Resolves once the app has exited.
@@ -227,6 +240,10 @@ export async function quitApp(
   }
   void app.close().catch(() => {});
   const prompt = unsavedPrompt(page);
+  // A quit with unsaved edits and no engine to save them is asked differently (issue #367):
+  // "The engine stopped", whose Close window is the answer that lets the quit through. Teardown
+  // must know it, or a test that leaves the engine failed hangs here instead of exiting.
+  const stopped = engineStoppedPrompt(page);
   const deadline = started + CLOSE_TIMEOUT_MS;
   let answered = 0;
   let windowClosed: string | null = null;
@@ -242,6 +259,10 @@ export async function quitApp(
     if (await prompt.dialog.isVisible().catch(() => false)) {
       answered += 1;
       await prompt[answer].click({ timeout: 2_000 }).catch(() => {});
+    }
+    if (await stopped.dialog.isVisible().catch(() => false)) {
+      answered += 1;
+      await stopped.close.click({ timeout: 2_000 }).catch(() => {});
     }
   }
   // What was on screen and still running, for the hunt (a hang is a bug, not something to retry).

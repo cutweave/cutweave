@@ -5,6 +5,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use cutweave_commands::{
     CheckpointLedger, DedupRecord, JournaledCommit, Patch, PatchOp, Rev, TxId, WallTime,
@@ -26,17 +27,34 @@ pub(crate) struct SegmentScan {
     pub entries: Vec<Decoded>,
     /// Where and why decoding stopped before the end of the file.
     pub stop: Option<(u64, StopReason)>,
+    /// When the file was last written, as the file system says (`None` where it cannot): the
+    /// only time there is for records that cannot be read (#398).
+    pub modified: Option<WallTime>,
 }
 
 impl SegmentScan {
     fn read(path: &Path) -> io::Result<SegmentScan> {
         let bytes = fs::read(path)?;
+        let modified = fs::metadata(path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|at| at.duration_since(SystemTime::UNIX_EPOCH).ok())
+            .map(|since| {
+                WallTime::from_millis(u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
+            });
         let (entries, mut stop) = decode_segment(&bytes);
         let header = if let Some(Entry::Header(h)) = entries.first().map(|d| &d.entry) {
             Some(h.clone())
         } else {
             if stop.is_none() {
-                stop = Some((0, StopReason::MissingHeader));
+                stop = Some(if entries.is_empty() {
+                    // The file ends right after the magic: the write of the header, which goes
+                    // out with the magic, was cut short. Torn, like a file that ends inside the
+                    // magic or the header, so it holds nothing that was ever acknowledged.
+                    (bytes.len() as u64, StopReason::Truncated)
+                } else {
+                    (0, StopReason::MissingHeader)
+                });
             }
             None
         };
@@ -46,8 +64,18 @@ impl SegmentScan {
             header,
             entries,
             stop,
+            modified,
         })
     }
+}
+
+/// Whether stopping at a record for `reason` loses records, in the segment that ends the journal
+/// (`at_end`) or in one that a later segment follows. A torn record (`Truncated`) at the end is
+/// the write a crash cut short, never acknowledged, so nothing is lost with it. Anywhere else it
+/// is not: the engine went on to write after it, so it was acknowledged, and so is whatever the
+/// later segments hold. Every other reason stops at a record that may have been acknowledged.
+fn stop_loses_records(reason: &StopReason, at_end: bool) -> bool {
+    *reason != StopReason::Truncated || !at_end
 }
 
 /// Every segment of a journal directory, and which of them continue the saved document.
@@ -56,7 +84,7 @@ pub(crate) struct DirScan {
     /// Segments with a header, oldest generation first.
     pub segments: Vec<SegmentScan>,
     /// Files that are not readable segments (no header).
-    pub unreadable: Vec<PathBuf>,
+    pub unreadable: Vec<SegmentScan>,
     /// Index of the newest segment whose header names the saved document; the chain is it and
     /// every later segment.
     pub chain_start: Option<usize>,
@@ -85,7 +113,7 @@ impl DirScan {
                 scan.segments.push(segment);
             } else {
                 tracing::warn!(path = %path.display(), "journal file without a readable header; ignored");
-                scan.unreadable.push(path);
+                scan.unreadable.push(segment);
             }
         }
         scan.segments.sort_by_key(|s| {
@@ -116,16 +144,43 @@ impl DirScan {
             .map_or(&[][..], |start| &self.segments[start..])
     }
 
-    /// What replay would recover, without applying anything: `None` when the chain holds no
-    /// transaction newer than the saved document.
-    pub(crate) fn available(&self) -> Option<RecoveryAvailable> {
+    /// The chain as read, without applying anything: `None` when it holds no transaction newer
+    /// than the saved document and lost none either. Its count is only an upper bound on what a
+    /// restore brings back, because a record can be read whole and still not apply (#396); what
+    /// is offered is [`available`](Self::available).
+    ///
+    /// Unsaved work whose first record cannot be read is still unsaved work (#398): a chain that
+    /// stops, before any transaction, at a record that may have been acknowledged (see
+    /// [`stop_loses_records`]), and, when no segment continues the saved document, a journal
+    /// file whose header cannot be read past a torn end ([`unreadable_loss`](Self::unreadable_loss)).
+    /// Either is unsaved work with no transaction to count, so the person is told rather than
+    /// the project opening as saved while the journal goes to the backups folder unannounced.
+    fn read_unsaved(&self) -> Option<Unsaved> {
         let chain = self.chain();
-        let base = chain.first()?.header.as_ref()?;
+        let Some(first) = chain.first() else {
+            // Nothing says which document an unreadable file continues, and the saved document's
+            // own segment is not among the readable ones, so it may be this one. With no
+            // segment, the session starts the saved document at revision 0.
+            let stop = self.unreadable_loss()?;
+            let written = self
+                .unreadable
+                .iter()
+                .find(|s| s.path == stop.segment)
+                .and_then(|s| s.modified);
+            return Some(Unsaved {
+                records: 0,
+                base_rev: Rev::ZERO,
+                last_ts: written.unwrap_or(WallTime::UNIX_EPOCH),
+                chain_incomplete: true,
+            });
+        };
+        let base = first.header.as_ref()?;
         let mut rev = base.base_rev;
         let mut records = 0;
         let mut last_ts = None;
         let mut chain_incomplete = false;
-        'segments: for segment in chain {
+        let mut lost = false;
+        'segments: for (index, segment) in chain.iter().enumerate() {
             for decoded in &segment.entries {
                 let Entry::Commit(c) = &decoded.entry else {
                     continue;
@@ -136,46 +191,177 @@ impl DirScan {
                 }
                 if c.prev_committed_rev != rev {
                     chain_incomplete = true;
+                    lost = true;
                     break 'segments;
                 }
                 rev = c.rev;
                 records += 1;
                 last_ts = Some(c.at);
             }
-            if segment.stop.is_some() {
+            if let Some((_, reason)) = &segment.stop {
                 chain_incomplete = true;
+                lost = stop_loses_records(reason, index + 1 == chain.len());
                 break;
             }
         }
-        Some(RecoveryAvailable {
+        if records == 0 && !lost {
+            return None;
+        }
+        // With no transaction read, when the journal was last written is the nearest there is
+        // to when the lost ones were made.
+        let last_ts = last_ts.unwrap_or_else(|| {
+            chain
+                .iter()
+                .filter_map(|s| s.modified)
+                .max()
+                .unwrap_or(base.created_at)
+        });
+        Some(Unsaved {
             records,
             base_rev: base.base_rev,
-            last_rev: rev,
-            last_ts: last_ts?,
+            last_ts,
             chain_incomplete,
+        })
+    }
+
+    /// Whether the journal holds unsaved work that needs a decision before the journal starts or
+    /// the document is saved over it: a transaction newer than the saved document, or records
+    /// lost where one may have been (#398).
+    pub(crate) fn has_unsaved(&self) -> bool {
+        self.read_unsaved().is_some()
+    }
+
+    /// Where reading stopped in a journal file whose header cannot be read, past a torn end, when
+    /// no segment continues the saved document (#398): `None` when one does (that chain decides
+    /// what is unsaved), or when every such file is only torn (an empty file, or one cut short
+    /// in its magic or its header, holds nothing that was acknowledged). Of several, the one
+    /// written last.
+    ///
+    /// A file beside a chain that reads is left out: nothing says whether it holds work newer
+    /// than the chain or is an older segment whose work is in the saved document, and
+    /// warning of a loss when none happened spends the credibility the next real warning
+    /// needs.
+    fn unreadable_loss(&self) -> Option<ReplayStop> {
+        if self.chain_start.is_some() {
+            return None;
+        }
+        self.unreadable
+            .iter()
+            .filter_map(|s| {
+                let (offset, reason) = s.stop.as_ref()?;
+                // Its place in the journal is unknown; only a reason that loses records at the
+                // journal's end counts, so a torn file never does.
+                stop_loses_records(reason, true).then_some((s.modified, s, *offset, reason))
+            })
+            .max_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.path.cmp(&b.1.path)))
+            .map(|(_, s, offset, reason)| ReplayStop {
+                segment: s.path.clone(),
+                offset,
+                reason: reason.clone(),
+                at_end: true,
+            })
+    }
+
+    /// What a restore reports when no segment continues the saved document, so nothing is
+    /// replayed: a stop at an unreadable journal file that may have continued it
+    /// ([`unreadable_loss`](Self::unreadable_loss)), if any. The offer and the restore both use
+    /// it, so they agree that records were lost.
+    pub(crate) fn unreplayed_report(&self) -> ReplayReport {
+        ReplayReport {
+            stopped: self.unreadable_loss(),
+            ..ReplayReport::default()
+        }
+    }
+
+    /// What a restore of the chain onto `base` (the saved document, as the restore will see it)
+    /// brings back: `None` when the journal holds no unsaved work (see
+    /// [`read_unsaved`](Self::read_unsaved)).
+    ///
+    /// The scan alone cannot say: a record whose checksum and revision are good can still carry a
+    /// patch whose preimages differ from the document, and replay stops there and restores
+    /// neither it nor anything after it. Offering what the scan read promised work a restore
+    /// then did not deliver, and warned of nothing (#396). So this is a dry run of the restore
+    /// itself: the same replay, onto the same document, kept only for its count. It skips the
+    /// invariant checks, which never stop a replay (ADR-0057), so a record that breaks one
+    /// counts as restored, because it will be.
+    ///
+    /// When the first unsaved record cannot be read, nothing comes back and the offer says that
+    /// records will be lost (#398): `records` 0, `last_rev` equal to `base_rev`, and `last_ts`
+    /// when the journal was last written.
+    pub(crate) fn available(&self, base: &Project) -> Option<RecoveryAvailable> {
+        let unsaved = self.read_unsaved()?;
+        let Some(dry) = replay_inner(self, base, true, false) else {
+            // No segment continues the saved document; an unreadable file may have.
+            return Some(RecoveryAvailable {
+                records: 0,
+                base_rev: unsaved.base_rev,
+                last_rev: unsaved.base_rev,
+                last_ts: unsaved.last_ts,
+                chain_incomplete: unsaved.chain_incomplete,
+                records_lost: self.unreplayed_report().records_lost(),
+            });
+        };
+        debug_assert!(
+            dry.report.applied <= unsaved.records,
+            "replay restored more than the scan read"
+        );
+        Some(RecoveryAvailable {
+            records: dry.report.applied,
+            base_rev: unsaved.base_rev,
+            last_rev: dry.rev,
+            last_ts: dry.commits.last().map_or(unsaved.last_ts, |c| c.at),
+            chain_incomplete: unsaved.chain_incomplete,
+            records_lost: dry.report.records_lost(),
         })
     }
 }
 
+/// The journal's unsaved work as the scan reads it, before anything is applied.
+struct Unsaved {
+    /// Transactions newer than the saved document, up to the first record that cannot be read
+    /// or does not continue the revision before it.
+    records: usize,
+    /// The committed revision of the saved document (0 when no segment continues it).
+    base_rev: Rev,
+    /// When the last of them was committed; with none read, when the journal was last written.
+    last_ts: WallTime,
+    /// See [`RecoveryAvailable::chain_incomplete`].
+    chain_incomplete: bool,
+}
+
 /// Unsaved work found in the journal when a project is opened (arch §17): the recovery UI
-/// offers to restore or discard it (`project.recover` / `project.discard_recovery`).
+/// offers to restore or discard it (`project.recover` / `project.discard_recovery`). Everything
+/// in it is what a restore will do, found by replaying the journal before the offer is made
+/// (#396), so the offer never promises more than the restore delivers. Unsaved work whose first
+/// record cannot be read is offered too, with nothing to restore and `records_lost` set (#398),
+/// so a journal the engine cannot read is never set aside in silence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoveryAvailable {
-    /// Transactions committed after the last save that replay would restore.
+    /// Transactions committed after the last save that a restore will bring back.
     pub records: usize,
-    /// The committed revision of the saved document.
+    /// The committed revision of the saved document (0, the revision the session starts it at,
+    /// when no journal segment that can be read continues it).
     pub base_rev: Rev,
-    /// The committed revision after the last of them.
+    /// The committed revision after the last of them (`base_rev` when none will come back).
     pub last_rev: Rev,
-    /// When the last of them was committed.
+    /// When the last of them was committed; when none will come back, when the newest
+    /// transaction the journal holds was; when no transaction can be read, when the journal was
+    /// last written, as the file system says (#398).
     pub last_ts: WallTime,
     /// The chain of records does not run unbroken to the journal's end: it finishes in a torn
     /// or corrupt record, or a revision gap, so replay will stop before the end. **An ordinary
     /// crash sets this**, because the journal ends mid-write; that record was never
-    /// acknowledged, so this says where replay stops, not that anything acknowledged is at
-    /// risk. What replay actually lost is
-    /// [`ProjectRecoverOutput::records_lost`](crate::session::ProjectRecoverOutput).
+    /// acknowledged, so this says where reading stops, not that anything acknowledged is at
+    /// risk: [`records_lost`](Self::records_lost) says that.
     pub chain_incomplete: bool,
+    /// A restore will lose records: it will stop at a record it cannot read or apply, so that
+    /// record and every record after it will not come back. The segment holding them is kept in
+    /// the project's backups folder. This is
+    /// [`ProjectRecoverOutput::records_lost`](crate::session::ProjectRecoverOutput) known before
+    /// the restore instead of after it, by the same rule ([`ReplayReport::records_lost`]) from
+    /// the same replay. A torn tail (at the journal's end) does not set it, and neither does a
+    /// record that breaks a model invariant: that one is restored (ADR-0057).
+    pub records_lost: bool,
 }
 
 /// Where replay stopped early, and why.
@@ -187,6 +373,18 @@ pub struct ReplayStop {
     pub offset: u64,
     /// Why.
     pub reason: StopReason,
+    /// The segment ends the journal: no later segment was written after it. Only there is a
+    /// torn record the write a crash cut short (see [`ReplayReport::records_lost`]). Also set
+    /// for a journal file whose header cannot be read, whose place is unknown.
+    pub at_end: bool,
+}
+
+impl ReplayStop {
+    /// Whether stopping here loses records: anything but a torn record at the journal's end.
+    #[must_use]
+    pub fn loses_records(&self) -> bool {
+        stop_loses_records(&self.reason, self.at_end)
+    }
 }
 
 /// A record that was replayed although it left the document violating a model invariant the
@@ -212,12 +410,30 @@ pub struct ReplayReport {
     /// Copies of transactions already replayed (carried over by a rotation) that were skipped.
     pub duplicates: usize,
     /// The first record not replayed: a torn tail after a crash (expected; never an
-    /// acknowledged transaction), or corruption. Everything after it is ignored.
+    /// acknowledged transaction), or corruption. Everything after it is ignored. When nothing
+    /// was replayed because no segment continues the saved document, a journal file whose
+    /// header cannot be read, which may have (#398).
     pub stopped: Option<ReplayStop>,
     /// Transactions that were replayed although they broke a model invariant, in commit order
     /// (empty for every sound chain). Unlike [`stopped`](Self::stopped) this costs nothing:
     /// the chain before and after them is replayed in full.
     pub invalid: Vec<ReplayInvariant>,
+}
+
+impl ReplayReport {
+    /// Whether records were lost: replay stopped at a record it could not read or apply, so
+    /// that record and every record after it were not restored. A torn tail is not a loss
+    /// (that record was never acknowledged), and neither is a record that broke a model
+    /// invariant, which was restored ([`invalid`](Self::invalid), ADR-0057). A torn record that
+    /// a later segment follows is not a tail: the engine wrote on after it, so it was
+    /// acknowledged, and the later segments are not replayed either ([`ReplayStop::at_end`],
+    /// #398). The recovery offer ([`RecoveryAvailable::records_lost`]) uses this rule, and so
+    /// does the restore when it decides to keep the segment; `project.recover`'s `records_lost`
+    /// is this, and `tests/engine.rs` pins that the offer and that result agree.
+    #[must_use]
+    pub fn records_lost(&self) -> bool {
+        self.stopped.as_ref().is_some_and(ReplayStop::loses_records)
+    }
 }
 
 /// Where appending continues after a replay.
@@ -370,11 +586,13 @@ fn replay_inner(scan: &DirScan, base: &Project, apply: bool, check_each: bool) -
                 revs: Vec::new(),
             };
         }
+        let at_end = index + 1 == scan.segments.len();
         for decoded in &segment.entries {
             let stop = |reason| ReplayStop {
                 segment: segment.path.clone(),
                 offset: decoded.start,
                 reason,
+                at_end,
             };
             match &decoded.entry {
                 Entry::Header(h) => {
@@ -507,6 +725,7 @@ fn replay_inner(scan: &DirScan, base: &Project, apply: bool, check_each: bool) -
                 segment: segment.path.clone(),
                 offset: *offset,
                 reason: reason.clone(),
+                at_end,
             });
             break;
         }

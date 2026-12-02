@@ -108,7 +108,7 @@ describe("the Layout section", () => {
     ]) {
       expect(within(group).getByRole("button", { name })).toBeTruthy();
     }
-    expect(within(group).queryByRole("button", { name: "2 × 2 grid" })).toBeNull();
+    expect(within(group).queryByRole("button", { name: "2\u202f×\u202f2 grid" })).toBeNull();
   });
 
   it("applies a layout as one item.apply_layout, filling the cells by default", async () => {

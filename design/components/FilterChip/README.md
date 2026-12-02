@@ -9,7 +9,7 @@ FilterChip shows one active filter as a pill: what is filtered, and a button tha
 `.cw-chip` (`control-sm` tall, `surface-3`, `border-control` outline, `radius-full`; `space-2` padding before the label, `space-1` after the button) > `.cw-chip__label` (`label`, `text-primary`, one line, ellipsis) and `.cw-chip__remove` (an `icon-lg` round button holding the `x` at `icon-sm`, `text-secondary`; hover `surface-1` and `text-primary`). The chip is as wide as its label, at most the width of its row.
 
 **The consumer provides**
-`label` (what is filtered: "Audio", "Not used", "10 s to 1 min"), `removeLabel` (the button's name: "Remove filter Audio") and `onRemove`. The bin also wraps each chip in its context-menu surface (`bin.chip`).
+`label` (what is filtered: "Audio", "Not used", "10 s to 1 min"), `removeLabel` (the button's name: "Remove filter Audio") and `onRemove`. The bin also wraps each chip in its context-menu surface (`bin.chip`).
 
 **States**
 Default; remove button hover (`surface-1`); remove button focus-visible (`focus-ring`); a long label truncates with an ellipsis. The chip has no selected or disabled state of its own: it exists only while its filter is on, and goes away when it is removed.

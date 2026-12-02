@@ -23,6 +23,25 @@ export interface UnsavedPrompt {
   resolve(choice: UnsavedChoice): void;
 }
 
+/**
+ * What the person answered the "The engine stopped" notice with (issue #367): `close` (close the
+ * window and leave the unsaved edits to the recovery journal), `restart` (bring the engine back
+ * and keep the window) or `cancel` (dismissed: keep the window, leave the engine alone).
+ */
+export type EngineStoppedChoice = "close" | "restart" | "cancel";
+
+/**
+ * The notice shown instead of "Save changes to …?" when the window is closing, the project has
+ * unsaved edits and no engine can save or close it. Telling the person and then closing is the
+ * product owner's decision (issue #367): the edits stay in the journal and are offered again the
+ * next time the project opens.
+ */
+export interface EngineStoppedPrompt {
+  /** The project's name, for the body. */
+  readonly project: string;
+  resolve(choice: EngineStoppedChoice): void;
+}
+
 export interface NamingPrompt {
   readonly mode: "new" | "saveAs";
   readonly initialName: string;
@@ -31,6 +50,8 @@ export interface NamingPrompt {
 
 export interface SessionUiStore {
   readonly unsaved: UnsavedPrompt | null;
+  /** "The engine stopped" while closing with unsaved edits (issue #367). */
+  readonly engineStopped: EngineStoppedPrompt | null;
   readonly naming: NamingPrompt | null;
   /** Recent projects, newest first (main keeps them; the top bar menu lists them). */
   readonly recent: readonly string[];
@@ -39,6 +60,7 @@ export interface SessionUiStore {
   /** An explicit save (File > Save, Ctrl+S) is running: the title bar says "Saving…". */
   readonly saving: boolean;
   setUnsaved(prompt: UnsavedPrompt | null): void;
+  setEngineStopped(prompt: EngineStoppedPrompt | null): void;
   setNaming(prompt: NamingPrompt | null): void;
   setRecent(recent: readonly string[]): void;
   setBusy(busy: boolean): void;
@@ -48,11 +70,13 @@ export interface SessionUiStore {
 export function createSessionUiStore() {
   return createStore<SessionUiStore>()((set) => ({
     unsaved: null,
+    engineStopped: null,
     naming: null,
     recent: [],
     busy: false,
     saving: false,
     setUnsaved: (unsaved) => set({ unsaved }),
+    setEngineStopped: (engineStopped) => set({ engineStopped }),
     setNaming: (naming) => set({ naming }),
     setRecent: (recent) => set({ recent }),
     setBusy: (busy) => set({ busy }),

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The dialogs of the project flows (WP-1M.07): crash recovery (Restore / Discard), "Save
-// changes?" before something that would lose them, the name and place of a new or copied
-// project, "Opening <name>…" while a project opens (ADR-0029), and the banner for a project from
-// a newer version (read-only).
+// changes?" before something that would lose them, "The engine stopped" when a close cannot save
+// or discard anything (issue #367), the name and place of a new or copied project, "Opening
+// <name>…" while a project opens (ADR-0029), and the banner for a project from a newer version
+// (read-only).
 
 import { Button, Dialog, DialogNote, InspectorRow, TextField } from "@cutweave/ui";
+import type { TFunction } from "i18next";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { agentName } from "../agents/agentNames.ts";
@@ -32,7 +34,25 @@ const NAME_PROBLEM: Record<NameProblem, TKey> = {
   long: "projectUi.new.errors.nameLong",
 };
 
-/** Restore or discard the unsaved work a crashed session left behind. Not dismissable. */
+/** The first line of the recovery dialog: how many edits a restore brings back. */
+function recoveryBody(t: TFunction, name: string, count: number, time: string): string {
+  if (count === 0) return t("projectUi.recovery.bodyNone", { name });
+  if (count === 1) return t("projectUi.recovery.bodyOne", { name, time });
+  return t("projectUi.recovery.body", { name, count, time });
+}
+
+/**
+ * Restore or discard the unsaved work a crashed session left behind. Not dismissable.
+ *
+ * Everything it promises is what a restore will bring back: the engine replays the journal onto
+ * the saved document before offering it (#396), so `records` stops where the replay will, and
+ * `records_lost` says that newer edits will not come back. That flag alone decides the warning.
+ * `chain_incomplete` is not read: it is also true after an ordinary crash, whose torn last record
+ * was never acknowledged, so it would warn when nothing is lost. With nothing to restore, only
+ * Discard is offered. That is also how a journal the engine cannot read at all arrives (#398):
+ * one sentence says the edits could not be read and names the backups folder, and the note
+ * under it leaves the folder out rather than naming it twice.
+ */
 function RecoveryDialog() {
   const { t } = useTranslation();
   const recovery = useSessionStore((s: SessionStore) => s.recovery);
@@ -40,8 +60,7 @@ function RecoveryDialog() {
   const controller = projectController();
   if (recovery === null) return null;
   const time = clockTime(recovery.last_ts);
-  const projectName = controller.projectName();
-  const count = String(recovery.records);
+  const count = recovery.records;
   return (
     <Dialog
       open
@@ -51,33 +70,35 @@ function RecoveryDialog() {
       footer={
         <>
           <Button
-            variant="ghost"
+            variant={count === 0 ? "primary" : "ghost"}
             size="lg"
             disabled={busy}
             onClick={() => void controller.discardRecovery()}
           >
             {t("projectUi.recovery.discard")}
           </Button>
-          <Button
-            variant="primary"
-            size="lg"
-            disabled={busy}
-            onClick={() => void controller.recover()}
-          >
-            {t("projectUi.recovery.restoreCount", { count, time })}
-          </Button>
+          {count === 0 ? null : (
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={busy}
+              onClick={() => void controller.recover()}
+            >
+              {t("projectUi.recovery.restoreCount", { count, time })}
+            </Button>
+          )}
         </>
       }
     >
-      <p className="body">
-        {recovery.records === 1
-          ? t("projectUi.recovery.bodyOne", { name: projectName, time })
-          : t("projectUi.recovery.body", { name: projectName, count, time })}
-      </p>
-      {recovery.chain_incomplete ? (
-        <DialogNote icon="triangle-alert">{t("projectUi.recovery.chainIncomplete")}</DialogNote>
+      <p className="body">{recoveryBody(t, controller.projectName(), count, time)}</p>
+      {recovery.records_lost ? (
+        <DialogNote icon="triangle-alert">
+          {t(count === 0 ? "projectUi.recovery.recordsLostAll" : "projectUi.recovery.recordsLost")}
+        </DialogNote>
       ) : null}
-      <DialogNote>{t("projectUi.recovery.note")}</DialogNote>
+      <DialogNote>
+        {t(count === 0 ? "projectUi.recovery.noteNone" : "projectUi.recovery.note")}
+      </DialogNote>
     </Dialog>
   );
 }
@@ -110,6 +131,41 @@ function UnsavedDialog() {
       }
     >
       {null}
+    </Dialog>
+  );
+}
+
+/**
+ * The window is closing, the project has unsaved edits and no engine can save or close it
+ * (issue #367): say so, say where the edits are, and let the person close or bring the engine
+ * back. "Tell me, then close" is the product owner's answer; Save and Discard are not offered
+ * because neither could be honoured — both are engine commands. Dismissing it (Escape, a click
+ * outside) keeps the window open and the engine as it is, as cancelling any close does.
+ */
+function EngineStoppedDialog() {
+  const { t } = useTranslation();
+  const prompt = useSessionUiStore((s) => s.engineStopped);
+  if (prompt === null) return null;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) prompt.resolve("cancel");
+      }}
+      title={t("projectUi.engineStopped.title")}
+      footer={
+        <>
+          <Button variant="secondary" size="lg" onClick={() => prompt.resolve("restart")}>
+            {t("projectUi.engineStopped.restart")}
+          </Button>
+          <Button variant="primary" size="lg" onClick={() => prompt.resolve("close")}>
+            {t("projectUi.engineStopped.close")}
+          </Button>
+        </>
+      }
+    >
+      <p className="body">{t("projectUi.engineStopped.body", { name: prompt.project })}</p>
+      <DialogNote icon="info">{t("projectUi.engineStopped.kept")}</DialogNote>
     </Dialog>
   );
 }
@@ -271,23 +327,30 @@ export function ProjectDialogs() {
     <>
       <RecoveryDialog />
       <UnsavedDialog />
+      <EngineStoppedDialog />
       <NamingDialog />
       <OpeningDialog />
     </>
   );
 }
 
-/** A project from a newer version opens read-only: say so, and offer the way out. */
+/**
+ * A project from a newer version, or one whose file breaks Cutweave's rules (ADR-0058), opens
+ * read-only: say so and why, and offer the way out.
+ */
 export function ReadOnlyBanner() {
   const { t } = useTranslation();
   const readOnly = useSessionStore((s) => s.readOnly);
+  const broken = useSessionStore((s) => s.violations.length > 0);
   const controller = projectController();
   if (readOnly === null) return null;
   return (
     <div className="cw-banner" role="status">
       <span className="cw-banner__text">
         <span className="body-strong">{t("projectUi.readOnlyTitle")}</span>
-        <span className="body">{t("projectUi.readOnlyBody")}</span>
+        <span className="body">
+          {t(broken ? "projectUi.readOnlyBrokenBody" : "projectUi.readOnlyBody")}
+        </span>
       </span>
       <Button variant="secondary" onClick={() => void controller.saveAs()}>
         {t("topbar.saveAs")}

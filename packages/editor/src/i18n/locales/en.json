@@ -375,7 +375,7 @@
         "description": "The frame size, frame rate, audio sample rate and background a new project's sequences start with. To set it, choose \"Use as defaults for new projects\" in File > Project settings….",
         "keywords": "format, resolution, size, frame rate, fps, vertical, sequence, default, new project",
         "button": "Use Cutweave's format",
-        "none": "Cutweave's format: 1920 × 1080 at 30 fps"
+        "none": "Cutweave's format: 1920 × 1080 at 30 fps"
       },
       "qualityPlaying": {
         "label": "Preview quality while playing",
@@ -425,9 +425,9 @@
         "description": "While you edit. Cutweave also saves 2 s after your last change.",
         "keywords": "autosave, automatic, interval, how often, frequency, time",
         "s30": "30 s",
-        "m1": "1 min",
-        "m2": "2 min",
-        "m5": "5 min"
+        "m1": "1 min",
+        "m2": "2 min",
+        "m5": "5 min"
       },
       "backups": {
         "label": "Backups to keep",
@@ -534,17 +534,17 @@
         "description": "How long the record button counts down before it starts to record.",
         "keywords": "countdown, 3 2 1, record, voiceover, wait",
         "off": "Off",
-        "s1": "1 s",
-        "s3": "3 s",
-        "s5": "5 s"
+        "s1": "1 s",
+        "s3": "3 s",
+        "s5": "5 s"
       },
       "loudnessTarget": {
         "label": "Loudness target",
-        "description": "How loud Normalize aims to make a clip: the Normalize buttons and the clip menu's \"My target\" use it. Social media and music streaming are about −14 LUFS, podcasts −16, broadcast −23.",
+        "description": "How loud Normalize aims to make a clip: the Normalize buttons and the clip menu's \"My target\" use it. Social media and music streaming are about −14 LUFS, podcasts −16, broadcast −23.",
         "keywords": "lufs, normalize, loudness, volume, level, target, streaming, podcast, broadcast, youtube, spotify",
-        "social": "−14 LUFS (social media, streaming)",
-        "podcast": "−16 LUFS (podcast)",
-        "broadcast": "−23 LUFS (broadcast)",
+        "social": "−14 LUFS (social media, streaming)",
+        "podcast": "−16 LUFS (podcast)",
+        "broadcast": "−23 LUFS (broadcast)",
         "custom": "A value…",
         "value": "Loudness target in LUFS",
         "unit": "LUFS"
@@ -1161,9 +1161,9 @@
       "durationHeading": "Length",
       "durationAny": "Any length",
       "under10s": "Under 10 s",
-      "10sTo1m": "10 s to 1 min",
-      "1To5m": "1 to 5 min",
-      "over5m": "Over 5 min",
+      "10sTo1m": "10 s to 1 min",
+      "1To5m": "1 to 5 min",
+      "over5m": "Over 5 min",
       "useHeading": "Use",
       "useAny": "Any",
       "used": "On the timeline",
@@ -1473,7 +1473,7 @@
       "platform": "Safe zone for",
       "platformNone": "Generic only",
       "pixelRatio": "Zoom and pixel ratio",
-      "pixelReadout": "Zoom {zoom} % ({ratio} sequence px per screen px)",
+      "pixelReadout": "Zoom {zoom}% ({ratio} sequence px per screen px)",
       "history": {
         "move": "Move clip in the picture",
         "scale": "Scale clip",
@@ -1531,7 +1531,7 @@
     "pause": "Pause",
     "unmute": "Unmute",
     "volume": "Volume",
-    "volumeValue": "{value} %",
+    "volumeValue": "{value}%",
     "qualityValue": "Preview quality: {quality}",
     "quality": {
       "auto": "Auto",
@@ -1606,7 +1606,7 @@
       "frameRate": "Frame rate",
       "video": "Video",
       "audioStream": "Audio",
-      "audioValue": "{rate} Hz, {channels} ch",
+      "audioValue": "{rate} Hz, {channels} ch",
       "path": "File",
       "preview": {
         "picture": "Preview of {name}",
@@ -1680,12 +1680,12 @@
       "fadeShapeName": "fade shape",
       "normalize": "Normalize loudness",
       "normalizeName": "loudness",
-      "normalizeTarget": "My target, {target} LUFS",
+      "normalizeTarget": "My target, {target} LUFS",
       "normalizePresets": {
-        "social": "Social, -14 LUFS",
-        "podcast": "Podcast, -16 LUFS",
-        "broadcast": "Broadcast, -23 LUFS",
-        "streamingMusic": "Music, -14 LUFS"
+        "social": "Social, -14 LUFS",
+        "podcast": "Podcast, -16 LUFS",
+        "broadcast": "Broadcast, -23 LUFS",
+        "streamingMusic": "Music, -14 LUFS"
       },
       "curves": {
         "linear": "Linear",
@@ -1850,9 +1850,9 @@
       "rowUndone": "{step}, {who}, {when}, undone",
       "ago": {
         "now": "just now",
-        "minute": "{count} min ago",
-        "hour": "{count} hr ago",
-        "day": "{count} d ago"
+        "minute": "{count} min ago",
+        "hour": "{count} hr ago",
+        "day": "{count} d ago"
       },
       "stoppedTitle": "Stopped part way",
       "dismiss": "Dismiss"
@@ -1892,6 +1892,7 @@
     "windowTitleDirty": "• {name} — Cutweave",
     "readOnlyTitle": "Read-only project",
     "readOnlyBody": "This project was saved by a newer version of Cutweave, so editing is off. Use Save as to keep an editable copy.",
+    "readOnlyBrokenBody": "This project file breaks rules Cutweave relies on, so editing is off and the file is left as it was. You can still look through it.",
     "new": {
       "title": "New project",
       "saveAsTitle": "Save project as",
@@ -1918,14 +1919,24 @@
       "discard": "Discard changes",
       "cancel": "Cancel"
     },
+    "engineStopped": {
+      "title": "The engine stopped",
+      "body": "Cutweave cannot save {name}: the engine that writes the project is not running.",
+      "kept": "Your unsaved edits are kept and will be offered the next time you open this project.",
+      "restart": "Restart engine",
+      "close": "Close window"
+    },
     "recovery": {
       "title": "Restore unsaved changes?",
       "body": "Cutweave closed before {name} was saved. {count} edits from {time} can be restored.",
       "bodyOne": "Cutweave closed before {name} was saved. 1 edit from {time} can be restored.",
-      "chainIncomplete": "The journal stops before its end, so the newest edits may be missing. The rest can be restored.",
-      "restoreCount": "Restore unsaved changes ({count} edits, last at {time})",
+      "bodyNone": "Cutweave closed before {name} was saved.",
+      "recordsLost": "Your newest edits cannot be restored. They are kept in the project's backups folder.",
+      "recordsLostAll": "Your unsaved edits could not be read and are kept in the project's backups folder.",
+      "restoreCount": "Restore unsaved changes ({count, plural, one {# edit} other {# edits}}, last at {time})",
       "discard": "Discard",
-      "note": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder."
+      "note": "Discard keeps the project as you last saved it. The discarded edits are kept in the project's backups folder.",
+      "noteNone": "Discard keeps the project as you last saved it."
     },
     "failed": {
       "open": "Project not opened",
@@ -1933,6 +1944,7 @@
       "create": "Project not created",
       "recover": "Changes not restored",
       "discard": "Changes not discarded",
+      "close": "Window not closed",
       "undo": "Nothing was undone",
       "redo": "Nothing was redone"
     },
@@ -1945,13 +1957,19 @@
       "missing": "Cutweave could not find that project. Choose the project folder or its .cutweave file.",
       "exists": "That folder already holds a project. Choose another name or location.",
       "readOnly": "This project is read-only. Use Save as to keep an editable copy.",
-      "other": "The engine said: {message}"
+      "other": "The engine said: {message}",
+      "closeInternal": "The unsaved changes could not be settled, so the window stayed open: {detail}"
     },
     "recovered": {
       "title": "Changes restored",
-      "body": "{count} unsaved edits are back. They are not saved to the project file yet.",
+      "noneTitle": "Changes not restored",
+      "body": "{count, plural, =0 {The project is as you last saved it.} one {# unsaved edit is back. It is not saved to the project file yet.} other {# unsaved edits are back. They are not saved to the project file yet.}}",
+      "recordsLost": "Some edits could not be read, so they are missing. Everything before them is back.",
+      "noneRead": "None of the unsaved edits could be read, so they are missing.",
       "invalid": "{count} of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
-      "invalidOne": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can."
+      "invalidOne": "One of those edits left the project in a state Cutweave did not expect. Nothing is lost, but look the project over when you can.",
+      "invalidAfterLoss": "{count} of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can.",
+      "invalidOneAfterLoss": "One of the edits that came back left the project in a state Cutweave did not expect. Look the project over when you can."
     },
     "migratedTitle": "Project updated",
     "migrated": "{name} was converted from format {from}. Saving writes the new format.",
@@ -2060,7 +2078,7 @@
     "useAsDefaults": "Use as defaults for new projects",
     "defaultsSaved": "New projects now start at {format}, with a still image duration of {seconds} s and proxies set to {proxies}.",
     "defaultsSavedWithoutFormat": "New projects now start with a still image duration of {seconds} s and proxies set to {proxies}.",
-    "formatValue": "{width} × {height} at {fps} fps",
+    "formatValue": "{width} × {height} at {fps} fps",
     "defaultsFailed": "The defaults could not be saved.",
     "refused": "The change was not made.",
     "noProject": "Open or create a project to change its settings.",
@@ -2203,9 +2221,10 @@
     },
     "restarted": {
       "recoveredTitle": "Engine restarted — recovered",
+      "notRecoveredTitle": "Engine restarted — not recovered",
       "applied": "{count, plural, one {# unsaved change} other {# unsaved changes}} restored from {project}.",
       "nothingToRestore": "{project} is as you left it.",
-      "recordsLost": "Some edits could not be read, so they are missing. Everything before them is back.",
+      "asSaved": "{project} is as you last saved it.",
       "untitledTitle": "Engine restarted",
       "untitled": "Changes to the untitled project were not kept. Save it to a project folder so a restart can restore them."
     },
@@ -2232,7 +2251,7 @@
     },
     "summary": {
       "label": "What the file will be",
-      "size": "{width} × {height}",
+      "size": "{width} × {height}",
       "fps": "{fps} fps",
       "length": "Length {length}",
       "about": "about {size}",
@@ -2241,7 +2260,7 @@
     },
     "warnings": {
       "label": "Platform notes",
-      "aspect": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
+      "aspect": "Fits with bars: {preset} is {presetRatio} and this sequence is {seqRatio}. The file keeps the sequence's shape at {width} × {height}, so players show it with bars.",
       "duration": "{platform} takes videos up to {limit}; this export is {length}. You can still export it.",
       "size": "The file would be about {size}; {platform} takes files up to {limit}.",
       "fps": "{platform} takes at most {max} fps, so the file uses {fps} fps.",
@@ -2755,11 +2774,11 @@
       "speedDouble": "2x",
       "speedCustom": "Custom…",
       "normalizeAudio": "Normalize audio",
-      "normalizeTarget": "My target ({target} LUFS)",
-      "normalizeSocial": "Social media (−14 LUFS)",
-      "normalizePodcast": "Podcast (−16 LUFS)",
-      "normalizeBroadcast": "Broadcast (−23 LUFS)",
-      "normalizeStreamingMusic": "Music streaming (−14 LUFS)",
+      "normalizeTarget": "My target ({target} LUFS)",
+      "normalizeSocial": "Social media (−14 LUFS)",
+      "normalizePodcast": "Podcast (−16 LUFS)",
+      "normalizeBroadcast": "Broadcast (−23 LUFS)",
+      "normalizeStreamingMusic": "Music streaming (−14 LUFS)",
       "rippleTrimToPlayhead": "Ripple trim to playhead",
       "rollToPlayhead": "Roll to playhead",
       "extendToNext": "Extend to next clip",
@@ -2955,7 +2974,7 @@
       "pipBottomRight": "Picture in picture, bottom right",
       "columns3": "Three columns",
       "oneLargeTwoSmall": "One large, two small",
-      "grid2x2": "2 × 2 grid"
+      "grid2x2": "2 × 2 grid"
     }
   },
   "easing": {
@@ -3061,7 +3080,7 @@
     "newName": "Sequence {n}",
     "new": "New sequence",
     "newWithSize": "New sequence with a size",
-    "presetSize": "{ratio} ({width} × {height})",
+    "presetSize": "{ratio} ({width} × {height})",
     "addMenu": "Add or open a sequence",
     "reopen": "Closed sequences",
     "rename": "Rename",

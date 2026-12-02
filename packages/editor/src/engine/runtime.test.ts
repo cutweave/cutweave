@@ -557,7 +557,7 @@ describe("startEngineRuntime across engine restarts", () => {
     s.emit({
       state: "ready",
       generation: 2,
-      recovery: { project: "/w/film.cutweave", applied: 1, records_lost: false },
+      recovery: { project: "/w/film.cutweave", applied: 1, records_lost: false, invalid: 1 },
     });
     await s.runtime.connection.whenReady();
     await flushPromises(80);
@@ -569,10 +569,11 @@ describe("startEngineRuntime across engine restarts", () => {
     expect(requestIdOf(resent[1])).not.toBe(requestIdOf(first));
     await expect(call).resolves.toEqual({ track: "trk_new" });
     await expect(during).resolves.toEqual({ track: "trk_new" });
-    // The new engine was reached with the new token, and the notice says what came back.
+    // The new engine was reached with the new token, and the notice says what came back,
+    // invariant breaks included (#397: main sends `invalid`, the notice must not drop it).
     expect(s.engine.last.protocols).toEqual(["cutweave.token.tok-2"]);
     expect(s.stores.engine.getState().notice).toMatchObject({
-      recovery: { project: "/w/film.cutweave", applied: 1 },
+      recovery: { project: "/w/film.cutweave", applied: 1, records_lost: false, invalid: 1 },
     });
     expect(s.errors).toEqual([]);
     await s.runtime.stop();

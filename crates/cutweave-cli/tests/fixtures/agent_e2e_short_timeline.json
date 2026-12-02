@@ -1,0 +1,79 @@
+{
+  "id": "seq#0",
+  "name": {
+    "untrusted": true,
+    "text": "Short"
+  },
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "frame_rate": {
+      "num": 30,
+      "den": 1
+    },
+    "sample_rate": 48000,
+    "color_space": "rec709",
+    "background": "#000000"
+  },
+  "duration": 3528000000,
+  "track_count": 2,
+  "item_count": 2,
+  "tracks": [
+    {
+      "id": "trk#1",
+      "kind": "video",
+      "name": {
+        "untrusted": true,
+        "text": "V1"
+      },
+      "muted": false,
+      "hidden": false,
+      "locked": false,
+      "solo": false,
+      "magnetic": true,
+      "height": null,
+      "gain": 0.0,
+      "item_count": 1,
+      "end": 3528000000,
+      "items": [
+        {
+          "id": "itm#2",
+          "kind": "clip",
+          "start": 0,
+          "duration": 3528000000,
+          "media": "med#3",
+          "linked_group": null,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "trk#4",
+      "kind": "audio",
+      "name": {
+        "untrusted": true,
+        "text": "A1"
+      },
+      "muted": false,
+      "hidden": false,
+      "locked": false,
+      "solo": false,
+      "magnetic": false,
+      "height": null,
+      "gain": 0.0,
+      "item_count": 1,
+      "end": 3528000000,
+      "items": [
+        {
+          "id": "itm#5",
+          "kind": "clip",
+          "start": 0,
+          "duration": 3528000000,
+          "media": "med#6",
+          "linked_group": null,
+          "enabled": true
+        }
+      ]
+    }
+  ]
+}

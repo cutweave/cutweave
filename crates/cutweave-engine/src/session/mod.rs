@@ -14,8 +14,8 @@
 //! # Open, step by step (the WP-1C.02/1C.03 handoffs)
 //!
 //! 1. [`ProjectStore::open`] (the lock; exit code 10 at start when another process holds it).
-//! 2. Read-only store (newer schema): a doc actor whose commits are refused; no journal, no
-//!    autosave.
+//! 2. Read-only store (newer schema, or a document that breaks invariants, ADR-0058): a doc
+//!    actor whose commits are refused; no journal, no autosave.
 //! 3. Unsaved work in the journal: the saved document is shown, commits are refused and
 //!    `project.recovery_available` is sent until `project.recover` or
 //!    `project.discard_recovery`.
@@ -47,7 +47,7 @@ use cutweave_commands::{
     DocEvent, DocHandle, DocReset, HistoryLimits, RecvError, Registry, Rev, WallTime, wire,
 };
 use cutweave_jobs::JobManager;
-use cutweave_model::Project;
+use cutweave_model::{Invariant, Project};
 use cutweave_ops::view::{UiState, ViewChanged, ViewCtx};
 
 use crate::autosave::{
@@ -89,20 +89,32 @@ pub enum SessionState {
     Closing,
 }
 
-/// Unsaved work from a previous session (what a restore would bring back).
+/// Unsaved work from a previous session: what a restore will bring back. The engine replays the
+/// journal onto the saved document to work it out before offering it, so a restore delivers
+/// what this says. Unsaved work whose first record cannot be read is offered too, with nothing
+/// to restore and `records_lost` set (#398).
 #[wire]
 pub struct RecoveryInfo {
-    /// Transactions a restore would replay.
+    /// Transactions a restore will bring back.
     pub records: u32,
-    /// The committed revision of the saved document.
+    /// The committed revision of the saved document (0, where the session starts it, when no
+    /// journal segment that can be read continues it).
     pub base_rev: Rev,
-    /// The revision a restore reaches.
+    /// The revision a restore reaches (`base_rev` when nothing will come back).
     pub last_rev: Rev,
-    /// When the last of them was committed.
+    /// When the last of them was committed; when nothing will come back, when the newest
+    /// transaction in the journal was; when no transaction can be read, when the journal was
+    /// last written.
     pub last_ts: WallTime,
     /// The journal's records do not run unbroken to its end (a torn or corrupt tail, or a
-    /// revision gap), so replay stops before the end. An ordinary crash sets this.
+    /// revision gap), so replay stops before the end. An ordinary crash sets this, and loses
+    /// nothing: `records_lost` says whether anything is lost.
     pub chain_incomplete: bool,
+    /// A restore will lose records: it will stop at a record it cannot read or apply, so that
+    /// record and every record after it will not come back (they are kept in the project's
+    /// backups folder). `project.recover`'s `records_lost`, known before the restore. Not set by
+    /// a torn tail, nor by a transaction that breaks a model invariant, which is restored.
+    pub records_lost: bool,
 }
 
 impl From<&RecoveryAvailable> for RecoveryInfo {
@@ -113,6 +125,7 @@ impl From<&RecoveryAvailable> for RecoveryInfo {
             last_rev: r.last_rev,
             last_ts: r.last_ts,
             chain_incomplete: r.chain_incomplete,
+            records_lost: r.records_lost,
         }
     }
 }
@@ -145,7 +158,16 @@ pub struct ProjectStatus {
     /// Unsaved work from a previous session awaiting `project.recover` or
     /// `project.discard_recovery` (edits are refused until then).
     pub recovery: Option<RecoveryInfo>,
+    /// What the project's document breaks, when that is why it is read-only (ADR-0058): the
+    /// first 100 broken invariants in validation order (`read_only` says how many there are).
+    /// Their text fields are the document's own words. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub violations: Vec<Invariant>,
 }
+
+/// The most violations a [`ProjectStatus`] lists: it goes with every `project.*` result and
+/// `project.opened`, and a document can break an invariant once per item.
+pub const MAX_REPORTED_VIOLATIONS: usize = 100;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -243,7 +265,7 @@ const RECOVERY_PENDING: &str = "unsaved work from a previous session awaits a de
 
 /// The phase of an open project.
 pub(crate) enum Phase {
-    /// Never written (newer schema or opened read-only): commits are refused.
+    /// Never written (newer schema, broken document or opened read-only): commits are refused.
     ReadOnly(ReadOnlyReason),
     /// Unsaved work awaits `project.recover` / `project.discard_recovery`; commits are refused.
     AwaitingRecovery {
@@ -354,6 +376,7 @@ impl Session {
             read_only: None,
             orphaned_takes: Vec::new(),
             recovery: None,
+            violations: Vec::new(),
         };
         if let Some(p) = &self.project {
             status.state = SessionState::Open;
@@ -361,6 +384,13 @@ impl Session {
             match &p.phase {
                 Phase::ReadOnly(reason) => {
                     status.read_only = Some(reason.to_string());
+                    if let ReadOnlyReason::Invalid { violations, .. } = reason {
+                        status.violations = violations
+                            .iter()
+                            .take(MAX_REPORTED_VIOLATIONS)
+                            .cloned()
+                            .collect();
+                    }
                     status.dirty = false;
                 }
                 Phase::AwaitingRecovery { available, .. } => {

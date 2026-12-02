@@ -263,7 +263,14 @@ function projectStatus() {
     dirty: false,
     read_only: null,
     recovery: recoveryPending
-      ? { records: 3, base_rev: 0, last_rev: 3, last_ts: 0, chain_incomplete: false }
+      ? {
+          records: 3,
+          base_rev: 0,
+          last_rev: 3,
+          last_ts: 0,
+          chain_incomplete: false,
+          records_lost: false,
+        }
       : null,
   };
 }

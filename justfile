@@ -16,7 +16,7 @@ setup:
 dev:
     pnpm --filter @cutweave/desktop dev
 
-# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, bench gate checks, no-literals lint, unknown-CSS-token lint, pending-snapshot lint, fixed-temp-name lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
+# fmt, clippy -D warnings, nextest + doc-tests, wasm32 check, dep rule, license headers, cargo-deny, bench gate checks, no-literals lint, unknown-CSS-token lint, Vitest alias lint, pending-snapshot lint, fixed-temp-name lint, Biome, hard-coded-string lint and message extraction check (i18n), math wasm module, Vitest
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -34,6 +34,7 @@ check:
     just lint-snapshots
     just lint-temp-names
     just lint-error-text
+    just lint-vitest-aliases
     pnpm lint
     pnpm lint:i18n
     pnpm i18n:extract --check
@@ -88,6 +89,11 @@ lint-snapshots:
 lint-temp-names:
     python -m unittest discover -s scripts -p "test_check_temp*"
     python scripts/check-temp-names.py
+
+# Vitest inside a package resolves its workspace imports: every package whose suites import another workspace package has its own config taking the aliases from vite-shared.ts (self-test first)
+lint-vitest-aliases:
+    python scripts/check-vitest-aliases.py --self-test
+    python scripts/check-vitest-aliases.py
 
 # Storybook build + Playwright visual regression, axe, offline fonts (`just ui-snapshots --update` on Linux rewrites baselines)
 ui-snapshots *args:
@@ -146,6 +152,14 @@ e2e-real-input *args:
 # The rmcp conformance suite and the scripted agent (both MCP revisions; stdio and HTTP). Offline; also part of `just check`.
 mcp-conformance:
     cargo nextest run -p cutweave-cli --test mcp_conformance
+
+# The two scripted agents (WP-2I.06: a YouTube edit and a 9:16 short, MCP tools only, on real corpus media; also the CLI parity and determinism checks). Needs the FFmpeg bundle and the corpus; CUTWEAVE_UPDATE_FIXTURES=1 rewrites the fixtures and docs/examples/agent-session-p2*. Offline
+agent-e2e:
+    . scripts/ffmpeg/env.sh && CUTWEAVE_AGENT_E2E_REQUIRED=1 cargo test -p cutweave-cli --features ffmpeg --test agent_e2e
+
+# The same two scripted agents over the attach transport (#356): each against a GUI-mode engine started as the desktop app starts it, through `cutweave mcp --attach`. Same checks, same fixtures; the transcript, call counts and byte sizes go to target/agent-e2e-attach/ (CUTWEAVE_AGENT_E2E_OUT) to compare with a CI run. By hand only, never scheduled
+agent-e2e-attach:
+    . scripts/ffmpeg/env.sh && CUTWEAVE_AGENT_E2E_REQUIRED=1 CUTWEAVE_AGENT_E2E_TRANSPORT=attach CUTWEAVE_AGENT_E2E_OUT="${CUTWEAVE_AGENT_E2E_OUT:-target/agent-e2e-attach}" cargo test -p cutweave-cli --features ffmpeg --test agent_e2e
 
 # MCP Inspector CLI (pinned) against `cutweave mcp --headless` (stdio) and a headless engine's /mcp (HTTP). Needs Node and network (npx); not part of `just check`.
 mcp-inspect:

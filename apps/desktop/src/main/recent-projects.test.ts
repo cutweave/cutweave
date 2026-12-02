@@ -82,4 +82,21 @@ describe("CloseGuard", () => {
     guard.reset();
     expect(guard.holds(true)).toBe(false);
   });
+
+  it("holds nothing once the quit is past its point of no return (#343)", () => {
+    const guard = new CloseGuard();
+    guard.setDirty(true);
+    expect(guard.holds(true)).toBe(true);
+    // The engine is on its way out: unsaved changes reported from here cannot be settled, so
+    // asking about them would hold the window open for an answer that never comes.
+    guard.releaseForQuit();
+    expect(guard.holds(true)).toBe(false);
+    expect(guard.dirty).toBe(true); // still worth a log line, just not worth asking about
+    guard.setDirty(true);
+    expect(guard.holds(true)).toBe(false);
+    // A window state that follows does not put the quit back before that point.
+    guard.reset();
+    guard.setDirty(true);
+    expect(guard.holds(true)).toBe(false);
+  });
 });

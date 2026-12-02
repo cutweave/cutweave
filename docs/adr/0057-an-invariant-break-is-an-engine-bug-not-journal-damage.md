@@ -1,6 +1,6 @@
 # ADR-0057: An invariant break is an engine bug, not journal damage
 
-- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured
+- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02)
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issue #337)
 - **Supersedes:** none
@@ -139,3 +139,154 @@ it is resolved by the prevention half rather than by picking one per-command fla
 A small owner question comes with it: once the central check refuses, `audio.extract` must either
 attach the sound itself before committing — keeping today's helpful behaviour, now explicit — or
 start refusing.
+
+## Amendment, 2026-12-02: the recovery offer says what a restore will bring back
+
+- **Status:** Accepted (owner's standing instruction of 2026-12-01: take the recommended option; recorded 2026-12-02). The recommended option below was chosen.
+- **Scope:** the decision above is unchanged. This adds one field to the recovery offer and
+  changes how its counts are found, so the offer and the restore cannot disagree. Found by #396.
+
+### What #396 found
+
+The offer (`project.recovery_available`, and `recovery` on `ProjectStatus` and `project.opened`)
+came from a scan that applied nothing. It counted every record that decoded and continued the
+revision chain. A record can do both and still not apply, because its patch's preimages differ
+from the document, and only replay finds that: it stops there (`StopReason::PatchMismatch`) and
+restores neither that record nor any after it. So the dialog promised every record, warned of
+nothing, and the restore brought back fewer, with `records_lost` set on a result the dialog never
+sees. The sentence above that calls `records` and `last_rev` "pre-replay facts" was the cause,
+written down as a design.
+
+The dialog's one warning was also on the wrong flag. It was gated on `chain_incomplete`, which is
+true after every ordinary crash (ADR-0055), so it warned when nothing was lost and stayed silent
+when something was.
+
+### Decision (recommended)
+
+1. **The offer is a dry run of the restore.** When a project opens with unsaved work, the engine
+   replays the chain onto the saved document, with the same function and the same document the
+   restore will use (the fast pass, without the invariant checks, which never stop a replay), and
+   offers what that replay produced. `records` is how many transactions will be restored, and
+   `last_rev` and `last_ts` belong to the last of them. Their documentation already promised this
+   ("Transactions a restore would replay", "The revision a restore reaches"), so this is a fix to
+   their values, not a new shape.
+2. **The offer gains `records_lost: bool`**, on `RecoveryAvailable`, `RecoveryInfo` and the
+   `project.recovery_available` payload. It is `ProjectRecoverOutput.records_lost` known before
+   the restore instead of after it: the same name for the same fact, computed by the same rule
+   (`ReplayReport::records_lost`) from the same replay. A torn tail does not set it, since that
+   record was never acknowledged. An invariant-breaking record does not set it either: by the
+   decision above it is restored, so it is not a loss and the dry run counts it as restored.
+3. **`chain_incomplete` keeps its meaning and stops deciding what the person is told.** It still
+   says that the chain does not run unbroken to the journal's end. The dialog warns on
+   `records_lost` alone, so an ordinary crash no longer shows a warning. When records will be
+   lost, the warning says so and says in one sentence that they are kept in the project's
+   backups folder. The engine already preserves that segment there.
+4. **An offer with nothing to restore is still an offer.** If the first transaction after the
+   save will not apply, the offer has `records: 0`, `records_lost: true`, `last_rev` equal to
+   `base_rev`, and `last_ts` set to the newest transaction the journal holds. The dialog then
+   offers Discard alone. Returning no offer would make the loss silent. An unreadable first
+   record yields the same offer since #398 (see the addendum below).
+
+### Options considered
+
+- **Recommended: the above.** It adds one field to three carriers and moves the schema hash.
+- **No new field.** The dry run would set `chain_incomplete` on a patch mismatch and supply the
+  counts. The shape stays the same, but the warning stays pitched at the worse case and shows
+  after every ordinary crash, the false alarm ADR-0055 found. A client still could not tell
+  "nothing lost" from "records lost" before deciding.
+- **An enum in place of `chain_incomplete`** (`whole`, `torn`, `lost`). It is one field with
+  three states, but it renames a field ADR-0055 accepted a day earlier and breaks every reader
+  of it, for no fact the recommended option lacks.
+- **A cheaper check than a replay**, such as testing each record's preimages against the saved
+  document alone. Rejected as unsound: a preimage depends on every record before it, so only
+  applying them in order answers the question. The replay is cheap. The model's persistent
+  collections make each step's copy O(1), so it costs about the size of the patches, and the
+  restore pays that cost again anyway.
+
+### Consequences
+
+- An open with unsaved work replays the journal twice, once to offer and once to restore. The
+  offer's replay skips the invariant checks, so a sound journal costs one patch pass more than
+  before. An open with nothing unsaved costs nothing more, because there is nothing to replay.
+- The offer is assessed when the project opens, against the document as opened (media already
+  relinked), so it is exactly what the session's restore will replay onto. If the journal must
+  be scanned again after a failed start, the first assessment stands.
+- The schema hash changes, so the editor and the engine ship together. `records_lost` is a new
+  required field on an output, and a client that does not read it is unaffected.
+- `ProjectRecoverOutput.records_lost` is still derived by hand in the engine's
+  `decide_recovery`, alongside `ReplayReport::records_lost`. A test pins that the offer and the
+  result agree. Moving that line to the shared rule is a one-line follow-up outside this change.
+
+## Addendum, 2026-12-02: a journal that cannot be read is an offer too (#398)
+
+- **Status:** Accepted (owner's standing instruction of 2026-12-01: take the recommended option;
+  recorded 2026-12-02). The recommended option below was chosen.
+- **Scope:** appends to the #396 amendment. No field is added and no shape changes. It widens
+  when an offer is made, says what `last_ts` holds when no transaction can be read, and makes
+  the torn-tail exemption apply only at the journal's tail.
+
+### What #398 found
+
+When the first record of the unsaved work could not be read, the scan had no transaction to
+count and made no offer. The project opened as saved and the journal went to the backups
+folder with nothing said. It happens two ways. The newest segment's header is unreadable, so
+no segment that reads continues the saved document and the chain is empty. Or the header reads
+and the first transaction does not. A supervised restart was silent the same way, because main
+calls `project.recover` only when the status carries an offer.
+
+Checking the rule also showed that a torn record in a segment followed by a later segment
+counted as no loss. The engine wrote on after that record, so it had been acknowledged, and
+replay dropped the later segment with it.
+
+### Decision (recommended)
+
+1. **Unsaved work whose first record cannot be read is an offer with nothing to restore:**
+   `records: 0`, `last_rev` equal to `base_rev`, `chain_incomplete: true` and
+   `records_lost: true`. This is #396's zero-restorable state, so the dialog offers Discard
+   alone. Saves wait for the decision as they do for any offer, and `project.recover` reports
+   `records_lost` by the same rule. There are two cases:
+   - The chain stops before its first transaction at a record that may have been acknowledged:
+     anything but a torn record at the journal's end, or a revision gap.
+   - No segment that reads continues the saved document, and a journal file's header cannot be
+     read past a torn end. `base_rev` is then 0, the revision the session starts the saved
+     document at when there is no journal, and the restore reports a stop at that file.
+
+   A file cut short inside its magic or its header, or right after the magic, holds nothing that
+   was acknowledged, so it yields no offer.
+2. **When no transaction can be read, `last_ts` is when the journal file was last written,** as
+   the file system reports it. For an unreadable header it is the newest such file, and the Unix
+   epoch where the file system gives no time. This is the one change in what a field says. The
+   dialog does not show the time when nothing will come back.
+3. **A torn record is a torn tail only in the journal's last segment.** Anywhere else the engine
+   wrote on after it, so it was acknowledged, and replay skips the later segments as well. In
+   that case `records_lost` is set and the segment is kept in the backups folder. `ReplayStop`
+   gains `at_end`, which is Rust-only and not on the wire. This makes the code match what the
+   fields already said: "a torn tail does not set it".
+4. **The dialog** says in one sentence that the unsaved edits could not be read and are kept in
+   the project's backups folder. The note under it stops naming the folder a second time. The
+   same sentence covers #396's case, where the first transaction reads but does not apply, and
+   matches the restart notice's wording (#394, #397).
+
+### Options considered
+
+- **Recommended: the above.** No wire shape changes. The schema hash moves only with the doc
+  comments.
+- **A new field to tell "could not be read" from "does not apply".** Rejected: the person is
+  told the same thing and does the same thing (Discard). A client that needs the difference
+  already has `chain_incomplete`, which is set when reading stopped and clear when every record
+  read whole.
+- **`last_ts` from the segment header's `created_at`.** That time is in the journal, but it is
+  when the segment began, which can be hours before the lost work, and an unreadable header has
+  none.
+- **Also reporting an unreadable file beside a chain that reads.** Rejected for now. Nothing
+  tells a newer segment whose header failed from the previous journal, whose work the saved
+  document already holds, so the warning would also appear after a clean save. **Since filed
+  (#412).**
+
+### Consequences
+
+- A journal the engine cannot read is reported once. Deciding moves the file to the backups
+  folder, so the next open is clean.
+- A restart over such a journal reports `applied: 0` and `records_lost: true`, and the restart
+  notice (#394, #397) says that none of the unsaved edits could be read.
+- An open reads each journal file's modification time once more.

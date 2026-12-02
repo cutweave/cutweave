@@ -221,7 +221,7 @@ describe("Settings > Saving and backups (WP-1M.10's rows, on the store)", () => 
     ).toBe("true");
     expect(
       radios(within(settings).getByRole("radiogroup", { name: "Save at least every" })),
-    ).toEqual(["30 s:true", "1 min:false", "2 min:false", "5 min:false"]);
+    ).toEqual(["30\u202fs:true", "1\u202fmin:false", "2\u202fmin:false", "5\u202fmin:false"]);
     expect(radios(within(settings).getByRole("radiogroup", { name: "Backups to keep" }))).toEqual([
       "5:false",
       "10:true",
@@ -231,7 +231,7 @@ describe("Settings > Saving and backups (WP-1M.10's rows, on the store)", () => 
 
   it("changes the preference at once, and the choices follow the switch", async () => {
     const { user, settings } = await openSaving();
-    await user.click(within(settings).getByRole("radio", { name: "2 min" }));
+    await user.click(within(settings).getByRole("radio", { name: "2\u202fmin" }));
     await user.click(within(settings).getByRole("radio", { name: "20" }));
     expect(prefsStore.getState().values).toMatchObject({
       "saving.autosave": true,
@@ -240,9 +240,9 @@ describe("Settings > Saving and backups (WP-1M.10's rows, on the store)", () => 
     });
     await user.click(within(settings).getByRole("switch", { name: "Save automatically" }));
     expect(prefsStore.getState().values["saving.autosave"]).toBe(false);
-    expect(within(settings).getByRole("radio", { name: "5 min" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(
+      within(settings).getByRole("radio", { name: "5\u202fmin" }).hasAttribute("disabled"),
+    ).toBe(true);
   });
 
   it("is disabled with a note while the engine is not connected", async () => {
@@ -591,21 +591,25 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
     ).toBe("C:\\Users\\me\\AppData\\Local\\cutweave");
     await waitFor(() =>
       expect(within(settings).getByTestId("cache-usage-thumbnails").textContent).toBe(
-        "5 MB in use",
+        "5\u202fMB in use",
       ),
     );
-    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe("300 KB in use");
+    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe(
+      "300\u202fKB in use",
+    );
     const limit = within(settings).getByRole("button", {
-      name: "Limit for Thumbnails and filmstrips 2 GB",
+      name: "Limit for Thumbnails and filmstrips 2\u202fGB",
     });
     // The limit lines up with the page's other fields: it is the design system's Select.
     expect(limit.classList.contains("cw-select")).toBe(true);
     // Picking another limit writes the machine preference (the runtime sends it to the engine).
     await user.click(limit);
-    await user.click(screen.getByRole("menuitemradio", { name: "1 GB" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "1\u202fGB" }));
     expect(prefsStore.getState().values["cache.thumbnails_limit"]).toBe(GB);
     expect(
-      within(settings).getByRole("button", { name: "Limit for Thumbnails and filmstrips 1 GB" }),
+      within(settings).getByRole("button", {
+        name: "Limit for Thumbnails and filmstrips 1\u202fGB",
+      }),
     ).toBeTruthy();
     expect(current.calls).toContainEqual(["set", "cache.thumbnails_limit", GB]);
     // "Clear thumbnails" empties that cache only.
@@ -614,7 +618,9 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
     await waitFor(() =>
       expect(within(settings).getByTestId("cache-usage-thumbnails").textContent).toBe("Empty"),
     );
-    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe("300 KB in use");
+    expect(within(settings).getByTestId("cache-usage-waveforms").textContent).toBe(
+      "300\u202fKB in use",
+    );
     expect(
       (within(settings).getByRole("button", { name: "Clear thumbnails" }) as HTMLButtonElement)
         .disabled,
@@ -679,12 +685,12 @@ describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)",
     );
     expect(screen.getAllByRole("menuitemradio").map((o) => o.textContent)).toEqual([
       "Auto",
-      "512 MB",
-      "1 GB",
-      "2 GB",
-      "4 GB",
+      "512\u202fMB",
+      "1\u202fGB",
+      "2\u202fGB",
+      "4\u202fGB",
     ]);
-    await user.click(screen.getByRole("menuitemradio", { name: "2 GB" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "2\u202fGB" }));
     expect(prefsStore.getState().values["performance.frame_memory"]).toBe(2 * GB);
   });
 

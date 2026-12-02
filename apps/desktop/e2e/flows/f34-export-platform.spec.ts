@@ -201,7 +201,7 @@ test.describe("F34 export for a platform", () => {
         await chooseOption(dialog, "Preset", "YouTube 1080p");
         await expect(
           dialog.getByText(
-            /^Fits with bars: YouTube 1080p is 16:9 and this sequence is 9:16\. The file keeps the sequence's shape at 608 × 1080/,
+            /^Fits with bars: YouTube 1080p is 16:9 and this sequence is 9:16\. The file keeps the sequence's shape at 608\u202f×\u202f1080/,
           ),
         ).toBeVisible(BOUND);
         if (queued.length === 0) await snapshot(page, info, "fits with bars");

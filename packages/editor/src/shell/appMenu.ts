@@ -246,6 +246,12 @@ export interface AppMenuState {
 
 export type AppMenuId = MenuId;
 
+/**
+ * The catalog commands the menu bar draws in the danger style. The context menus flag the same
+ * commands with `CommandInfo.danger`; `appMenu.test.ts` holds the two to each other.
+ */
+export const DANGER_COMMANDS: ReadonlySet<string> = new Set(["item.delete"]);
+
 export type AppMenuEntry =
   | {
       readonly kind: "command";
@@ -265,7 +271,7 @@ export type AppMenuEntry =
       readonly enabled: boolean;
       /** Why the item is off, in one line; set exactly when `enabled` is false. */
       readonly reason?: string | undefined;
-      /** A destructive command: drawn in the danger style (the catalog's `destructive` flag). */
+      /** A row that removes the person's work: drawn in the danger style (see `DANGER_COMMANDS`). */
       readonly danger?: boolean | undefined;
     }
   | { readonly kind: "separator"; readonly id: string }
@@ -465,8 +471,9 @@ export function buildAppMenu(
               : changes && state.readOnly
                 ? t("contextMenu.reason.readOnly")
                 : t("menu.reason.unavailable"),
-        // The catalog's destructive flag draws the row in the danger style, as the context menus do.
-        danger: declared.destructive || undefined,
+        // The menus' own call, as in the context menus (#395); the catalog's MCP `destructive`
+        // hint says "not purely additive for an agent" and does not colour a row.
+        danger: DANGER_COMMANDS.has(id) || undefined,
       };
     }
     // One of the editor's own: only an id the menu model knows can be listed, and a catalog

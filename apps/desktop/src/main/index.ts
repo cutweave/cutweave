@@ -432,6 +432,14 @@ function openWindow(): void {
       event.preventDefault();
       logQuit("held for unsaved changes; the editor is asked");
       win.webContents.send("window:closeRequested", true);
+      return;
+    }
+    // The editor reported unsaved changes only after the quit passed its point of no return
+    // (`CloseGuard.releaseForQuit`): it is not asked, since no engine is left to settle them
+    // against. The step is logged because the run that found #343 could only be read from these
+    // lines.
+    if (closeGuard.dirty) {
+      logQuit("closing with unsaved changes that were reported after the quit began");
     }
   });
   // The engine records when its window last had the focus, so an agent that does not name an
@@ -548,6 +556,20 @@ if (!app.requestSingleInstanceLock()) {
         confirmWindowClose: () => {
           closeGuard.confirm();
           mainWindow?.close();
+        },
+        // The editor refused the held close and said why (issue #367). The window stays open — a
+        // refusal means "stay" — but the handshake is over and the reason is in the quit log,
+        // where a stuck close used to leave nothing at all. What the person is told is the
+        // editor's own notice or toast; main renders none of this.
+        //
+        // `engine_restart` is the one reason main acts on: the editor's "The engine stopped"
+        // notice was answered with Restart engine, and only main holds the supervisor. The window
+        // stays open while the engine comes back, and the dirty flag is untouched, so a later
+        // close asks again — by then with an engine that can save.
+        cancelWindowClose: ({ reason, detail }) => {
+          const why = detail === undefined ? reason : `${reason} (${detail})`;
+          logQuit(`close refused by the editor: ${why}`);
+          if (reason === "engine_restart") void supervisor?.restart();
         },
         chooseMediaFiles: async () => {
           const result = await dialog.showOpenDialog({
@@ -774,6 +796,10 @@ if (!app.requestSingleInstanceLock()) {
         return;
       }
     }
+    // The quit goes ahead from here: the engine stops and every window closes. That is the
+    // point of no return, so the close guard asks nothing more (issue #343) — an editor asked
+    // once the engine has gone cannot settle anything, and the quit would stall for good.
+    closeGuard.releaseForQuit();
     if (quitting || supervisor === null) return;
     event.preventDefault();
     quitting = true;

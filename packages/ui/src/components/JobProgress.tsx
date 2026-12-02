@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { HTMLAttributes } from "react";
 import { Icon } from "../icons/index.ts";
+import { withUnit } from "../units.ts";
 import { Button } from "./Button.tsx";
 import { cx } from "./cx.ts";
 import { IconButton } from "./IconButton.tsx";
@@ -37,7 +38,7 @@ export interface JobProgressProps {
   state: JobState;
   /** 0 to 100. */
   progress: number;
-  /** "20 s left", "Waiting". */
+  /** "20 s left" (U+202F before the `s`), "Waiting". */
   eta?: string | undefined;
   /** Failure message; says what happened and the next step. */
   error?: string | undefined;
@@ -65,7 +66,7 @@ export function JobProgress({
   onRetry,
   labels = DEFAULT_JOB_LABELS,
 }: JobProgressProps) {
-  const pct = `${Math.round(Math.min(100, Math.max(0, progress)))}%`;
+  const pct = withUnit(Math.round(Math.min(100, Math.max(0, progress))), "%");
   return (
     <li className="cw-job" data-state={state}>
       <div className="cw-job__main">

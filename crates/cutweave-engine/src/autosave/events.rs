@@ -47,22 +47,33 @@ pub struct ProjectSaved {
     pub path: String,
 }
 
-/// Payload of `project.recovery_available`; also what a recovery dialog shows (what a restore
-/// would bring back).
+/// Payload of `project.recovery_available`; also what a recovery dialog shows: what a restore
+/// will bring back, worked out by replaying the journal onto the saved document first. Unsaved
+/// work whose first record cannot be read is offered too, with nothing to restore and
+/// `records_lost` set (#398).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct RecoveryPayload {
-    /// Transactions a restore would replay.
+    /// Transactions a restore will bring back.
     #[specta(type = specta_typescript::Number)]
     pub records: usize,
-    /// The committed revision of the saved document.
+    /// The committed revision of the saved document (0, where the session starts it, when no
+    /// journal segment that can be read continues it).
     pub base_rev: Rev,
-    /// The revision a restore reaches.
+    /// The revision a restore reaches (`base_rev` when nothing will come back).
     pub last_rev: Rev,
-    /// When the last of those transactions was committed.
+    /// When the last of those transactions was committed; when nothing will come back, when
+    /// the newest transaction in the journal was; when no transaction can be read, when the
+    /// journal was last written.
     pub last_ts: WallTime,
     /// The journal's records do not run unbroken to its end (a torn or corrupt tail, or a
-    /// revision gap), so replay stops before the end. An ordinary crash sets this.
+    /// revision gap), so replay stops before the end. An ordinary crash sets this, and loses
+    /// nothing: `records_lost` says whether anything is lost.
     pub chain_incomplete: bool,
+    /// A restore will lose records: it will stop at a record it cannot read or apply, so that
+    /// record and every record after it will not come back (they are kept in the project's
+    /// backups folder). `project.recover`'s `records_lost`, known before the restore. Not set by
+    /// a torn tail, nor by a transaction that breaks a model invariant, which is restored.
+    pub records_lost: bool,
 }
 
 impl From<&RecoveryAvailable> for RecoveryPayload {
@@ -73,6 +84,7 @@ impl From<&RecoveryAvailable> for RecoveryPayload {
             last_rev: r.last_rev,
             last_ts: r.last_ts,
             chain_incomplete: r.chain_incomplete,
+            records_lost: r.records_lost,
         }
     }
 }

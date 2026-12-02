@@ -12,7 +12,7 @@ Fader sets a level or a pan by dragging: a tall track with a desk-style cap for 
 - The fader's dB scale (`.cw-scale--fader`) sits to its left: +12, +6, 0 (in `text-secondary`, unity), -6, -12, -20, -30, -40 and -∞ at the bottom stop. The marks are placed by the fader's own law, so each one is where the cap puts that level; a short strip keeps every other one.
 
 **The consumer provides**
-- `label` ("A1 level", "A1 pan") and `valueText` in words ("-6.0 dB", "30 L").
+- `label` ("A1 level", "A1 pan") and `valueText` in words ("-6.0 dB", "30 L").
 - `position` (0 to 1).
 - `begin` (a drag starts: returns where it reports and how it ends), `step` (a key) and `reset` (double-click and Home).
 - Optionally `marks` for the knob, `menuRef` for a context menu, `disabled` and `keyStep`.

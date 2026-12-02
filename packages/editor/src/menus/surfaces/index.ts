@@ -148,6 +148,7 @@ export const SURFACE_COMMAND_INFO: readonly CommandInfo[] = [
     labelMany: "contextMenu.command.timelineRippleDeleteMany",
     icon: "trash-2",
     destructive: true,
+    danger: true,
     undoable: true,
   },
   {
@@ -172,6 +173,7 @@ export const SURFACE_COMMAND_INFO: readonly CommandInfo[] = [
     label: "contextMenu.command.timelineRemoveMarker",
     icon: "trash-2",
     destructive: true,
+    danger: true,
     undoable: true,
   },
   { name: "timeline.set_in_out", label: "contextMenu.command.timelineSetInOut", undoable: true },
@@ -191,12 +193,14 @@ export const SURFACE_COMMAND_INFO: readonly CommandInfo[] = [
     name: "timeline.lift",
     label: "contextMenu.command.timelineLift",
     destructive: true,
+    danger: true,
     undoable: true,
   },
   {
     name: "timeline.extract",
     label: "contextMenu.command.timelineExtract",
     destructive: true,
+    danger: true,
     undoable: true,
   },
   {

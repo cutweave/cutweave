@@ -20,8 +20,10 @@ export interface CommandInfo {
   /** The label for several targets ("Delete {{count}} clips"); `count` is passed. */
   readonly labelMany?: TKey;
   readonly icon?: IconName;
-  /** Mirrors the catalog's `destructiveHint`: shown as danger and placed last. */
+  /** Mirrors the catalog's `destructiveHint` (MCP: not purely additive for an agent). It never colours a row. */
   readonly destructive?: boolean;
+  /** The menu's own call: the row removes the person's work, so it draws in the danger colour. */
+  readonly danger?: boolean;
   /** Mirrors the catalog's `undoable`. */
   readonly undoable?: boolean;
   /**

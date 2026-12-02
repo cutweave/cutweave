@@ -177,10 +177,18 @@ describe("createCutweaveApi", () => {
     await api.recent.add("/p");
     await api.window.setDirty(true);
     await api.window.confirmClose();
+    // The refusal is the handshake's other answer (issue #367); no detail means no field.
+    await api.window.cancelClose("not_discarded", "unsupported");
+    await api.window.cancelClose("cancelled");
     expect(ipc.invoke).toHaveBeenNthCalledWith(1, "recent:list");
     expect(ipc.invoke).toHaveBeenNthCalledWith(2, "recent:add", "/p");
     expect(ipc.invoke).toHaveBeenNthCalledWith(3, "window:setDirty", true);
     expect(ipc.invoke).toHaveBeenNthCalledWith(4, "window:confirmClose");
+    expect(ipc.invoke).toHaveBeenNthCalledWith(5, "window:cancelClose", {
+      reason: "not_discarded",
+      detail: "unsupported",
+    });
+    expect(ipc.invoke).toHaveBeenNthCalledWith(6, "window:cancelClose", { reason: "cancelled" });
     let asked = 0;
     const off = api.window.onCloseRequested(() => {
       asked += 1;

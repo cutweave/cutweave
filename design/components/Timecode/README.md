@@ -3,7 +3,7 @@ Timecode shows the current position and total duration in HH:MM:SS:FF, with the 
 **When to use**
 - The transport bar (large) and in/out, marker and clip-duration readouts (compact).
 - Anywhere a frame-accurate time must be read or typed.
-- Not for coarse durations like "2 min" in the UI chrome.
+- Not for coarse durations like "2 min" in the UI chrome.
 
 **Anatomy**
 `.cw-timecode` > `__current` (type: timecode-lg, `font-mono`, `text-primary`) + `__sep` (`/`, `text-muted`) + `__total` (type: timecode, `text-secondary`); beside it a `.cw-chip.cw-timecode__fps` (`control-sm`, type: numeric) such as `23.976`. `--sm` renders current in timecode size. `.cw-timecode__bar` is the `toolbar`-tall transport container.

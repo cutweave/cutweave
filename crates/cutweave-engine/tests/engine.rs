@@ -267,6 +267,127 @@ fn opening_a_locked_project_fails_and_keeps_the_current_document() {
     engine.shutdown();
 }
 
+/// `<dir>/<name>`: a project whose document breaks an invariant (two top-level folders whose
+/// names differ only in case) and one more of each kind in `extra` folders whose parents are
+/// gone. Written unchecked, as a hand-made or generated document reaches the disk.
+fn broken_project(dir: &Path, name: &str, extra: u128) -> std::path::PathBuf {
+    use cutweave_model::{FolderId, MediaFolder, Project};
+    let mut doc = Project::new(name);
+    let (a, b) = (FolderId::from_u128(1), FolderId::from_u128(2));
+    doc.folders
+        .insert(a, MediaFolder::new(a, "Private Footage", None));
+    doc.folders
+        .insert(b, MediaFolder::new(b, "private footage", None));
+    for n in 0..extra {
+        let (id, gone) = (
+            FolderId::from_u128(100 + n),
+            FolderId::from_u128(10_000 + n),
+        );
+        doc.folders
+            .insert(id, MediaFolder::new(id, format!("Orphan {n}"), Some(gone)));
+    }
+    let folder = dir.join(name);
+    ProjectStore::create(&folder, &doc)
+        .unwrap()
+        .close()
+        .unwrap();
+    folder
+}
+
+/// ADR-0058, #391: a project whose document breaks an invariant opens read-only through the
+/// engine, the same for every caller: the status names the rules and lists the violations, an
+/// edit and a save are refused with that reason, the folder is not locked, and Save as writes a
+/// copy that opens the same way.
+#[test]
+fn a_broken_document_opens_read_only_with_its_violations() {
+    let t = TempDir::new("broken");
+    let folder = broken_project(t.path(), "Broken", 0);
+    let document = folder.join("Broken.cutweave");
+    let original = std::fs::read(&document).unwrap();
+    let engine = Engine::start(oneshot(t.path())).unwrap();
+    let handle = engine.handle();
+    let conn = handle.connect(&agent("cli")).unwrap();
+
+    let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+    let status = &opened["project"];
+    assert_eq!(status["state"], "open");
+    assert_eq!(status["dirty"], false);
+    assert_eq!(status["saved_rev"], serde_json::Value::Null);
+    let reason = status["read_only"].as_str().unwrap();
+    assert!(reason.contains("1 place"), "{reason}");
+    assert!(reason.contains("duplicate_folder_name"), "{reason}");
+    assert!(!reason.to_lowercase().contains("footage"), "{reason}");
+    assert_eq!(
+        status["violations"],
+        json!([{
+            "invariant": "duplicate_folder_name",
+            "parent": null,
+            "first": folder_id(1),
+            "second": folder_id(2),
+            "name": "private footage",
+        }])
+    );
+    // The engine's own status says the same, and `project.opened` carried it.
+    assert_eq!(
+        serde_json::to_value(handle.status().unwrap()).unwrap(),
+        *status
+    );
+    // Not locked: another reader opens it, read-only for the same reason.
+    let other = ProjectStore::open(&folder).unwrap();
+    assert!(other.report.read_only.is_some());
+    drop(other);
+
+    let err = conn
+        .call(Call::new("project.rename", json!({ "name": "Renamed" })))
+        .unwrap_err();
+    assert_eq!(err.code(), "unsupported");
+    assert!(err.to_string().contains("read-only"), "{err}");
+    assert!(err.to_string().contains("duplicate_folder_name"), "{err}");
+    let err = conn.call(Call::new("project.save", json!({}))).unwrap_err();
+    assert_eq!(err.code(), "unsupported");
+    assert_eq!(std::fs::read(&document).unwrap(), original, "never written");
+
+    // Save as keeps a copy; the copy is the same document, so it opens read-only too.
+    let copy = t.path().join("Copy");
+    must(&conn, "project.save_as", json!({ "path": path_str(&copy) }));
+    let status = serde_json::to_value(handle.status().unwrap()).unwrap();
+    assert!(
+        status["path"].as_str().unwrap().contains("Copy"),
+        "{status}"
+    );
+    assert!(status["read_only"].is_string(), "{status}");
+    assert_eq!(status["violations"].as_array().map(Vec::len), Some(1));
+    drop(conn);
+    engine.shutdown();
+}
+
+/// The status lists at most `MAX_REPORTED_VIOLATIONS`; its reason counts them all.
+#[test]
+fn a_status_lists_at_most_a_hundred_violations_and_counts_them_all() {
+    let t = TempDir::new("broken-many");
+    let folder = broken_project(t.path(), "Many", 150);
+    let engine = Engine::start(oneshot(t.path())).unwrap();
+    let conn = engine.handle().connect(&agent("cli")).unwrap();
+    let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+    let status = &opened["project"];
+    // 100, as `ProjectStatus::violations` tells clients.
+    assert_eq!(cutweave_engine::MAX_REPORTED_VIOLATIONS, 100);
+    assert_eq!(status["violations"].as_array().map(Vec::len), Some(100));
+    let reason = status["read_only"].as_str().unwrap();
+    assert!(reason.contains("151 places"), "{reason}");
+    assert!(
+        reason.contains("duplicate_folder_name, dangling_reference"),
+        "{reason}"
+    );
+    drop(conn);
+    engine.shutdown();
+}
+
+/// The wire text of folder id `n`.
+fn folder_id(n: u128) -> String {
+    cutweave_model::FolderId::from_u128(n).to_string()
+}
+
 /// The session events among `events` (and `doc.reset`), by name, and the `project.opening` /
 /// `project.open_failed` payloads. Document events of earlier edits may still arrive (the doc
 /// actor's events are forwarded on their own thread), so they are left out.
@@ -1205,6 +1326,325 @@ fn recovery_waits_for_a_decision_then_restores_and_autosaves() {
     let on_disk = ProjectStore::open(&folder).unwrap();
     assert_eq!(on_disk.project.meta.name, "Edit 1");
     assert!(on_disk.report.recovery.is_none());
+}
+
+/// CRC-32 (IEEE, the journal frame checksum), so a test can write a frame the scan accepts.
+fn crc32(parts: &[&[u8]]) -> u32 {
+    let mut c = !0_u32;
+    for part in parts {
+        for &b in *part {
+            c ^= u32::from(b);
+            for _ in 0..8 {
+                c = if c & 1 == 1 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
+            }
+        }
+    }
+    !c
+}
+
+/// Rewrites the `n`th commit record (from 1) of the newest journal segment of `folder` so that
+/// its checksum is good but its patch's first preimage is not what the document holds there: a
+/// record the scan reads whole and replay cannot apply. Returns every commit's time (`at`), in
+/// order.
+fn break_preimage(folder: &Path, n: usize) -> Vec<serde_json::Value> {
+    let dir = folder.join(".cutweave").join("journal");
+    let frames = |bytes: &[u8]| -> Vec<serde_json::Value> {
+        let mut out = Vec::new();
+        let mut pos = 8;
+        while pos < bytes.len() {
+            let len = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap()) as usize;
+            out.push(serde_json::from_slice(&bytes[pos + 4..pos + 4 + len]).unwrap());
+            pos += len + 8;
+        }
+        out
+    };
+    let newest = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jnl"))
+        .max_by_key(|p| frames(&std::fs::read(p).unwrap())[0]["generation"].as_u64())
+        .unwrap();
+    let bytes = std::fs::read(&newest).unwrap();
+    let mut out = bytes[..8].to_vec();
+    let mut commits = 0;
+    let mut at = Vec::new();
+    for mut entry in frames(&bytes) {
+        if entry["type"] == "commit" {
+            commits += 1;
+            at.push(entry["commit"]["at"].clone());
+            if commits == n {
+                let op = &mut entry["commit"]["patch"][0];
+                assert!(op.get("old").is_some(), "{op}");
+                op["old"] = json!("not what the document holds");
+            }
+        }
+        let payload = serde_json::to_vec(&entry).unwrap();
+        let len = u32::try_from(payload.len()).unwrap().to_le_bytes();
+        out.extend_from_slice(&len);
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(&crc32(&[&len, &payload]).to_le_bytes());
+    }
+    assert!(commits >= n, "the segment holds {commits} commits");
+    std::fs::write(&newest, out).unwrap();
+    at
+}
+
+/// Issue #396: a record that reads whole but whose patch does not apply stops replay there, and
+/// that record and every one after it are not restored. The scan used to offer them all and
+/// warn of nothing (`records` 3, `chain_incomplete` false, then `applied` 1 and `records_lost`).
+/// The offer is now a dry run of that replay, so before anyone decides it counts only what a
+/// restore brings back and says that records will be lost, alike in `project.open`'s status and
+/// the `project.recovery_available` event; the restore then does exactly what it said. With the
+/// first record broken nothing comes back, and the offer still stands, so the loss is not silent.
+#[test]
+fn the_recovery_offer_counts_only_what_a_restore_brings_back() {
+    for broken in 1..=3_u64 {
+        let t = TempDir::new("recover-mismatch");
+        let folder = empty_project(t.path(), "Mismatch");
+        leave_unsaved_work(&folder, 3);
+        let at = break_preimage(&folder, usize::try_from(broken).unwrap());
+        let restorable = broken - 1;
+
+        let engine = Engine::start(oneshot(t.path())).unwrap();
+        let h = engine.handle();
+        let conn = h.connect(&agent("cli")).unwrap();
+        let mut events = h.subscribe();
+        let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+        let offer = opened["project"]["recovery"].clone();
+        assert_eq!(offer["records"], restorable, "broken {broken}: {offer}");
+        assert_eq!(offer["records_lost"], true, "broken {broken}: {offer}");
+        // The scan read every record, so the chain is whole: that flag says nothing of loss.
+        assert_eq!(offer["chain_incomplete"], false, "broken {broken}: {offer}");
+        let base = offer["base_rev"].as_u64().unwrap();
+        assert_eq!(
+            offer["last_rev"],
+            base + restorable,
+            "broken {broken}: {offer}"
+        );
+        // The last edit that comes back; with none, the newest one the journal holds.
+        let last = if restorable == 0 {
+            at.len()
+        } else {
+            usize::try_from(restorable).unwrap()
+        };
+        assert_eq!(offer["last_ts"], at[last - 1], "broken {broken}: {offer}");
+        let announced = wait_for(&mut events, 5 * SEC, |e| {
+            e.name() == "project.recovery_available"
+        });
+        assert_eq!(announced.payload(), offer, "broken {broken}");
+
+        let recovered = must(&conn, "project.recover", json!({}));
+        assert_eq!(
+            recovered["applied"], offer["records"],
+            "broken {broken}: {recovered}"
+        );
+        assert_eq!(
+            recovered["records_lost"], true,
+            "broken {broken}: {recovered}"
+        );
+        let name = if restorable == 0 {
+            "Saved".to_owned()
+        } else {
+            format!("Edit {}", restorable - 1)
+        };
+        assert_eq!(
+            must(&conn, "project.info", json!({}))["name"],
+            name.as_str()
+        );
+        // What the dialog tells the person: the records that did not come back are kept in the
+        // project's backups folder.
+        let backups = folder.join(".cutweave").join("backups");
+        assert!(
+            std::fs::read_dir(&backups).unwrap().any(|e| e
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("journal-replaced-")),
+            "broken {broken}: the segment is kept in {}",
+            backups.display()
+        );
+        drop(conn);
+        engine.shutdown();
+    }
+}
+
+/// The part of a journal segment a test damages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Damage {
+    /// The segment's header: nothing says which document the segment continues.
+    Header,
+    /// The first transaction after the save, behind a header that reads.
+    FirstCommit,
+}
+
+/// Flips one byte inside the payload of the newest journal segment's header frame, or of its
+/// first commit record, as a bad sector would: the frame's length stays whole, so the scan reads
+/// on to it and its checksum fails. Returns the segment's path and the damaged bytes.
+fn damage_journal(folder: &Path, damage: Damage) -> (std::path::PathBuf, Vec<u8>) {
+    let dir = folder.join(".cutweave").join("journal");
+    let frames = |bytes: &[u8]| -> Vec<(usize, serde_json::Value)> {
+        let mut out = Vec::new();
+        let mut pos = 8;
+        while pos < bytes.len() {
+            let len = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap()) as usize;
+            out.push((
+                pos,
+                serde_json::from_slice(&bytes[pos + 4..pos + 4 + len]).unwrap(),
+            ));
+            pos += len + 8;
+        }
+        out
+    };
+    let newest = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jnl"))
+        .max_by_key(|p| frames(&std::fs::read(p).unwrap())[0].1["generation"].as_u64())
+        .unwrap();
+    let mut bytes = std::fs::read(&newest).unwrap();
+    let all = frames(&bytes);
+    let (start, entry) = match damage {
+        Damage::Header => all.first().unwrap(),
+        Damage::FirstCommit => all.iter().find(|(_, e)| e["type"] == "commit").unwrap(),
+    };
+    assert!(
+        damage != Damage::FirstCommit
+            || all.iter().filter(|(_, e)| e["type"] == "commit").count() > 1,
+        "the commits after the damaged one are lost with it: {entry}"
+    );
+    bytes[start + 4 + 16] ^= 0x55;
+    std::fs::write(&newest, &bytes).unwrap();
+    (newest, bytes)
+}
+
+/// When `path` was last written, as the engine reports times.
+fn modified_ms(path: &Path) -> u64 {
+    let at = std::fs::metadata(path).unwrap().modified().unwrap();
+    u64::try_from(
+        at.duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis(),
+    )
+    .unwrap()
+}
+
+/// The file in `folder`'s backups whose name starts with `prefix`.
+fn backup_named(folder: &Path, prefix: &str) -> Option<std::path::PathBuf> {
+    std::fs::read_dir(folder.join(".cutweave").join("backups"))
+        .ok()?
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(prefix))
+        })
+}
+
+/// Issue #398: when the first record of the unsaved work cannot be read -- the segment's header,
+/// or the first transaction behind a header that reads -- the project used to open with no offer
+/// and no warning, and the segment went to the backups folder unannounced. Now that is an offer
+/// with nothing to restore and the loss flagged (#396's zero-restorable state), alike in the
+/// status and the event; saves wait for the decision; the decision reports the loss and keeps
+/// the damaged segment, byte for byte, in the project's backups folder.
+#[test]
+fn an_unreadable_journal_is_offered_with_nothing_to_restore_and_the_loss_flagged() {
+    for damage in [Damage::Header, Damage::FirstCommit] {
+        for decide in ["project.recover", "project.discard_recovery"] {
+            let t = TempDir::new("recover-unreadable");
+            let folder = empty_project(t.path(), "Unreadable");
+            leave_unsaved_work(&folder, 3);
+            let (segment, damaged) = damage_journal(&folder, damage);
+            let written = modified_ms(&segment);
+            let case = format!("{damage:?}, {decide}");
+
+            let engine = Engine::start(oneshot(t.path())).unwrap();
+            let h = engine.handle();
+            let conn = h.connect(&agent("cli")).unwrap();
+            let mut events = h.subscribe();
+            let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+            let offer = opened["project"]["recovery"].clone();
+            assert!(offer.is_object(), "{case}: no offer in {opened}");
+            assert_eq!(offer["records"], 0, "{case}: {offer}");
+            assert_eq!(offer["records_lost"], true, "{case}: {offer}");
+            // Reading stopped before the journal's end.
+            assert_eq!(offer["chain_incomplete"], true, "{case}: {offer}");
+            assert_eq!(offer["last_rev"], offer["base_rev"], "{case}: {offer}");
+            // No transaction could be read, so the time is when the journal was last written.
+            assert_eq!(offer["last_ts"], written, "{case}: {offer}");
+            let announced = wait_for(&mut events, 5 * SEC, |e| {
+                e.name() == "project.recovery_available"
+            });
+            assert_eq!(announced.payload(), offer, "{case}");
+            // Saving now would orphan the journal: it waits for the decision like any offer.
+            assert_eq!(must(&conn, "project.info", json!({}))["name"], "Saved");
+            assert_eq!(
+                conn.call(Call::new("project.save", json!({})))
+                    .unwrap_err()
+                    .code(),
+                "unsupported",
+                "{case}"
+            );
+
+            let decided = must(&conn, decide, json!({}));
+            assert_eq!(decided["applied"], 0, "{case}: {decided}");
+            if decide == "project.recover" {
+                // The restore says what the offer said (the restart path reads this).
+                assert_eq!(decided["records_lost"], true, "{case}: {decided}");
+            }
+            assert!(decided["project"]["recovery"].is_null(), "{case}");
+            assert_eq!(decided["project"]["rev"], offer["base_rev"], "{case}");
+            assert_eq!(must(&conn, "project.info", json!({}))["name"], "Saved");
+            // What the dialog tells the person: the edits are kept in the backups folder.
+            let prefix = match damage {
+                Damage::Header => "journal-unreadable-",
+                Damage::FirstCommit => "journal-replaced-",
+            };
+            let kept = backup_named(&folder, prefix)
+                .unwrap_or_else(|| panic!("{case}: no {prefix}* in the backups folder"));
+            assert_eq!(std::fs::read(&kept).unwrap(), damaged, "{case}");
+            // The project edits and saves as usual, and the damage is not offered again.
+            must(&conn, "project.rename", json!({ "name": "After" }));
+            must(&conn, "project.save", json!({}));
+            drop(conn);
+            engine.shutdown();
+            let reopened = ProjectStore::open(&folder).unwrap();
+            assert_eq!(reopened.project.meta.name, "After", "{case}");
+            assert!(reopened.report.recovery.is_none(), "{case}");
+        }
+    }
+}
+
+/// #398, the supervised restart: main reopens the project with `--project`, reads the pending
+/// offer from the status (`rpc.hello`) and calls `project.recover` itself. With an unreadable
+/// journal both used to say there was nothing to restore; now the status carries the offer and
+/// the restore reports the loss, which main passes on to the editor's restart notice.
+#[test]
+fn a_restart_over_an_unreadable_journal_reports_the_loss() {
+    for damage in [Damage::Header, Damage::FirstCommit] {
+        let t = TempDir::new("restart-unreadable");
+        let folder = empty_project(t.path(), "Restart");
+        leave_unsaved_work(&folder, 2);
+        damage_journal(&folder, damage);
+        let mut config = EngineConfig::new(EngineMode::Oneshot);
+        config.project = Some(folder.clone());
+        let engine = Engine::start(config).unwrap();
+        let h = engine.handle();
+        let status = h.status().unwrap();
+        let offer = status.recovery.as_ref().unwrap_or_else(|| {
+            panic!("{damage:?}: the status carries no offer, so main would not recover")
+        });
+        assert_eq!(offer.records, 0, "{damage:?}");
+        assert!(offer.records_lost, "{damage:?}");
+        let conn = h.connect(&agent("cli")).unwrap();
+        let out = must(&conn, "project.recover", json!({}));
+        assert_eq!(out["applied"], 0, "{damage:?}: {out}");
+        assert_eq!(out["records_lost"], true, "{damage:?}: {out}");
+        drop(conn);
+        engine.shutdown();
+    }
 }
 
 #[test]

@@ -39,7 +39,7 @@ Choosing an option dispatches the setting's command once, for example a mixer st
 
 **Do**
 - Name options as the person would say them ("No role", "Effects"); keep them short enough not to cut in a `--sm` trigger.
-- Put the unit in the option ("25 fps"), not in the label.
+- Put the unit in the option ("25 fps"), not in the label.
 - Keep a disabled option visible when knowing it exists helps; say why next to the control.
 
 **Don't**
