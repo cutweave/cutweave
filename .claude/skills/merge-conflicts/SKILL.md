@@ -103,6 +103,21 @@ reached its gate with **ten errors across five crates**, all from two changes �
 not run in parallel: the second waits on the build lock. Three at once on batch C left a test run
 sitting idle for minutes while it looked like it was working. Queue them.
 
+**Get the whole snapshot set in one run:**
+```bash
+INSTA_FORCE_PASS=1 cargo nextest run -p <crate> -E 'test(<the snapshot test>)'
+```
+insta writes every differing snapshot as a `.snap.new` instead of failing at the first, which is
+`--keep-going` for snapshots. A test that loops — `tools_list_snapshot` over three profiles,
+`contract::schema_snapshots` over every command — otherwise reveals exactly one per run, and a
+batch looks like it is regressing when it is only reporting slowly. Batch C's contract set had
+**ten** waiting behind the first.
+
+**Read every one before accepting it.** `FORCE_PASS` makes them visible, not approved: of those
+ten, eight were descriptions, one added `exported_rev` (ADR-0055) and one was a wholly new
+command's snapshot (ADR-0056). Accepting the batch unread would have accepted the two that are
+not descriptions. Then run it normally to confirm it is clean.
+
 **Get the whole lint list in one run:**
 ```bash
 cargo clippy --workspace --all-targets --keep-going -- -D warnings
