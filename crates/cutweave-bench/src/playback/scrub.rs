@@ -54,14 +54,16 @@ struct Seek {
 const GIVE_UP: Duration = Duration::from_secs(10);
 
 struct Case {
-    id: &'static str,
+    id: String,
     what: &'static str,
     clip: Clip,
     /// The sequence's canvas.
     canvas: (u32, u32),
 }
 
-fn cases(setup: Setup) -> Vec<Case> {
+/// The cases; `gop` (diagnostic, `--gop`) replaces the 4K file's 250-frame GOP, and the case
+/// is then reported under an id of its own (`scrub_4k_gop{N}_p95_ms`), never the budget's.
+fn cases(setup: Setup, gop: Option<u32>) -> Vec<Case> {
     let secs = if setup.smoke { 6 } else { 30 };
     let (intra, big) = if setup.smoke {
         ((320, 180), (320, 180))
@@ -70,7 +72,7 @@ fn cases(setup: Setup) -> Vec<Case> {
     };
     vec![
         Case {
-            id: "scrub_proxy_p95_ms",
+            id: "scrub_proxy_p95_ms".to_owned(),
             what: "intra-coded source (every frame a keyframe), no proxy needed",
             clip: Clip {
                 tag: "scrub-intra",
@@ -85,15 +87,18 @@ fn cases(setup: Setup) -> Vec<Case> {
             canvas: intra,
         },
         Case {
-            id: "scrub_4k_longgop_p95_ms",
-            what: "4K long-GOP source (250-frame GOPs), no proxy",
+            id: match gop {
+                Some(g) if g != 250 => format!("scrub_4k_gop{g}_p95_ms"),
+                _ => "scrub_4k_longgop_p95_ms".to_owned(),
+            },
+            what: "4K long-GOP source, no proxy",
             clip: Clip {
                 tag: "scrub-4k",
                 width: big.0,
                 height: big.1,
                 fps: 30,
                 secs,
-                gop: 250,
+                gop: gop.unwrap_or(250),
                 hue: 60,
                 kind: ClipKind::Pattern { tone: false },
             },
@@ -199,11 +204,12 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
     let mut probe = Probe::default();
     let mut jitter = Vec::new();
     for id in ["scrub_proxy_p95_ms", "scrub_4k_longgop_p95_ms"] {
-        if args.case.as_ref().is_none_or(|f| id.contains(f.as_str())) {
+        let replaced = id.contains("4k") && args.gop.is_some_and(|g| g != 250);
+        if !replaced && args.case.as_ref().is_none_or(|f| id.contains(f.as_str())) {
             probe.expects.push(id);
         }
     }
-    for case in cases(setup)
+    for case in cases(setup, args.gop)
         .into_iter()
         .filter(|c| args.case.as_ref().is_none_or(|f| c.id.contains(f.as_str())))
     {
@@ -291,7 +297,7 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
         let n = all_first.len();
         probe
             .metrics
-            .push(Metric::new(case.id, median(&p95s), "ms", n));
+            .push(Metric::new(&case.id, median(&p95s), "ms", n));
         let base = case.id.trim_end_matches("_p95_ms");
         let mut sorted = all_first.clone();
         sorted.sort_by(f64::total_cmp);
@@ -328,13 +334,14 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
             n,
         ));
         probe.notes.push(format!(
-            "{}: {} ({}x{} {} fps), {} run(s) of {} seeks to distinct random frames, {} first frames were \
-             already full quality (a cache hit)",
+            "{}: {} ({}x{} {} fps, {}-frame GOPs), {} run(s) of {} seeks to distinct random \
+             frames, {} first frames were already full quality (a cache hit)",
             case.id,
             case.what,
             case.clip.width,
             case.clip.height,
             case.clip.fps,
+            case.clip.gop,
             args.runs,
             seeks,
             cache_hits
