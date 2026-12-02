@@ -30415,7 +30415,7 @@ expression: text
                 "description": "Unsaved work from a previous session awaiting `project.recover` or\n`project.discard_recovery` (edits are refused until then).",
                 "properties": {
                   "base_rev": {
-                    "description": "The committed revision of the saved document.",
+                    "description": "The committed revision of the saved document (0, where the session starts it, when no\njournal segment that can be read continues it).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
@@ -30431,7 +30431,7 @@ expression: text
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was; when no transaction can be read, when the journal was\nlast written.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
@@ -31018,7 +31018,7 @@ expression: text
                 "description": "Unsaved work from a previous session awaiting `project.recover` or\n`project.discard_recovery` (edits are refused until then).",
                 "properties": {
                   "base_rev": {
-                    "description": "The committed revision of the saved document.",
+                    "description": "The committed revision of the saved document (0, where the session starts it, when no\njournal segment that can be read continues it).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
@@ -31034,7 +31034,7 @@ expression: text
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was; when no transaction can be read, when the journal was\nlast written.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
@@ -31626,7 +31626,7 @@ expression: text
                 "description": "Unsaved work from a previous session awaiting `project.recover` or\n`project.discard_recovery` (edits are refused until then).",
                 "properties": {
                   "base_rev": {
-                    "description": "The committed revision of the saved document.",
+                    "description": "The committed revision of the saved document (0, where the session starts it, when no\njournal segment that can be read continues it).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
@@ -31642,7 +31642,7 @@ expression: text
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was; when no transaction can be read, when the journal was\nlast written.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
@@ -31800,7 +31800,7 @@ expression: text
                 "description": "Unsaved work from a previous session awaiting `project.recover` or\n`project.discard_recovery` (edits are refused until then).",
                 "properties": {
                   "base_rev": {
-                    "description": "The committed revision of the saved document.",
+                    "description": "The committed revision of the saved document (0, where the session starts it, when no\njournal segment that can be read continues it).",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
@@ -31816,7 +31816,7 @@ expression: text
                     "type": "integer"
                   },
                   "last_ts": {
-                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was.",
+                    "description": "When the last of them was committed; when nothing will come back, when the newest\ntransaction in the journal was; when no transaction can be read, when the journal was\nlast written.",
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"

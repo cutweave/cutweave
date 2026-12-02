@@ -8225,18 +8225,23 @@ export type RecordingState =
 /**
  *  Unsaved work from a previous session: what a restore will bring back. The engine replays the
  *  journal onto the saved document to work it out before offering it, so a restore delivers
- *  what this says.
+ *  what this says. Unsaved work whose first record cannot be read is offered too, with nothing
+ *  to restore and `records_lost` set (#398).
  */
 export type RecoveryInfo = {
 	/**  Transactions a restore will bring back. */
 	records: number,
-	/**  The committed revision of the saved document. */
+	/**
+	 *  The committed revision of the saved document (0, where the session starts it, when no
+	 *  journal segment that can be read continues it).
+	 */
 	base_rev: Rev,
 	/**  The revision a restore reaches (`base_rev` when nothing will come back). */
 	last_rev: Rev,
 	/**
 	 *  When the last of them was committed; when nothing will come back, when the newest
-	 *  transaction in the journal was.
+	 *  transaction in the journal was; when no transaction can be read, when the journal was
+	 *  last written.
 	 */
 	last_ts: WallTime,
 	/**
@@ -8256,18 +8261,24 @@ export type RecoveryInfo = {
 
 /**
  *  Payload of `project.recovery_available`; also what a recovery dialog shows: what a restore
- *  will bring back, worked out by replaying the journal onto the saved document first.
+ *  will bring back, worked out by replaying the journal onto the saved document first. Unsaved
+ *  work whose first record cannot be read is offered too, with nothing to restore and
+ *  `records_lost` set (#398).
  */
 export type RecoveryPayload = {
 	/**  Transactions a restore will bring back. */
 	records: number,
-	/**  The committed revision of the saved document. */
+	/**
+	 *  The committed revision of the saved document (0, where the session starts it, when no
+	 *  journal segment that can be read continues it).
+	 */
 	base_rev: Rev,
 	/**  The revision a restore reaches (`base_rev` when nothing will come back). */
 	last_rev: Rev,
 	/**
 	 *  When the last of those transactions was committed; when nothing will come back, when
-	 *  the newest transaction in the journal was.
+	 *  the newest transaction in the journal was; when no transaction can be read, when the
+	 *  journal was last written.
 	 */
 	last_ts: WallTime,
 	/**
