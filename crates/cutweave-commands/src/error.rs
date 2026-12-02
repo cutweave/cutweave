@@ -314,9 +314,9 @@ impl CompoundReason {
     }
 }
 
-/// Why a project cannot be opened or created where the request says: the second family of
+/// Why a project cannot be opened or written where the request says: the second family of
 /// [`InvalidReason`] (ADR-0052, issues #400 and #401). Each code stands for one refusal of
-/// `project.open`, `project.new` or `project.save_as` at its `path`.
+/// `project.open` or `project.save_as` at its `path`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ProjectReason {
