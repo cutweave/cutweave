@@ -4,7 +4,9 @@
 // the engine checks it when it opens. Save a project, then change its file on disk the way a
 // tool might (a canvas 0 pixels wide, which this version never writes) and open it with File >
 // Open project…. It opens, read-only: the banner says the file breaks Cutweave's rules, Save is
-// off, and the file on disk is left byte for byte as it was. The OS folder picker is stubbed.
+// off, and the file on disk is left byte for byte as it was. Then (#400) a project another
+// computer has open, whose lock record a synced folder brings: refused, in words. The OS folder
+// picker is stubbed.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "../fixtures.ts";
@@ -20,6 +22,7 @@ import {
   recoveryDialog,
   shortcut,
   snapshot,
+  toast,
   toolbar,
   workspace,
 } from "./helpers.ts";
@@ -83,6 +86,42 @@ test.describe("F77 open a broken project", () => {
       await expect(dirtyDot(page)).toBeHidden();
       await expect(banner).toBeVisible();
       expect(readFileSync(sent).equals(broken)).toBe(true);
+    } finally {
+      await close();
+      work.remove();
+    }
+  });
+
+  // #400: a project in a folder synced between two computers carries the other computer's lock
+  // while it is open there. Opening it here is refused, and the toast says so in words: no
+  // process id, computer name or time, and no "take over the lock" the toast cannot offer.
+  test("a project another computer has open is not opened, and the toast says why in words", async () => {
+    const info = test.info();
+    const work = workspace();
+    const { app, page, close } = await launchFlowApp(work);
+    try {
+      // A saved project, then another, so the first is closed and its lock released.
+      const synced = await createProject(app, page, "Synced", work.dir);
+      await createProject(app, page, "Mine", work.dir);
+
+      // The other computer opens it: its lock record arrives in the synced folder.
+      const lock = path.join(path.dirname(synced), ".cutweave", "lock");
+      writeFileSync(lock, JSON.stringify({ pid: 4182, host: "OFFICE-PC", started: 1767225600 }));
+
+      // File > Open project…: the OS picker returns Synced's folder. It is refused.
+      await pickFiles(app, [path.dirname(synced)]);
+      await chooseMenu(page, app, "File", "Open project…");
+      const note = toast(page, "Project not opened");
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(
+        "It is open on another computer, or was not closed there. Close it on that computer, then try again.",
+      );
+      for (const leaked of ["OFFICE-PC", "4182", "1767225600", "take over", "The engine said"]) {
+        await expect(note).not.toContainText(leaked);
+      }
+      await snapshot(page, info, "project locked elsewhere");
+      // Nothing changed here: Mine is still the open project.
+      await expect(page).toHaveTitle("Mine — Cutweave");
     } finally {
       await close();
       work.remove();

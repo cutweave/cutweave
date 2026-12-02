@@ -91,8 +91,9 @@ pub enum ProjectIoError {
         #[source]
         source: io::Error,
     },
-    /// Another process has the project open for editing.
-    #[error("{}", locked_message(holder.as_ref(), *reason))]
+    /// Another process has the project open for editing. The text names neither the holder nor
+    /// its computer: they are in `holder` (#400).
+    #[error("{}", locked_message(*reason))]
     Locked {
         /// Who holds it, when known.
         holder: Option<LockInfo>,
@@ -103,25 +104,27 @@ pub enum ProjectIoError {
     /// process, or requested).
     #[error("the project is open read-only: {0}")]
     ReadOnly(ReadOnlyReason),
-    /// The project document already exists.
-    #[error("a project already exists at {}", .0.display())]
+    /// The project document already exists. The text does not quote the path, which is the
+    /// variant's field (#401).
+    #[error("a project already exists there")]
     AlreadyExists(PathBuf),
-    /// No project document at the path.
-    #[error("no .cutweave project document found at {}", .0.display())]
+    /// No project document at the path (the field; the text does not quote it).
+    #[error("no .cutweave project document found there")]
     NotFound(PathBuf),
-    /// More than one `.cutweave` file in the folder and none matches the folder name.
-    #[error("several .cutweave documents in {}; open one directly", .0.display())]
+    /// More than one `.cutweave` file in the folder (the field) and none matches the folder name.
+    #[error("several .cutweave documents in the folder; open one directly")]
     Ambiguous(PathBuf),
-    /// The project name cannot be a folder/file name on every platform.
-    #[error("invalid project name {name:?}: {reason}")]
+    /// The project name cannot be a folder/file name on every platform. The text does not quote
+    /// the name, which is the variant's field.
+    #[error("invalid project name: {reason}")]
     InvalidName {
         /// The offending name.
         name: String,
         /// Why.
         reason: String,
     },
-    /// A write would land outside the project folder.
-    #[error("refusing to write outside the project folder: {}", .0.display())]
+    /// A write would land outside the project folder (the path is the field).
+    #[error("refusing to write outside the project folder")]
     OutsideProject(PathBuf),
     /// The document could not be parsed or migrated.
     #[error("cannot open the project document: {0}")]
@@ -134,21 +137,19 @@ pub enum ProjectIoError {
     Journal(#[from] JournalError),
 }
 
-fn locked_message(holder: Option<&LockInfo>, reason: LockedReason) -> String {
-    let who = holder.map_or_else(String::new, |h| {
-        format!(
-            " (pid {} on {}, since unix time {})",
-            h.pid, h.host, h.started
-        )
-    });
+fn locked_message(reason: LockedReason) -> &'static str {
     match reason {
         LockedReason::HeldByLiveProcess => {
-            format!("the project is already open in another Cutweave process{who}")
+            "the project is already open in another Cutweave process; close it there, then open \
+             it again"
         }
-        LockedReason::ForeignHost => format!(
-            "the project has a lock from another computer{who}; if it is no longer open there, \
-             open it again and choose to take over the lock"
-        ),
+        // Nothing offers to take such a lock over (`steal_foreign_lock` is not a param of any
+        // command), so the way out is on the other computer (#400).
+        LockedReason::ForeignHost => {
+            "the project has a lock from another computer, which cannot be checked from here: it \
+             is open there, or that computer did not close it; close it on that computer, then \
+             open it again"
+        }
     }
 }
 
