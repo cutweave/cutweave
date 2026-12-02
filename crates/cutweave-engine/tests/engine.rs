@@ -49,8 +49,8 @@ fn path_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-/// How long the engine's threads get to end after a shutdown that joined them: the OS may list
-/// a thread for a moment after it returned. A leaked thread never ends, so this only bounds how
+/// How long the engine's threads get to end after a shutdown: the OS may list a thread for a
+/// moment after it returned. A leaked thread never ends, so this only bounds how
 /// long a failure takes to show.
 const THREADS_END: Duration = Duration::from_secs(30);
 

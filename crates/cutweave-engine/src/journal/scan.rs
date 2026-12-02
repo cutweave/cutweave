@@ -297,7 +297,8 @@ impl DirScan {
     /// keeps builds on an earlier revision, or on the same one when the same revision was saved
     /// twice. That last case is also the one this cannot see: a save of the revision already on
     /// disk whose document write failed names its segment like the previous journal of a clean
-    /// save, so an unreadable one is not reported (ADR-0057's #412 addendum).
+    /// save, so an unreadable one is not reported (ADR-0057's #412 addendum). **Since filed
+    /// (#412).**
     fn newer_unreadable(&self) -> Option<ReplayStop> {
         let base = self.chain().first()?.header.as_ref()?.base_rev;
         self.unreadable
