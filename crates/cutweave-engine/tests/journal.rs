@@ -735,10 +735,16 @@ fn an_unreadable_segment_of_a_save_that_did_not_land_is_a_loss() {
 
     let opened = ProjectStore::open(&folder).unwrap();
     let offer = opened.report.recovery.clone().expect("the loss is offered");
-    assert_eq!(offer.records, 2, "the chain that reads comes back: {offer:?}");
+    assert_eq!(
+        offer.records, 2,
+        "the chain that reads comes back: {offer:?}"
+    );
     assert_eq!(offer.last_rev, after_save.committed_rev);
     assert!(offer.chain_incomplete, "{offer:?}");
-    assert!(offer.records_lost, "the third edit will not come back: {offer:?}");
+    assert!(
+        offer.records_lost,
+        "the third edit will not come back: {offer:?}"
+    );
     drop(opened);
 
     let s = open_session(&folder, &SessionOptions::default());
@@ -781,7 +787,10 @@ fn a_damaged_previous_journal_of_the_same_revision_is_not_a_loss() {
         (previous, s.handle.committed_snapshot().doc.clone())
     };
     assert_eq!(previous.file_name().unwrap(), "1.jnl");
-    assert!(segments(&folder).contains(&previous), "the previous journal is kept");
+    assert!(
+        segments(&folder).contains(&previous),
+        "the previous journal is kept"
+    );
     break_header(&previous);
 
     let opened = ProjectStore::open(&folder).unwrap();

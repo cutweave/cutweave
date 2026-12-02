@@ -842,11 +842,7 @@ fn refused_sources(r: Result<Value, CmdError>) -> (String, BTreeSet<String>, Str
     match r {
         Err(CmdError::Invalid {
             path, quoted, msg, ..
-        }) => (
-            path,
-            quoted.into_iter().map(|q| q.text).collect(),
-            msg,
-        ),
+        }) => (path, quoted.into_iter().map(|q| q.text).collect(), msg),
         other => panic!("expected Invalid, got {other:?}"),
     }
 }
@@ -885,8 +881,12 @@ fn an_agent_collects_media_only_from_the_project_or_its_folders() {
         ctx
     };
     let outside = BTreeSet::from(
-        ["Footage/day1/clip.mp4", "Footage/day2/clip.mp4", "Sounds/rain.wav"]
-            .map(|rel| s(&f.t.path(rel))),
+        [
+            "Footage/day1/clip.mp4",
+            "Footage/day2/clip.mp4",
+            "Sounds/rain.wav",
+        ]
+        .map(|rel| s(&f.t.path(rel))),
     );
     for name in ["project.collect_estimate", "project.collect"] {
         let r = f.call(
@@ -905,11 +905,7 @@ fn an_agent_collects_media_only_from_the_project_or_its_folders() {
     }
     assert!(!dest.exists(), "nothing was copied");
 
-    let mut ctx = restricted(&[
-        f.t.path("Allowed"),
-        f.t.path("Footage"),
-        f.t.path("Sounds"),
-    ]);
+    let mut ctx = restricted(&[f.t.path("Allowed"), f.t.path("Footage"), f.t.path("Sounds")]);
     let jobs = ctx.jobs.clone();
     let out = f
         .call("project.collect", &mut ctx, json!({"dest": s(&dest)}))
@@ -995,13 +991,8 @@ fn an_agent_collects_fonts_only_from_the_project_or_its_folders() {
         ctx.allowed_roots = roots.map(|r| AllowedRoots::new(r.iter().cloned()));
         ctx
     };
-    let estimate = |ctx: &mut CollectCtx| {
-        f.call(
-            "project.collect_estimate",
-            ctx,
-            json!({"dest": s(&dest)}),
-        )
-    };
+    let estimate =
+        |ctx: &mut CollectCtx| f.call("project.collect_estimate", ctx, json!({"dest": s(&dest)}));
 
     // A font file elsewhere on the disk (a licensed one, say) needs the user's say.
     let paid = font('a', Some(licensed.clone()), None);

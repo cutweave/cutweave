@@ -87,7 +87,9 @@ fn stop_loses_records(reason: &StopReason, at_end: bool) -> bool {
 /// landed left the work in it newer than the document.
 fn named_base_rev(path: &Path) -> Option<Rev> {
     let stem = path.file_stem()?.to_str()?;
-    let (rev, k) = stem.split_once('-').map_or((stem, None), |(r, k)| (r, Some(k)));
+    let (rev, k) = stem
+        .split_once('-')
+        .map_or((stem, None), |(r, k)| (r, Some(k)));
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if !digits(rev) || !k.is_none_or(digits) {
         return None;

@@ -167,8 +167,14 @@ fn a_named_thread_left_running_fails_the_leak_check() {
         return;
     };
     assert_eq!(seen, ["cw-leak-probe"]);
-    assert!(caught.is_err(), "a named thread left running must fail the check");
-    assert!(assert_engine_threads_end(THREADS_END), "and pass once it ended");
+    assert!(
+        caught.is_err(),
+        "a named thread left running must fail the check"
+    );
+    assert!(
+        assert_engine_threads_end(THREADS_END),
+        "and pass once it ended"
+    );
 }
 
 /// Acceptance 2: cold start to ready (server bound, run-file written) with an empty project.

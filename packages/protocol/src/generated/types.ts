@@ -7480,7 +7480,8 @@ export type Project = {
  *  `Invalid` at `/dest` when the files do not fit on the drive, the folder already holds a
  *  project or the `.zip` already exists, and at `/media` when a media file is missing (relink
  *  it first). `project.collect_estimate` with the same folder says what would be bundled.
- *  Agents and headless callers may only archive into folders the user approved.
+ *  Agents and headless callers may only archive into folders the user approved, and only
+ *  bundle files inside the project's folder or those folders, as for `project.collect`.
  */
 export type ProjectArchive = {
 	/**
@@ -7547,7 +7548,9 @@ export type ProjectClosed = {
  *  already holds a project, and at `/media` when a media file is missing (relink it first).
  *  An image sequence is copied whole, every picture under its own name in one folder; a
  *  picture that is gone counts as a missing file.
- *  Agents and headless callers may only collect into folders the user approved.
+ *  Agents and headless callers may only collect into folders the user approved, and only copy
+ *  files inside the project's folder or those folders: a file elsewhere fails with `Invalid` at
+ *  `/media` (`/fonts` for a font file), its path in `quoted`; ask the user to add its folder.
  */
 export type ProjectCollect = {
 	/**
@@ -7570,7 +7573,8 @@ export type ProjectCollect = {
  *  Says what `project.collect` with the same params would copy: how many media files, how many
  *  bytes, the free space on the destination drive and whether the files fit, and which media
  *  cannot be copied because their file is missing (an image sequence counts every picture, and
- *  is listed with `missing_frames` when some are gone). Changes nothing.
+ *  is listed with `missing_frames` when some are gone). Changes nothing. Refused like
+ *  `project.collect` when an agent may not copy a file the project uses.
  */
 export type ProjectCollectEstimate = {
 	/**
