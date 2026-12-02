@@ -28,12 +28,21 @@
 //!
 //! **Who may write where.** Agents and headless callers may only collect into the folders the
 //! user approved ([`CollectCtx::allowed_roots`]), as for `export.start`.
+//!
+//! **What may be copied (ADR-0058, #392).** A project document is untrusted input: the paths in
+//! it are its claims. For agents and headless callers a collect copies only files inside the
+//! project's folder or the folders they may use; a source anywhere else refuses the collect
+//! (and its estimate) with `Invalid`, its path quoted, before anything is read from it. A
+//! font's `path_rel` is resolved through `inside`, so one that leaves the project's folder names
+//! no file at all. **Since filed (#393):** the editor (no
+//! `allowed_roots`) still copies a source outside those folders without asking, because there
+//! is no list yet in which the person ticks what may go in.
 
 use std::{
     collections::{BTreeMap, HashMap},
     fs,
     io::{self, Read, Seek, SeekFrom, Write},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     sync::Arc,
 };
 
@@ -479,18 +488,40 @@ fn plan_fonts(
     }
 }
 
-/// The file of a project font now: `path_abs`, else `path_rel` below the project folder.
+/// The file of a project font now: `path_rel` below the project folder, else `path_abs`.
+///
+/// `path_rel` is resolved through [`below`], so one that leaves the folder (`..`) names no file
+/// (#392). The folder's own copy comes first: a font is known by its content hash, so any file
+/// that holds it will do, and the one inside the project needs nobody's say to be copied, where
+/// `path_abs` may be outside the folders the caller may use ([`check_sources`]).
 fn font_file(font: &cutweave_model::FontAsset, project_root: Option<&str>) -> Option<PathBuf> {
-    let absolute = font.path_abs.as_deref().map(PathBuf::from);
     let relative = font
         .path_rel
         .as_deref()
         .zip(project_root)
-        .map(|(rel, root)| Path::new(root).join(rel));
-    [absolute, relative]
+        .and_then(|(rel, root)| below(root, rel));
+    let absolute = font.path_abs.as_deref().map(PathBuf::from);
+    [relative, absolute]
         .into_iter()
         .flatten()
         .find(|p| p.is_file())
+}
+
+/// `rel` below the folder `root`, when it stays inside it: the path goes through [`inside`],
+/// which refuses `..`, and each part must be a plain name (on Windows `C:` would otherwise take
+/// the path to another drive). `None` for anything else.
+fn below(root: &str, rel: &str) -> Option<PathBuf> {
+    let parts = inside(root, &format!("{root}/{rel}"))?;
+    let mut out = PathBuf::from(root);
+    for part in parts {
+        let mut components = Path::new(&part).components();
+        match (components.next(), components.next()) {
+            (Some(Component::Normal(name)), None) => out.push(name),
+            (Some(Component::CurDir), None) => {}
+            _ => return None,
+        }
+    }
+    Some(out)
 }
 
 /// `<hash>.<ext>`: the name of a font in the copy, from its content hash (two projects' copies
@@ -895,6 +926,62 @@ pub(super) fn check_dest(dest: &str, ctx: &CollectCtx) -> Result<(), CmdError> {
     Ok(())
 }
 
+/// The most source paths a refusal of [`check_sources`] quotes; the message counts them all.
+const MAX_QUOTED_SOURCES: usize = 10;
+
+/// Whether a collect may copy `from` for a caller limited to `roots` without asking the user
+/// (ADR-0058, #392): `from` lies inside the project's folder, both as written ([`inside`], which
+/// refuses `..`) and where it really is (a link in the folder that leads out of it does not
+/// count), or inside one of `roots` ([`AllowedRoots::allows`]).
+fn may_copy(from: &Path, project_root: Option<&str>, roots: &AllowedRoots) -> bool {
+    let from = from.to_string_lossy();
+    let in_project = project_root.is_some_and(|root| {
+        inside(root, &from).is_some() && AllowedRoots::new([root]).allows(&from)
+    });
+    in_project || roots.allows(&from)
+}
+
+/// Refuses a plan that would copy a file from outside the project's folder and the folders the
+/// caller may use (ADR-0058, #392): `Invalid` at `/media` (or `/fonts` when the first such file is
+/// a font), with the paths quoted as the document's words, not the engine's (ADR-0028). Runs
+/// before any source is read. Only for callers with `allowed_roots` (agents and headless); see
+/// the module docs for the editor.
+fn check_sources(plan: &CollectPlan, ctx: &CollectCtx) -> Result<(), CmdError> {
+    let Some(roots) = &ctx.allowed_roots else {
+        return Ok(());
+    };
+    let root = ctx.project_root.as_deref();
+    let outside: Vec<&PlannedFile> = plan
+        .files
+        .iter()
+        .filter(|f| !may_copy(&f.from, root, roots))
+        .collect();
+    let Some(first) = outside.first() else {
+        return Ok(());
+    };
+    let (pointer, what) = if first.media.is_empty() {
+        ("/fonts", "a font file")
+    } else {
+        ("/media", "a media file")
+    };
+    let more = match outside.len() - 1 {
+        0 => String::new(),
+        n => format!(" (and {n} more files)"),
+    };
+    let mut err = CmdError::invalid(
+        pointer,
+        format!(
+            "{what} of the project{more} is outside the project's folder and the folders you \
+             may use, and collect copies a file from elsewhere only with the user's say; \
+             {OUTSIDE_ROOTS_HINT}"
+        ),
+    );
+    for file in outside.iter().take(MAX_QUOTED_SOURCES) {
+        err = err.quoting(QuotedText::path(file.from.to_string_lossy()));
+    }
+    Err(err)
+}
+
 /// The plan and estimate of a request, after checking it.
 pub(super) fn prepare(
     options: &CollectOptions,
@@ -914,16 +1001,18 @@ pub(super) fn prepare(
             "that folder already holds a project; choose an empty folder",
         ));
     }
-    Ok(estimate(options, ctx))
+    estimate(options, ctx)
 }
 
-/// The plan of a request and what it takes; only the files and the space are looked at.
+/// The plan of a request and what it takes; only the files and the space are looked at. A
+/// source the caller may not copy refuses it first ([`check_sources`]).
 pub(super) fn estimate(
     options: &CollectOptions,
     ctx: &CollectCtx,
-) -> (CollectPlan, CollectEstimate) {
+) -> Result<(CollectPlan, CollectEstimate), CmdError> {
     let dest = Path::new(&options.dest);
     let plan = plan_collect(&ctx.doc, ctx.project_root.as_deref(), options);
+    check_sources(&plan, ctx)?;
     let mut bytes = 0_u64;
     let mut missing: Vec<CollectMissing> = Vec::new();
     // An image sequence is listed once, with the number of its pictures that are gone.
@@ -969,7 +1058,7 @@ pub(super) fn estimate(
         missing,
         trimmed: u32::try_from(trimmed).unwrap_or(u32::MAX),
     };
-    (plan, estimate)
+    Ok((plan, estimate))
 }
 
 /// Refuses a copy its estimate says cannot be made: a media file is missing (or a picture of an
@@ -1016,7 +1105,8 @@ pub(super) fn check_ready(estimate: &CollectEstimate) -> Result<(), CmdError> {
 /// Says what `project.collect` with the same params would copy: how many media files, how many
 /// bytes, the free space on the destination drive and whether the files fit, and which media
 /// cannot be copied because their file is missing (an image sequence counts every picture, and
-/// is listed with `missing_frames` when some are gone). Changes nothing.
+/// is listed with `missing_frames` when some are gone). Changes nothing. Refused like
+/// `project.collect` when an agent may not copy a file the project uses.
 #[wire]
 pub struct ProjectCollectEstimate {
     /// Absolute path of the folder to collect into: a new or empty folder, or the folder of
@@ -1097,7 +1187,9 @@ pub struct ProjectCollectOutput {
 /// already holds a project, and at `/media` when a media file is missing (relink it first).
 /// An image sequence is copied whole, every picture under its own name in one folder; a
 /// picture that is gone counts as a missing file.
-/// Agents and headless callers may only collect into folders the user approved.
+/// Agents and headless callers may only collect into folders the user approved, and only copy
+/// files inside the project's folder or those folders: a file elsewhere fails with `Invalid` at
+/// `/media` (`/fonts` for a font file), its path in `quoted`; ask the user to add its folder.
 #[command(
     name = "project.collect",
     menu = "File/Collect",
@@ -1168,4 +1260,33 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .register::<ProjectCollect>()?
         .register::<ProjectCollectEstimate>()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// #392: a font's `path_rel` resolves below the project's folder or not at all.
+    #[test]
+    fn a_relative_path_resolves_only_below_the_folder() {
+        let root = if cfg!(windows) {
+            "C:\\Projects\\Promo"
+        } else {
+            "/projects/Promo"
+        };
+        let at = |parts: &[&str]| parts.iter().fold(PathBuf::from(root), |p, x| p.join(x));
+        assert_eq!(below(root, "fonts/a.ttf"), Some(at(&["fonts", "a.ttf"])));
+        assert_eq!(below(root, "fonts\\a.ttf"), Some(at(&["fonts", "a.ttf"])));
+        assert_eq!(below(root, "./fonts/a.ttf"), Some(at(&["fonts", "a.ttf"])));
+        for climbing in ["../a.ttf", "fonts/../../a.ttf", "fonts/.."] {
+            assert_eq!(below(root, climbing), None, "{climbing}");
+        }
+        assert_eq!(below(root, ""), None, "the folder itself is no file");
+        // A rooted `path_rel` is read below the folder, never as a path of its own.
+        assert_eq!(below(root, "/etc/passwd"), Some(at(&["etc", "passwd"])));
+        if cfg!(windows) {
+            assert_eq!(below(root, "D:\\secret.ttf"), None, "another drive");
+            assert_eq!(below(root, "fonts/C:/a.ttf"), None, "a drive inside");
+        }
+    }
 }
