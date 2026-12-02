@@ -33,8 +33,18 @@
 //!   call lets go of them all and goes to the decoder as before. A frame from there is the
 //!   decoder's own `next_frame`, bit-identical to a seek to it (as [`ReadBack`](crate::ReadBack)
 //!   relies on too). The last frame of a stream is always left to the decoder (end-of-stream
-//!   rules), and frames nobody asked for within 2 s are let go, so a stopped playback does not
-//!   hold pictures. A checkout without it (the default) decodes nothing ahead.
+//!   rules). Frames nobody asked for within 2 s are let go, so a stopped playback does not hold
+//!   pictures, and the decoder moves back to the frame after the last one it returned (a decode
+//!   from the keyframe while nothing waits), so resuming playback there does not decode the GOP
+//!   again; a call that comes meanwhile cancels the move. The read-ahead is the checkout's, not
+//!   the decoder's: a checkout without it (the default) decodes nothing ahead.
+//! - **Modes share decoders on long-GOP streams.** There a decoder opened for
+//!   [`DecodeMode::Seek`](crate::DecodeMode) and one for `Sequential` are the same (frame
+//!   threads, or one hardware thread, either way; only intra-only streams thread differently),
+//!   so a checkout with no decoder of its own mode positioned before `near` takes one of the
+//!   other mode that reaches `near` by decoding forward in the same GOP: playback that starts
+//!   where a paused frame was just decoded continues on its decoder instead of opening one
+//!   (issue #311).
 //!
 //! A [`DecoderLease`] is a [`VideoDecoder`]; releasing it ([`DecoderPool::release`] or dropping
 //! it) returns the decoder to the pool. A decoder that failed (anything but a cancel or an
@@ -166,6 +176,9 @@ struct Inbox {
     asked: Instant,
     /// The decoder's hardware state after its last decode (for calls answered from `ahead`).
     hw: Hw,
+    /// The token of a move back to where a reader resumes (see `run_worker`), while it runs: a
+    /// call cancels it.
+    rewinding: Option<CancelToken>,
     /// The worker was dropped: the thread ends.
     closed: bool,
 }
@@ -277,11 +290,32 @@ impl WorkerShared {
     }
 }
 
-/// Frames decoded ahead and frames served from there, over a pool's life.
-#[derive(Debug, Default)]
+/// Frames decoded ahead and frames served from there, over a pool's life, and how long frames
+/// decoded ahead wait for a call before they are let go.
+#[derive(Debug)]
 struct AheadCounts {
     decoded: AtomicU64,
     served: AtomicU64,
+    /// Rewinds after frames ahead were let go (see `rewind`).
+    rewinds: AtomicU64,
+    idle_ms: AtomicU64,
+}
+
+impl Default for AheadCounts {
+    fn default() -> AheadCounts {
+        AheadCounts {
+            decoded: AtomicU64::new(0),
+            served: AtomicU64::new(0),
+            rewinds: AtomicU64::new(0),
+            idle_ms: AtomicU64::new(u64::try_from(AHEAD_IDLE.as_millis()).unwrap_or(u64::MAX)),
+        }
+    }
+}
+
+impl AheadCounts {
+    fn idle(&self) -> Wall {
+        Wall::from_millis(self.idle_ms.load(Ordering::Relaxed))
+    }
 }
 
 /// A decoder running calls on its own thread, and decoding ahead between them when the caller
@@ -319,6 +353,7 @@ impl Worker {
                     is_hw,
                     failed: hw_failed,
                 },
+                rewinding: None,
                 closed: false,
             }),
             work: Condvar::new(),
@@ -394,6 +429,10 @@ impl Worker {
                 drop(job); // answers "stopped"
             } else {
                 inbox.jobs.push_back(job);
+                if let Some(rewind) = &inbox.rewinding {
+                    // The call goes first; the decoder is wherever the rewind stopped.
+                    rewind.cancel();
+                }
                 drop(inbox);
                 self.shared.work.notify_all();
             }
@@ -420,7 +459,13 @@ impl Worker {
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        self.shared.lock().closed = true;
+        {
+            let mut inbox = self.shared.lock();
+            inbox.closed = true;
+            if let Some(rewind) = &inbox.rewinding {
+                rewind.cancel();
+            }
+        }
         self.shared.stop.cancel();
         self.shared.work.notify_all();
     }
@@ -510,13 +555,14 @@ fn run_worker(mut decoder: Box<dyn VideoDecoder>, shared: &WorkerShared, index: 
                 .unwrap_or_else(PoisonError::into_inner);
         } else {
             let idle = inbox.asked.elapsed();
-            if idle >= AHEAD_IDLE {
-                inbox.drop_ahead();
+            let limit = shared.counts.idle();
+            if idle >= limit {
+                inbox = rewind(inbox, decoder.as_mut(), shared, index);
                 continue;
             }
             inbox = shared
                 .work
-                .wait_timeout(inbox, AHEAD_IDLE.saturating_sub(idle))
+                .wait_timeout(inbox, limit.saturating_sub(idle))
                 .map_or_else(|e| e.into_inner().0, |(guard, _)| guard);
         }
     }
@@ -526,6 +572,48 @@ fn run_worker(mut decoder: Box<dyn VideoDecoder>, shared: &WorkerShared, index: 
     drop(inbox);
     drop(jobs);
     drop(decoder);
+}
+
+/// Playback stopped: lets go of the frames decoded ahead, stops reading ahead until a call asks
+/// again, and moves the decoder back to the frame after the last one a call got. Without the
+/// move the decoder would sit past the frames let go, and resuming playback would decode its
+/// GOP again from the keyframe (a hitch when it resumes); with it, that decode happens now,
+/// while nothing waits, and the frame a reader asks for next is the one the decoder holds (a
+/// seek to it returns it again). A call that comes meanwhile cancels the move and goes first.
+fn rewind<'a>(
+    mut inbox: MutexGuard<'a, Inbox>,
+    decoder: &mut dyn VideoDecoder,
+    shared: &'a WorkerShared,
+    index: &FrameIndex,
+) -> MutexGuard<'a, Inbox> {
+    let back_to = inbox.returned.and_then(|p| {
+        let n = index.frame_at(p) + 1;
+        if n < index.frame_count() {
+            index.time_of(n)
+        } else {
+            None
+        }
+    });
+    inbox.drop_ahead();
+    inbox.depth = 0;
+    let Some(t) = back_to else {
+        return inbox;
+    };
+    let token = CancelToken::new();
+    inbox.rewinding = Some(token.clone());
+    drop(inbox);
+    decoder.set_cancel(Some(token));
+    // The frame itself is not kept: the decoder holds it.
+    let rewound = decoder.seek_exact(t).is_ok();
+    decoder.set_cancel(None);
+    let hw = Hw::of(decoder);
+    let mut inbox = shared.lock();
+    inbox.rewinding = None;
+    inbox.hw = hw;
+    if rewound {
+        shared.counts.rewinds.fetch_add(1, Ordering::Relaxed);
+    }
+    inbox
 }
 
 /// The frame after the one with pts `returned` (the first frame without one), by seeking to it;
@@ -566,11 +654,24 @@ struct State {
     evicted: u64,
     /// A decoder of this media went over from hardware to software: later ones open in software.
     hw_failed: bool,
+    /// Whether the index says long-GOP (some frame decodes from an earlier keyframe), once known.
+    long_gop: Option<bool>,
 }
 
 impl State {
     fn live(&self) -> usize {
         self.idle.len() + self.busy + self.opening
+    }
+
+    /// The index when the stream is long-GOP (worked out once per pool): then a decoder opened
+    /// for either [`DecodeMode`](crate::DecodeMode) is the same decoder (frame threads, or one
+    /// hardware thread, in both), and [`pick`] may hand one out for the other.
+    fn long_gop_index(&mut self) -> Option<Arc<FrameIndex>> {
+        let index = self.index.as_ref()?;
+        let long = *self
+            .long_gop
+            .get_or_insert_with(|| index.max_decode_distance() > 1);
+        long.then(|| Arc::clone(index))
     }
 }
 
@@ -685,6 +786,25 @@ impl DecoderPool {
         )
     }
 
+    /// Times a decoder let go of frames it decoded ahead because no call came for them, and
+    /// moved back to the frame after the last one it returned (playback stopped), over the
+    /// pool's life.
+    #[must_use]
+    pub fn read_ahead_rewinds(&self) -> u64 {
+        self.shared.ahead.rewinds.load(Ordering::Relaxed)
+    }
+
+    /// The same pool letting go of frames decoded ahead after `idle` without a call instead of
+    /// 2 s (tests, tuning).
+    #[must_use]
+    pub fn with_read_ahead_idle(self, idle: Wall) -> DecoderPool {
+        self.shared.ahead.idle_ms.store(
+            u64::try_from(idle.as_millis()).unwrap_or(u64::MAX),
+            Ordering::Relaxed,
+        );
+        self
+    }
+
     /// Whether a decoder of this media went over from hardware to software after a failure
     /// ([`VideoDecoder::hw_failed`], WP-1D.04). From then on, for the pool's life (the media's
     /// session), every decoder it opens decodes in software, whatever the checkout's
@@ -731,11 +851,18 @@ impl DecoderPool {
         }
         loop {
             cancel.check()?;
-            if let Some(i) = pick(&st.idle, opts, near) {
+            let long_gop = st.long_gop_index();
+            if let Some(i) = pick(&st.idle, opts, near, long_gop.as_deref()) {
                 let idle = st.idle.swap_remove(i);
                 st.busy += 1;
                 drop(st);
-                return Ok(self.lease(idle.worker, idle.opts, idle.position, cancel));
+                // The decoder keeps the options it was opened with (another mode, on a long-GOP
+                // stream); the read-ahead is this caller's.
+                let held = DecodeOpts {
+                    read_ahead: opts.read_ahead,
+                    ..idle.opts
+                };
+                return Ok(self.lease(idle.worker, held, idle.position, cancel));
             }
             // Only one decoder scans the file for the index; the others wait for it.
             let index_pending = st.index.is_none() && st.opening > 0;
@@ -856,8 +983,16 @@ impl fmt::Debug for DecoderPool {
 }
 
 /// The idle decoder to hand out for `opts` and `near`: among those opened with the same
-/// options, the one whose last frame is closest before `near`, else the most recently used.
-fn pick(idle: &[Idle], opts: &DecodeOpts, near: Option<Time>) -> Option<usize> {
+/// options, the one whose last frame is closest before `near`; else, on a long-GOP stream
+/// (`long_gop` is its index), one opened for the other mode that reaches `near` by decoding
+/// forward in the same GOP (playback starting where a paused frame was decoded: no decoder to
+/// open, no GOP to decode again); else the most recently used with the same options.
+fn pick(
+    idle: &[Idle],
+    opts: &DecodeOpts,
+    near: Option<Time>,
+    long_gop: Option<&FrameIndex>,
+) -> Option<usize> {
     let candidates = || {
         idle.iter()
             .enumerate()
@@ -869,7 +1004,34 @@ fn pick(idle: &[Idle], opts: &DecodeOpts, near: Option<Time>) -> Option<usize> {
             .max_by_key(|(_, d)| d.position)
             .map(|(i, _)| i)
     });
-    before.or_else(|| candidates().max_by_key(|(_, d)| d.used).map(|(i, _)| i))
+    let other_mode = || {
+        let (t, index) = (near?, long_gop?);
+        let key = |time: Time| {
+            index
+                .frames()
+                .get(index.frame_at(time))
+                .map(|f| f.start_idx)
+        };
+        let gop = key(t)?;
+        idle.iter()
+            .enumerate()
+            .filter(|(_, d)| d.opts.mode != opts.mode && same_but_mode(&d.opts, opts))
+            .filter(|(_, d)| d.position.is_some_and(|p| p <= t && key(p) == Some(gop)))
+            .max_by_key(|(_, d)| d.position)
+            .map(|(i, _)| i)
+    };
+    before
+        .or_else(other_mode)
+        .or_else(|| candidates().max_by_key(|(_, d)| d.used).map(|(i, _)| i))
+}
+
+/// Whether `a` and `b` open the same decoder but for their [`DecodeMode`](crate::DecodeMode).
+fn same_but_mode(a: &DecodeOpts, b: &DecodeOpts) -> bool {
+    DecodeOpts {
+        mode: b.mode,
+        ..a.clone()
+    }
+    .same_decoder(b)
 }
 
 fn least_recently_used(idle: &[Idle]) -> Option<usize> {

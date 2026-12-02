@@ -445,18 +445,125 @@ fn next_frame_reads_on_in_order_through_the_read_ahead_to_the_end() {
 
 #[test]
 fn frames_nobody_asks_for_are_let_go_and_reading_on_stays_in_order() {
+    // One 300-frame GOP, 2 ms a frame: a decode from the keyframe to frame 251 takes 0.5 s.
+    let backend = FakeBackend::new()
+        .with_frame_cost(Wall::from_millis(2))
+        .with_media(
+            CLIP,
+            FakeMedia::video(FakeVideo::new(32, 18, FrameRate::FPS_30, 600).with_gop(300)),
+        );
+    let pool = pool_on(&backend, 1).with_read_ahead_idle(Wall::from_millis(100));
+    let never = CancelToken::new();
+    let mut lease = pool.checkout(&playing(), None, &never).unwrap();
+    assert_eq!(seek_n(&mut lease, 250), 250);
+    drop(lease);
+    wait_read_ahead(&pool, 4);
+    // Playback stopped: the frames decoded ahead are let go after the idle time, and the
+    // decoder goes back to frame 251 meanwhile (it was at 254).
+    let deadline = Instant::now() + Wall::from_secs(20);
+    while pool.read_ahead_rewinds() == 0 {
+        assert!(Instant::now() < deadline, "never rewound");
+        thread::sleep(Wall::from_millis(5));
+    }
+    // So playback resumes at once, in order, without decoding the GOP again.
+    let mut lease = pool.checkout(&playing(), None, &never).unwrap();
+    let asked = Instant::now();
+    let frame = lease.next_frame().unwrap().unwrap();
+    let took = asked.elapsed();
+    assert_eq!(fake_frame_number(&frame), Some(251));
+    assert_eq!(
+        pool.read_ahead_counts().1,
+        0,
+        "251 was not served from the frames let go"
+    );
+    assert!(
+        took < Wall::from_millis(250),
+        "resuming took {took:?}: the GOP was decoded again"
+    );
+    drop(lease);
+    // A call while the decoder rewinds goes first.
+    let mut lease = pool.checkout(&playing(), None, &never).unwrap();
+    assert_eq!(seek_n(&mut lease, 260), 260);
+    drop(lease);
+    wait_read_ahead(&pool, 8);
+    let rewinds = pool.read_ahead_rewinds();
+    thread::sleep(Wall::from_millis(150));
+    let mut lease = pool.checkout(&playing(), None, &never).unwrap();
+    let asked = Instant::now();
+    // 101 frames from the keyframe: 0.2 s; behind the whole rewind it would be 0.7 s.
+    assert_eq!(seek_n(&mut lease, 100), 100);
+    let took = asked.elapsed();
+    assert_eq!(seek_n(&mut lease, 101), 101);
+    assert!(pool.read_ahead_rewinds() <= rewinds + 1);
+    assert!(
+        took < Wall::from_millis(450),
+        "the seek waited {took:?} for the rewind"
+    );
+}
+
+#[test]
+fn playback_starts_on_the_decoder_of_the_paused_frame_of_a_long_gop_stream() {
+    let backend = fake();
+    let pool = pool_on(&backend, 4);
+    let never = CancelToken::new();
+    // The paused frame, decoded for a seek (frame 30: the GOP of frames 24..=35).
+    let mut paused = pool
+        .checkout(&DecodeOpts::default(), Some(at(30)), &never)
+        .unwrap();
+    assert_eq!(seek_n(&mut paused, 30), 30);
+    drop(paused);
+    // Playback from there takes that decoder: nothing to open, frame 31 is one decode away.
+    let mut playing_lease = pool.checkout(&playing(), Some(at(31)), &never).unwrap();
+    assert_eq!(pool.opened(), 1, "the seek decoder plays on");
+    assert_eq!(
+        playing_lease.opts().mode,
+        DecodeMode::Seek,
+        "it keeps its options"
+    );
+    assert_eq!(
+        playing_lease.opts().read_ahead,
+        4,
+        "the read-ahead is the caller's"
+    );
+    assert_eq!(seek_n(&mut playing_lease, 31), 31);
+    drop(playing_lease);
+    // Not across a keyframe: playback in the next GOP opens its own decoder.
+    let mut lease = pool.checkout(&playing(), Some(at(40)), &never).unwrap();
+    assert_eq!(pool.opened(), 2);
+    assert_eq!(seek_n(&mut lease, 40), 40);
+    drop(lease);
+
+    // An intra stream: the modes thread differently, so they never share a decoder.
+    let intra = FakeBackend::new().with_media(
+        CLIP,
+        FakeMedia::video(FakeVideo::new(32, 18, FrameRate::FPS_30, 600).with_gop(1)),
+    );
+    let pool = pool_on(&intra, 4);
+    let mut paused = pool
+        .checkout(&DecodeOpts::default(), Some(at(30)), &never)
+        .unwrap();
+    assert_eq!(seek_n(&mut paused, 30), 30);
+    drop(paused);
+    let _lease = pool.checkout(&playing(), Some(at(31)), &never).unwrap();
+    assert_eq!(pool.opened(), 2);
+}
+
+#[test]
+fn the_read_ahead_is_the_callers_not_the_decoders() {
     let backend = fake();
     let pool = pool_on(&backend, 1);
     let never = CancelToken::new();
     let mut lease = pool.checkout(&playing(), None, &never).unwrap();
-    assert_eq!(seek_n(&mut lease, 50), 50);
+    assert_eq!(seek_n(&mut lease, 30), 30);
     drop(lease);
     wait_read_ahead(&pool, 4);
-    // Playback stopped: after 2 s the frames decoded ahead are let go (the decoder is past
-    // them now), and asking for the next frame in order still gives frame 51.
-    thread::sleep(Wall::from_millis(2_300));
-    let mut lease = pool.checkout(&playing(), None, &never).unwrap();
-    let frame = lease.next_frame().unwrap().unwrap();
-    assert_eq!(fake_frame_number(&frame), Some(51));
-    assert_eq!(pool.read_ahead_counts().1, 0, "51 was decoded again");
+    // The same decoder for a reader that does not ask for it (a reverse read-back): it reads
+    // nothing ahead after its calls.
+    let quiet = DecodeOpts::default().with_mode(DecodeMode::Sequential);
+    let mut lease = pool.checkout(&quiet, Some(at(200)), &never).unwrap();
+    assert_eq!(lease.opts().read_ahead, 0);
+    assert_eq!(seek_n(&mut lease, 200), 200);
+    drop(lease);
+    thread::sleep(Wall::from_millis(50));
+    assert_eq!(pool.read_ahead_counts().0, 4);
 }
