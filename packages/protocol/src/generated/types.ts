@@ -4102,7 +4102,13 @@ bounce?: boolean | null;
 /**  Preset name hint. */
 preset?: string | null };
 
-/**  A broken document invariant: what [`Project::validate`] reports. */
+/**
+ *  A broken document invariant: what [`Project::validate`] reports.
+ * 
+ *  Also a wire type: a project whose document breaks invariants opens read-only and lists them
+ *  in its status (ADR-0058, #391). Text fields (`path`, `key`, `name`, `reason`, a text `id`)
+ *  may carry the document's own words, so MCP labels them like any free-form string (#347).
+ */
 export type Invariant = 
 /**
  *  The document is not at the schema version this build edits (open it through
@@ -7992,6 +7998,12 @@ export type ProjectStatus = {
 	 *  `project.discard_recovery` (edits are refused until then).
 	 */
 	recovery: RecoveryInfo | null,
+	/**
+	 *  What the project's document breaks, when that is why it is read-only (ADR-0058): the
+	 *  first 100 broken invariants in validation order (`read_only` says how many there are).
+	 *  Their text fields are the document's own words. Absent otherwise.
+	 */
+	violations?: Invariant[],
 };
 
 /**

@@ -2575,6 +2575,64 @@ async fn media_text_is_wrapped_as_untrusted() {
     client.close().await;
 }
 
+/// ADR-0058, #391: an agent that opens a project whose document breaks an invariant gets what
+/// the app gets: the same read-only project and the same list of problems, not a refusal. The
+/// reason is the engine's own sentence and stays plain; the document's words inside a
+/// violation reach the agent labelled (#347). An edit is refused with that reason.
+#[tokio::test]
+async fn an_agent_opens_a_broken_document_read_only_with_the_same_violations() {
+    use cutweave_model::{FolderId, MediaFolder, Project};
+    let h = Harness::start(None);
+    let client = h.client(Profile::Standard, Revision::Stateless).await;
+    // A document someone sent: two top-level folders whose names differ only in case.
+    let mut doc = Project::new("Sent");
+    let (a, b) = (FolderId::from_u128(1), FolderId::from_u128(2));
+    let lower = INJECTION.to_lowercase();
+    doc.folders.insert(a, MediaFolder::new(a, INJECTION, None));
+    doc.folders
+        .insert(b, MediaFolder::new(b, lower.clone(), None));
+    let folder = h.dir.path().join("Sent");
+    cutweave_engine::project_io::ProjectStore::create(&folder, &doc)
+        .unwrap()
+        .close()
+        .unwrap();
+
+    let opened = client
+        .ok("project_open", json!({ "path": folder.to_string_lossy() }))
+        .await;
+    let status = &opened["project"];
+    let reason = status["read_only"]
+        .as_str()
+        .expect("the engine's own words, plain");
+    assert!(reason.contains("duplicate_folder_name"), "{reason}");
+    assert!(!reason.to_lowercase().contains("ignore"), "{reason}");
+    let violations = status["violations"].as_array().unwrap();
+    assert_eq!(violations.len(), 1, "{status}");
+    assert_eq!(violations[0]["invariant"], "duplicate_folder_name");
+    assert_eq!(
+        violations[0]["name"],
+        json!({ "untrusted": true, "text": lower })
+    );
+
+    // The same status the app reads from the engine, but for the labels.
+    let engine = serde_json::to_value(h.engine.handle().status().unwrap()).unwrap();
+    let mut seen = status.clone();
+    unwrap_untrusted(&mut seen);
+    assert_eq!(seen, engine);
+
+    let refused = client
+        .err(
+            "cutweave_execute",
+            json!({ "steps": [{ "cmd": "project.rename", "args": { "name": "Mine" } }] }),
+        )
+        .await;
+    assert_eq!(refused["error"]["code"], "unsupported", "{refused}");
+    let message = refused["error"]["message"].to_string();
+    assert!(message.contains("read-only"), "{refused}");
+    assert!(message.contains("duplicate_folder_name"), "{refused}");
+    client.close().await;
+}
+
 /// One `cutweave_query` waits for every job an import queued (#353, ADR-0056): `job.wait_all`
 /// is a catalog command on purpose, so it costs the tool list nothing and still answers in one
 /// call.
@@ -2859,6 +2917,13 @@ fn names_labels_paths_and_metadata_are_labelled_in_every_result() {
         ("project.info", "/allowed_roots/*"),
         ("project.open", "/project/name"),
         ("project.open", "/project/path"),
+        // A broken document's violations quote it (ADR-0058, #391).
+        ("project.open", "/project/violations/*/name"),
+        ("project.open", "/project/violations/*/key"),
+        ("project.open", "/project/violations/*/path"),
+        ("project.open", "/project/violations/*/reason"),
+        ("project.open", "/project/violations/*/id"),
+        ("project.close", "/project/violations/*/name"),
         ("media.list", "/media/*/name"),
         ("media.list", "/media/*/path"),
         ("media.list", "/media/*/note"),

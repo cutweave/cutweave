@@ -99,3 +99,56 @@ fn doc_comments_carry_no_rust_doctest_lines() {
     assert!(!ts.contains("# Ok::<"), "{ts}");
     assert!(!ts.contains("```"), "{ts}");
 }
+
+/// A read-only project lists the invariants its document breaks in its status (ADR-0058, #391),
+/// so every kind of field reads back as it was sent: ids, kinds, times, cycles and the text
+/// fields that carry the document's own words.
+#[test]
+fn invariants_round_trip_through_their_wire_form() {
+    use cutweave_model::{FolderId, MediaKind, TrackKind};
+    let (s1, s2) = (SequenceId::from_u128(1), SequenceId::from_u128(2));
+    let (folder, other) = (FolderId::from_u128(3), FolderId::from_u128(4));
+    let samples = [
+        Invariant::DuplicateFolderName {
+            parent: None,
+            first: folder,
+            second: other,
+            name: "Private Footage".into(),
+        },
+        Invariant::CustomNamespace {
+            path: "/custom".into(),
+            key: "not a namespace".into(),
+        },
+        Invariant::DanglingReference {
+            path: "/folders/fld_x/parent".into(),
+            kind: EntityKind::Folder,
+            id: other.to_string(),
+        },
+        Invariant::IncompatibleMedia {
+            item: ItemId::from_u128(5),
+            track: TrackId::from_u128(6),
+            track_kind: TrackKind::Audio,
+            media: MediaId::from_u128(7),
+            media_kind: MediaKind::Image,
+        },
+        Invariant::SourceOutOfBounds {
+            item: ItemId::from_u128(5),
+            media: MediaId::from_u128(7),
+            source_end: Time::from_flicks(2 * 705_600_000).unwrap(),
+            media_duration: Duration::from_flicks(705_600_000).unwrap(),
+        },
+        Invariant::CompoundCycle {
+            cycle: vec![s1, s2, s1],
+        },
+        Invariant::LinkedGroupTooSmall {
+            group: GroupId::from_u128(8),
+            members: 1,
+        },
+    ];
+    for invariant in samples {
+        let wire = serde_json::to_value(&invariant).unwrap();
+        assert!(wire["invariant"].is_string(), "{wire}");
+        let back: Invariant = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(back, invariant, "{wire}");
+    }
+}

@@ -267,6 +267,127 @@ fn opening_a_locked_project_fails_and_keeps_the_current_document() {
     engine.shutdown();
 }
 
+/// `<dir>/<name>`: a project whose document breaks an invariant (two top-level folders whose
+/// names differ only in case) and one more of each kind in `extra` folders whose parents are
+/// gone. Written unchecked, as a hand-made or generated document reaches the disk.
+fn broken_project(dir: &Path, name: &str, extra: u128) -> std::path::PathBuf {
+    use cutweave_model::{FolderId, MediaFolder, Project};
+    let mut doc = Project::new(name);
+    let (a, b) = (FolderId::from_u128(1), FolderId::from_u128(2));
+    doc.folders
+        .insert(a, MediaFolder::new(a, "Private Footage", None));
+    doc.folders
+        .insert(b, MediaFolder::new(b, "private footage", None));
+    for n in 0..extra {
+        let (id, gone) = (
+            FolderId::from_u128(100 + n),
+            FolderId::from_u128(10_000 + n),
+        );
+        doc.folders
+            .insert(id, MediaFolder::new(id, format!("Orphan {n}"), Some(gone)));
+    }
+    let folder = dir.join(name);
+    ProjectStore::create(&folder, &doc)
+        .unwrap()
+        .close()
+        .unwrap();
+    folder
+}
+
+/// ADR-0058, #391: a project whose document breaks an invariant opens read-only through the
+/// engine, the same for every caller: the status names the rules and lists the violations, an
+/// edit and a save are refused with that reason, the folder is not locked, and Save as writes a
+/// copy that opens the same way.
+#[test]
+fn a_broken_document_opens_read_only_with_its_violations() {
+    let t = TempDir::new("broken");
+    let folder = broken_project(t.path(), "Broken", 0);
+    let document = folder.join("Broken.cutweave");
+    let original = std::fs::read(&document).unwrap();
+    let engine = Engine::start(oneshot(t.path())).unwrap();
+    let handle = engine.handle();
+    let conn = handle.connect(&agent("cli")).unwrap();
+
+    let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+    let status = &opened["project"];
+    assert_eq!(status["state"], "open");
+    assert_eq!(status["dirty"], false);
+    assert_eq!(status["saved_rev"], serde_json::Value::Null);
+    let reason = status["read_only"].as_str().unwrap();
+    assert!(reason.contains("1 place"), "{reason}");
+    assert!(reason.contains("duplicate_folder_name"), "{reason}");
+    assert!(!reason.to_lowercase().contains("footage"), "{reason}");
+    assert_eq!(
+        status["violations"],
+        json!([{
+            "invariant": "duplicate_folder_name",
+            "parent": null,
+            "first": folder_id(1),
+            "second": folder_id(2),
+            "name": "private footage",
+        }])
+    );
+    // The engine's own status says the same, and `project.opened` carried it.
+    assert_eq!(
+        serde_json::to_value(handle.status().unwrap()).unwrap(),
+        *status
+    );
+    // Not locked: another reader opens it, read-only for the same reason.
+    let other = ProjectStore::open(&folder).unwrap();
+    assert!(other.report.read_only.is_some());
+    drop(other);
+
+    let err = conn
+        .call(Call::new("project.rename", json!({ "name": "Renamed" })))
+        .unwrap_err();
+    assert_eq!(err.code(), "unsupported");
+    assert!(err.to_string().contains("read-only"), "{err}");
+    assert!(err.to_string().contains("duplicate_folder_name"), "{err}");
+    let err = conn.call(Call::new("project.save", json!({}))).unwrap_err();
+    assert_eq!(err.code(), "unsupported");
+    assert_eq!(std::fs::read(&document).unwrap(), original, "never written");
+
+    // Save as keeps a copy; the copy is the same document, so it opens read-only too.
+    let copy = t.path().join("Copy");
+    must(&conn, "project.save_as", json!({ "path": path_str(&copy) }));
+    let status = serde_json::to_value(handle.status().unwrap()).unwrap();
+    assert!(
+        status["path"].as_str().unwrap().contains("Copy"),
+        "{status}"
+    );
+    assert!(status["read_only"].is_string(), "{status}");
+    assert_eq!(status["violations"].as_array().map(Vec::len), Some(1));
+    drop(conn);
+    engine.shutdown();
+}
+
+/// The status lists at most `MAX_REPORTED_VIOLATIONS`; its reason counts them all.
+#[test]
+fn a_status_lists_at_most_a_hundred_violations_and_counts_them_all() {
+    let t = TempDir::new("broken-many");
+    let folder = broken_project(t.path(), "Many", 150);
+    let engine = Engine::start(oneshot(t.path())).unwrap();
+    let conn = engine.handle().connect(&agent("cli")).unwrap();
+    let opened = must(&conn, "project.open", json!({ "path": path_str(&folder) }));
+    let status = &opened["project"];
+    // 100, as `ProjectStatus::violations` tells clients.
+    assert_eq!(cutweave_engine::MAX_REPORTED_VIOLATIONS, 100);
+    assert_eq!(status["violations"].as_array().map(Vec::len), Some(100));
+    let reason = status["read_only"].as_str().unwrap();
+    assert!(reason.contains("151 places"), "{reason}");
+    assert!(
+        reason.contains("duplicate_folder_name, dangling_reference"),
+        "{reason}"
+    );
+    drop(conn);
+    engine.shutdown();
+}
+
+/// The wire text of folder id `n`.
+fn folder_id(n: u128) -> String {
+    cutweave_model::FolderId::from_u128(n).to_string()
+}
+
 /// The session events among `events` (and `doc.reset`), by name, and the `project.opening` /
 /// `project.open_failed` payloads. Document events of earlier edits may still arrive (the doc
 /// actor's events are forwarded on their own thread), so they are left out.

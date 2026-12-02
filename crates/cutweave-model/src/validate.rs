@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     CURRENT_SCHEMA_VERSION, Clip, CollectionId, CollectionKind, Custom, Duration, EntityKind,
@@ -27,8 +27,20 @@ pub const SEQUENCE_SAMPLE_RATES: std::ops::RangeInclusive<u32> = 8_000..=384_000
 pub const TRACK_HEIGHTS: std::ops::RangeInclusive<u32> = 8..=512;
 
 /// A broken document invariant: what [`Project::validate`] reports.
+///
+/// Also a wire type: a project whose document breaks invariants opens read-only and lists them
+/// in its status (ADR-0058, #391). Text fields (`path`, `key`, `name`, `reason`, a text `id`)
+/// may carry the document's own words, so MCP labels them like any free-form string (#347).
 #[derive(
-    Clone, Debug, PartialEq, Eq, thiserror::Error, Serialize, schemars::JsonSchema, specta::Type,
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    thiserror::Error,
+    Serialize,
+    Deserialize,
+    schemars::JsonSchema,
+    specta::Type,
 )]
 #[serde(tag = "invariant", rename_all = "snake_case")]
 #[non_exhaustive]

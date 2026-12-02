@@ -3,6 +3,7 @@
 // engine's notices (WP-1L.03: the restart notice, the edit blocker, the title bar's status icon)
 // and the read-only banner (WP-1M.07). The notices sit at the top right, where the editor puts
 // them over the preview.
+import type { ItemId, SequenceId, TrackId } from "@cutweave/protocol";
 import { ToastProvider } from "@cutweave/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -246,6 +247,34 @@ function readOnly(): void {
 export const ReadOnly = {
   render: () => (
     <EditorStory seed={readOnly} size={{ width: "var(--layer-width-lg)" }}>
+      <ReadOnlyBanner />
+    </EditorStory>
+  ),
+};
+
+function readOnlyBroken(): void {
+  sessionStore.setState({
+    known: true,
+    readOnly: "the document breaks Cutweave's rules in 1 place (see violations): overlap",
+    violations: [
+      {
+        invariant: "overlap",
+        sequence: "seq_1" as SequenceId,
+        track: "trk_1" as TrackId,
+        first: "itm_1" as ItemId,
+        second: "itm_2" as ItemId,
+      },
+    ],
+  });
+}
+
+/**
+ * A project whose file breaks Cutweave's rules opens read-only too (ADR-0058): the banner says
+ * the file is left as it was, rather than that a newer version saved it.
+ */
+export const ReadOnlyBroken = {
+  render: () => (
+    <EditorStory seed={readOnlyBroken} size={{ width: "var(--layer-width-lg)" }}>
       <ReadOnlyBanner />
     </EditorStory>
   ),

@@ -14,8 +14,8 @@
 //! # Open, step by step (the WP-1C.02/1C.03 handoffs)
 //!
 //! 1. [`ProjectStore::open`] (the lock; exit code 10 at start when another process holds it).
-//! 2. Read-only store (newer schema): a doc actor whose commits are refused; no journal, no
-//!    autosave.
+//! 2. Read-only store (newer schema, or a document that breaks invariants, ADR-0058): a doc
+//!    actor whose commits are refused; no journal, no autosave.
 //! 3. Unsaved work in the journal: the saved document is shown, commits are refused and
 //!    `project.recovery_available` is sent until `project.recover` or
 //!    `project.discard_recovery`.
@@ -44,7 +44,7 @@ use cutweave_commands::{
     DocEvent, DocHandle, DocReset, HistoryLimits, RecvError, Registry, Rev, WallTime, wire,
 };
 use cutweave_jobs::JobManager;
-use cutweave_model::Project;
+use cutweave_model::{Invariant, Project};
 use cutweave_ops::view::{UiState, ViewChanged, ViewCtx};
 
 use crate::autosave::{
@@ -144,7 +144,16 @@ pub struct ProjectStatus {
     /// Unsaved work from a previous session awaiting `project.recover` or
     /// `project.discard_recovery` (edits are refused until then).
     pub recovery: Option<RecoveryInfo>,
+    /// What the project's document breaks, when that is why it is read-only (ADR-0058): the
+    /// first 100 broken invariants in validation order (`read_only` says how many there are).
+    /// Their text fields are the document's own words. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub violations: Vec<Invariant>,
 }
+
+/// The most violations a [`ProjectStatus`] lists: it goes with every `project.*` result and
+/// `project.opened`, and a document can break an invariant once per item.
+pub const MAX_REPORTED_VIOLATIONS: usize = 100;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -242,7 +251,7 @@ const RECOVERY_PENDING: &str = "unsaved work from a previous session awaits a de
 
 /// The phase of an open project.
 pub(crate) enum Phase {
-    /// Never written (newer schema or opened read-only): commits are refused.
+    /// Never written (newer schema, broken document or opened read-only): commits are refused.
     ReadOnly(ReadOnlyReason),
     /// Unsaved work awaits `project.recover` / `project.discard_recovery`; commits are refused.
     AwaitingRecovery {
@@ -350,6 +359,7 @@ impl Session {
             dirty: true,
             read_only: None,
             recovery: None,
+            violations: Vec::new(),
         };
         if let Some(p) = &self.project {
             status.state = SessionState::Open;
@@ -357,6 +367,13 @@ impl Session {
             match &p.phase {
                 Phase::ReadOnly(reason) => {
                     status.read_only = Some(reason.to_string());
+                    if let ReadOnlyReason::Invalid { violations, .. } = reason {
+                        status.violations = violations
+                            .iter()
+                            .take(MAX_REPORTED_VIOLATIONS)
+                            .cloned()
+                            .collect();
+                    }
                     status.dirty = false;
                 }
                 Phase::AwaitingRecovery { available, .. } => {

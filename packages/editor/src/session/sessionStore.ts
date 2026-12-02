@@ -8,7 +8,7 @@
 // `edit.cancel_tx` the live revision stays ahead of the committed one although the content is
 // the committed document (WP-1M.06 handoff).
 
-import type { Project, ProjectStatus, RecoveryInfo } from "@cutweave/protocol";
+import type { Invariant, Project, ProjectStatus, RecoveryInfo } from "@cutweave/protocol";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { hasAnyItem } from "../state/docIndex.ts";
@@ -50,8 +50,13 @@ export interface SessionState {
   /** The engine's project name (the document's own name wins when it is loaded). */
   readonly name: string;
   readonly dirty: boolean;
-  /** Why edits are refused (a project from a newer version), or `null`. */
+  /** Why edits are refused (a project from a newer version, or a broken one), or `null`. */
   readonly readOnly: string | null;
+  /**
+   * What the project's file breaks when that is why it is read-only (ADR-0058, #391): the
+   * engine's first 100 problems, empty otherwise. Their text is the file's own words.
+   */
+  readonly violations: readonly Invariant[];
   /** Unsaved work from a crashed session, waiting for Restore / Discard. */
   readonly recovery: RecoveryInfo | null;
   readonly stacks: UndoStacks;
@@ -80,6 +85,7 @@ export const initialSessionState: SessionState = {
   name: "",
   dirty: false,
   readOnly: null,
+  violations: [],
   recovery: null,
   stacks: EMPTY_STACKS,
   autosaveFailed: false,
@@ -96,6 +102,7 @@ export function createSessionStore() {
         name: s.name,
         dirty: s.dirty,
         readOnly: s.read_only,
+        violations: s.violations ?? [],
         recovery: s.recovery,
         autosaveFailed: false,
       }),
@@ -105,6 +112,7 @@ export function createSessionStore() {
         path: null,
         dirty: false,
         readOnly: null,
+        violations: [],
         recovery: null,
         autosaveFailed: false,
       }),

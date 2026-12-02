@@ -6885,6 +6885,10 @@
     "message": "This project was saved by a newer version of Cutweave, so editing is off. Use Save as to keep an editable copy.",
     "args": []
   },
+  "projectUi.readOnlyBrokenBody": {
+    "message": "This project file breaks rules Cutweave relies on, so editing is off and the file is left as it was. You can still look through it.",
+    "args": []
+  },
   "projectUi.new.title": {
     "message": "New project",
     "args": []

@@ -1892,6 +1892,7 @@
     "windowTitleDirty": "• {name} — Cutweave",
     "readOnlyTitle": "Read-only project",
     "readOnlyBody": "This project was saved by a newer version of Cutweave, so editing is off. Use Save as to keep an editable copy.",
+    "readOnlyBrokenBody": "This project file breaks rules Cutweave relies on, so editing is off and the file is left as it was. You can still look through it.",
     "new": {
       "title": "New project",
       "saveAsTitle": "Save project as",
