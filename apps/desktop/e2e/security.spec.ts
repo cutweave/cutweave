@@ -616,6 +616,7 @@ test.describe("IPC", () => {
       "cutweave.shell.openExternal",
       "cutweave.shell.openFile",
       "cutweave.shell.showItemInFolder",
+      "cutweave.window.cancelClose",
       "cutweave.window.confirmClose",
       "cutweave.window.inspectElement",
       "cutweave.window.onCloseRequested",

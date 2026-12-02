@@ -9,6 +9,25 @@
 
 import type { PreferenceChanges, PreferenceMap, SkippedSetting } from "@cutweave/preferences";
 
+/**
+ * Why the editor did not confirm a held window close (issue #367; the same closed list as
+ * `apps/desktop` `shared/api.ts`, which this file mirrors as it does {@link AGENT_CLIENTS}):
+ * `cancelled` (the person chose Cancel, or dismissed the engine-stopped notice), `not_saved`
+ * (Save was chosen and the project was not saved), `not_discarded` (Discard was chosen and a
+ * running engine refused to drop the changes), `engine_restart` (the engine-stopped notice was
+ * answered with Restart engine, which only main can do) or `internal_error` (the settle flow
+ * itself failed). Codes, not prose, so main decides on the answer without matching English (the
+ * argument of ADR-0052).
+ */
+export const CLOSE_CANCEL_REASONS = [
+  "cancelled",
+  "not_saved",
+  "not_discarded",
+  "engine_restart",
+  "internal_error",
+] as const;
+export type CloseCancelReason = (typeof CLOSE_CANCEL_REASONS)[number];
+
 /** "Export settings…": where main wrote the file, or that the person cancelled the picker. */
 export type PrefsExportResult =
   | { readonly status: "saved"; readonly path: string; readonly count: number }
@@ -140,10 +159,16 @@ export interface DesktopBridge {
   readonly window?: {
     /** Tells main whether closing needs the editor's say (unsaved changes). */
     setDirty(dirty: boolean): Promise<void>;
-    /** Main wants to close the window and the project is dirty: settle it, then `confirmClose`. */
+    /**
+     * Main wants to close the window and the project is dirty: settle it, then answer —
+     * `confirmClose` when it is settled, `cancelClose` when it is not (issue #367). One of the two
+     * always goes back, so main is never left holding a close nothing will answer.
+     */
     onCloseRequested(listener: () => void): () => void;
     /** Closes the window without asking again. */
     confirmClose(): Promise<void>;
+    /** The window stays open, and why (issue #367). Absent on a build older than this handshake. */
+    cancelClose?(reason: CloseCancelReason, detail?: string): Promise<void>;
     toggleFullScreen?(): Promise<void>;
     /** The theme the page shows; the OS window controls (Windows, Linux) take its colors. */
     setTheme?(theme: "dark" | "light"): Promise<void>;

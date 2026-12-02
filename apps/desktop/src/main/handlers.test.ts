@@ -22,6 +22,7 @@ describe("createHandlers", () => {
     recentProjects: { list: () => ["/a", "/b"], add: vi.fn(), remove: vi.fn(), clear: vi.fn() },
     setWindowDirty: vi.fn(),
     confirmWindowClose: vi.fn(),
+    cancelWindowClose: vi.fn(),
     chooseMediaFiles: vi.fn(async (): Promise<readonly string[] | null> => ["/m/a.mp4"]),
     chooseMediaFolders: vi.fn(async (): Promise<readonly string[] | null> => ["/m/Shoot"]),
     chooseExportFile: vi.fn(
@@ -175,11 +176,17 @@ describe("createHandlers", () => {
     await h["recent:clear"]();
     await h["window:setDirty"](true);
     await h["window:confirmClose"]();
+    // The other answer to a held close (issue #367) goes through just as plainly.
+    await h["window:cancelClose"]({ reason: "not_discarded", detail: "unsupported" });
     expect(base.recentProjects.add).toHaveBeenCalledWith("/c");
     expect(base.recentProjects.remove).toHaveBeenCalledWith("/a");
     expect(base.recentProjects.clear).toHaveBeenCalledTimes(1);
     expect(base.setWindowDirty).toHaveBeenCalledWith(true);
     expect(base.confirmWindowClose).toHaveBeenCalledTimes(1);
+    expect(base.cancelWindowClose).toHaveBeenCalledWith({
+      reason: "not_discarded",
+      detail: "unsupported",
+    });
   });
 
   it("delegates the title bar and menu bar actions (WP-1M.09)", async () => {
