@@ -41,10 +41,9 @@
 //! - **Modes share decoders on long-GOP streams.** There a decoder opened for
 //!   [`DecodeMode::Seek`](crate::DecodeMode) and one for `Sequential` are the same (frame
 //!   threads, or one hardware thread, either way; only intra-only streams thread differently),
-//!   so a checkout with no decoder of its own mode positioned before `near` takes one of the
-//!   other mode that reaches `near` by decoding forward in the same GOP: playback that starts
-//!   where a paused frame was just decoded continues on its decoder instead of opening one
-//!   (issue #311).
+//!   so a checkout with no decoder of its own mode positioned before `near` takes the one of
+//!   the other mode positioned closest before it: playback that starts where a paused frame was
+//!   just decoded continues on its decoder instead of opening one, and keeps it (issue #311).
 //!
 //! A [`DecoderLease`] is a [`VideoDecoder`]; releasing it ([`DecoderPool::release`] or dropping
 //! it) returns the decoder to the pool. A decoder that failed (anything but a cancel or an
@@ -663,15 +662,17 @@ impl State {
         self.idle.len() + self.busy + self.opening
     }
 
-    /// The index when the stream is long-GOP (worked out once per pool): then a decoder opened
-    /// for either [`DecodeMode`](crate::DecodeMode) is the same decoder (frame threads, or one
-    /// hardware thread, in both), and [`pick`] may hand one out for the other.
-    fn long_gop_index(&mut self) -> Option<Arc<FrameIndex>> {
-        let index = self.index.as_ref()?;
-        let long = *self
+    /// Whether the stream is long-GOP, from the index (worked out once per pool; `false` while
+    /// no index is known): then a decoder opened for either [`DecodeMode`](crate::DecodeMode)
+    /// is the same decoder (frame threads, or one hardware thread, in both), and [`pick`] may
+    /// hand one out for the other.
+    fn long_gop(&mut self) -> bool {
+        let Some(index) = self.index.as_ref() else {
+            return false;
+        };
+        *self
             .long_gop
-            .get_or_insert_with(|| index.max_decode_distance() > 1);
-        long.then(|| Arc::clone(index))
+            .get_or_insert_with(|| index.max_decode_distance() > 1)
     }
 }
 
@@ -851,8 +852,8 @@ impl DecoderPool {
         }
         loop {
             cancel.check()?;
-            let long_gop = st.long_gop_index();
-            if let Some(i) = pick(&st.idle, opts, near, long_gop.as_deref()) {
+            let long_gop = st.long_gop();
+            if let Some(i) = pick(&st.idle, opts, near, long_gop) {
                 let idle = st.idle.swap_remove(i);
                 st.busy += 1;
                 drop(st);
@@ -983,46 +984,26 @@ impl fmt::Debug for DecoderPool {
 }
 
 /// The idle decoder to hand out for `opts` and `near`: among those opened with the same
-/// options, the one whose last frame is closest before `near`; else, on a long-GOP stream
-/// (`long_gop` is its index), one opened for the other mode that reaches `near` by decoding
-/// forward in the same GOP (playback starting where a paused frame was decoded: no decoder to
-/// open, no GOP to decode again); else the most recently used with the same options.
-fn pick(
-    idle: &[Idle],
-    opts: &DecodeOpts,
-    near: Option<Time>,
-    long_gop: Option<&FrameIndex>,
-) -> Option<usize> {
+/// options (on a `long_gop` stream also those opened for the other mode), the one whose last
+/// frame is closest before `near` (playback starting where a paused frame was decoded: no
+/// decoder to open, and the next frame one decode away); else the most recently used with the
+/// same options.
+fn pick(idle: &[Idle], opts: &DecodeOpts, near: Option<Time>, long_gop: bool) -> Option<usize> {
     let candidates = || {
         idle.iter()
             .enumerate()
             .filter(|(_, d)| d.opts.same_decoder(opts))
     };
+    // On a long-GOP stream a decoder of the other mode is as good; on a tie, one's own mode.
+    let usable = |d: &Idle| d.opts.same_decoder(opts) || (long_gop && same_but_mode(&d.opts, opts));
     let before = near.and_then(|t| {
-        candidates()
-            .filter(|(_, d)| d.position.is_some_and(|p| p <= t))
-            .max_by_key(|(_, d)| d.position)
-            .map(|(i, _)| i)
-    });
-    let other_mode = || {
-        let (t, index) = (near?, long_gop?);
-        let key = |time: Time| {
-            index
-                .frames()
-                .get(index.frame_at(time))
-                .map(|f| f.start_idx)
-        };
-        let gop = key(t)?;
         idle.iter()
             .enumerate()
-            .filter(|(_, d)| d.opts.mode != opts.mode && same_but_mode(&d.opts, opts))
-            .filter(|(_, d)| d.position.is_some_and(|p| p <= t && key(p) == Some(gop)))
-            .max_by_key(|(_, d)| d.position)
+            .filter(|(_, d)| usable(d) && d.position.is_some_and(|p| p <= t))
+            .max_by_key(|(_, d)| (d.position, d.opts.mode == opts.mode))
             .map(|(i, _)| i)
-    };
-    before
-        .or_else(other_mode)
-        .or_else(|| candidates().max_by_key(|(_, d)| d.used).map(|(i, _)| i))
+    });
+    before.or_else(|| candidates().max_by_key(|(_, d)| d.used).map(|(i, _)| i))
 }
 
 /// Whether `a` and `b` open the same decoder but for their [`DecodeMode`](crate::DecodeMode).

@@ -527,10 +527,25 @@ fn playback_starts_on_the_decoder_of_the_paused_frame_of_a_long_gop_stream() {
     );
     assert_eq!(seek_n(&mut playing_lease, 31), 31);
     drop(playing_lease);
-    // Not across a keyframe: playback in the next GOP opens its own decoder.
+    // Playback keeps it, also into the next GOP (frame 36 starts it).
     let mut lease = pool.checkout(&playing(), Some(at(40)), &never).unwrap();
-    assert_eq!(pool.opened(), 2);
+    assert_eq!(pool.opened(), 1);
     assert_eq!(seek_n(&mut lease, 40), 40);
+    drop(lease);
+    // A decoder of the other mode past the frame asked for is not taken: a new one opens.
+    let mut lease = pool.checkout(&playing(), Some(at(20)), &never).unwrap();
+    assert_eq!(pool.opened(), 2);
+    assert_eq!(seek_n(&mut lease, 20), 20);
+    drop(lease);
+    // The closest decoder before the frame wins whatever its mode: a paused frame at 200 is
+    // where playback resumes, not the playback decoder left at 20.
+    let mut paused = pool
+        .checkout(&DecodeOpts::default(), Some(at(200)), &never)
+        .unwrap();
+    assert_eq!(seek_n(&mut paused, 200), 200);
+    drop(paused);
+    let lease = pool.checkout(&playing(), Some(at(201)), &never).unwrap();
+    assert_eq!(lease.position(), Some(at(200)));
     drop(lease);
 
     // An intra stream: the modes thread differently, so they never share a decoder.
