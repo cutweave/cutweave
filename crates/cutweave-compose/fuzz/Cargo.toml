@@ -1,0 +1,31 @@
+# cargo-fuzz targets for cutweave-compose (WP-3B.03). The repository has no top-level fuzz
+# layout, so this lives with the crate. It is its own workspace (cargo-fuzz needs a nightly
+# toolchain and keeps its own lockfile), outside the root one.
+#
+#   cargo +nightly fuzz run transpile                  (from crates/cutweave-compose)
+#
+# The same input runs on stable as a property test: crates/cutweave-compose/tests/fuzz_transpile.rs.
+
+[package]
+name = "cutweave-compose-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+cutweave-compose = { path = ".." }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "transpile"
+path = "fuzz_targets/transpile.rs"
+test = false
+doc = false
+bench = false

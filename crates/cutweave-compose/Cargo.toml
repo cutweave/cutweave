@@ -8,5 +8,38 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[dependencies]
+# Colours, blend modes, gradient stops, plugin references, frame rates and flicks: the scene graph
+# uses the project model's own types (WP-3B.02 hand-off). Wasm-clean, low in the layering.
+cutweave-model = { path = "../cutweave-model" }
+# TS/TSX -> JS in-process: parse, semantic checks (to tell a global `eval` from a local one),
+# TypeScript strip, automatic JSX runtime, codegen with a source map (ADR-0012, arch §12). Pinned
+# exactly: oxc's 0.x API changes weekly (Spike S4b finding 8); every use is in `transpile.rs`.
+# MIT.
+oxc = { version = "=0.159.0", features = ["codegen", "semantic", "transformer", "ast_visit"] }
+# QuickJS-ng bindings: the composition sandbox (ADR-0012). Pinned exactly (S4b). No `loader`,
+# `futures` or `macro` features: no module loader and no host I/O exist to be reached.
+# `disable-assertions` turns QuickJS's C asserts off (on by default; 2.2x slower, S4b finding 2).
+# MIT (QuickJS-ng itself: MIT).
+rquickjs = { version = "=0.14.0", default-features = false, features = ["std", "disable-assertions"] }
+# Subtree and scene hashes (the static-subtree cache keys and the determinism hash) and the
+# item seed: BLAKE3 is in the workspace already (media and font hashes).
+blake3.workspace = true
+# Props validation against a pattern in the props schema (`p.color()`); linear-time matching, so
+# a hostile schema cannot stall the host. Already in the lockfile. MIT OR Apache-2.0.
+regex = { version = "1.13", default-features = false, features = ["std", "unicode-perl"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "compose"
+harness = false
+
 [lints]
 workspace = true
