@@ -222,7 +222,11 @@ fn plan(cmd: &AudioExtract, doc: &Project, ids: &mut dyn Ids) -> Result<Planned,
     sound.reverse = clip.reverse;
     sound.audio = clip.audio.clone();
     sound.linked_group = group;
-    sound.attached_to = group.and(clip.attached_to); // linked partners share a parent
+    // Linked partners share a parent (INV-9). The sound joins the clip's group, so this command
+    // attaches it to the clip's parent itself: the helpful reading of the rule, where
+    // `item.link`, which has no parent to choose for the items it is given, refuses instead
+    // (#374). A free sound (`unlink`) stays unattached. `audio_extract.rs` pins both.
+    sound.attached_to = group.and(clip.attached_to);
     e.insert(track, Item::Clip(sound));
     if let Some(g) = group
         && clip.linked_group.is_none()

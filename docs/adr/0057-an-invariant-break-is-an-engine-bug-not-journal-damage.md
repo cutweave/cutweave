@@ -1,6 +1,6 @@
 # ADR-0057: An invariant break is an engine bug, not journal damage
 
-- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02)
+- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #412 (an unreadable segment a later save started is a loss) is **Proposed** (2026-12-02)
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issue #337)
 - **Supersedes:** none
@@ -290,3 +290,72 @@ replay dropped the later segment with it.
 - A restart over such a journal reports `applied: 0` and `records_lost: true`, and the restart
   notice (#394, #397) says that none of the unsaved edits could be read.
 - An open reads each journal file's modification time once more.
+
+## Addendum, 2026-12-02: an unreadable segment a later save started is a loss (#412)
+
+- **Status:** Proposed. Drafted with the fix for #412; the code implements the recommended
+  option below.
+- **Scope:** appends to the #398 addendum and replaces its rejected option "also reporting an
+  unreadable file beside a chain that reads". No field is added, no shape changes and the
+  journal format is untouched.
+
+### What #412 found
+
+A save rotates the journal before it writes the document: the new segment is synced with a
+header naming the document about to be written, and the edits after the save go to it. If the
+document write then fails, the document on disk is the older one, and the chain that continues
+it runs through the older segment, which holds the edits up to the save. When the newer
+segment's header cannot be read as well, that chain still reads, so the project opened from it
+and the edits in the newer segment were dropped with nothing said. #398 left this out because
+nothing seemed to tell that file from the previous journal of a clean save, whose work the saved
+document holds; a warning would have fired after every clean save with a damaged previous
+journal.
+
+### Decision (recommended)
+
+1. **The segment's name places it.** The writer names a segment `<base-rev>.jnl`, or
+   `<base-rev>-<k>.jnl` when that name is taken, and a save starts its segment at the revision
+   it saves. Every segment builds on a revision at least that of the one before it. So beside a
+   chain that reads, an unreadable file whose name builds on a revision **past** the chain's
+   first segment (the one naming the document on disk) was started by a later save whose
+   document did not land, and the work in it is newer than the document.
+2. **Such a file is a loss**, reported like #398's: the offer sets `chain_incomplete` and
+   `records_lost`, `records` counts what the chain brings back, and the restore reports a stop
+   at that file. A file cut short in its magic or its header still yields nothing, since nothing
+   in it was acknowledged. The file goes to the backups folder as every unreadable file does.
+3. **Anything else beside a chain that reads stays silent**: a name at or before the saved
+   revision, or one the writer would not have given. The previous journal of a clean save is
+   always among these, so a clean save never warns.
+
+### The case this does not see
+
+A save of the revision already on disk (saving twice with no edit between) whose document
+write fails names its segment like the previous journal of a clean double save (`1.jnl` beside
+`1-1.jnl`, and `<k>` is reused once a name is free). If that segment's header is then unreadable,
+the edits after it are still dropped without a word. It needs, in order: a save of an unchanged
+project, a failed document write, edits, a crash, and a damaged header. A test pins the clean
+side of the same names (see Consequences); nothing in the files tells the two apart. **Since filed (#412).**
+
+### Options considered
+
+- **Recommended: the above.** No format change; it closes the case that follows an ordinary
+  edit and save, and leaves the one above.
+- **A header field naming the segments a save supersedes** (`supersedes: ["1.jnl"]`). The
+  newest readable header would then account for every older file, and an unreadable file it
+  does not name is newer, which also closes the case above. It adds a field to the journal
+  format (format 4) and does nothing for segments written before it. Not taken now; it is the
+  way to close the remaining case if the owner wants it.
+- **Modification times.** A newer segment is written after the chain's last write, but copying
+  a project folder resets or reorders them, coarse file systems give equal times, and a clock
+  change reverses them. Rejected as unsound.
+- **Leave it unreported**, as #398 did. Rejected: the case is the one a failed save produces,
+  and the person loses edits with nothing said.
+
+### Consequences
+
+- `crates/cutweave-engine/tests/journal.rs` pins both sides:
+  `an_unreadable_segment_of_a_save_that_did_not_land_is_a_loss` and
+  `a_damaged_previous_journal_of_the_same_revision_is_not_a_loss`, beside #398's
+  `a_damaged_previous_journal_beside_a_chain_that_reads_is_not_a_loss`.
+- A file renamed by hand, or by a sync tool (`2 (1).jnl`), is not placed and stays silent, as
+  before this addendum.

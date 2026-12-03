@@ -275,6 +275,32 @@ fn check_payload(p: &ClipboardPayload) -> Result<(), CmdError> {
             ));
         }
     }
+    // Linked partners share a parent (INV-9, #374). The items of a linked group are pasted into
+    // one new group, so they must be attached to one parent, not to one of their own group, or
+    // to none. A payload copied from a document always is; one written by hand may not be, and
+    // paste cannot choose a parent for them, so it refuses as `item.link` does.
+    let mut parents: BTreeMap<cutweave_model::GroupId, Option<ItemId>> = BTreeMap::new();
+    for c in &p.items {
+        let Some(group) = c.item.linked_group() else {
+            continue;
+        };
+        let parent = c.item.attached_to();
+        let first = *parents.entry(group).or_insert(parent);
+        let own = parent.is_some_and(|parent| {
+            p.items
+                .iter()
+                .any(|o| o.item.id() == parent && o.item.linked_group() == Some(group))
+        });
+        if first != parent || own {
+            return Err(bad(
+                "/items",
+                format!(
+                    "the items of linked group `{group}` must be attached to one parent that is \
+                     not one of them, or to none; attach or detach them first"
+                ),
+            ));
+        }
+    }
     Ok(())
 }
 
