@@ -26,7 +26,7 @@ use super::*;
 use crate::frame::{FrameError, FrameSource, VideoFrame};
 use crate::graph::Target;
 use crate::image::Image;
-use crate::scene::{BlendMode, FrameRequest, SceneDescription, TextLayer};
+use crate::scene::{BlendMode, Crop, Flip, FrameRequest, SceneDescription, TextLayer};
 
 const BEBAS: &[u8] = include_bytes!("../../../cutweave-text/tests/fonts/BebasNeue-Regular.ttf");
 
@@ -85,6 +85,8 @@ fn layer(text: &str, style: TextStyle, n: u128) -> TextLayer {
         transform: identity(),
         opacity: 1.0,
         blend: BlendMode::Normal,
+        crop: Crop::default(),
+        flip: Flip::default(),
     }
 }
 
@@ -379,6 +381,251 @@ fn style_combinations_match_goldens_and_preview_equals_export() {
         }
     }
     assert!(failures.is_empty(), "failures:\n{}", failures.join("\n"));
+}
+
+// ----- crop and flip (#376) --------------------------------------------------------------------
+
+/// A title with an outline and a hard shadow down and to the right, so a flip and a crop are
+/// plain to see: the shadow changes side with the flip and is cut with the glyphs.
+fn crop_flip_style() -> TextStyle {
+    let mut s = style();
+    s.size = 240.0.into();
+    s.strokes = vec![stroke(
+        8.0,
+        StrokeJoin::Round,
+        Color::rgb(230, 40, 60),
+        StrokeOrder::Behind,
+    )];
+    s.shadows = vec![shadow(16.0, 12.0, 0.0, Color::rgb(40, 120, 255))];
+    s.fill = Fill::Linear {
+        angle: 0.0,
+        stops: stops(&[
+            (0.0, Color::rgb(255, 196, 0)),
+            (1.0, Color::rgb(255, 255, 255)),
+        ]),
+    };
+    s
+}
+
+/// One text item on a text track of a `GW` x `GH` sequence on `SLATE`, from 0 for 5 s, with
+/// `visual` changed by `f`; evaluated at `t` seconds.
+fn evaluated(f: &dyn Fn(&mut cutweave_model::VisualProps), t: f64) -> SceneDescription {
+    use cutweave_model::{
+        FrameRate, Project, SampleRate, Sequence, SequenceFormat, SequenceId, Track, TrackKind,
+    };
+    let seq = SequenceId::from_u128(7);
+    let track = TrackId::from_u128(8);
+    let mut format = SequenceFormat::new(GW, GH, FrameRate::FPS_30, SampleRate::HZ_48_000);
+    format.background = SLATE;
+    let mut sequence = Sequence::new(seq, "Wipe", format);
+    sequence.insert_track(0, Track::new(track, TrackKind::Text, "T1"));
+    let mut item = (*layer("Title", crop_flip_style(), 9).content).clone();
+    f(&mut item.visual);
+    sequence
+        .track_mut(&track)
+        .unwrap()
+        .items
+        .insert(item.into());
+    let mut project = Project::new("Wipe");
+    project.sequences.insert(seq, sequence);
+    let at = Time::from_flicks((t * 705_600_000.0).round() as i64).unwrap();
+    crate::eval::evaluate(&project, seq, at).unwrap()
+}
+
+/// Columns `x` of `img` whose pixels all equal `colour` (alpha ignored).
+fn column_is(img: &Image, x: u32, colour: Color) -> bool {
+    (0..img.height).all(|y| {
+        let o = ((y * img.width + x) * 4) as usize;
+        img.data[o..o + 3] == [colour.r, colour.g, colour.b]
+    })
+}
+
+/// #376: a crop masks a title without moving it, a flip mirrors it in place, and a keyframed
+/// crop wipes it in, on the device and against goldens (`text_crop`, `text_flip`,
+/// `text_crop_keyframed_{0,1,2}`); preview equals export for each.
+#[test]
+fn crop_and_flip_of_a_title_match_goldens_and_mean_what_a_pictures_do() {
+    use cutweave_model::{Animatable, Interp, Keyframe, Keyframes};
+
+    let _g = serial();
+    let Some(mut c) = compositor() else { return };
+    let store = GoldenStore::workspace();
+    let update = update_requested();
+    let key = c.context().info().key.clone();
+    let mut failures = Vec::new();
+    let mut golden = |c: &mut Compositor, name: &str, scene: &SceneDescription| {
+        let img = render_text(c, scene, GW, GH);
+        dump(name, &img);
+        let r = store
+            .check(&key, super::tests::FALLBACK_SET, name, &img, update)
+            .expect("golden I/O");
+        eprintln!("{key} {r}");
+        match r.verdict {
+            Verdict::BitIdentical | Verdict::WithinTolerance | Verdict::Updated => {}
+            Verdict::Unavailable | Verdict::Missing
+                if std::env::var("CI").is_err() && !super::tests::required() => {}
+            _ => failures.push(format!("{key} {r}")),
+        }
+        img
+    };
+
+    // Uncropped and unflipped: what the crop and the flip are measured against.
+    let plain_scene = text_scene(GW, GH, SLATE, vec![layer("Title", crop_flip_style(), 1)]);
+    let plain = render_text(&mut c, &plain_scene, GW, GH);
+    let lit = |img: &Image| {
+        img.data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[..3] != [SLATE.r, SLATE.g, SLATE.b])
+            .count()
+    };
+    assert!(lit(&plain) > 5_000, "{}", lit(&plain));
+
+    // A crop of the left 40% and the top 30%: those parts are gone, the rest is where it was,
+    // to the pixel.
+    let mut cropped = layer("Title", crop_flip_style(), 1);
+    cropped.crop = Crop {
+        left: 0.4,
+        top: 0.3,
+        right: 0.0,
+        bottom: 0.0,
+    };
+    let crop_scene = text_scene(GW, GH, SLATE, vec![cropped.clone()]);
+    let crop_img = golden(&mut c, "text_crop", &crop_scene);
+    let input = crate::text::resolve(&cropped, (GW, GH), (GW, GH), &Fonts::bebas().0).unwrap();
+    let [a, _, _, d, tx, ty] = input.matrix;
+    let (cut_x, cut_y) = (a * input.clip[0] + tx, d * input.clip[1] + ty);
+    assert!(cut_x > 0.0 && cut_y > 0.0, "{cut_x} {cut_y}");
+    let mut kept = 0;
+    for y in 0..GH {
+        for x in 0..GW {
+            let o = ((y * GW + x) * 4) as usize;
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            if fx < cut_x - 1.0 || fy < cut_y - 1.0 {
+                assert_eq!(
+                    crop_img.data[o..o + 3],
+                    [SLATE.r, SLATE.g, SLATE.b],
+                    "({x}, {y}) is cut"
+                );
+            } else if fx > cut_x + 1.0 && fy > cut_y + 1.0 {
+                assert_eq!(crop_img.data[o..o + 4], plain.data[o..o + 4], "({x}, {y})");
+                kept += usize::from(plain.data[o..o + 3] != [SLATE.r, SLATE.g, SLATE.b]);
+            }
+        }
+    }
+    assert!(kept > 1_000, "only {kept} pixels of the title are left");
+
+    // A horizontal flip: the mirror image about the box's centre, which is the frame's centre
+    // here, shadow and gradient included.
+    let mut flipped = layer("Title", crop_flip_style(), 1);
+    flipped.flip = Flip {
+        horizontal: true,
+        vertical: false,
+    };
+    let flip_img = golden(
+        &mut c,
+        "text_flip",
+        &text_scene(GW, GH, SLATE, vec![flipped]),
+    );
+    let mut off = 0usize;
+    for y in 0..GH {
+        for x in 0..GW {
+            let o = ((y * GW + x) * 4) as usize;
+            let m = ((y * GW + (GW - 1 - x)) * 4) as usize;
+            let worst = (0..3)
+                .map(|i| flip_img.data[o + i].abs_diff(plain.data[m + i]))
+                .max()
+                .unwrap_or(0);
+            off += usize::from(worst > 2);
+        }
+    }
+    assert!(
+        off * 1000 < (GW * GH) as usize,
+        "{off} pixels differ from the mirror image"
+    );
+    assert!(
+        !column_is(&flip_img, GW / 2, SLATE),
+        "the title stays in the middle"
+    );
+
+    // A crop keyframed across three times: the right edge wipes the title in over two seconds.
+    let wipe = |v: &mut cutweave_model::VisualProps| {
+        v.crop.right = Animatable::Keyframes(
+            Keyframes::new(vec![
+                Keyframe::new(Time::ZERO, 1.0, Interp::Linear),
+                Keyframe::new(Time::from_secs(2).unwrap(), 0.0, Interp::Linear),
+            ])
+            .unwrap(),
+        );
+    };
+    let mut shown = Vec::new();
+    for (i, t) in [0.5, 1.0, 1.5].into_iter().enumerate() {
+        let scene = evaluated(&wipe, t);
+        let expected = 1.0 - t / 2.0;
+        assert!((scene.texts[0].crop.right - expected).abs() < 1e-9);
+        let img = golden(&mut c, &format!("text_crop_keyframed_{i}"), &scene);
+        shown.push(lit(&img));
+    }
+    assert!(
+        shown[0] < shown[1] && shown[1] < shown[2] && shown[2] < lit(&plain),
+        "the wipe reveals more at each time: {shown:?} of {}",
+        lit(&plain)
+    );
+    // Before the wipe starts nothing shows; after it ends, all of it.
+    assert_eq!(lit(&render_text(&mut c, &evaluated(&wipe, 0.0), GW, GH)), 0);
+    assert_eq!(render_text(&mut c, &evaluated(&wipe, 2.5), GW, GH), plain);
+
+    // Preview equals export once the preview's atlas holds the glyphs.
+    drop(c);
+    let Some(mut preview) = compositor_in(cutweave_text::msdf::Mode::Preview) else {
+        return;
+    };
+    let mut shown = render_text(&mut preview, &crop_scene, GW, GH);
+    for _ in 0..400 {
+        if preview.text_atlas_stats().is_some_and(|s| s.pending == 0) {
+            shown = render_text(&mut preview, &crop_scene, GW, GH);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        shown = render_text(&mut preview, &crop_scene, GW, GH);
+    }
+    assert!(shown == crop_img, "preview differs from export");
+    assert!(failures.is_empty(), "failures:\n{}", failures.join("\n"));
+}
+
+/// #429: a compositor switched to `Export` mode draws every glyph of the first frame that
+/// asks for it (a paused frame), and back in `Preview` mode it does not wait.
+#[test]
+fn a_still_drawn_in_export_mode_has_every_glyph_on_a_cold_atlas() {
+    let _g = serial();
+    let Some(mut c) = compositor_in(cutweave_text::msdf::Mode::Preview) else {
+        return;
+    };
+    let s = text_scene(GW, GH, SLATE, vec![layer("Paused", crop_flip_style(), 1)]);
+    c.set_text_mode(cutweave_text::msdf::Mode::Export);
+    let still = render_text(&mut c, &s, GW, GH);
+    assert_eq!(c.text_atlas_stats().map(|s| s.pending), Some(0));
+    assert_eq!(c.options().text_mode, cutweave_text::msdf::Mode::Export);
+    // Back to playback: a title never seen before is not waited for (its glyphs are still
+    // being generated when the frame is done).
+    c.set_text_mode(cutweave_text::msdf::Mode::Preview);
+    let other = text_scene(GW, GH, SLATE, vec![layer("QWXZJK", style(), 1)]);
+    let _ = render_text(&mut c, &other, GW, GH);
+    assert!(
+        c.text_atlas_stats().is_some_and(|s| s.pending > 0),
+        "{:?}",
+        c.text_atlas_stats()
+    );
+    // One software device at a time (see `tests.rs`).
+    drop(c);
+    let Some(mut export) = compositor() else {
+        return;
+    };
+    assert!(
+        render_text(&mut export, &s, GW, GH) == still,
+        "the still differs from an export"
+    );
 }
 
 // ----- 4K crispness: the pass against an exact vector render ----------------------------------

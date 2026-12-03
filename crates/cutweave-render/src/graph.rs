@@ -1279,7 +1279,9 @@ fn plan_texts(
             g.stats.layers_culled += 1;
             continue;
         }
-        let Some(fonts) = source.fonts() else {
+        // An empty set is no set: the layout would be empty and the title would read as
+        // offscreen, when it is the fonts that are missing (#429).
+        let Some(fonts) = source.fonts().filter(|f| !f.is_empty()) else {
             g.missing.push((
                 layer.item,
                 FrameError::Unavailable("no fonts are available to draw text".into()),

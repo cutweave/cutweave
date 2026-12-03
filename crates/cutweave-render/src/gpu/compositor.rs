@@ -979,6 +979,15 @@ impl Compositor {
         &self.options
     }
 
+    /// Switches [`CompositorOptions::text_mode`] from the next frame on, keeping the glyphs the
+    /// atlas holds. The preview draws playback frames in `Preview` and a paused frame in
+    /// `Export`, so a still never lacks a glyph and needs no second render once it arrives
+    /// (#429). One field write when the mode is already the one asked for.
+    pub fn set_text_mode(&mut self, mode: cutweave_text::msdf::Mode) {
+        self.options.text_mode = mode;
+        self.dev.text.set_mode(mode);
+    }
+
     /// Frames the watchdog reported as too slow.
     #[must_use]
     pub fn watchdog_stalls(&self) -> u64 {

@@ -866,7 +866,8 @@ fn text_layer_at(text: &Arc<TextItem>, track: TrackId, below: usize, t: Time) ->
         return None;
     }
     let rel = Time::from_flicks(i64::try_from(now - start).ok()?).ok()?;
-    let (transform, opacity, _, _) = visual_at(&text.visual, rel);
+    // Crop and flip are a text item's as a clip's (#376): evaluated, and animated, the same way.
+    let (transform, opacity, crop, flip) = visual_at(&text.visual, rel);
     Some(TextLayer {
         item: text.id,
         track,
@@ -876,6 +877,8 @@ fn text_layer_at(text: &Arc<TextItem>, track: TrackId, below: usize, t: Time) ->
         transform,
         opacity,
         blend: text.visual.blend_mode.into(),
+        crop,
+        flip,
     })
 }
 
