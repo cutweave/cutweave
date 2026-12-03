@@ -2121,6 +2121,8 @@
     "recordElapsed": "Recorded so far",
     "recordCountdown": "Recording starts in",
     "recordLost": "The microphone stopped",
+    "recordInterruptedTitle": "Recording stopped",
+    "recordInterrupted": "The engine restarted during the take. The audio recorded until then stays in the project folder, and the project offers it for import.",
     "history": {
       "move": "Move clip",
       "trim": "Trim clip",

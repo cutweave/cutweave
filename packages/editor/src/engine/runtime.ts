@@ -123,6 +123,12 @@ export interface RuntimeOptions {
   readonly onOpenNotice?: (notice: OpenNotice) => void;
   /** The sound moved to another output by itself, `audio.output_moved` (WP-2E.08): a toast. */
   readonly onAudioMoved?: (moved: { readonly from: string; readonly to: string }) => void;
+  /**
+   * The engine restarted while a voiceover was recording (issue #419): the take ended with the
+   * engine that recorded it. Tell the person (a toast); the project offers what it recorded
+   * when it opens (ADR-0060).
+   */
+  readonly onRecordingInterrupted?: () => void;
 }
 
 /** What the supervisor's state means for reconnecting (`supervisedPolicy`). */
@@ -258,6 +264,11 @@ export function startEngineRuntime(
     // The project status first: the events that follow (dirty, saved) are newer than the hello.
     sessionSync?.applyHello(hello);
     stores.takes?.getState().applyStatus(hello.project);
+    // A take belongs to the engine that records it (issue #419). A new engine launch records
+    // nothing, and no `audio.recording` "stopped" came from the one that died, so the toolbar
+    // would still offer Stop recording and keep the transport locked. Reconnecting to the same
+    // engine keeps the take: its events go on.
+    if (restarted) forgetTake();
     // How this editor wants its engine to save (File > Settings… > Saving), for every project.
     if (!mismatch) {
       await sendAutosave();
@@ -286,6 +297,14 @@ export function startEngineRuntime(
     ]);
     stores.jobs.getState().reset(list);
     if (restarted) await showRestartNotice();
+  }
+
+  /** Forgets the take a restarted engine was recording, and says it was interrupted. */
+  function forgetTake(): void {
+    const recording = stores.recording?.getState();
+    if (recording === undefined || recording.live === null) return;
+    recording.clear();
+    options.onRecordingInterrupted?.();
   }
 
   /** The agent connections open now (WP-1J.05): a new baseline after every handshake. */

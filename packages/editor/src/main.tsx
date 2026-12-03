@@ -121,6 +121,13 @@ async function boot(): Promise<void> {
           title: i18n.t("settings.audio.movedTitle"),
           message: i18n.t("settings.audio.moved", { device: to }),
         }),
+      // The engine restarted while a voiceover recorded (#419): the take ended with it.
+      onRecordingInterrupted: () =>
+        toastStore.getState().push({
+          tone: "warning",
+          title: i18n.t("timeline.recordInterruptedTitle"),
+          message: i18n.t("timeline.recordInterrupted"),
+        }),
       // An agent opened a project, or could not because of unsaved changes (ADR-0029).
       onOpenNotice: (notice) =>
         toastStore

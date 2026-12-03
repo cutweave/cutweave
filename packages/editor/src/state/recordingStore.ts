@@ -10,8 +10,10 @@
 //
 // A take belongs to the engine, not to this store: `audio.record_start` opens the device and
 // `audio.record_stop` places the take. The store only remembers what the last event said, and
-// forgets it when the take ends (`state: "stopped"`), so a reconnect or a take someone else
-// stopped leaves the button idle.
+// forgets it when the take ends (`state: "stopped"`), so a take someone else stopped leaves the
+// button idle. A take also ends with its engine: the runtime forgets it when the project closes
+// and when a restarted engine answers the handshake, since the one that died never says
+// "stopped" (issue #419; `runtime.test.ts`).
 import type { AudioRecording, TrackId } from "@cutweave/protocol";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -31,7 +33,7 @@ export interface RecordingState {
 export interface RecordingActions {
   /** An `audio.recording` event. The take that says it stopped is forgotten. */
   apply(event: AudioRecording): void;
-  /** Forgets the take (a stop that answered, a disconnect). */
+  /** Forgets the take (a stop that answered, the project closed, the engine restarted). */
   clear(): void;
   /** A start or stop is in flight. */
   setBusy(busy: boolean): void;
