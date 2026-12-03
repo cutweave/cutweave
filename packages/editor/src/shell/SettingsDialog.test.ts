@@ -1,110 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // @vitest-environment jsdom
 // File > Settings… (WP-1M.11): the tabbed frame, its search, the rows on the preferences store,
-// reset, import and export, and the deep link.
-import {
-  defaultPreferences,
-  type PreferenceChanges,
-  type PreferenceMap,
-} from "@cutweave/preferences";
-import { TooltipProvider } from "@cutweave/ui";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import axe from "axe-core";
-import { createElement as h } from "react";
-import { I18nextProvider } from "react-i18next";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+// reset, import and export, and the deep link. The Keyboard shortcuts page, a row per command, is
+// in `SettingsDialog.shortcuts.test.ts`; both files share `testing/settingsDialog.ts`.
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { engineStore, initialEngineState } from "../engine/engineStore.ts";
-import { i18n } from "../i18n/index.ts";
-import { menuServices } from "../menus/defaults.ts";
-import { ContextMenuHost } from "../menus/host.tsx";
 import { preferences, prefsStore } from "../prefs/prefsStore.ts";
-import type { PrefsBridge } from "../session/desktop.ts";
 import { sessionUiStore } from "../session/sessionUiStore.ts";
 import { openSettings, settingsStore } from "../settings/settingsStore.ts";
-import { BINDING_GROUPS, listBindings } from "../shortcuts/bindings.ts";
-import { menuPlatform } from "./appMenu.ts";
-import { SettingsDialog } from "./SettingsDialog.tsx";
+import {
+  axeViolations,
+  type FakeBridge,
+  fakeBridge,
+  radios,
+  renderSettings,
+  search,
+  settingsDialog,
+  settingsDialogHooks,
+  setupUser,
+} from "../testing/settingsDialog.ts";
 
-beforeAll(() => {
-  class ResizeObserverStub {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
-  Element.prototype.scrollIntoView ??= () => {};
+const bridgeOf = settingsDialogHooks();
+/** The running test's preferences bridge; a test may attach another. */
+let current: FakeBridge;
+beforeEach(() => {
+  current = bridgeOf();
 });
 
-/** A preferences bridge that behaves like main's store, and records what was asked of it. */
-function fakeBridge(initial: Partial<PreferenceMap> = {}) {
-  const values: PreferenceMap = { ...defaultPreferences(), ...initial };
-  const defaults = defaultPreferences();
-  const listeners = new Set<(changes: PreferenceChanges) => void>();
-  const calls: unknown[][] = [];
-  const emit = (changes: PreferenceChanges) => {
-    for (const listener of listeners) listener(changes);
-  };
-  const bridge: PrefsBridge = {
-    get: async () => ({ values: { ...values }, defaults }),
-    set: async (key, value) => {
-      calls.push(["set", key, value]);
-      (values as Record<string, unknown>)[key] = value;
-      emit({ [key]: value } as PreferenceChanges);
-    },
-    reset: async (keys) => {
-      calls.push(["reset", ...keys]);
-      const changes: Record<string, unknown> = {};
-      for (const key of keys) {
-        changes[key] = (defaults as Record<string, unknown>)[key];
-        (values as Record<string, unknown>)[key] = changes[key];
-      }
-      emit(changes as PreferenceChanges);
-    },
-    exportToFile: vi.fn(async () => ({
-      status: "saved" as const,
-      path: "C:\\out\\cutweave-settings.json",
-      count: 2,
-    })),
-    importFromFile: vi.fn(async () => ({
-      status: "imported" as const,
-      applied: ["appearance.theme"],
-      skipped: [{ key: "ghost", reason: "unknown setting" }],
-    })),
-    onChanged: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  return { bridge, calls, values };
-}
+const render_ = renderSettings;
+const dialog = settingsDialog;
 
-let current: ReturnType<typeof fakeBridge>;
+// Issue #277: a case that timed out went on typing into the next case's dialog. The two cases
+// below run in this order (a file's cases run one after the other).
+describe("Settings tests: a case's user stops with it", () => {
+  let earlier: ReturnType<typeof setupUser> | null = null;
 
-beforeEach(async () => {
-  current = fakeBridge();
-  await preferences.attach(current.bridge);
-  engineStore.setState({ ...initialEngineState, connection: "ready" });
-  settingsStore.getState().setOpen(true);
+  it("types into the dialog it rendered", async () => {
+    earlier = setupUser();
+    render_();
+    const field = within(await dialog()).getByRole("searchbox", { name: "Search settings" });
+    await earlier.type(field, "zz");
+    expect((field as HTMLInputElement).value).toBe("zz");
+  });
+
+  it("refuses to act once that case is over, so this dialog's search box stays empty", async () => {
+    render_();
+    const field = within(await dialog()).getByRole("searchbox", { name: "Search settings" });
+    expect(() => earlier?.type(field, "zz")).toThrow(/after its test ended/);
+    expect((field as HTMLInputElement).value).toBe("");
+  });
 });
-
-afterEach(async () => {
-  cleanup();
-  settingsStore.getState().setOpen(false);
-  await preferences.attach(null);
-  prefsStore.setState({ values: defaultPreferences() });
-  engineStore.setState({ ...initialEngineState });
-  sessionUiStore.getState().setRecent([]);
-});
-
-const render_ = () =>
-  render(h(I18nextProvider, { i18n }, h(TooltipProvider, null, h(SettingsDialog))));
-
-const dialog = () => screen.findByRole("dialog", { name: "Settings" });
-const radios = (group: HTMLElement) =>
-  within(group)
-    .getAllByRole("radio")
-    .map((r) => `${r.textContent}:${r.getAttribute("aria-checked")}`);
 
 describe("Settings: the frame", () => {
   it("lists the pages in groups and opens on General, with the search field focused", async () => {
@@ -166,7 +112,7 @@ describe("Settings: the frame", () => {
   });
 
   it("changes the theme at once, on the store, and shows its reset", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Appearance" }));
@@ -181,7 +127,7 @@ describe("Settings: the frame", () => {
   });
 
   it("moves between pages with the arrow keys", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "General" }));
@@ -190,7 +136,7 @@ describe("Settings: the frame", () => {
   });
 
   it("closes with Done and with Escape", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("button", { name: "Done" }));
@@ -205,7 +151,7 @@ describe("Settings: the frame", () => {
 
 describe("Settings > Saving and backups (WP-1M.10's rows, on the store)", () => {
   async function openSaving() {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Saving and backups" }));
@@ -257,7 +203,7 @@ describe("Settings > Saving and backups (WP-1M.10's rows, on the store)", () => 
 
 describe("Settings > Playback (WP-2H.10)", () => {
   async function openPlayback() {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Playback" }));
@@ -329,10 +275,14 @@ describe("Settings > Playback (WP-2H.10)", () => {
 
 describe("Settings: search", () => {
   it("finds rows across pages, grouped by page, with the match marked", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
-    await user.type(within(settings).getByRole("searchbox", { name: "Search settings" }), "auto");
+    await search(
+      user,
+      within(settings).getByRole("searchbox", { name: "Search settings" }),
+      "auto",
+    );
     const results = within(settings).getByRole("region", { name: "Search results" });
     const group = within(results).getByRole("region", { name: "Saving and backups" });
     // Autosave, its interval and its backups all carry "autosave" as a keyword.
@@ -351,10 +301,11 @@ describe("Settings: search", () => {
   });
 
   it("matches words in any order, ignoring case and accents", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
-    await user.type(
+    await search(
+      user,
       within(settings).getByRole("searchbox", { name: "Search settings" }),
       "PROJECTS recent",
     );
@@ -365,7 +316,7 @@ describe("Settings: search", () => {
   });
 
   it("says when nothing matches, and Esc clears the search and returns to the page that was open", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Appearance" }));
@@ -383,7 +334,7 @@ describe("Settings: search", () => {
   });
 
   it("leaves the field for the page list on a second Esc", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.keyboard("{Escape}");
@@ -394,7 +345,7 @@ describe("Settings: search", () => {
 
 describe("Settings: reset", () => {
   it("resets one row, then the whole page", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     current = fakeBridge({ "general.startup": "last", "general.recent_count": 3 });
     await preferences.attach(current.bridge);
     render_();
@@ -408,7 +359,7 @@ describe("Settings: reset", () => {
   });
 
   it("asks before resetting everything, and does nothing on Cancel", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     current = fakeBridge({ "appearance.theme": "light", "saving.backups": 20 });
     await preferences.attach(current.bridge);
     render_();
@@ -436,7 +387,7 @@ describe("Settings: reset", () => {
 
 describe("Settings > Advanced: export and import", () => {
   it("exports through main and says where the file went", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Advanced" }));
@@ -450,7 +401,7 @@ describe("Settings > Advanced: export and import", () => {
   });
 
   it("imports through main and reports what it skipped", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Advanced" }));
@@ -467,7 +418,7 @@ describe("Settings > Advanced: export and import", () => {
       status: "invalid",
       reason: "not-settings",
     });
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Advanced" }));
@@ -494,7 +445,7 @@ describe("Settings: General actions", () => {
     };
     try {
       sessionUiStore.getState().setRecent(["C:\\p\\a"]);
-      const user = userEvent.setup();
+      const user = setupUser();
       render_();
       const settings = await dialog();
       await user.click(within(settings).getByRole("button", { name: "Clear recent projects" }));
@@ -508,7 +459,7 @@ describe("Settings: General actions", () => {
   it("resets remembered 'Don't ask again' choices", async () => {
     current = fakeBridge({ "general.dialog_choices": { "close.unsaved": "discard" } });
     await preferences.attach(current.bridge);
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     expect(within(settings).getByText("1 stored")).toBeTruthy();
@@ -575,7 +526,7 @@ function fakeEngine(initial: { thumbnails: number; waveforms: number; gpu?: bool
 
 describe("Settings > Cache and storage and Performance and hardware (WP-1D.08)", () => {
   async function openPage(name: string) {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name }));
@@ -766,37 +717,31 @@ describe("Settings: deep link", () => {
 });
 
 describe("Settings: accessibility", () => {
-  it("has no axe violations", async () => {
-    const user = userEvent.setup();
+  // One case per page: axe over the whole dialog is the slowest step of this file, and ten of
+  // them in one case left it a timeout's width from failing on a busy machine (#315).
+  it.each([
+    "General",
+    "Appearance",
+    "Export",
+    "Saving and backups",
+    "Keyboard shortcuts",
+    "Notifications",
+    "Agents and MCP",
+    "Cache and storage",
+    "Performance and hardware",
+    "Advanced",
+  ])("has no axe violations on %s", async (page) => {
+    const user = setupUser();
     render_();
     const settings = await dialog();
-    for (const page of [
-      "General",
-      "Appearance",
-      "Export",
-      "Saving and backups",
-      "Keyboard shortcuts",
-      "Notifications",
-      "Agents and MCP",
-      "Cache and storage",
-      "Performance and hardware",
-      "Advanced",
-    ]) {
-      await user.click(within(settings).getByRole("tab", { name: page }));
-      const results = await axe.run(document.body, {
-        rules: { "color-contrast": { enabled: false } },
-      });
-      expect(
-        results.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`),
-        page,
-      ).toEqual([]);
-    }
+    await user.click(within(settings).getByRole("tab", { name: page }));
+    expect(await axeViolations(), page).toEqual([]);
   });
 });
 
 describe("Settings > Export (WP-1M.13)", () => {
   it("shows the defaults and writes each choice through the store", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Export" }));
@@ -820,7 +765,7 @@ describe("Settings > Export (WP-1M.13)", () => {
   });
 
   it("forgets the last folder used", async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     render_();
     const settings = await dialog();
     await user.click(within(settings).getByRole("tab", { name: "Export" }));
@@ -832,230 +777,5 @@ describe("Settings > Export (WP-1M.13)", () => {
     expect(within(settings).getByText("D:\\Renders")).toBeTruthy();
     await user.click(within(settings).getByRole("button", { name: "Forget" }));
     await waitFor(() => expect(prefsStore.getState().values["export.last_folder"]).toBe(""));
-  });
-});
-
-describe("Settings > Keyboard shortcuts (WP-1M.13)", () => {
-  const open = async () => {
-    const user = userEvent.setup();
-    render_();
-    const settings = await dialog();
-    await user.click(within(settings).getByRole("tab", { name: "Keyboard shortcuts" }));
-    return { user, settings };
-  };
-
-  it("lists every binding, under the group where it works, with the preset and file controls", async () => {
-    const { settings } = await open();
-    expect(within(settings).getByText(/Every shortcut in Cutweave/)).toBeTruthy();
-    expect(within(settings).getByRole("radiogroup", { name: "Shortcut preset" })).toBeTruthy();
-    for (const name of ["Reset all shortcuts", "Export shortcuts…", "Import shortcuts…"]) {
-      expect(within(settings).getByRole("button", { name }), name).toBeTruthy();
-    }
-    for (const group of BINDING_GROUPS) {
-      expect(within(settings).getByRole("region", { name: i18n.t(group.title) })).toBeTruthy();
-    }
-    for (const binding of listBindings(menuPlatform(navigator.platform))) {
-      const row = settings.querySelector(`[data-setting="shortcuts.${binding.id}"]`);
-      expect(row, binding.id).not.toBeNull();
-      expect(
-        within(row as HTMLElement).getByRole("group", {
-          name: new RegExp(`^${i18n.t(binding.label)}: `),
-        }),
-        binding.id,
-      ).toBeTruthy();
-    }
-  });
-
-  it("finds a binding from the page's own field: split finds S", async () => {
-    const { user, settings } = await open();
-    const find = within(settings).getByRole("searchbox", { name: "Find a shortcut" });
-    await user.type(find, "split");
-    expect(within(settings).getByRole("group", { name: "Split at the playhead: S" })).toBeTruthy();
-    expect(within(settings).queryByRole("group", { name: /^Save: / })).toBeNull();
-    await user.clear(find);
-    await user.type(find, "zzz");
-    expect(within(settings).getByText("No shortcut matches “zzz”")).toBeTruthy();
-  });
-
-  it("finds a binding from the dialog's search too, by its name or by its keys", async () => {
-    const user = userEvent.setup();
-    render_();
-    const settings = await dialog();
-    const field = within(settings).getByRole("searchbox", { name: "Search settings" });
-    await user.type(field, "split");
-    const results = within(settings).getByRole("region", { name: "Search results" });
-    expect(within(results).getByRole("group", { name: "Split at the playhead: S" })).toBeTruthy();
-    await user.clear(field);
-    await user.type(field, "ctrl+shift+s");
-    expect(
-      within(within(settings).getByRole("region", { name: "Search results" })).getByRole("group", {
-        name: /^Save as…: Ctrl\+Shift\+S$/,
-      }),
-    ).toBeTruthy();
-  });
-});
-
-describe("Settings > Keyboard shortcuts: the editor (WP-2H.05)", () => {
-  const open = async () => {
-    const user = userEvent.setup();
-    render_();
-    const settings = await dialog();
-    await user.click(within(settings).getByRole("tab", { name: "Keyboard shortcuts" }));
-    return { user, settings };
-  };
-  const rowOf = (settings: HTMLElement, id: string): HTMLElement => {
-    const row = settings.querySelector<HTMLElement>(`[data-setting="shortcuts.${id}"]`);
-    expect(row, id).not.toBeNull();
-    return row as HTMLElement;
-  };
-  const stored = () => prefsStore.getState().values["shortcuts.bindings"];
-  const addButton = (row: HTMLElement, name: string) =>
-    within(row).getByRole("button", { name: `Add a shortcut for ${name}` });
-
-  it("records a key, asks before taking it from another command, and stores only the difference", async () => {
-    const { user, settings } = await open();
-    const split = rowOf(settings, "clip.split");
-    await user.click(addButton(split, "Split at the playhead"));
-    await user.keyboard("{Control>}k{/Control}");
-    const prompt = within(split).getByRole("alertdialog", { name: "Shortcut already in use" });
-    expect(prompt.textContent).toContain("Ctrl+K already runs Command palette");
-    await user.click(within(prompt).getByRole("button", { name: "Reassign" }));
-    expect(stored()).toEqual({ "clip.split": ["Mod+K", "S"], "palette.open": [] });
-    expect(
-      within(split).getByRole("group", { name: "Split at the playhead: Ctrl+K, S" }),
-    ).toBeTruthy();
-    expect(
-      within(rowOf(settings, "palette.open")).getByRole("group", {
-        name: /Command palette: No shortcut/,
-      }),
-    ).toBeTruthy();
-    // The bridge got one write, with the differences only.
-    expect(
-      current.calls.filter((c) => c[0] === "set" && c[1] === "shortcuts.bindings"),
-    ).toHaveLength(1);
-  });
-
-  it("keeps the old binding when the person cancels the conflict prompt", async () => {
-    const { user, settings } = await open();
-    const split = rowOf(settings, "clip.split");
-    await user.click(addButton(split, "Split at the playhead"));
-    await user.keyboard("{Control>}z{/Control}");
-    const prompt = within(split).getByRole("alertdialog", { name: "Shortcut already in use" });
-    expect(prompt.textContent).toContain("Ctrl+Z already runs Undo");
-    await user.click(within(prompt).getByRole("button", { name: "Cancel" }));
-    expect(within(split).queryByRole("alertdialog")).toBeNull();
-    expect(stored()).toEqual({});
-  });
-
-  it("refuses a reserved key and says why, and Esc ends the recording", async () => {
-    const { user, settings } = await open();
-    const split = rowOf(settings, "clip.split");
-    await user.click(addButton(split, "Split at the playhead"));
-    await user.keyboard("{F10}");
-    expect(within(split).getByRole("alert").textContent).toContain(
-      "F10 cannot be used. The menu bar uses this key to open its menus.",
-    );
-    expect(stored()).toEqual({});
-    await user.click(addButton(split, "Split at the playhead"));
-    await user.keyboard("{Escape}");
-    expect(within(split).queryByRole("alert")).toBeNull();
-    // Esc ended the recording, not the dialog.
-    expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeNull();
-  });
-
-  it("makes Ctrl+Shift+Z the Redo key the Edit menu shows", async () => {
-    const { user, settings } = await open();
-    const redo = rowOf(settings, "edit.redo");
-    expect(within(redo).getByRole("group", { name: "Redo: Ctrl+Y, Ctrl+Shift+Z" })).toBeTruthy();
-    await user.click(addButton(redo, "Redo"));
-    await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
-    expect(stored()).toEqual({ "edit.redo": ["Mod+Shift+Z", "Mod+Y"] });
-    expect(within(redo).getByRole("group", { name: "Redo: Ctrl+Shift+Z, Ctrl+Y" })).toBeTruthy();
-  });
-
-  it("removes a key and resets a row", async () => {
-    const { user, settings } = await open();
-    const del = rowOf(settings, "item.delete");
-    await user.click(within(del).getByRole("button", { name: "Remove Backspace from Delete" }));
-    expect(stored()).toEqual({ "item.delete": ["Delete"] });
-    await user.click(within(del).getByRole("button", { name: "Reset Delete to the preset" }));
-    expect(stored()).toEqual({});
-  });
-
-  it("switches the preset to CapCut, and Reset all shortcuts puts everything back", async () => {
-    const { user, settings } = await open();
-    const preset = within(settings).getByRole("radiogroup", { name: "Shortcut preset" });
-    await user.click(within(preset).getByRole("radio", { name: "CapCut" }));
-    expect(prefsStore.getState().values["shortcuts.preset"]).toBe("capcut");
-    expect(
-      within(rowOf(settings, "clip.split")).getByRole("group", {
-        name: "Split at the playhead: Ctrl+B",
-      }),
-    ).toBeTruthy();
-    // CapCut's guesses say so.
-    expect(within(rowOf(settings, "item.delete")).getByText("Unverified")).toBeTruthy();
-    await user.click(within(settings).getByRole("button", { name: "Reset all shortcuts" }));
-    await user.click(await screen.findByRole("button", { name: "Reset shortcuts" }));
-    await waitFor(() => expect(prefsStore.getState().values["shortcuts.preset"]).toBe("nle"));
-    expect(current.calls).toContainEqual(["reset", "shortcuts.preset", "shortcuts.bindings"]);
-  });
-
-  it("exports and imports the shortcuts only, through the file pickers", async () => {
-    const { user, settings } = await open();
-    await user.click(within(settings).getByRole("button", { name: "Export shortcuts…" }));
-    expect(current.bridge.exportToFile).toHaveBeenCalledWith("shortcuts");
-    await user.click(within(settings).getByRole("button", { name: "Import shortcuts…" }));
-    expect(current.bridge.importFromFile).toHaveBeenCalledWith("shortcuts");
-  });
-
-  it("has no axe violations with a conflict prompt open", async () => {
-    const { user, settings } = await open();
-    const split = rowOf(settings, "clip.split");
-    await user.click(addButton(split, "Split at the playhead"));
-    await user.keyboard("{Control>}z{/Control}");
-    const results = await axe.run(document.body, {
-      rules: { "color-contrast": { enabled: false } },
-    });
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
-  });
-});
-
-describe("Settings > Keyboard shortcuts: the row menu (WP-2H.05)", () => {
-  it("offers Reset binding, Remove binding and Copy command id, and they act on the row", async () => {
-    const user = userEvent.setup();
-    render(
-      h(
-        I18nextProvider,
-        { i18n },
-        h(TooltipProvider, null, h(SettingsDialog), h(ContextMenuHost, { services: menuServices })),
-      ),
-    );
-    const settings = await dialog();
-    await user.click(within(settings).getByRole("tab", { name: "Keyboard shortcuts" }));
-    const row = settings.querySelector<HTMLElement>('[data-setting="shortcuts.clip.split"]');
-    expect(row).not.toBeNull();
-    fireEvent.contextMenu(within(row as HTMLElement).getByRole("group"), {
-      clientX: 20,
-      clientY: 20,
-    });
-    const menu = await screen.findByRole("menu");
-    const names = within(menu)
-      .getAllByRole("menuitem")
-      .map((i) => i.textContent);
-    expect(names).toEqual([
-      "Reset bindingAlready the preset's keys",
-      "Remove binding",
-      "Copy command id",
-    ]);
-    // Nothing differs from the preset yet, so there is nothing to reset.
-    expect(
-      within(menu)
-        .getByRole("menuitem", { name: /Reset binding/ })
-        .getAttribute("aria-disabled"),
-    ).toBe("true");
-    await user.click(within(menu).getByRole("menuitem", { name: /Remove binding/ }));
-    await waitFor(() =>
-      expect(prefsStore.getState().values["shortcuts.bindings"]).toEqual({ "clip.split": [] }),
-    );
   });
 });
