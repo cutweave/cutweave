@@ -5,7 +5,7 @@ CapCut-class speed and ease for short-form *and* long-form video. Fully drivable
 
 **Website:** [cutweave.app](https://cutweave.app)
 
-> **Status: pre-alpha. Phase 1 (walking skeleton) is in progress.** Phase 0 passed with a provisional go ([M0](docs/milestones/M0-go-no-go.md)); the FFmpeg decode spike is still blocked. The document model, the command bus with undo, atomic project saves, the editor shell and the timeline renderer are in. Media import, playback, export, the MCP server and the CLI come next. Nothing is ready to use yet.
+> **Status: pre-alpha. Phase 3 (text, captions and transcript editing) is in progress.** Phase 2, the core editor, is done: M2 was signed off on 2026-12-03 ([review](docs/reviews/m2-exit.md)), after Claude made two full edits through the MCP server alone. There is no download or installer yet; the editor runs from source and is verified on Windows.
 
 ## Why
 
