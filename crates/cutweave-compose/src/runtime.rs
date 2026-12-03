@@ -679,6 +679,22 @@ impl QuickJsRuntime {
         &self.last_logs
     }
 
+    /// The frame from the cache, or rendered and remembered; `true` when it was cached.
+    fn eval_cached(
+        &mut self,
+        input: &FrameInput<'_>,
+    ) -> Result<(Arc<SceneGraph>, bool), Diagnostic> {
+        let (key, props) = self.prepare(input)?;
+        if let Some(scene) = self.cached(&key) {
+            self.last_warnings.clear();
+            self.last_logs.clear();
+            return Ok((scene, true));
+        }
+        let scene = Arc::new(self.render(input, props)?);
+        self.remember(key, Arc::clone(&scene));
+        Ok((scene, false))
+    }
+
     fn cached(&self, key: &FrameKey) -> Option<Arc<SceneGraph>> {
         self.frames.get(key).cloned()
     }
@@ -713,21 +729,13 @@ impl SceneRuntime for QuickJsRuntime {
     }
 
     fn try_eval(&mut self, input: &FrameInput<'_>) -> Result<Arc<SceneGraph>, Diagnostic> {
-        let (key, props) = self.prepare(input)?;
-        if let Some(scene) = self.cached(&key) {
-            self.last_warnings.clear();
-            self.last_logs.clear();
-            return Ok(scene);
-        }
-        let scene = Arc::new(self.render(input, props)?);
-        self.remember(key, Arc::clone(&scene));
-        Ok(scene)
+        self.eval_cached(input).map(|(scene, _)| scene)
     }
 
     fn eval(&mut self, input: &FrameInput<'_>) -> Frame {
-        let before = self.frames.len();
-        let result = self.try_eval(input);
-        let cached = result.is_ok() && self.frames.len() == before && !self.frame_order.is_empty();
+        let result = self.eval_cached(input);
+        let cached = matches!(result, Ok((_, true)));
+        let result = result.map(|(scene, _)| scene);
         let warnings = std::mem::take(&mut self.last_warnings);
         let logs = std::mem::take(&mut self.last_logs);
         match result {

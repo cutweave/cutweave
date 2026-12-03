@@ -391,6 +391,20 @@ fn portrait_canvases_get_portrait_scenes() {
     let _ = (hd(), rate(30));
 }
 
+#[test]
+fn a_full_frame_cache_forgets_the_oldest_frame() {
+    let limits = Limits {
+        frame_cache: 1,
+        ..common::test_limits()
+    };
+    let mut rt = common::runtime_with(LOWER_THIRD, limits);
+    let props = json!({ "name": "a", "title": "b" });
+    assert!(!rt.eval(&at(1, &props)).cached);
+    assert!(!rt.eval(&at(2, &props)).cached);
+    assert!(rt.eval(&at(2, &props)).cached);
+    assert!(!rt.eval(&at(1, &props)).cached, "frame 1 was evicted");
+}
+
 /// The default fuel (1,000 polls a frame) is far above what a heavy frame uses: the fully
 /// animated 200-node scene stays under 10 polls a frame. Polls are counted, not timed, so this
 /// holds on every machine.
