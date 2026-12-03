@@ -167,16 +167,39 @@ Longest single chain ≈ 8 weeks if 3A, 3B and 3D start in week 1.
 
 ### WP-3A.07 — Text UI: add, inspector, on-canvas editing
 - **Area:** packages/editor, packages/ui
-- **Depends on:** WP-3A.01, WP-3A.03, WP-3A.05, E1M, E2H
+- **Depends on:** WP-3A.01, WP-3A.03, WP-3A.05, WP-3A.08, WP-3A.09, E1M, E2H
 - **Size:** M
 - **Executor:** sonnet
-- **Scope:** Text tab "Add text" (title/subtitle/body defaults); schema-driven inspector extended with custom controls: font picker (search, preview, categories, recents), colour/gradient picker, stroke/shadow/glow list editors, background box, spacing, alignment, auto-fit; on-canvas editing overlay (DOM caret/selection positioned from `text.layout`), transform box; keyboard (Enter = newline, Esc = commit); all edits through commands with ephemeral transactions while dragging.
+- **Scope:** Build the approved design (product owner, 2026-12-03): [TextInspector](../../design/components/TextInspector/README.md), [FontPicker](../../design/components/FontPicker/README.md), [ColorPicker](../../design/components/ColorPicker/README.md), [EffectStack](../../design/components/EffectStack/README.md), [TextEditOverlay](../../design/components/TextEditOverlay/README.md) and [TextStyles](../../design/components/TextStyles/README.md) (#342; its Storybook story of the built-in styles is built here). Side handles rewrap the words and corners scale (owner); a new text opens in editing with its words selected, and the font picker previews on the arrow keys only, never on hover (integrator, for the owner's review). Text tab "Add text" (title/subtitle/body defaults); schema-driven inspector extended with custom controls: font picker (search, preview, categories, recents), colour/gradient picker, stroke/shadow/glow list editors, background box, spacing, alignment, auto-fit; on-canvas editing overlay (DOM caret/selection positioned from `text.layout`), transform box; keyboard (Enter = newline, Esc = commit); all edits through commands with ephemeral transactions while dragging.
   - Settings > Editing: duration of new text (`editing.text_duration`, 5 s); "Add text" uses it (catalog `docs/reference/settings.md`).
   - **Context menu (product owner request, 2026-11-25; framework WP-2H.12, plan in [09-context-menus.md](../research/09-context-menus.md)):** a menu on a text clip (in the Preview and on the timeline): Edit text, Copy style, Paste style, Save as preset…, plus the Text tab's preset cards (Apply, Remove).
 - **Interfaces:** consumes `text.*`, `font.list`, `text.layout`; registers a panel in the left-tab registry (see Notes).
 - **Acceptance criteria:** Playwright e2e: add text → type → change font/colour/stroke → undo ×3 restores; caret position matches rendered glyph within 1 px at 100% zoom; IME composition (CJK) input works; every control has an aria-label.
 - **Tests:** Vitest stores; Playwright-Electron e2e; visual regression for the inspector.
 - **Out of scope:** presets and animations (3C).
+
+
+### WP-3A.08 — A hide flag on outlines, shadows, glow and the background box
+- **Area:** crates/cutweave-model, crates/cutweave-ops, crates/cutweave-render, docs/adr
+- **Depends on:** WP-3A.01, WP-3A.05
+- **Size:** S
+- **Executor:** sonnet
+- **Scope:** an optional `visible` flag (default `true`) on each outline, shadow and glow and on the background box, so a person can hide a layer without deleting it (product owner, 2026-12-03, for the eye buttons of [EffectStack](../../design/components/EffectStack/README.md)). Set through the existing `text.set_style` patch; the render pass skips a hidden layer; `text.get` returns the flag. The change joins the unreleased schema v3 (R37); a document without the flag opens with every layer visible. ADR-0065 records the decision as Accepted (product owner, 2026-12-03).
+- **Interfaces:** `visible` on the text style's stroke, shadow, glow and box entries; `text.set_style`.
+- **Acceptance criteria:** hide → frame identical to one without that layer, show → identical to before (golden); undo/redo property test; an old v3 document opens unchanged; parity tests green.
+- **Tests:** unit, proptest undo, golden (one hidden shadow, one hidden outline).
+- **Out of scope:** the eye buttons themselves (WP-3A.07); per-run styles (#375).
+
+### WP-3A.09 — Font faces in the UI: let the editor draw each family in its own face
+- **Area:** apps/desktop (main process and preload), crates/cutweave-api only if `font.list` lacks what the UI needs
+- **Depends on:** WP-3A.02
+- **Size:** S
+- **Executor:** sonnet
+- **Scope:** the font picker rows and the Add text samples show each family in its own face, which the renderer cannot read from disk. A read-only, allow-listed way for the editor to load a face the engine lists in `font.list` (for example a custom protocol scoped to those files), never an arbitrary path; faces load lazily, one per visible row.
+- **Interfaces:** a font-face URL per `font.list` entry, consumed by WP-3A.07.
+- **Acceptance criteria:** a family listed by `font.list` loads in the renderer; a path outside the list is refused (test); the renderer's CSP and sandbox stay as they are or the change is named in an ADR; no measurable start-up cost (fonts load on first use).
+- **Tests:** unit for the allow-list; one e2e check that a listed face renders.
+- **Out of scope:** the font picker UI (WP-3A.07).
 
 ---
 

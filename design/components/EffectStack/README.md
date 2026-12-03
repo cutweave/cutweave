@@ -35,7 +35,7 @@ EffectStack edits a list of stacked effects on text: its outlines, its shadows a
 **Limits**
 - At most 8 outlines and 8 shadows. At 8, Add is disabled with the tooltip "At most 8 outlines". There is one glow: Add hides once it exists.
 - An outline width, shadow blur or glow radius beyond the effect reach, 0.163 em of the size (15.7 px on 96 px type), is clamped by the engine without a word (#378). The row says it: a warning icon after the summary, and in the body "Drawn at 15.7 px, the most this size allows."
-- **Hiding needs a model change.** Outlines, shadows, the glow and the box have no `visible` flag in the project format. Until one exists (an ADR, then a model work package), the row shows no eye.
+- **Hiding needs a model change.** Outlines, shadows, the glow and the box have no `visible` flag in the project format yet. The product owner chose to add it (2026-12-03): WP-3A.08 adds the flag with ADR-0065, and the eye ships with WP-3A.07.
 
 **The consumer provides**
 - The kind (`outline`, `shadow` or `glow`), the layers or "mixed", and the item's size, from which the row works out the reach.

@@ -119,7 +119,7 @@ TextInspector is the Inspector for a text item: its words first, then its look f
 - **Fonts in the renderer.** The FontPicker rows and the Add text samples need each family's face in the renderer, which cannot read font files. A main-process protocol that serves the catalog's font bytes (apps/desktop) is outside WP-3A.07's Area; the integrator splits it out, or WP-3A.07 falls back to the interface font with the family's name.
 - **Icons to add to the Lucide set** (`lucide-set.ts`): the four text-alignment icons (left, center, right, justify), the three vertical-justify icons (start, center, end) and `pipette`, under the names the pinned Lucide version uses. The rest (`type`, `eye`, `eye-off`, `grip-vertical`, `plus`, `minus`, `ellipsis`, `lock`, `monitor`, `folder-plus`, `loader-circle`, `triangle-alert`, `arrow-left-right`) exist.
 - **Component additions:** NumberScrubber gains an "Auto" placeholder for an unset optional value; SegmentedControl a mixed state (nothing checked) and a full-width layout in a row; Select a missing state with a warning icon.
-- **Hiding a layer** needs a `visible` flag in the project format (see EffectStack); until then, no eye.
+- **Hiding a layer** needs a `visible` flag in the project format (see EffectStack). The product owner chose to add it (2026-12-03); WP-3A.08 adds it before this is built.
 - **Typing session:** gestures cancel after 30 s without updates, so the overlay re-sends its last update while you pause ([TextEditOverlay](../TextEditOverlay/README.md)).
 - **User flows (ADR-0018):** add a title from the Text tab, type, change its font, color and outline, undo three times; edit on the canvas with an input method; two texts selected with mixed values.
 
