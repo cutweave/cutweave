@@ -70,9 +70,9 @@ pub const USAGE: &str = "usage: cutweave-bench <playback|scrub|sync|export|pause
     --seeks N        scrub: seeks per run (200)
     --soak MINUTES   sync: loop for this long and report drift (30 is the nightly)
     --case NAME      scrub: only the case whose id contains NAME (`proxy`, `4k`)
-    --gop N          scrub: give the 4K file N-frame GOPs instead of 250: a diagnostic of how
-                     the GOP length limits the scrub (issue #311); the figure is then reported
-                     under a name of its own (scrub_4k_gop{N}_p95_ms)
+    --gop N          scrub: give the budget row's 4K file N-frame GOPs instead of 30: a
+                     diagnostic of how the GOP length limits the scrub (issue #311); the figure
+                     is then reported under a name of its own (scrub_4k_gop{N}_p95_ms)
     --quality SIZE   playback: render frames at full (default), half or quarter size: a diagnostic
                      of what limits playback; the figure is then reported under a name of its own.
                      pause: the size while playing, auto (default, the quality ladder), full, half
@@ -107,8 +107,8 @@ pub struct Args {
     pub scene: Scene,
     /// `scrub`: only the case whose id contains this (`intra`, `4k`).
     pub case: Option<String>,
-    /// `scrub`: the 4K file's GOP in frames instead of 250 (a diagnostic, reported under its
-    /// own name).
+    /// `scrub`: the budget row's 4K GOP in frames instead of 30 (a diagnostic, reported under
+    /// its own name).
     pub gop: Option<u32>,
     /// `playback`: the size frames are rendered at while playing (`full`, `half`, `quarter`).
     /// Anything but `full` is a diagnostic of what limits playback, not the budget's figure.

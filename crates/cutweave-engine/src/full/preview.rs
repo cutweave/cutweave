@@ -41,7 +41,7 @@ use cutweave_model::{
 use cutweave_ops::media::has_audio_stream;
 use cutweave_playback::shm::{FrameLayout, PixelFormat};
 use cutweave_playback::transport::{
-    CancelToken, FrameSource, PlaybackTarget, RenderPurpose, RenderRequest, Rendered,
+    CancelToken, FrameSource, PlaybackTarget, PrefetchHint, RenderPurpose, RenderRequest, Rendered,
     SequenceTiming, SourceError, SourceInfo, SourceResolver,
 };
 use cutweave_render::alloc_scope::{self, Scope};
@@ -333,6 +333,23 @@ pub(crate) struct PreviewSource {
     /// `engine.degraded{gpu}` was sent for a lost device.
     lost_reported: Arc<AtomicBool>,
     reused: Reused,
+    /// The playback frame rendered ahead (`prefetch`), its pixels on their way back from the
+    /// GPU.
+    ahead: Option<Ahead>,
+    /// The token of the last playback render: a render ahead stops with it (a newer request).
+    playing: Option<CancelToken>,
+    /// Frames rendered ahead that a render used, and that it let go (tests, diagnostics).
+    ahead_counts: (u64, u64),
+}
+
+/// A playback frame rendered ahead of its request (issue #311): what it answers.
+struct Ahead {
+    request: RenderRequest,
+    rev: Rev,
+    /// [`Shown::generation`] when it was rendered.
+    shown: u64,
+    /// Whether a picture of it came from a proxy.
+    proxy: bool,
 }
 
 impl std::fmt::Debug for PreviewSource {
@@ -373,8 +390,89 @@ impl PreviewSource {
                 graph: RenderGraph::new(Target::rgba8(1, 1)),
                 scratch: BuildScratch::default(),
             },
+            ahead: None,
+            playing: None,
+            ahead_counts: (0, 0),
         }
     }
+
+    /// Frames rendered ahead that a render used, and that it let go (tests).
+    #[cfg(test)]
+    pub(crate) fn ahead_counts(&self) -> (u64, u64) {
+        self.ahead_counts
+    }
+
+    /// The frame rendered ahead, if it answers `request` on `snapshot` exactly: its pixels are
+    /// waited for (the GPU has usually finished them) and copied into `out`. Any other frame
+    /// rendered ahead is let go.
+    fn take_ahead(
+        &mut self,
+        request: &RenderRequest,
+        snapshot: &DocSnapshot,
+        out: &mut [u8],
+    ) -> Option<Rendered> {
+        let ahead = self.ahead.take()?;
+        let generation = self.shown.generation();
+        let Renderer::Gpu(c) = self.compositor.renderer() else {
+            return None;
+        };
+        if ahead.request != *request || ahead.rev != snapshot.rev || ahead.shown != generation {
+            c.discard_readbacks();
+            self.ahead_counts.1 += 1;
+            return None;
+        }
+        let layout = &request.layout;
+        let received = c.receive(|frame, pixels| {
+            copy_rgba(pixels, (frame.width, frame.height), layout, out);
+        });
+        if let Ok(Some(())) = received {
+            self.ahead_counts.0 += 1;
+            return Some(Rendered {
+                rev: snapshot.rev.0,
+                proxy: ahead.proxy,
+            });
+        }
+        // Lost on the way (a device loss): render it the ordinary way.
+        c.discard_readbacks();
+        self.ahead_counts.1 += 1;
+        None
+    }
+}
+
+/// The scene of `request` evaluated into `reused` for the shown sequence or the source it
+/// names, with the quality rung applied; `None` when there is nothing to draw (no sequence, an
+/// asset that cannot play).
+fn evaluate<'a>(
+    (sequence, source): (&mut Option<Indexed>, &mut Option<SourceIndexed>),
+    scene: &'a mut Option<SceneDescription>,
+    frames: &PreviewFrames,
+    snapshot: &DocSnapshot,
+    shown: &Shown,
+    request: &RenderRequest,
+) -> Option<&'a mut SceneDescription> {
+    let index = match request.target {
+        PlaybackTarget::Sequence => indexed(sequence, frames, snapshot, shown),
+        PlaybackTarget::Media(media) => source_indexed(source, frames, snapshot, media),
+    }?;
+    let scene = match scene {
+        Some(scene) => {
+            index.evaluate_into(request.t, scene);
+            scene
+        }
+        None => scene.insert(index.evaluate(request.t)),
+    };
+    if request.target != PlaybackTarget::Sequence {
+        // A source fills the preview with the asset's own aspect (letterboxed): its canvas is
+        // the output.
+        scene.width = request.layout.width();
+        scene.height = request.layout.height();
+    }
+    // Proxies as the preview's toggle says, each layer with the size it is drawn at: the media
+    // layer serves a proxy only when it holds those pixels (WP-2F.02).
+    request
+        .quality
+        .apply_for_output(scene, (request.layout.width(), request.layout.height()));
+    Some(scene)
 }
 
 /// Copies straight RGBA8 `pixels` (`width × height`, tightly packed rows) into `out` laid out
@@ -485,6 +583,16 @@ impl FrameSource for PreviewSource {
         out: &mut [u8],
     ) -> Result<Rendered, SourceError> {
         let snapshot = self.doc.snapshot();
+        if request.purpose == RenderPurpose::Playback {
+            self.playing = Some(cancel.clone());
+        }
+        // A playback frame rendered ahead for exactly this request: collect it (issue #311).
+        if let Some(rendered) = self.take_ahead(request, &snapshot, out) {
+            if cancel.is_cancelled() {
+                return Err(SourceError::Cancelled);
+            }
+            return Ok(rendered);
+        }
         let mut rendered = Rendered {
             rev: snapshot.rev.0,
             proxy: false,
@@ -499,37 +607,20 @@ impl FrameSource for PreviewSource {
             shown,
             ..
         } = self;
-        let index = match request.target {
-            PlaybackTarget::Sequence => indexed(&mut reused.sequence, frames, &snapshot, shown),
-            PlaybackTarget::Media(media) => {
-                source_indexed(&mut reused.source, frames, &snapshot, media)
-            }
-        };
-        let Some(index) = index else {
-            fill_black(&request.layout, out);
-            return Ok(rendered);
-        };
         if cancel.is_cancelled() {
             return Err(SourceError::Cancelled);
         }
-        let scene = match &mut reused.scene {
-            Some(scene) => {
-                index.evaluate_into(request.t, scene);
-                scene
-            }
-            None => reused.scene.insert(index.evaluate(request.t)),
+        let Some(scene) = evaluate(
+            (&mut reused.sequence, &mut reused.source),
+            &mut reused.scene,
+            frames,
+            &snapshot,
+            shown,
+            request,
+        ) else {
+            fill_black(&request.layout, out);
+            return Ok(rendered);
         };
-        if request.target != PlaybackTarget::Sequence {
-            // A source fills the preview with the asset's own aspect (letterboxed): its canvas
-            // is the output.
-            scene.width = request.layout.width();
-            scene.height = request.layout.height();
-        }
-        // Proxies as the preview's toggle says, each layer with the size it is drawn at: the
-        // media layer serves a proxy only when it holds those pixels (WP-2F.02).
-        request
-            .quality
-            .apply_for_output(scene, (request.layout.width(), request.layout.height()));
         let target = Target::rgba8(request.layout.width(), request.layout.height());
         let mode = match request.purpose {
             RenderPurpose::Playback => DecodeMode::Sequential,
@@ -589,6 +680,83 @@ impl FrameSource for PreviewSource {
             return Err(SourceError::Cancelled);
         }
         Ok(rendered)
+    }
+
+    /// Renders the next playback frame ahead (issue #311): its scene and graph now, while the
+    /// render thread would otherwise wait for its deadline, and its GPU work submitted without
+    /// waiting for the pixels, so the GPU runs while the thread waits. The render that asks for
+    /// exactly this frame on the same document collects it (`take_ahead`); any other lets it go.
+    /// Same graph, same compositor, same pixels: only earlier. Stops with the token of the last
+    /// playback render. Nothing is rendered ahead while playback is behind (the hint names no
+    /// request: the next one skips that frame).
+    fn prefetch(&mut self, hint: &PrefetchHint) {
+        if self.ahead.take().is_some()
+            && let Renderer::Gpu(c) = self.compositor.renderer()
+        {
+            c.discard_readbacks();
+            self.ahead_counts.1 += 1;
+        }
+        let Some(request) = hint.request else {
+            return;
+        };
+        let Some(cancel) = self.playing.clone() else {
+            return;
+        };
+        if request.purpose != RenderPurpose::Playback || cancel.is_cancelled() {
+            return;
+        }
+        if !matches!(self.compositor.renderer(), Renderer::Gpu(_)) {
+            return;
+        }
+        let snapshot = self.doc.snapshot();
+        let generation = self.shown.generation();
+        let PreviewSource {
+            compositor,
+            frames,
+            options,
+            reused,
+            shown,
+            ahead,
+            ..
+        } = self;
+        let Some(scene) = evaluate(
+            (&mut reused.sequence, &mut reused.source),
+            &mut reused.scene,
+            frames,
+            &snapshot,
+            shown,
+            &request,
+        ) else {
+            return;
+        };
+        let target = Target::rgba8(request.layout.width(), request.layout.height());
+        let source = frames.request(&snapshot, &cancel, DecodeMode::Sequential);
+        let built = build_into(
+            &mut reused.graph,
+            &mut reused.scratch,
+            scene,
+            target,
+            &source,
+            options,
+        );
+        let submitted = built.is_ok()
+            && !cancel.is_cancelled()
+            && match compositor.renderer() {
+                Renderer::Gpu(c) => c.submit_graph(&reused.graph).is_ok(),
+                Renderer::Cpu | Renderer::Pending => false,
+            };
+        alloc_scope::within(Scope::Media, || {
+            reused.graph.release_frames();
+            reused.scratch.release_frames();
+        });
+        if submitted {
+            *ahead = Some(Ahead {
+                request,
+                rev: snapshot.rev,
+                shown: generation,
+                proxy: source.showed_proxy(),
+            });
+        }
     }
 }
 

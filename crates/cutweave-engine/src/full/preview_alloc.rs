@@ -27,7 +27,7 @@ use cutweave_model::{
 };
 use cutweave_playback::shm::{FrameLayout, PixelFormat};
 use cutweave_playback::transport::{
-    CancelToken, FrameSource as _, PlaybackTarget, RenderPurpose, RenderRequest,
+    CancelToken, FrameSource as _, PlaybackTarget, PrefetchHint, RenderPurpose, RenderRequest,
 };
 use cutweave_render::gpu::{AdapterChoice, Compositor, CompositorOptions, GpuContext};
 use cutweave_render::{Quality, Scale};
@@ -252,6 +252,43 @@ impl Rig {
         // The picture is the fixture's, not black.
         assert!(out.as_chunks::<4>().0.iter().any(|px| px[..3] != [0, 0, 0]));
         ops
+    }
+}
+
+impl Rig {
+    /// The request for `frame` at `quality` (output size scaled like the render loop's).
+    fn request(&self, frame: i64, quality: Quality, purpose: RenderPurpose) -> RenderRequest {
+        let (w, h) = quality.output_size(OUT);
+        RenderRequest {
+            target: self.target,
+            frame,
+            t: Time::from_flicks(frame * FRAME_30).unwrap(),
+            quality,
+            layout: FrameLayout::aligned(w, h, PixelFormat::Rgba8, 256).unwrap(),
+            purpose,
+        }
+    }
+
+    /// The pixels of `request`, and its heap operations per scope.
+    fn pixels(&mut self, request: &RenderRequest) -> (Vec<u8>, Ops) {
+        let mut out = vec![0u8; request.layout.len()];
+        let section = RtSection::enter();
+        self.source.render(request, &self.cancel, &mut out).unwrap();
+        (out, section.exit_by_scope())
+    }
+
+    /// What the render loop says after a playback frame: `next` comes next; its heap
+    /// operations per scope (the render ahead).
+    fn prefetch(&mut self, next: &RenderRequest) -> Ops {
+        let section = RtSection::enter();
+        self.source.prefetch(&PrefetchHint {
+            next_frame: next.frame,
+            step: 1,
+            count: 8,
+            quality: next.quality,
+            request: Some(*next),
+        });
+        section.exit_by_scope()
     }
 }
 
@@ -553,4 +590,52 @@ fn an_offline_clip_plays_as_the_slate_without_heap_allocation() {
     let played = rig.render(WARM_UP..WARM_UP + n, full, playback);
     let (_, media) = check("playback of offline clips", &played);
     assert_eq!(media, 0, "offline media is not asked for during playback");
+}
+
+/// Issue #311: a playback frame rendered ahead from the render loop's hint is the frame a render
+/// makes, pixel for pixel, and neither rendering it ahead nor collecting it makes a heap
+/// allocation of our own. A frame rendered ahead for a request that does not come (playback
+/// skipped a frame, the quality changed) is let go, and the request is rendered as before.
+#[test]
+fn a_playback_frame_rendered_ahead_is_the_frame_a_render_makes() {
+    let Some(mut plain) = Rig::new() else { return };
+    let Some(mut ahead) = Rig::new() else { return };
+    let full = Quality::FULL;
+    let playback = RenderPurpose::Playback;
+    plain.render(0..WARM_UP, full, playback);
+    ahead.render(0..WARM_UP, full, playback);
+    let n = i64::try_from(COUNTED).unwrap();
+    let mut collected = Vec::new();
+    let mut rendered_ahead = Vec::new();
+    for f in WARM_UP..WARM_UP + n {
+        let request = plain.request(f, full, playback);
+        let (want, _) = plain.pixels(&request);
+        let (got, ops) = ahead.pixels(&request);
+        assert!(
+            got == want,
+            "frame {f} rendered ahead differs from its render"
+        );
+        collected.push(ops);
+        rendered_ahead.push(ahead.prefetch(&ahead.request(f + 1, full, playback)));
+    }
+    check("collecting frames rendered ahead", &collected[1..]);
+    check("rendering ahead", &rendered_ahead);
+    let (used, let_go) = ahead.source.ahead_counts();
+    assert_eq!((used, let_go), (u64::try_from(COUNTED).unwrap() - 1, 0));
+
+    // A skipped frame: the one rendered ahead (`f + 1`) is let go, `f + 2` renders as before.
+    let f = WARM_UP + n + 1;
+    let request = plain.request(f, full, playback);
+    let (want, _) = plain.pixels(&request);
+    let (got, _) = ahead.pixels(&request);
+    assert!(got == want, "a frame after a skip");
+    assert_eq!(ahead.source.ahead_counts().1, 1);
+    // Another quality than the one rendered ahead: let go too.
+    ahead.prefetch(&ahead.request(f + 1, full, playback));
+    let half = Quality::new(Scale::Half, false);
+    let request = plain.request(f + 1, half, playback);
+    let (want, _) = plain.pixels(&request);
+    let (got, _) = ahead.pixels(&request);
+    assert!(got == want, "a frame at another quality");
+    assert_eq!(ahead.source.ahead_counts().1, 2);
 }

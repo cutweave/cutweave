@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use cutweave_model::ItemId;
 
 use super::{FrameStats, GpuError};
+use crate::alloc_scope::wgpu as in_wgpu;
 use crate::frame::FrameError;
 use crate::hash::CacheKey;
 use crate::image::Image;
@@ -193,7 +194,7 @@ impl ReadbackPool {
     fn finish_slot(&mut self, index: usize, mapped: bool) {
         let slot = &mut self.slots[index];
         if mapped {
-            slot.buffer.unmap();
+            in_wgpu(|| slot.buffer.unmap());
         }
         slot.busy = false;
         slot.state.store(IDLE, Ordering::Release);
@@ -236,13 +237,18 @@ impl ReadbackPool {
                 self.finish_slot(done.slot, true);
                 continue;
             };
+            // wgpu's heap use counts as wgpu's (the preview's render thread collects frames
+            // here, issue #311); `deliver` runs in the caller's scope.
             let result = {
                 let buffer = &self.slots[done.slot].buffer;
-                let range = buffer
-                    .get_mapped_range(..done.bytes)
+                let range = in_wgpu(|| buffer.get_mapped_range(..done.bytes))
                     .map_err(|e| GpuError::Readback(format!("{e:?}")));
                 match range {
-                    Ok(view) => Ok(deliver(&done.frame, &view)),
+                    Ok(view) => {
+                        let out = deliver(&done.frame, &view);
+                        in_wgpu(|| drop(view));
+                        Ok(out)
+                    }
                     Err(e) => Err(e),
                 }
             };

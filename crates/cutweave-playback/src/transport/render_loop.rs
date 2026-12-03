@@ -178,6 +178,9 @@ pub struct RenderLoop {
     shown_by_playback: bool,
     /// Smoothed render time (ns) of playback frames: the prediction lead.
     render_ema_ns: u64,
+    /// Smoothed time (ns) the source spends on a prefetch hint (rendering the next frame
+    /// ahead, issue #311).
+    prefetch_ema_ns: u64,
     last_heartbeat_ns: u64,
     /// The playback deadline the thread is waiting for (host ns), to count how late it started
     /// the frame ([`PlaybackTiming`](crate::transport::PlaybackTiming)).
@@ -222,6 +225,7 @@ impl RenderLoop {
             shown: None,
             shown_by_playback: false,
             render_ema_ns: 0,
+            prefetch_ema_ns: 0,
             last_heartbeat_ns: now,
             waiting_for: None,
         })
@@ -578,18 +582,68 @@ impl RenderLoop {
                 let next = ema + (i128::from(elapsed_ns) - ema) / 4;
                 self.render_ema_ns = u64::try_from(next.max(0)).unwrap_or(0);
                 let step = i64::from(speed) * if rate.is_reverse() { -1 } else { 1 };
-                self.source.prefetch(&PrefetchHint {
-                    next_frame: target.saturating_add(step),
-                    step,
-                    count: self.config.prefetch_frames,
-                    quality: self.playing_quality(),
-                });
+                if let Some(hint) = self.hint(snap, rate, target, step) {
+                    let start = self.now();
+                    self.source.prefetch(&hint);
+                    let spent = self.now().saturating_sub(start);
+                    let ema = i128::from(self.prefetch_ema_ns);
+                    let next = ema + (i128::from(spent) - ema) / 4;
+                    self.prefetch_ema_ns = u64::try_from(next.max(0)).unwrap_or(0);
+                }
             }
             // Skip a frame that cannot be rendered instead of retrying it in a hot loop.
             Outcome::Failed => self.progress.last_frame = Some(target),
             Outcome::Cancelled | Outcome::Miss => {}
         }
         Tick::Busy
+    }
+
+    /// What playback asks for after `target` (`step` frames on): the hint's frames and, while
+    /// playback keeps up, the exact next request (`None` without a layout for the quality).
+    /// Playback keeps up when the playhead, carried on by the time a render and a prefetch take,
+    /// will not have passed the frame after the next one: otherwise the next request skips the
+    /// next frame, and a frame rendered ahead for it would only cost time (issue #311).
+    fn hint(&self, snap: &Snapshot, rate: Rate, target: i64, step: i64) -> Option<PrefetchHint> {
+        let next_frame = target.saturating_add(step);
+        let quality = self.playing_quality();
+        let layout = self.sink.layout(quality.scale).ok()?;
+        let timing = snap.timing();
+        let pos = snap.position(&self.shared.clock.read(), self.now());
+        let lead_ns = self
+            .render_ema_ns
+            .saturating_add(self.prefetch_ema_ns)
+            .min(std_ns(self.config.max_lead));
+        let lead = ns_to_flicks(lead_ns).saturating_mul(i64::from(rate.speed()));
+        let reach = if rate.is_reverse() {
+            pos.saturating_sub(lead)
+        } else {
+            pos.saturating_add(lead)
+        };
+        let reach = timing.frame_at(Time::from_flicks(reach.max(0)).unwrap_or(Time::ZERO));
+        let after_next = next_frame.saturating_add(step);
+        let keeping_up = if step < 0 {
+            reach > after_next
+        } else {
+            reach < after_next
+        };
+        Some(PrefetchHint {
+            next_frame,
+            step,
+            count: self.config.prefetch_frames,
+            quality,
+            request: keeping_up.then(|| RenderRequest {
+                target: snap.target,
+                frame: next_frame,
+                t: snap.timing().frame_start(next_frame),
+                // The proxy toggle as `produce` reads it.
+                quality: Quality::new(
+                    quality.scale,
+                    self.shared.use_proxies.load(Ordering::Relaxed),
+                ),
+                layout,
+                purpose: RenderPurpose::Playback,
+            }),
+        })
     }
 
     /// Host time at which the playhead reaches the next frame boundary.

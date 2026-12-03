@@ -206,6 +206,8 @@ struct TestSource {
     during: Option<During>,
     transport: Arc<OnceLock<Transport>>,
     hints: Arc<Mutex<Vec<PrefetchHint>>>,
+    /// The playback requests rendered, in order.
+    requests: Arc<Mutex<Vec<RenderRequest>>>,
     /// Every render asked for: the frame, why, and at what size.
     renders: Arc<Mutex<Vec<(i64, RenderPurpose, Scale)>>>,
 }
@@ -231,6 +233,9 @@ impl FrameSource for TestSource {
         cancel: &CancelToken,
         out: &mut [u8],
     ) -> Result<Rendered, SourceError> {
+        if request.purpose == RenderPurpose::Playback {
+            self.requests.lock().unwrap().push(*request);
+        }
         self.renders
             .lock()
             .unwrap()
@@ -311,6 +316,7 @@ struct Harness {
     sink_dropped: Arc<AtomicU64>,
     heartbeats: Arc<AtomicU64>,
     hints: Arc<Mutex<Vec<PrefetchHint>>>,
+    requests: Arc<Mutex<Vec<RenderRequest>>>,
     renders: Arc<Mutex<Vec<(i64, RenderPurpose, Scale)>>>,
     /// `playback.state` events with their host time.
     events: Vec<(u64, PlaybackState)>,
@@ -326,6 +332,7 @@ impl Harness {
         let sink_dropped = Arc::new(AtomicU64::new(0));
         let heartbeats = Arc::new(AtomicU64::new(0));
         let hints = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
         let renders = Arc::new(Mutex::new(Vec::new()));
         let source = TestSource {
             inner: SyntheticSource::new(timing(setup.secs)),
@@ -337,6 +344,7 @@ impl Harness {
             during: setup.during,
             transport: Arc::clone(&cell),
             hints: Arc::clone(&hints),
+            requests: Arc::clone(&requests),
             renders: Arc::clone(&renders),
         };
         let sink = RecordingSink {
@@ -376,6 +384,7 @@ impl Harness {
             sink_dropped,
             heartbeats,
             hints,
+            requests,
             renders,
             events: Vec::new(),
         }
@@ -516,6 +525,15 @@ fn ten_seconds_at_30_fps_deliver_exactly_300_frames_in_sync() {
     assert_eq!(hints.len(), 300);
     assert_eq!(hints[10].next_frame, 11);
     assert_eq!((hints[10].step, hints[10].count), (1, 8));
+    // Issue #311: each hint carries the request playback made next (the source may render it
+    // ahead), here always on time.
+    let requests = h.requests.lock().unwrap();
+    for (i, hint) in hints.iter().enumerate().take(299) {
+        assert_eq!(hint.request, Some(requests[i + 1]), "hint after frame {i}");
+    }
+    let next = hints[10].request.unwrap();
+    assert_eq!(next.t.flicks(), 11 * FRAME_30);
+    assert_eq!(next.purpose, RenderPurpose::Playback);
 }
 
 #[test]
@@ -556,6 +574,16 @@ fn a_render_three_times_slower_than_real_time_drops_frames_but_never_stalls_audi
     // Audio was never paused or re-seeked to wait for video.
     let calls = h.audio.calls();
     assert_eq!((calls.seek, calls.play, calls.pause), (1, 1, 1));
+    // Issue #311: behind, the hints name no next request (it will skip that frame), so a
+    // source does not render ahead for nothing; the frames hinted are still listed.
+    {
+        let hints = h.hints.lock().unwrap();
+        assert!(hints.len() >= 90);
+        assert!(
+            hints.iter().skip(2).all(|hint| hint.request.is_none()),
+            "no request is promised while playback is behind"
+        );
+    }
     // Once the render-time prediction has settled, frames arrive when they are due (until the
     // playhead runs past the end of the content).
     let end = Time::from_secs(10).unwrap();

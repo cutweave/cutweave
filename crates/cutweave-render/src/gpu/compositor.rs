@@ -1159,7 +1159,7 @@ impl Compositor {
         &mut self,
         f: impl FnOnce(&ReadbackFrame, &[u8]) -> R,
     ) -> Result<Option<R>, GpuError> {
-        let _ = self.ctx.device().poll(wgpu::PollType::Poll);
+        let _ = in_wgpu(|| self.ctx.device().poll(wgpu::PollType::Poll));
         self.check()?;
         self.dev.readbacks.take_ready(&mut Some(f))
     }
@@ -1177,7 +1177,7 @@ impl Compositor {
             if self.dev.readbacks.in_flight() == 0 {
                 return Ok(None);
             }
-            let poll = self.ctx.device().poll(wgpu::PollType::wait_indefinitely());
+            let poll = in_wgpu(|| self.ctx.device().poll(wgpu::PollType::wait_indefinitely()));
             self.check()?;
             poll.map_err(|e| GpuError::Readback(format!("poll: {e}")))?;
             if let Some(r) = self.dev.readbacks.take_ready(&mut f)? {
