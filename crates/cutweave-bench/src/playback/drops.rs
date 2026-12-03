@@ -15,7 +15,7 @@
 
 use std::time::{Duration, Instant};
 
-use cutweave_playback::transport::TransportMode;
+use cutweave_playback::transport::{PlaybackTiming, TransportMode};
 use serde_json::json;
 
 use super::count::{DropCounter, FLICKS_PER_SECOND, Look};
@@ -126,6 +126,7 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
             result.max_gap_ms,
             built.items.len(),
         ));
+        probe.notes.push(stage_note(run + 1, &result.timing));
         if result.drops.disagrees() {
             disagreed += 1;
             probe.notes.push(format!(
@@ -211,6 +212,27 @@ struct Window {
     wall_secs: f64,
     p99_gap_ms: f64,
     max_gap_ms: f64,
+    /// Where the playback frames' time went, by the transport's own counters (issue #311).
+    timing: PlaybackTiming,
+}
+
+/// Run `run`'s line saying where the frames' time went: a frame is dropped when the render
+/// thread starts it late (the OS woke it late) or when it takes longer than a frame lasts.
+#[allow(clippy::cast_precision_loss)] // nanosecond sums of one run, far below 2^52
+fn stage_note(run: usize, t: &PlaybackTiming) -> String {
+    let ms = |ns: u64| ns as f64 / 1e6;
+    let mean = |sum: u64, n: u64| if n == 0 { 0.0 } else { ms(sum) / n as f64 };
+    format!(
+        "run {run}: playback frames took {:.2} ms on average from the start of their render to \
+         their delivery (max {:.1} ms, {} frames); the render thread started {:.2} ms after the \
+         frame's deadline on average (max {:.1} ms, {} waits)",
+        mean(t.render_ns, t.frames),
+        ms(t.render_max_ns),
+        t.frames,
+        mean(t.late_ns, t.waits),
+        ms(t.late_max_ns),
+        t.waits,
+    )
 }
 
 /// Plays from the start for `secs` and counts.
@@ -253,6 +275,10 @@ fn play_window(rig: &Rig, fps: u32, secs: u32) -> Result<Window, BenchError> {
     }
     let clock_frame = clock.t.flicks().saturating_mul(i64::from(fps)) / FLICKS_PER_SECOND;
     let drops = counter.finish(clock_frame);
+    let timing = rig
+        .handle
+        .playback_stats()
+        .map_or_else(PlaybackTiming::default, |s| s.timing);
     let mut gaps = drops.gaps_ms.clone();
     gaps.sort_by(f64::total_cmp);
     Ok(Window {
@@ -260,6 +286,7 @@ fn play_window(rig: &Rig, fps: u32, secs: u32) -> Result<Window, BenchError> {
         p99_gap_ms: percentile(&gaps, 0.99),
         max_gap_ms: gaps.last().copied().unwrap_or(0.0),
         drops,
+        timing,
     })
 }
 

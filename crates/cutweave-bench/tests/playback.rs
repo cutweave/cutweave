@@ -82,6 +82,37 @@ fn the_sync_probe_runs_its_self_test_and_reports_an_offset() {
     assert!(err.value <= 5.0, "{err:?}");
     assert!(has(&r, "av_sync_offset_ms"));
     assert!(has(&r, "av_sync_median_offset_ms"));
+    // Issue #329: the worst moments are placed against the transport's events, and every
+    // reading goes to the trace beside the result.
+    let worst = &r.details.as_ref().unwrap()["sync_worst"][0];
+    assert_eq!(worst["run"], 1);
+    assert!(
+        worst["worst"].as_array().is_some_and(|w| !w.is_empty()),
+        "{worst}"
+    );
+    let trace = std::fs::read_to_string(
+        workspace_root().join("target/tmp/bench-scratch/playback-smoke-results/sync.trace.csv"),
+    )
+    .unwrap();
+    assert!(trace.starts_with("run,at_ms,frame,clock_ms,offset_ms,epoch,clock_generation,"));
+    assert!(trace.lines().count() > 30, "a row per frame seen");
+}
+
+#[test]
+fn the_pause_probe_times_each_stage_of_a_pause() {
+    let r = smoke("pause", &[]);
+    for id in [
+        "pause_engine_stop_p95_ms",
+        "pause_picture_final_p95_ms",
+        "pause_audio_silent_p95_ms",
+        "pause_reply_p95_ms",
+        "pause_overshoot_p95_ms",
+    ] {
+        let m = r.metrics.iter().find(|m| m.id == id).unwrap();
+        assert!(m.value.is_finite() && m.value < 3_000.0, "{m:?}");
+        assert_eq!(m.samples, 4, "four pauses at smoke scale");
+    }
+    assert_eq!(r.suite.as_deref(), Some("pause"));
 }
 
 #[test]
