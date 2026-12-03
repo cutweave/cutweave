@@ -7,7 +7,7 @@ FontPicker chooses the font family of a text item: a trigger in the inspector ro
 **Anatomy**
 - **Trigger:** a `.cw-select.cw-select--sm`, `field-width` wide like every control in its column, showing the family name in the interface font (`label`) and a `chevron-down`. A missing family puts a `triangle-alert` in `warning` before the name, and the row adds a note under it.
 - **Popover** `.cw-fontpicker`: `layer-width-sm` wide, at most 10 × `space-12` tall, `surface-2`, `radius-md`, `shadow-popover`, `z-dropdown`.
-  - It opens to the **left of the inspector**, its top level with the row and moved up to stay in the window, so the inspector stays readable while the frame shows each font.
+  - It drops from its row like a Select's list: under the trigger, right edges aligned, over the inspector's lower rows. It flips above the row when the window has no room below. It never covers the Preview, so the frame shows each font in full while you choose.
   - **Head** (`space-2` padding, `border-subtle` rule under it): a SearchField ("Search fonts", focused when the popover opens), then a full-width `--sm` Select of categories: All fonts, Sans serif, Serif, Display, Handwriting, Monospace, Other. Emoji joins once font packs load (WP-3G.01).
   - **Missing notice** (only when the current family is missing): `triangle-alert` in `warning`, the sentence, and a "Find font file…" button.
   - **List**, in groups whose headings are Menu headings (`label`, `text-muted`):

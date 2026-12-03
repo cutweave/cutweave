@@ -14,7 +14,7 @@ ColorPicker sets a color that is drawn into the video: a well in an inspector ro
 - **Well** `.cw-colorwell`: a `control-sm` square (`surface-2`, `border-control`, `radius-sm`, `space-0-5` inset) holding the color over a transparency checker.
   - In a row, it sits before a hex TextField and the pair is `field-width` wide (`.cw-colorfield`), so it lines up with the column. A translucent color shows its opacity inside the field, where a unit goes ("60%").
   - A gradient well (`.cw-colorwell--gradient`) is a bar across the whole `field-width`, with no hex field.
-- **Popover** `.cw-colorpicker`: `layer-width-sm` wide, `space-3` padding and gap, `surface-2`, `radius-md`, `shadow-popover`. It opens to the left of the inspector, its top level with the row, like the [FontPicker](../FontPicker/README.md).
+- **Popover** `.cw-colorpicker`: `layer-width-sm` wide, `space-3` padding and gap, `surface-2`, `radius-md`, `shadow-popover`. Like the [FontPicker](../FontPicker/README.md), it drops from its row over the inspector, right edges aligned, and flips above the row near the window's bottom, so the Preview stays in view.
   - **Stops** (a gradient fill only): the ramp, `control-sm` tall over a checker, with a handle under it for each stop. A handle is a `space-3` square in its color with a 2px `surface-2` ring; the selected stop has a 2px `marigold` outline. Under the ramp: Location (a NumberScrubber, "50%"), Reverse stops (`arrow-left-right`) and Remove stop (`minus`).
   - **Field:** saturation across, brightness down, 3 × `space-12` tall, `radius-sm`. Its thumb is a ring with a 1px `overlay-guide-shadow` edge, so it reads on any color.
   - **Hue bar** and **opacity bar**: `space-3` tall, `radius-full`, each with a round knob. The opacity bar runs over the checker.
@@ -53,7 +53,7 @@ ColorPicker sets a color that is drawn into the video: a well in an inspector ro
 
 **Do**
 - Write every color as hex too.
-- Open the picker beside the inspector, so the row and the frame stay in view.
+- Keep the picker over the inspector, so the frame stays in view while you drag.
 - Keep recents personal and short.
 
 **Don't**
