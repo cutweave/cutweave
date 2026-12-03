@@ -192,8 +192,3 @@ export function takeLogs() {
   if (logs.length === 0 && droppedLogs === 0) return null;
   return stringify({ logs, dropped: droppedLogs });
 }
-
-/** Whether `value` is frozen (for the host's tests of `harden`). */
-export function frozen(value) {
-  return isFrozen(value);
-}

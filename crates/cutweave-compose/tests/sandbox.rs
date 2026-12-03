@@ -474,6 +474,8 @@ fn only_the_documented_globals_are_visible() {
     let mut rt = runtime(&render_body(
         "return <Text>{Object.getOwnPropertyNames(globalThis).sort().join(\",\")}</Text>;",
     ));
+    // `harden` froze the realm: every intrinsic reachable from the global object, hundreds.
+    assert!(rt.frozen_objects() > 300, "{}", rt.frozen_objects());
     let f = rt.eval(&at(0, &json!({})));
     let json = f.scene.to_json();
     for unexpected in [
