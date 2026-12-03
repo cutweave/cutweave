@@ -1,6 +1,6 @@
 # ADR-0057: An invariant break is an engine bug, not journal damage
 
-- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #412 (an unreadable segment a later save started is a loss) is **Proposed** (2026-12-02)
+- **Status:** Accepted (product owner, 2026-12-01) for the recovery half, built under issue #337; the prevention half is appended when its cost has been measured; the amendment for issue #396 (the recovery offer says what a restore will bring back) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #398 (an unreadable journal is an offer too) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-02); the addendum for issue #412 (an unreadable segment a later save started is a loss) is **Accepted** (owner's standing instruction of 2026-12-01, recommended option; recorded 2026-12-03)
 - **Date:** 2026-12-01
 - **Deciders:** Product owner (issue #337)
 - **Supersedes:** none
@@ -293,8 +293,8 @@ replay dropped the later segment with it.
 
 ## Addendum, 2026-12-02: an unreadable segment a later save started is a loss (#412)
 
-- **Status:** Proposed. Drafted with the fix for #412; the code implements the recommended
-  option below.
+- **Status:** Accepted (owner's standing instruction of 2026-12-01: take the recommended option;
+  recorded 2026-12-03). The recommended option below was chosen and is what the code implements.
 - **Scope:** appends to the #398 addendum and replaces its rejected option "also reporting an
   unreadable file beside a chain that reads". No field is added, no shape changes and the
   journal format is untouched.
@@ -334,7 +334,7 @@ write fails names its segment like the previous journal of a clean double save (
 `1-1.jnl`, and `<k>` is reused once a name is free). If that segment's header is then unreadable,
 the edits after it are still dropped without a word. It needs, in order: a save of an unchanged
 project, a failed document write, edits, a crash, and a damaged header. A test pins the clean
-side of the same names (see Consequences); nothing in the files tells the two apart. **Since filed (#412).**
+side of the same names (see Consequences); nothing in the files tells the two apart. **Since filed (#426).**
 
 ### Options considered
 
