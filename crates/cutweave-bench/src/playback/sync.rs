@@ -50,6 +50,20 @@
 //! drift: the median offset of the last minute minus that of the first, in frames
 //! (`av_sync_drift_frames`, budget: below one). The first second after every loop restart is
 //! left out (the audio re-primes there).
+//!
+//! # Where the worst offsets sit (issue #329)
+//!
+//! A maximum alone does not say whether it comes from a seek or a loop's restart or from steady
+//! playback. So every reading also records the transport's epoch and the audio clock's
+//! generation (a change of either is a transport event: a play, a loop's restart, a seek), how
+//! long the look itself took (the clock is read last, so that time is in the offset), and the
+//! transport's own counters for the frame: how long it took from render to delivery and how late
+//! its render started. Each run then lists its worst moments, one per second, each placed
+//! against the last transport event and put down to what the readings around it show
+//! ([`Cause`]: the instrument, a transport event, a step of the audio clock, a late frame, or
+//! steady playback), and counts the frames off by more than the budget by the same causes. The
+//! same goes to the result's `details.sync_worst`, and every reading of every run to
+//! `{result}.trace.csv` beside it.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -57,7 +71,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::count::{Presented, drift_frames, sync_stats};
+use super::count::{
+    Cause, Placed, Presented, Reading, causes_over, drift_frames, sync_stats, trace_csv,
+    worst_readings,
+};
 use super::rig::{Clip, ClipKind, Rig, Setup, build_single, prepare_clips, verify_sync_clip};
 use super::sim;
 use super::{Args, Probe, host_jitter};
@@ -106,36 +123,174 @@ fn sync_clip(setup: Setup, secs: u32) -> Clip {
     }
 }
 
+/// The mean of `sum` nanoseconds over `n`, in ms; `NaN` when `n` is 0.
+#[allow(clippy::cast_precision_loss)] // nanosecond sums of a soak, far below 2^52
+fn mean_ms(sum: u64, n: u64) -> f64 {
+    if n == 0 {
+        f64::NAN
+    } else {
+        sum as f64 / n as f64 / 1e6
+    }
+}
+
 /// Watches the transport and records every frame that reaches the sink with the clock at that
-/// moment, until `stop` is set. Returns the frames and the gaps between its own looks.
+/// moment, and with the transport's epoch and the clock's generation, how long the look took and
+/// what the transport's own counters say about the frame (issue #329), until `stop` is set.
+/// Returns the readings and the gaps between its own looks.
 fn observe(
     handle: &cutweave_engine::FullHandle,
     stop: &Arc<AtomicBool>,
     t0: Instant,
-) -> (Vec<Presented>, Vec<f64>) {
+) -> (Vec<Reading>, Vec<f64>) {
     let mut out = Vec::new();
     let mut gaps = Vec::new();
-    let mut last = 0;
+    let mut prev = handle.playback_stats().unwrap_or_default();
     let mut last_look = Instant::now();
     while !stop.load(Ordering::Acquire) {
         let now = Instant::now();
         gaps.push(now.duration_since(last_look).as_secs_f64() * 1000.0);
         last_look = now;
         if let Some(s) = handle.playback_stats()
-            && s.delivered != last
+            && s.delivered != prev.delivered
+            && let Some(state) = handle.playback_state()
         {
-            last = s.delivered;
-            if let Some(state) = handle.playback_state() {
-                out.push(Presented {
+            let look_ms = now.elapsed().as_secs_f64() * 1000.0;
+            let (t, p) = (&s.timing, &prev.timing);
+            out.push(Reading {
+                presented: Presented {
                     at_secs: now.duration_since(t0).as_secs_f64(),
                     frame: s.last_frame,
                     clock_flicks: state.t.flicks(),
-                });
-            }
+                },
+                epoch: s.epoch,
+                clock_generation: s.clock_generation,
+                look_ms,
+                render_ms: mean_ms(
+                    t.render_ns.saturating_sub(p.render_ns),
+                    t.frames.saturating_sub(p.frames),
+                ),
+                late_ms: mean_ms(
+                    t.late_ns.saturating_sub(p.late_ns),
+                    t.waits.saturating_sub(p.waits),
+                ),
+                dropped: s.dropped.saturating_sub(prev.dropped),
+            });
+            prev = s;
         }
         std::thread::sleep(Duration::from_micros(200));
     }
     (out, gaps)
+}
+
+/// One line about a reading the probe singles out: its offset, when and where it happened, how
+/// long after the last transport event, and what the readings around it say.
+fn describe(readings: &[Reading], p: &Placed, fps: u32) -> String {
+    let r = &readings[p.index];
+    #[allow(clippy::cast_precision_loss)] // a frame index of a one-minute clip
+    let in_clip = r.presented.frame as f64 / f64::from(fps.max(1));
+    format!(
+        "{:+.1} ms at {:.2} s (frame {}, {:.2} s into the clip), {:.2} s after the last transport \
+         event; the frame took {:.1} ms from render to delivery and its render started {:.1} ms \
+         late; {} dropped since the reading before; the clock moved {:+.1} ms more than the host \
+         clock since the reading before; the look took {:.2} ms: {}",
+        p.offset_ms,
+        r.presented.at_secs,
+        r.presented.frame,
+        in_clip,
+        p.since_event_secs,
+        r.render_ms,
+        r.late_ms,
+        r.dropped,
+        p.clock_step_ms,
+        r.look_ms,
+        p.cause.word(),
+    )
+}
+
+/// The worst moments the statistics kept, with offsets past this many ms (the budget) counted by
+/// what the readings around them say they come from.
+const OVER_MS: f64 = 40.0;
+/// How many of the worst moments of a run are listed.
+const WORST_LISTED: usize = 5;
+
+/// Says where run `run`'s largest offsets sit against the transport's events (issue #329: at a
+/// seek or a loop's restart, or in steady playback), in the notes and in the result's
+/// `details.sync_worst`.
+fn place_worst(
+    probe: &mut Probe,
+    run: usize,
+    readings: &[Reading],
+    fps: u32,
+    in_stats: &dyn Fn(&Reading) -> bool,
+) {
+    let rate = i64::from(fps);
+    let worst = worst_readings(readings, rate, in_stats, WORST_LISTED, 1.0);
+    for (n, p) in worst.iter().enumerate() {
+        probe.notes.push(format!(
+            "run {run}: worst #{}: {}",
+            n + 1,
+            describe(readings, p, fps)
+        ));
+    }
+    let causes = causes_over(readings, rate, in_stats, OVER_MS);
+    let words = [
+        Cause::Instrument,
+        Cause::TransportEvent,
+        Cause::ClockStep,
+        Cause::LateFrame,
+        Cause::Steady,
+    ];
+    let counted: Vec<String> = words
+        .iter()
+        .zip(causes)
+        .filter(|(_, n)| *n > 0)
+        .map(|(c, n)| format!("{n} at {}", c.word()))
+        .collect();
+    probe.notes.push(format!(
+        "run {run}: frames off by more than {OVER_MS} ms: {}",
+        if counted.is_empty() {
+            "none".to_owned()
+        } else {
+            counted.join(", ")
+        }
+    ));
+    let entry = json!({
+        "run": run,
+        "over_ms": OVER_MS,
+        "over_by_cause": words.iter().zip(causes).map(|(c, n)| (format!("{c:?}"), json!(n)))
+            .collect::<serde_json::Map<_, _>>(),
+        "worst": worst.iter().map(|p| {
+            let r = &readings[p.index];
+            json!({
+                "offset_ms": p.offset_ms,
+                "at_secs": r.presented.at_secs,
+                "frame": r.presented.frame,
+                "since_event_secs": p.since_event_secs,
+                "render_ms": nan_null(r.render_ms),
+                "late_ms": nan_null(r.late_ms),
+                "dropped": r.dropped,
+                "clock_step_ms": p.clock_step_ms,
+                "look_ms": r.look_ms,
+                "cause": format!("{:?}", p.cause),
+            })
+        }).collect::<Vec<_>>(),
+    });
+    let list = probe
+        .details
+        .entry("sync_worst")
+        .or_insert_with(|| json!([]));
+    if let Some(list) = list.as_array_mut() {
+        list.push(entry);
+    }
+}
+
+/// `NaN` (nothing counted) as JSON `null`.
+fn nan_null(v: f64) -> serde_json::Value {
+    if v.is_finite() {
+        json!(v)
+    } else {
+        serde_json::Value::Null
+    }
 }
 
 /// Runs the sync probe.
@@ -212,6 +367,8 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
     let mut frames_all = 0;
     let mut drifts = Vec::new();
     let mut jitter = Vec::new();
+    let mut trace = String::new();
+    let mut max_gaps = Vec::new();
     for run in 0..runs {
         let scratch = args.scratch(&format!("sync-{run}"));
         let rig = Rig::start(
@@ -244,21 +401,25 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
             (played, watcher.join())
         });
         played?;
-        let (presented, gaps) =
+        let (readings, gaps) =
             found.map_err(|_| BenchError::Other("the sync observer panicked".into()))?;
         rig.call("view.pause", json!({}))?;
         rig.shutdown();
-        // In a loop the clock restarts at every pass: leave out the start of each.
-        let kept = if soak {
-            presented
-                .iter()
-                .copied()
-                .filter(|p| p.frame > i64::from(clip.fps))
-                .collect()
-        } else {
-            presented.clone()
-        };
-        let stats = sync_stats(&kept, i64::from(clip.fps), SKIP_SECS);
+        // In a loop the clock restarts at every pass: leave out the start of each. The
+        // statistics leave out the start of the run.
+        let fps = i64::from(clip.fps);
+        let in_stats =
+            |r: &Reading| (!soak || r.presented.frame > fps) && r.presented.at_secs >= SKIP_SECS;
+        let kept: Vec<Presented> = readings
+            .iter()
+            .filter(|r| !soak || r.presented.frame > fps)
+            .map(|r| r.presented)
+            .collect();
+        let stats = sync_stats(&kept, fps, SKIP_SECS);
+        place_worst(&mut probe, run + 1, &readings, clip.fps, &in_stats);
+        trace_csv(&mut trace, run + 1, &readings, fps, &in_stats);
+        let max_gap = gaps.iter().copied().fold(0.0, f64::max);
+        max_gaps.push(max_gap);
         probe.notes.push(format!(
             "run {}: {} frames; offset median {:+.1} ms, p95 of |offset| {:.1} ms, max {:.1} ms; \
              flash frames ({}): median {:+.1} ms",
@@ -323,6 +484,15 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
         "ms",
         gaps_all.len().max(1),
     ));
+    // The p99 says how often the observer looks, not how long it ever went without looking:
+    // a reading taken after a long gap can carry that gap (issue #329).
+    probe.notes.push(format!(
+        "observer: looked every {:.2} ms at the median, {:.2} ms at p99, longest gap {:.1} ms",
+        percentile(&gaps_all, 0.5),
+        percentile(&gaps_all, 0.99),
+        max_gaps.iter().copied().fold(0.0, f64::max),
+    ));
+    probe.attachments.push(("trace.csv".into(), trace));
     if let Some(d) = drifts.first() {
         probe
             .metrics

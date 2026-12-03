@@ -240,6 +240,248 @@ pub fn sync_stats(presented: &[Presented], fps: i64, skip_secs: f64) -> SyncStat
     }
 }
 
+/// One frame the sync observer saw reach the sink, with what the transport and the instrument
+/// were doing at that look: what puts an offset against the transport's events (issue #329).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reading {
+    /// The frame and the clock.
+    pub presented: Presented,
+    /// The transport's request epoch at the look: a change since the reading before is a
+    /// transport event (a play, a loop's restart, a seek).
+    pub epoch: u64,
+    /// The audio clock's generation at the look: a change is an audio seek the clock took up.
+    pub clock_generation: u64,
+    /// How long the look took, from reading the counters to reading the clock (ms). The clock is
+    /// read last, so every moment of this is added to the offset: the instrument's own error in
+    /// this reading.
+    pub look_ms: f64,
+    /// From the start of the render to the delivery of the playback frames the transport
+    /// delivered since the reading before (mean, ms; `NaN` when it counted none).
+    pub render_ms: f64,
+    /// How late the render thread started those frames after their deadline (mean, ms; `NaN`
+    /// when no wait ended in a render).
+    pub late_ms: f64,
+    /// Frames the transport counted as dropped since the reading before.
+    pub dropped: u64,
+}
+
+/// How long after a transport event (a play, a loop's restart, a seek) a reading still counts as
+/// at that event: the audio re-primes and the new position's first frames are decoded there.
+pub const SETTLE_SECS: f64 = 2.0;
+
+/// Why a reading's offset is what it is, as far as the readings around it tell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// The look itself took at least half the offset: the instrument's error, not the engine's.
+    Instrument,
+    /// Within [`SETTLE_SECS`] of a play, a loop's restart or a seek.
+    TransportEvent,
+    /// The audio clock moved at least half the offset further (or less far) than the host clock
+    /// since the reading before: the master clock jumped or held, and the picture followed it.
+    ClockStep,
+    /// The frame took at least half the offset from the start of its render to its delivery,
+    /// counting how late the render started.
+    LateFrame,
+    /// None of these: steady playback with nothing around it to blame.
+    Steady,
+}
+
+impl Cause {
+    /// The word the probe's output uses.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Cause::Instrument => "the instrument (a slow look)",
+            Cause::TransportEvent => "a transport event (play, loop restart or seek)",
+            Cause::ClockStep => "a step of the audio clock",
+            Cause::LateFrame => "a late frame (render to delivery)",
+            Cause::Steady => "steady playback",
+        }
+    }
+}
+
+/// Where a reading sits against the readings around it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    /// Index into the readings.
+    pub index: usize,
+    /// Its signed offset, ms.
+    pub offset_ms: f64,
+    /// Seconds since the last transport event before it: the last change of the epoch or of the
+    /// clock's generation, or the first reading.
+    pub since_event_secs: f64,
+    /// How much further the audio clock moved than the host clock since the reading before, ms:
+    /// about 0 while the clock runs at its rate, positive when it jumped ahead, negative when it
+    /// held still (0 for the first reading).
+    pub clock_step_ms: f64,
+    /// What the readings around it say the offset comes from.
+    pub cause: Cause,
+}
+
+/// For every reading, when the last transport event at or before it happened (seconds): the
+/// first reading, or the latest one whose epoch or clock generation differs from the one before.
+#[must_use]
+pub fn event_times(readings: &[Reading]) -> Vec<f64> {
+    let mut out = Vec::with_capacity(readings.len());
+    let mut at = readings.first().map_or(0.0, |r| r.presented.at_secs);
+    for (i, r) in readings.iter().enumerate() {
+        if let Some(prev) = i.checked_sub(1).map(|j| &readings[j])
+            && (r.epoch != prev.epoch || r.clock_generation != prev.clock_generation)
+        {
+            at = r.presented.at_secs;
+        }
+        out.push(at);
+    }
+    out
+}
+
+/// Places reading `index` of `readings` (see [`Placed`]).
+#[must_use]
+pub fn place(readings: &[Reading], index: usize, fps: i64) -> Option<Placed> {
+    let events = event_times(readings.get(..=index)?);
+    place_at(readings, index, fps, *events.last()?)
+}
+
+/// [`place`] with the time of the last transport event before the reading already known.
+fn place_at(readings: &[Reading], index: usize, fps: i64, event_at: f64) -> Option<Placed> {
+    let r = readings.get(index)?;
+    let offset = offset_ms(&r.presented, fps);
+    let clock_step_ms = index
+        .checked_sub(1)
+        .and_then(|i| readings.get(i))
+        .map_or(0.0, |prev| {
+            #[allow(clippy::cast_precision_loss)] // flicks of a soak, far below 2^52
+            let clock = (r.presented.clock_flicks - prev.presented.clock_flicks) as f64
+                / (FLICKS_PER_SECOND as f64 / 1000.0);
+            clock - (r.presented.at_secs - prev.presented.at_secs) * 1000.0
+        });
+    let since_event_secs = r.presented.at_secs - event_at;
+    let half = offset.abs() / 2.0;
+    let frame_ms = nan_zero(r.render_ms) + nan_zero(r.late_ms);
+    let cause = if r.look_ms >= half {
+        Cause::Instrument
+    } else if since_event_secs < SETTLE_SECS {
+        Cause::TransportEvent
+    } else if clock_step_ms.abs() >= half {
+        Cause::ClockStep
+    } else if frame_ms >= half {
+        Cause::LateFrame
+    } else {
+        Cause::Steady
+    };
+    Some(Placed {
+        index,
+        offset_ms: offset,
+        since_event_secs,
+        clock_step_ms,
+        cause,
+    })
+}
+
+fn nan_zero(v: f64) -> f64 {
+    if v.is_finite() { v } else { 0.0 }
+}
+
+/// The `n` worst readings among those `keep` accepts, by absolute offset, at least `apart_secs`
+/// from each other (so one bad moment is listed once, not with every frame around it), worst
+/// first.
+#[must_use]
+pub fn worst_readings(
+    readings: &[Reading],
+    fps: i64,
+    keep: impl Fn(&Reading) -> bool,
+    n: usize,
+    apart_secs: f64,
+) -> Vec<Placed> {
+    let mut order: Vec<usize> = (0..readings.len())
+        .filter(|&i| keep(&readings[i]))
+        .collect();
+    order.sort_by(|&a, &b| {
+        offset_ms(&readings[b].presented, fps)
+            .abs()
+            .total_cmp(&offset_ms(&readings[a].presented, fps).abs())
+    });
+    let events = event_times(readings);
+    let mut out: Vec<Placed> = Vec::new();
+    for i in order {
+        if out.len() >= n {
+            break;
+        }
+        let at = readings[i].presented.at_secs;
+        if out
+            .iter()
+            .any(|p| (readings[p.index].presented.at_secs - at).abs() < apart_secs)
+        {
+            continue;
+        }
+        if let Some(p) = place_at(readings, i, fps, events[i]) {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// How many of the readings `keep` accepts are off by more than `over_ms`, by [`Cause`] (in the
+/// order the variants are declared): whether large offsets sit at transport events or in steady
+/// playback.
+#[must_use]
+pub fn causes_over(
+    readings: &[Reading],
+    fps: i64,
+    keep: impl Fn(&Reading) -> bool,
+    over_ms: f64,
+) -> [usize; 5] {
+    let events = event_times(readings);
+    let mut out = [0; 5];
+    for (i, r) in readings.iter().enumerate() {
+        if !keep(r) || offset_ms(&r.presented, fps).abs() <= over_ms {
+            continue;
+        }
+        if let Some(p) = place_at(readings, i, fps, events[i]) {
+            out[p.cause as usize] += 1;
+        }
+    }
+    out
+}
+
+/// The readings as CSV, one row each, with the run they belong to and whether the statistics
+/// kept them: the whole soak, to be read beside the result when its worst moment needs a closer
+/// look.
+pub fn trace_csv(
+    out: &mut String,
+    run: usize,
+    readings: &[Reading],
+    fps: i64,
+    keep: impl Fn(&Reading) -> bool,
+) {
+    use std::fmt::Write as _;
+    if out.is_empty() {
+        out.push_str(
+            "run,at_ms,frame,clock_ms,offset_ms,epoch,clock_generation,look_ms,render_ms,late_ms,\
+             dropped,kept\n",
+        );
+    }
+    for r in readings {
+        let p = &r.presented;
+        #[allow(clippy::cast_precision_loss)] // flicks of a soak, far below 2^52
+        let clock_ms = p.clock_flicks as f64 / (FLICKS_PER_SECOND as f64 / 1000.0);
+        let _ = writeln!(
+            out,
+            "{run},{:.3},{},{clock_ms:.3},{:.3},{},{},{:.3},{:.3},{:.3},{},{}",
+            p.at_secs * 1000.0,
+            p.frame,
+            offset_ms(p, fps),
+            r.epoch,
+            r.clock_generation,
+            r.look_ms,
+            r.render_ms,
+            r.late_ms,
+            r.dropped,
+            u8::from(keep(r)),
+        );
+    }
+}
+
 /// Drift over a long run, in frames: the median signed offset of the last `window_secs` seconds
 /// minus that of the first `window_secs` seconds after `skip_secs`, over the frame period.
 /// `None` when either window has no frames.
@@ -400,6 +642,116 @@ mod tests {
         assert!((s.p95_abs_ms - 8.0).abs() < 1e-6);
         assert_eq!(s.flashes, 2, "frames 60 and 120");
         assert!((s.flash_median_ms - 8.0).abs() < 1e-6);
+    }
+
+    /// A reading at `secs` of `frame` with the clock at `clock_ms`, in transport epoch and clock
+    /// generation `era`, from a quick look of a frame that took 5 ms.
+    fn reading(secs: f64, frame: i64, clock_ms: f64, era: u64) -> Reading {
+        Reading {
+            presented: at(secs, frame, clock_ms),
+            epoch: era,
+            clock_generation: era,
+            look_ms: 0.02,
+            render_ms: 5.0,
+            late_ms: 0.1,
+            dropped: 0,
+        }
+    }
+
+    /// Ten seconds at 60 fps, 5 ms late throughout, with a loop restart at 4 s and one bad
+    /// moment of each kind after it.
+    fn scripted_soak() -> Vec<Reading> {
+        let start_ms = |n: i64| n as f64 * 1000.0 / 60.0;
+        let mut v: Vec<Reading> = (0..600)
+            .map(|n| {
+                let secs = n as f64 / 60.0;
+                reading(secs, n, start_ms(n) + 5.0, if secs >= 4.0 { 2 } else { 1 })
+            })
+            .collect();
+        // 4.5 s, half a second after the restart: the clock 150 ms ahead of the frame.
+        v[270].presented = at(4.5, 270, start_ms(270) + 155.0);
+        // 7 s: a frame delivered 7 frames late, which took 110 ms to render.
+        v[420].presented.frame = 413;
+        v[420].render_ms = 110.0;
+        // 8 s: the clock jumped 100 ms ahead of the host clock.
+        v[480].presented = at(8.0, 480, start_ms(480) + 105.0);
+        // 9 s: the observer stalled 80 ms between the counters and the clock.
+        v[540].presented = at(9.0, 540, start_ms(540) + 85.0);
+        v[540].look_ms = 80.0;
+        // 9.5 s: 5 frames behind with nothing to show why.
+        v[570].presented.frame = 565;
+        v
+    }
+
+    #[test]
+    fn a_large_offset_is_placed_against_the_transport_events_around_it() {
+        let v = scripted_soak();
+        let events = event_times(&v);
+        assert!((events[100] - v[0].presented.at_secs).abs() < 1e-9);
+        assert!((events[300] - 4.0).abs() < 1e-9, "the restart at 4 s");
+        let p = place(&v, 270, 60).unwrap();
+        assert_eq!(p.cause, Cause::TransportEvent);
+        assert!((p.since_event_secs - 0.5).abs() < 1e-9);
+        assert!((p.offset_ms - 155.0).abs() < 1e-6);
+        assert_eq!(place(&v, 420, 60).unwrap().cause, Cause::LateFrame);
+        let jump = place(&v, 480, 60).unwrap();
+        assert_eq!(jump.cause, Cause::ClockStep);
+        assert!((jump.clock_step_ms - 100.0).abs() < 1e-6, "{jump:?}");
+        assert_eq!(place(&v, 540, 60).unwrap().cause, Cause::Instrument);
+        let steady = place(&v, 570, 60).unwrap();
+        assert_eq!(steady.cause, Cause::Steady);
+        assert!((steady.since_event_secs - 5.5).abs() < 1e-9);
+        assert!(steady.clock_step_ms.abs() < 1e-6);
+        assert!(place(&v, 600, 60).is_none());
+    }
+
+    #[test]
+    fn the_worst_moments_are_listed_once_each_worst_first() {
+        let v = scripted_soak();
+        let worst = worst_readings(&v, 60, |r| r.presented.frame > 60, 10, 1.0);
+        let at: Vec<f64> = worst.iter().map(|p| v[p.index].presented.at_secs).collect();
+        assert!(
+            at.iter()
+                .zip([4.5, 7.0, 8.0, 9.5, 9.0])
+                .all(|(a, b)| (a - b).abs() < 1e-9)
+                && at.len() > 5,
+            "{at:?}"
+        );
+        assert!(
+            worst[5..].iter().all(|p| p.offset_ms.abs() < 6.0),
+            "the rest are the steady 5 ms: {worst:?}"
+        );
+        assert_eq!(
+            causes_over(&v, 60, |r| r.presented.frame > 60, 40.0),
+            [1, 1, 1, 1, 1]
+        );
+        // What the statistics leave out is never listed.
+        assert!(
+            worst_readings(&v, 60, |r| r.presented.at_secs < 4.0, 3, 1.0)
+                .iter()
+                .all(|p| v[p.index].presented.at_secs < 4.0)
+        );
+    }
+
+    #[test]
+    fn the_trace_has_a_row_per_reading_under_one_header() {
+        let v = scripted_soak();
+        let mut csv = String::new();
+        trace_csv(&mut csv, 1, &v[..3], 60, |_| true);
+        trace_csv(&mut csv, 2, &v[3..5], 60, |_| false);
+        let lines: Vec<&str> = csv.lines().collect();
+        assert_eq!(lines.len(), 6);
+        assert!(lines[0].starts_with("run,at_ms,frame,clock_ms,offset_ms"));
+        assert!(
+            lines[1].starts_with("1,0.000,0,5.000,5.000,1,1,"),
+            "{}",
+            lines[1]
+        );
+        assert!(
+            lines[5].starts_with("2,") && lines[5].ends_with(",0"),
+            "{}",
+            lines[5]
+        );
     }
 
     #[test]

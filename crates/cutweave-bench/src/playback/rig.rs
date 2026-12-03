@@ -40,6 +40,9 @@ pub const SEC: i64 = 705_600_000;
 pub struct Setup {
     /// Tiny synthetic media, the software renderer, seconds instead of minutes.
     pub smoke: bool,
+    /// Play through the system's audio output device instead of the null output
+    /// (`--audio device`).
+    pub device_audio: bool,
 }
 
 /// A source file a benchmark plays.
@@ -397,8 +400,13 @@ impl Rig {
         } else {
             GpuConfig::Auto
         };
-        // The null clock: no sound card, no dependence on what else is playing on the machine.
-        engine_config.audio = AudioConfig::Null;
+        // The null clock: no sound card, no dependence on what else is playing on the machine;
+        // the device only when a probe times what the device adds (`--audio device`).
+        engine_config.audio = if setup.device_audio {
+            AudioConfig::Default
+        } else {
+            AudioConfig::Null
+        };
         engine_config.subsystems = Some(Box::new(full));
         engine_config.port = Some(0);
         engine_config.api.run_dir = Some(scratch.join("run"));
