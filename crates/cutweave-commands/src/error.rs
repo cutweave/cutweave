@@ -82,6 +82,12 @@ pub enum ResourceKind {
     Folder,
     /// A collection of media (`col_…`, ADR-0036).
     Collection,
+    /// A transcript (`trn_…`, ADR-0061).
+    Transcript,
+    /// A word of a transcript (`wrd_…`, ADR-0061).
+    Word,
+    /// A speaker of a transcript (`spk_…`, ADR-0061).
+    Speaker,
     /// A registry entry: an unknown command or query name.
     Command,
     /// An open transaction (WP-1B.04).
@@ -109,6 +115,9 @@ impl ResourceKind {
             ResourceKind::Marker => "marker",
             ResourceKind::Folder => "folder",
             ResourceKind::Collection => "collection",
+            ResourceKind::Transcript => "transcript",
+            ResourceKind::Word => "word",
+            ResourceKind::Speaker => "speaker",
             ResourceKind::Command => "command",
             ResourceKind::Transaction => "transaction",
             ResourceKind::Checkpoint => "checkpoint",
@@ -144,6 +153,9 @@ impl From<EntityKind> for ResourceKind {
             EntityKind::Marker => ResourceKind::Marker,
             EntityKind::Folder => ResourceKind::Folder,
             EntityKind::Collection => ResourceKind::Collection,
+            EntityKind::Transcript => ResourceKind::Transcript,
+            EntityKind::Word => ResourceKind::Word,
+            EntityKind::Speaker => ResourceKind::Speaker,
         }
     }
 }

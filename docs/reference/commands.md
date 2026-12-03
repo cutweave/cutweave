@@ -2,7 +2,7 @@
 
 # Command reference
 
-Every command and query the engine registers (204 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
+Every command and query the engine registers (212 in total), generated from the registry. The full JSON Schemas are in `schema/commands.json` and `schema/queries.json`.
 
 MCP exposure: `core` commands are always listed as tools (`item.move` is `item_move`), `catalog` ones are reachable through the catalog tools, `hidden` ones are not exposed.
 
@@ -205,6 +205,14 @@ MCP exposure: `core` commands are always listed as tools (`item.move` is `item_m
 | track | `track.set_height` | Set a track's row height in the timeline (a saved UI hint) | command, undoable, idempotent | catalog |
 | track | `track.set_magnetic` | Make a video track the magnetic main track (gap-free from 0), or turn the magnet off | command, undoable, idempotent | catalog |
 | track | `track.set_role` | Set an audio track's role (voice, music, sfx, none), which auto-ducking reads | command, undoable, idempotent | catalog |
+| transcript | `transcript.delete` | Delete a transcript | command, undoable, destructive | catalog |
+| transcript | `transcript.edit_word` | Correct the text of one transcript word, keeping its timing | command, undoable, idempotent | catalog |
+| transcript | `transcript.get` | Read a transcript: speakers and a page of words with times | query | catalog |
+| transcript | `transcript.import` | Import words or a SubRip (.srt) file as a transcript | command, undoable | catalog |
+| transcript | `transcript.list` | List the project's transcripts | query | catalog |
+| transcript | `transcript.rename_speaker` | Rename a transcript speaker | command, undoable, idempotent | catalog |
+| transcript | `transcript.search` | Search transcript words for text or a pattern, with context | query | catalog |
+| transcript | `transcript.set_speaker` | Set who spoke some transcript words | command, undoable, idempotent | catalog |
 | view | `view.enter_compound` | Show the sequence a compound clip plays | engine, view, idempotent | catalog |
 | view | `view.get` | Get the UI view state (playhead, zoom, selection, ...) | engine, view, idempotent | core |
 | view | `view.select` | Select, add, remove or toggle entities in the selection | engine, view | catalog |

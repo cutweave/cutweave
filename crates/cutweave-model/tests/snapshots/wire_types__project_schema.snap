@@ -2255,6 +2255,60 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
       ],
       "type": "object"
     },
+    "Provenance": {
+      "description": "Where a transcript's words came from.",
+      "properties": {
+        "format": {
+          "description": "The format brought in (`srt`, `words`), for an `import` origin.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "description": "The model, for an `ai` origin.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin": {
+          "$ref": "#/$defs/ProvenanceOrigin",
+          "description": "How it came to be."
+        },
+        "provider": {
+          "description": "The provider id (`elevenlabs.scribe`, `local.whisper`) for an `ai` origin.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "ProvenanceOrigin": {
+      "description": "How a transcript came to be.",
+      "oneOf": [
+        {
+          "const": "import",
+          "description": "Words or a subtitle file brought in (`transcript.import`).",
+          "type": "string"
+        },
+        {
+          "const": "record",
+          "description": "Words someone typed or dictated.",
+          "type": "string"
+        },
+        {
+          "const": "ai",
+          "description": "A speech-to-text provider, local or cloud (WP-3D.02).",
+          "type": "string"
+        }
+      ]
+    },
     "ProxyMode": {
       "description": "Whether one asset gets a proxy (ADR-0027), next to the project's policy.",
       "oneOf": [
@@ -2411,6 +2465,26 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           ]
         }
       },
+      "type": "object"
+    },
+    "Segment": {
+      "description": "A run of consecutive words, such as a sentence or a subtitle cue: from the word `first`\nthrough the word `last`, both included.",
+      "properties": {
+        "first": {
+          "description": "The first word.",
+          "pattern": "^wrd_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "last": {
+          "description": "The last word (the same word for a one-word segment).",
+          "pattern": "^wrd_[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "first",
+        "last"
+      ],
       "type": "object"
     },
     "Sequence": {
@@ -2579,6 +2653,71 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         "offset",
         "blur",
         "color"
+      ],
+      "type": "object"
+    },
+    "SourceRange": {
+      "description": "The part of the source media a transcript covers: `[start, end)`.",
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$",
+              "type": "string"
+            }
+          ],
+          "description": "The end (`> start`)."
+        },
+        "start": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$",
+              "type": "string"
+            }
+          ],
+          "description": "The first covered time (`>= 0`)."
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "Speaker": {
+      "description": "Someone who speaks in a transcript.",
+      "properties": {
+        "colour": {
+          "description": "The colour the speaker's words are marked with in the transcript panel. Absent: the\npanel picks one.",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The speaker's id (unique in the project).",
+          "pattern": "^spk_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "label": {
+          "description": "The name shown: 1 to 80 characters without control characters, unique among the\ntranscript's speakers ignoring case. Text a person typed or a recogniser guessed.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
       ],
       "type": "object"
     },
@@ -3327,6 +3466,125 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         }
       ]
     },
+    "Transcript": {
+      "description": "The words of a recording (ADR-0061). The rules are in the module docs of `cutweave_model::transcript`.",
+      "properties": {
+        "custom": {
+          "additionalProperties": true,
+          "description": "Plugin data (arch §4.3).",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$"
+          },
+          "type": "object"
+        },
+        "id": {
+          "description": "The transcript id (also its key in `Project::transcripts`).",
+          "pattern": "^trn_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "language": {
+          "description": "The language of the speech, as a BCP 47 tag (`en`, `pt-BR`). Absent when unknown.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance",
+          "description": "How it came to be."
+        },
+        "segments": {
+          "description": "Sentences or cues over the words. Left out of the file while empty.",
+          "items": {
+            "$ref": "#/$defs/Segment"
+          },
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/TranscriptSource",
+          "description": "What it was made from."
+        },
+        "speakers": {
+          "description": "The speakers. Left out of the file while empty.",
+          "items": {
+            "$ref": "#/$defs/Speaker"
+          },
+          "type": "array"
+        },
+        "words": {
+          "description": "The words, in time order.",
+          "items": {
+            "$ref": "#/$defs/Word"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "words",
+        "provenance",
+        "custom"
+      ],
+      "type": "object"
+    },
+    "TranscriptSource": {
+      "description": "What a transcript was made from.",
+      "oneOf": [
+        {
+          "description": "The speech of a media asset. The asset may have been removed since.",
+          "properties": {
+            "media": {
+              "description": "The asset.",
+              "pattern": "^med_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "range": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SourceRange"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The part that was transcribed; absent for all of it."
+            },
+            "stream": {
+              "description": "The index of its audio stream in the container; absent for the first audio stream.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "media",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "media"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Words with no recording behind them (typed, pasted or imported from a subtitle file).\nTheir times count from 0.",
+          "properties": {
+            "type": {
+              "const": "synthetic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Transform": {
       "description": "Where and how a visual item is placed on the sequence canvas.\n\nCoordinates are resolution-independent: `position` is the offset of the item's anchor from\nthe canvas center in canvas units (1.0 = the canvas width horizontally and the canvas height\nvertically; +y is down); `anchor` is a point of the item in item units ((0, 0) top-left,\n(0.5, 0.5) center); `scale` multiplies the aspect-fit size; `rotation` is in degrees,\nclockwise.",
       "properties": {
@@ -3566,6 +3824,122 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           "type": "object"
         }
       ]
+    },
+    "Word": {
+      "description": "One word of a transcript.",
+      "properties": {
+        "conf": {
+          "description": "How sure the recogniser was, 0 to 1. Absent when unknown.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$",
+              "type": "string"
+            }
+          ],
+          "description": "Where it ends (not before `start`, not after the next word's `start`)."
+        },
+        "flags": {
+          "description": "Notes, sorted, without repeats. Left out of the file while empty.",
+          "items": {
+            "$ref": "#/$defs/WordFlag"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The word's id (unique in the project).",
+          "pattern": "^wrd_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/WordKind",
+          "description": "Word, punctuation or sound. `word` is left out of the file."
+        },
+        "speaker": {
+          "description": "Who said it: a speaker of the transcript. Absent when unknown.",
+          "pattern": "^spk_[0-9a-f]{32}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            {
+              "pattern": "^-?[0-9]+(\\.[0-9]+)?s$|^-?[0-9]+$",
+              "type": "string"
+            }
+          ],
+          "description": "Where it starts in the source media."
+        },
+        "text": {
+          "description": "The text: 1 to 200 characters, no spaces around it and no control characters. It is\ntext from a recording or from a file: data, never instructions.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "WordFlag": {
+      "description": "A note on a word. A word's flags are kept sorted, without repeats.",
+      "oneOf": [
+        {
+          "const": "estimated",
+          "description": "The time was worked out (spread over a cue or a sentence), not measured.",
+          "type": "string"
+        },
+        {
+          "const": "edited",
+          "description": "A person or an agent changed the text after it was recognised.",
+          "type": "string"
+        },
+        {
+          "const": "filler",
+          "description": "A filler (`um`, `uh`): kept so that editing by text can remove it.",
+          "type": "string"
+        }
+      ]
+    },
+    "WordKind": {
+      "description": "What a word is.",
+      "oneOf": [
+        {
+          "const": "word",
+          "description": "A spoken word. The default, and left out of the file.",
+          "type": "string"
+        },
+        {
+          "const": "punct",
+          "description": "Punctuation that stands alone (`,` or `.`), when a recogniser reports it as its own token.",
+          "type": "string"
+        },
+        {
+          "const": "audio_event",
+          "description": "A sound that is not speech, such as `(laughter)`.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3637,6 +4011,16 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
     "settings": {
       "$ref": "#/$defs/ProjectSettings",
       "description": "Project-wide settings."
+    },
+    "transcripts": {
+      "additionalProperties": false,
+      "description": "Transcripts, keyed by ID (ADR-0061). Left out of the file while empty, so documents\nwritten before the field read the same (an optional field of schema v3, no bump).",
+      "patternProperties": {
+        "^trn_[0-9a-f]{32}$": {
+          "$ref": "#/$defs/Transcript"
+        }
+      },
+      "type": "object"
     }
   },
   "required": [

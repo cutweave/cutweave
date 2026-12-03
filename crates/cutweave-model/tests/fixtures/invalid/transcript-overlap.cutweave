@@ -1,0 +1,282 @@
+{
+  "meta": {
+    "schema_version": 3,
+    "name": "Invalid fixture",
+    "created": null,
+    "app_version": null
+  },
+  "settings": {
+    "default_format": {
+      "width": 1920,
+      "height": 1080,
+      "frame_rate": {
+        "num": 30,
+        "den": 1
+      },
+      "sample_rate": 48000,
+      "color_space": "rec709",
+      "background": "#000000"
+    }
+  },
+  "media": {
+    "med_0000000000017000800000000000a001": {
+      "id": "med_0000000000017000800000000000a001",
+      "kind": "video",
+      "name": null,
+      "folder": null,
+      "path_abs": "/media/video.mp4",
+      "path_rel": null,
+      "content_hash": null,
+      "sequence": null,
+      "probe": {
+        "streams": [],
+        "duration": 7056000000,
+        "fps": null,
+        "vfr": false,
+        "rotation": 0,
+        "color": {
+          "primaries": null,
+          "transfer": null,
+          "matrix": null,
+          "range": null
+        },
+        "audio": null
+      },
+      "custom": {}
+    },
+    "med_0000000000017000800000000000a002": {
+      "id": "med_0000000000017000800000000000a002",
+      "kind": "audio",
+      "name": null,
+      "folder": null,
+      "path_abs": "/media/music.wav",
+      "path_rel": null,
+      "content_hash": null,
+      "sequence": null,
+      "probe": {
+        "streams": [],
+        "duration": 7056000000,
+        "fps": null,
+        "vfr": false,
+        "rotation": 0,
+        "color": {
+          "primaries": null,
+          "transfer": null,
+          "matrix": null,
+          "range": null
+        },
+        "audio": null
+      },
+      "custom": {}
+    }
+  },
+  "folders": {},
+  "transcripts": {
+    "trn_0000000000017000800000000000e001": {
+      "id": "trn_0000000000017000800000000000e001",
+      "source": {
+        "type": "media",
+        "media": "med_0000000000017000800000000000a001"
+      },
+      "language": "en",
+      "words": [
+        {
+          "id": "wrd_0000000000017000800000000000f001",
+          "text": "one",
+          "start": 0,
+          "end": 705600000
+        },
+        {
+          "id": "wrd_0000000000017000800000000000f002",
+          "text": "two",
+          "start": 352800000,
+          "end": 1058400000
+        }
+      ],
+      "provenance": {
+        "origin": "import"
+      },
+      "custom": {}
+    }
+  },
+  "sequences": {
+    "seq_0000000000017000800000000000b001": {
+      "id": "seq_0000000000017000800000000000b001",
+      "name": "Main",
+      "format": {
+        "width": 1920,
+        "height": 1080,
+        "frame_rate": {
+          "num": 30,
+          "den": 1
+        },
+        "sample_rate": 48000,
+        "color_space": "rec709",
+        "background": "#000000"
+      },
+      "tracks": {
+        "trk_0000000000017000800000000000c001": {
+          "id": "trk_0000000000017000800000000000c001",
+          "kind": "video",
+          "name": "V1",
+          "items": {
+            "itm_0000000000017000800000000000d001": {
+              "kind": "clip",
+              "id": "itm_0000000000017000800000000000d001",
+              "name": null,
+              "start": 0,
+              "duration": 1411200000,
+              "enabled": true,
+              "linked_group": null,
+              "attached_to": null,
+              "markers": {},
+              "media": "med_0000000000017000800000000000a001",
+              "source_in": 0,
+              "speed": {
+                "num": 1,
+                "den": 1
+              },
+              "reverse": false,
+              "freeze": null,
+              "audio": {
+                "gain": 0.0,
+                "pan": 0.0,
+                "fade_in": {
+                  "duration": 0,
+                  "curve": "linear"
+                },
+                "fade_out": {
+                  "duration": 0,
+                  "curve": "linear"
+                },
+                "preserve_pitch": true
+              },
+              "visual": {
+                "transform": {
+                  "position": {
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "scale": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "anchor": {
+                    "x": 0.5,
+                    "y": 0.5
+                  }
+                },
+                "opacity": 1.0,
+                "crop": {
+                  "left": 0.0,
+                  "top": 0.0,
+                  "right": 0.0,
+                  "bottom": 0.0
+                },
+                "flip": {
+                  "horizontal": false,
+                  "vertical": false
+                },
+                "blend_mode": "normal"
+              },
+              "custom": {}
+            },
+            "itm_0000000000017000800000000000d002": {
+              "kind": "clip",
+              "id": "itm_0000000000017000800000000000d002",
+              "name": null,
+              "start": 1411200000,
+              "duration": 705600000,
+              "enabled": true,
+              "linked_group": null,
+              "attached_to": null,
+              "markers": {},
+              "media": "med_0000000000017000800000000000a001",
+              "source_in": 705600000,
+              "speed": {
+                "num": 1,
+                "den": 1
+              },
+              "reverse": false,
+              "freeze": null,
+              "audio": {
+                "gain": 0.0,
+                "pan": 0.0,
+                "fade_in": {
+                  "duration": 0,
+                  "curve": "linear"
+                },
+                "fade_out": {
+                  "duration": 0,
+                  "curve": "linear"
+                },
+                "preserve_pitch": true
+              },
+              "visual": {
+                "transform": {
+                  "position": {
+                    "x": 0.0,
+                    "y": 0.0
+                  },
+                  "scale": {
+                    "x": 1.0,
+                    "y": 1.0
+                  },
+                  "rotation": 0.0,
+                  "anchor": {
+                    "x": 0.5,
+                    "y": 0.5
+                  }
+                },
+                "opacity": 1.0,
+                "crop": {
+                  "left": 0.0,
+                  "top": 0.0,
+                  "right": 0.0,
+                  "bottom": 0.0
+                },
+                "flip": {
+                  "horizontal": false,
+                  "vertical": false
+                },
+                "blend_mode": "normal"
+              },
+              "custom": {}
+            }
+          },
+          "muted": false,
+          "hidden": false,
+          "locked": false,
+          "solo": false,
+          "magnetic": false,
+          "height": null,
+          "gain": 0.0,
+          "custom": {}
+        },
+        "trk_0000000000017000800000000000c002": {
+          "id": "trk_0000000000017000800000000000c002",
+          "kind": "audio",
+          "name": "A1",
+          "items": {},
+          "muted": false,
+          "hidden": false,
+          "locked": false,
+          "solo": false,
+          "magnetic": false,
+          "height": null,
+          "gain": 0.0,
+          "custom": {}
+        }
+      },
+      "track_order": [
+        "trk_0000000000017000800000000000c001",
+        "trk_0000000000017000800000000000c002"
+      ],
+      "markers": {},
+      "in_out": null,
+      "custom": {}
+    }
+  },
+  "custom": {}
+}

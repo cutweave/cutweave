@@ -23,6 +23,10 @@ cutweave-model = { path = "../cutweave-model" }
 cutweave-text = { path = "../cutweave-text", features = ["system"] }
 # Strategies of `cutweave_ops::testing` (feature `testing` only; already a workspace dependency).
 proptest = { workspace = true, optional = true }
+# `transcript.search{regex}` (WP-3D.01): a pattern over the words of a transcript. Linear-time
+# matching, so a pattern from an agent cannot stall the engine; compiled size and DFA memory are
+# capped by the query. Already in the lockfile (cutweave-cli, insta, proptest); MIT OR Apache-2.0.
+regex = { version = "1.13.2", default-features = false, features = ["std", "unicode", "perf"] }
 # The opaque `panel_layout` and unknown-key preservation in `ui-state.json`.
 serde.workspace = true
 serde_json.workspace = true

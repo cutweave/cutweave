@@ -7,7 +7,7 @@
 //!   [`TimeInput`]): integer flicks (1/705,600,000 s) with checked arithmetic and the only
 //!   allowed frame/sample conversions (ADR-0004); JSON integers on the wire (ADR-0015).
 //! - **IDs** ([`MediaId`], [`SequenceId`], [`TrackId`], [`ItemId`], [`GroupId`], [`MarkerId`],
-//!   [`FolderId`], [`CollectionId`], [`IdGen`]): prefixed UUIDv7 strings, with a seeded generator for
+//!   [`FolderId`], [`CollectionId`], [`TranscriptId`], [`WordId`], [`SpeakerId`], [`IdGen`]): prefixed UUIDv7 strings, with a seeded generator for
 //!   deterministic tests.
 //! - **Entities** ([`Project`], [`MediaAsset`], [`MediaFolder`], [`Collection`], [`Sequence`],
 //!   [`Track`], [`Item`], [`Clip`]): the schema v2 document, held in persistent `imbl` collections so
@@ -49,6 +49,7 @@ pub mod text;
 mod text_patch;
 mod time;
 mod timecode;
+pub mod transcript;
 mod validate;
 
 pub use animate::{
@@ -78,7 +79,7 @@ pub use folder::{
 pub use id::Uuid7Gen;
 pub use id::{
     CollectionId, EntityId, EntityKind, FolderId, GroupId, IdError, IdGen, ItemId, MarkerId,
-    MediaId, SeededGen, SequenceId, TrackId,
+    MediaId, SeededGen, SequenceId, SpeakerId, TrackId, TranscriptId, WordId,
 };
 pub use item::{
     AudioProps, BlendMode, Clip, Crop, Fade, FadeCurve, Flip, Item, PropMut, PropRef, Transform,
@@ -125,6 +126,12 @@ pub use time::{
     ABSOLUTE_TIME_PATTERN, Duration, FLICKS_PER_SECOND, MAX_SAFE_FLICKS, Time, TimeError,
 };
 pub use timecode::{TIME_INPUT_PATTERN, TimeInput, Timecode};
+pub use transcript::{
+    MAX_LANGUAGE_CHARS, MAX_PROVENANCE_CHARS, MAX_SEGMENTS, MAX_SPEAKER_LABEL_CHARS, MAX_SPEAKERS,
+    MAX_TRANSCRIPT_WORDS, MAX_TRANSCRIPTS, MAX_WORD_CHARS, Provenance, ProvenanceOrigin, Segment,
+    SourceRange, Speaker, Transcript, TranscriptError, TranscriptSource, Word, WordFlag, WordKind,
+    language_problem, speaker_label_problem, word_text_problem,
+};
 pub use validate::{
     Invariant, MAX_CANVAS_SIDE, MAX_SEQUENCE_FPS, SEQUENCE_SAMPLE_RATES, TRACK_HEIGHTS,
 };

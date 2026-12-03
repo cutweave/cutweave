@@ -1108,6 +1108,7 @@ dependencies = [
  "cutweave-text",
  "insta",
  "proptest",
+ "regex",
  "serde",
  "serde_json",
  "specta-typescript",

@@ -1,0 +1,207 @@
+{
+  "meta": {
+    "schema_version": 3,
+    "name": "Transcripts",
+    "created": "2026-11-22T09:30:00Z",
+    "app_version": "0.1.0"
+  },
+  "settings": {
+    "default_format": {
+      "width": 1920,
+      "height": 1080,
+      "frame_rate": {
+        "num": 30,
+        "den": 1
+      },
+      "sample_rate": 48000,
+      "color_space": "rec709",
+      "background": "#000000"
+    }
+  },
+  "media": {
+    "med_0000000000017ec7abff08b0ec995ddc": {
+      "id": "med_0000000000017ec7abff08b0ec995ddc",
+      "kind": "video",
+      "name": null,
+      "folder": null,
+      "path_abs": "/media/interview.mp4",
+      "path_rel": null,
+      "content_hash": null,
+      "sequence": null,
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "kind": "video",
+            "codec": "h264",
+            "profile": "High",
+            "width": 1920,
+            "height": 1080,
+            "pixel_format": "yuv420p",
+            "sample_rate": null,
+            "channels": null,
+            "language": null
+          },
+          {
+            "index": 1,
+            "kind": "audio",
+            "codec": "aac",
+            "profile": "LC",
+            "width": null,
+            "height": null,
+            "pixel_format": null,
+            "sample_rate": 48000,
+            "channels": 2,
+            "language": "eng"
+          }
+        ],
+        "duration": 7056000000,
+        "fps": {
+          "num": 30,
+          "den": 1
+        },
+        "vfr": false,
+        "rotation": 0,
+        "color": {
+          "primaries": "bt709",
+          "transfer": "bt709",
+          "matrix": "bt709",
+          "range": "limited"
+        },
+        "audio": {
+          "rate": 48000,
+          "channels": 2
+        }
+      },
+      "custom": {}
+    }
+  },
+  "folders": {},
+  "transcripts": {
+    "trn_00000000000c701c92a88085a08e343a": {
+      "id": "trn_00000000000c701c92a88085a08e343a",
+      "source": {
+        "type": "media",
+        "media": "med_0000000000017ec7abff08b0ec995ddc",
+        "stream": 1,
+        "range": {
+          "start": 0,
+          "end": 5644800000
+        }
+      },
+      "language": "en",
+      "words": [
+        {
+          "id": "wrd_00000000000279ce9f1ee4e0f9627211",
+          "text": "Hello",
+          "start": 84672000,
+          "end": 338688000,
+          "conf": 0.98,
+          "speaker": "spk_00000000000a7b2cbceb1dd91cfe775d"
+        },
+        {
+          "id": "wrd_000000000003728c9cfea2f565ac683c",
+          "text": ",",
+          "start": 338688000,
+          "end": 338688000,
+          "speaker": "spk_00000000000a7b2cbceb1dd91cfe775d",
+          "kind": "punct"
+        },
+        {
+          "id": "wrd_0000000000047b4a904e82fda5f5d761",
+          "text": "um",
+          "start": 493920000,
+          "end": 635040000,
+          "flags": [
+            "filler"
+          ]
+        },
+        {
+          "id": "wrd_0000000000057616a20fedeadb31dea5",
+          "text": "world",
+          "start": 635040000,
+          "end": 1058400000,
+          "conf": 0.41,
+          "flags": [
+            "estimated",
+            "edited"
+          ]
+        },
+        {
+          "id": "wrd_00000000000670cb91f53f65e7fb249a",
+          "text": "(laughter)",
+          "start": 1411200000,
+          "end": 1834560000,
+          "kind": "audio_event"
+        },
+        {
+          "id": "wrd_000000000007785ebbbf601159167e78",
+          "text": "Café",
+          "start": 2116800000,
+          "end": 2399040000,
+          "speaker": "spk_00000000000b77d7878280ff4b9a91c9"
+        }
+      ],
+      "segments": [
+        {
+          "first": "wrd_00000000000279ce9f1ee4e0f9627211",
+          "last": "wrd_0000000000057616a20fedeadb31dea5"
+        },
+        {
+          "first": "wrd_000000000007785ebbbf601159167e78",
+          "last": "wrd_000000000007785ebbbf601159167e78"
+        }
+      ],
+      "speakers": [
+        {
+          "id": "spk_00000000000a7b2cbceb1dd91cfe775d",
+          "label": "Ana",
+          "colour": "#e8a317"
+        },
+        {
+          "id": "spk_00000000000b77d7878280ff4b9a91c9",
+          "label": "Ben"
+        }
+      ],
+      "provenance": {
+        "origin": "ai",
+        "provider": "local.whisper",
+        "model": "base"
+      },
+      "custom": {}
+    },
+    "trn_00000000000d773e9a874f32e7cfda70": {
+      "id": "trn_00000000000d773e9a874f32e7cfda70",
+      "source": {
+        "type": "synthetic"
+      },
+      "words": [
+        {
+          "id": "wrd_0000000000087225ad47b4557cc59c19",
+          "text": "Only",
+          "start": 0,
+          "end": 352800000,
+          "flags": [
+            "estimated"
+          ]
+        },
+        {
+          "id": "wrd_000000000009756a925b8461529c582b",
+          "text": "text",
+          "start": 352800000,
+          "end": 705600000,
+          "flags": [
+            "estimated"
+          ]
+        }
+      ],
+      "provenance": {
+        "origin": "import",
+        "format": "srt"
+      },
+      "custom": {}
+    }
+  },
+  "sequences": {},
+  "custom": {}
+}

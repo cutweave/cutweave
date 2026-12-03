@@ -630,6 +630,102 @@ fn expected_text() -> Project {
     project
 }
 
+/// `v3/transcripts.cutweave` (WP-3D.01, ADR-0061, R37: transcripts joined v3, no version bump): a recognised transcript of a video with two
+/// speakers, every word kind and flag, segments and a transcribed range, and a synthetic one
+/// imported from subtitles.
+fn expected_transcripts() -> Project {
+    use cutweave_model::{
+        Provenance, ProvenanceOrigin, Segment, SourceRange, Speaker, SpeakerId, Transcript,
+        TranscriptId, TranscriptSource, Word, WordFlag, WordId, WordKind,
+    };
+    let mut ids = SeededGen::new(7);
+    let mut project = Project::new("Transcripts");
+    stamp(&mut project);
+    let media = MediaAsset::file(
+        ids.mint(),
+        MediaKind::Video,
+        "/media/interview.mp4",
+        video_probe(10),
+    );
+    let word_ids: Vec<WordId> = (0..8).map(|_| ids.mint()).collect();
+    let speaker_ids: Vec<SpeakerId> = (0..2).map(|_| ids.mint()).collect();
+    let at = |ms: i64| Time::from_flicks(ms * 705_600).unwrap();
+
+    let mut spoken = Transcript::new(
+        ids.mint::<TranscriptId>(),
+        TranscriptSource::Media {
+            media: media.id,
+            stream: Some(1),
+            range: Some(SourceRange {
+                start: Time::ZERO,
+                end: secs(8),
+            }),
+        },
+    );
+    spoken.language = Some("en".into());
+    spoken.provenance = Provenance {
+        origin: ProvenanceOrigin::Ai,
+        provider: Some("local.whisper".into()),
+        model: Some("base".into()),
+        ..Provenance::default()
+    };
+    spoken.speakers = vec![
+        Speaker {
+            id: speaker_ids[0],
+            label: "Ana".into(),
+            colour: Some("#e8a317".parse().unwrap()),
+        },
+        Speaker {
+            id: speaker_ids[1],
+            label: "Ben".into(),
+            colour: None,
+        },
+    ];
+    let mut words = vec![
+        Word::new(word_ids[0], "Hello", at(120), at(480)),
+        Word::new(word_ids[1], ",", at(480), at(480)),
+        Word::new(word_ids[2], "um", at(700), at(900)),
+        Word::new(word_ids[3], "world", at(900), at(1500)),
+        Word::new(word_ids[4], "(laughter)", at(2000), at(2600)),
+        Word::new(word_ids[5], "Caf\u{e9}", at(3000), at(3400)),
+    ];
+    words[0].conf = Some(0.98);
+    words[0].speaker = Some(speaker_ids[0]);
+    words[1].kind = WordKind::Punct;
+    words[1].speaker = Some(speaker_ids[0]);
+    words[2].flags = vec![WordFlag::Filler];
+    words[3].conf = Some(0.41);
+    words[3].flags = vec![WordFlag::Estimated, WordFlag::Edited];
+    words[4].kind = WordKind::AudioEvent;
+    words[5].speaker = Some(speaker_ids[1]);
+    spoken.words = words;
+    spoken.segments = vec![
+        Segment {
+            first: word_ids[0],
+            last: word_ids[3],
+        },
+        Segment {
+            first: word_ids[5],
+            last: word_ids[5],
+        },
+    ];
+
+    let mut typed = Transcript::new(ids.mint::<TranscriptId>(), TranscriptSource::Synthetic);
+    typed.provenance.format = Some("srt".into());
+    typed.words = vec![
+        Word::new(word_ids[6], "Only", Time::ZERO, at(500)),
+        Word::new(word_ids[7], "text", at(500), at(1000)),
+    ];
+    for w in &mut typed.words {
+        w.flags = vec![WordFlag::Estimated];
+    }
+
+    project.media.insert(media.id, media);
+    project.transcripts.insert(spoken.id, spoken);
+    project.transcripts.insert(typed.id, typed);
+    project
+}
+
 /// The current fixtures that are the migrated form of a frozen v1 file.
 fn migrated_fixtures() -> [(&'static str, Project); 3] {
     [
@@ -645,6 +741,7 @@ fn current_fixtures() -> Vec<(&'static str, Project)> {
     all.push(("animated", expected_animated()));
     all.push(("image-sequence", expected_image_sequence()));
     all.push(("text", expected_text()));
+    all.push(("transcripts", expected_transcripts()));
     all
 }
 
@@ -1040,6 +1137,60 @@ fn the_image_sequence_fixture_keeps_its_run() {
     assert_eq!(stills, 1);
 }
 
+/// WP-3D.01 (R37, ADR-0061): transcripts joined schema v3 without a version bump. The fixture
+/// is v3, keeps every field through a round trip, validates, and a transcript whose source medium
+/// is gone is still valid.
+#[test]
+fn the_transcripts_fixture_keeps_every_field() {
+    use cutweave_model::{WordFlag, WordKind};
+    let text = read(&fixtures().join("v3/transcripts.cutweave"));
+    let doc: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(schema_version_of(&doc), Ok(3));
+    let (project, report) = editable(open_str(&text).unwrap());
+    assert!(!report.migrated());
+    assert_eq!(project.violations(), vec![]);
+    let spoken = project
+        .transcripts
+        .values()
+        .find(|t| t.source.media().is_some())
+        .unwrap();
+    assert_eq!(spoken.words.len(), 6);
+    assert_eq!(spoken.words[1].kind, WordKind::Punct);
+    assert!(spoken.words[3].has_flag(WordFlag::Edited));
+    assert_eq!(spoken.speakers[0].label, "Ana");
+    // A bare word has no optional member in the file.
+    let word = &doc["transcripts"][spoken.id.to_string()]["words"][5];
+    assert_eq!(word["speaker"], spoken.speakers[1].id.to_string());
+    assert!(word.get("conf").is_none() && word.get("kind").is_none());
+    assert_eq!(to_document_string(&project).unwrap(), text);
+
+    let mut orphan = project.clone();
+    orphan.media.clear();
+    assert_eq!(orphan.violations(), vec![]);
+}
+
+/// Every v3 file written before transcripts opens as a project with none, unchanged, and saves
+/// without a `transcripts` key.
+#[test]
+fn v3_files_without_transcripts_open_with_none_and_save_without_the_key() {
+    let dir = fixtures().join("v3");
+    let mut seen = 0;
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let text = read(&path);
+        let (project, report) = editable(open_str(&text).unwrap());
+        assert!(!report.migrated(), "{}", path.display());
+        let has = path.file_name().unwrap() == "transcripts.cutweave";
+        assert_eq!(!project.transcripts.is_empty(), has, "{}", path.display());
+        if !has {
+            assert!(!text.contains("\"transcripts\""), "{}", path.display());
+            assert_eq!(to_document_string(&project).unwrap(), text);
+        }
+        seen += 1;
+    }
+    assert!(seen >= 7, "{seen} v3 fixtures");
+}
+
 #[test]
 fn a_newer_document_opens_read_only_and_keeps_unknown_fields() {
     let text = read(&fixtures().join("newer/v999.cutweave"));
@@ -1054,7 +1205,7 @@ fn a_newer_document_opens_read_only_and_keeps_unknown_fields() {
     assert_eq!(found_version, 999);
     assert!(reason.contains("newer version"), "{reason}");
     assert_eq!(project.meta.schema_version, 999);
-    assert!(project.extra.get("transcripts").is_some());
+    assert!(project.extra.get("reviews").is_some());
     // Nothing is dropped: the read-only view re-serializes to the same JSON.
     let original: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(serde_json::to_value(&project).unwrap(), original);

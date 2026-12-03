@@ -42,6 +42,7 @@ A command is named like `clip.split`: a namespace, a dot, a verb. The namespaces
 - text: words on the picture: add a title or subtitle, its style, parts of the text, emoji, the layout box
 - timeline: read a sequence and place things on it: insert, overwrite, gaps, ripple delete, markers, copy and paste
 - track: add, remove, reorder tracks; mute, solo, lock, hide
+- transcript: the words of a recording with times: import words or subtitles, read, search, fix a word, name the speakers
 - view: what the user sees in the app: playhead, selection, zoom
 <!-- catalog-map:end -->
 

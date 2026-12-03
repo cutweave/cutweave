@@ -362,6 +362,7 @@ Longest single chain ≈ 8 weeks if 3A, 3B and 3D start in week 1.
 - **Acceptance criteria:** invariants enforced (monotonic non-overlapping words, ids stable); search 10k-word transcript < 10 ms; paging works with cursor; edit_word keeps timings; untrusted-label present in MCP output (test).
 - **Tests:** proptest invariants/undo, insta snapshots, migration fixture.
 - **Out of scope:** generation (3D.05), timeline mapping (3F.02).
+- **As built (WP-3D.01, #443; [ADR-0061](../adr/0061-transcripts-join-the-project-document-in-schema-v3.md), Proposed):** `Project.transcripts`, an additive field of the unreleased schema v3 (R37; no version bump). Word, speaker and transcript ids are typed ids unique in the project (`wrd_…`, `spk_…`, `trn_…`), so `edit_word{word,text}` needs no transcript. Words are monotonic and non-overlapping, checked by every command and by `Project::validate` on open. `transcript.import{words|srt}`, `edit_word`, `set_speaker{words,speaker}` (an existing speaker, or `null`), `rename_speaker`, `delete`, and the queries `list`, `get` (fields, range, cursor, limit) and `search` (text across words, or a regex; speaker; context). All eight are catalog; `transcript_get` and `transcript_search` are not listed tools (WP-3H.01 decides). The patch of a transcript edit is one op per changed word. No UI, so no user flow.
 
 ### WP-3D.02 — Minimal AI-gateway slice in `cutweave-ai` (Stt only) — **E5A foundation**
 - **Area:** crates/cutweave-ai, crates/cutweave-jobs, crates/cutweave-ops
