@@ -42,8 +42,11 @@ fn transpile(c: &mut Criterion) {
 }
 
 fn eval(c: &mut Criterion) {
+    // A machine busy with other builds can deschedule a frame past the 50 ms watchdog; the bench
+    // measures frames, so it gives them room (fuel still bounds them).
     let limits = Limits {
         frame_cache: 0,
+        hard_time: std::time::Duration::from_secs(5),
         ..Limits::default()
     };
     let rate = FrameRate::new(30, 1).expect("30 fps");
