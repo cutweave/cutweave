@@ -136,6 +136,16 @@ describe("spring", () => {
     }
   });
 
+  it("with the defaults overshoots by about 7% and is within 2% of rest from 0.6 s on", () => {
+    let peak = 0;
+    for (let frame = 0; frame <= 600; frame++) peak = Math.max(peak, spring({ frame, fps: 600 }));
+    expect(peak).toBeGreaterThan(1.07);
+    expect(peak).toBeLessThan(1.08);
+    for (let frame = 360; frame <= 3000; frame++) {
+      expect(Math.abs(spring({ frame, fps: 600 }) - 1), `frame ${frame}`).toBeLessThan(0.02);
+    }
+  });
+
   it("starts exactly at `from` and stays there before frame 0", () => {
     expect(spring({ frame: 0, fps: 30, from: -400, to: 80 })).toBe(-400);
     expect(spring({ frame: -10, fps: 30, from: -400, to: 80 })).toBe(-400);

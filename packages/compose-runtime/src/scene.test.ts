@@ -172,6 +172,21 @@ describe("schema/scene-graph.json", () => {
     ).toBe(sceneGraphSchemaText());
   });
 
+  it("has its keys sorted at every level, like the schemas cargo xtask gen writes", () => {
+    const unsorted: string[] = [];
+    const walk = (v: unknown, path: string): void => {
+      if (Array.isArray(v)) {
+        for (const [i, x] of v.entries()) walk(x, `${path}/${i}`);
+      } else if (typeof v === "object" && v !== null) {
+        const keys = Object.keys(v);
+        if (keys.join() !== [...keys].sort().join()) unsorted.push(path || "/");
+        for (const k of keys) walk((v as Record<string, unknown>)[k], `${path}/${k}`);
+      }
+    };
+    walk(schema, "");
+    expect(unsorted).toEqual([]);
+  });
+
   it("lists exactly the node kinds the package defines", () => {
     const defs = (schema as unknown as { $defs: Record<string, { oneOf?: { $ref: string }[] }> })
       .$defs;

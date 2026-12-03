@@ -43,6 +43,14 @@ describe("the runtime bundle", () => {
     expect(bundle.bytes).toBeLessThanOrEqual(BUNDLE_BUDGET_BYTES);
   });
 
+  it("leaves out the scene definitions: the components import only their types", async () => {
+    const bundle = await bundleCompose();
+    for (const file of bundle.files) {
+      expect(file.code, file.name).not.toContain("SVG path syntax");
+      expect(file.code, file.name).not.toContain("#/$defs/");
+    }
+  });
+
   it("never reads a clock or Math.random", async () => {
     const bundle = await bundleCompose();
     for (const file of bundle.files) {
