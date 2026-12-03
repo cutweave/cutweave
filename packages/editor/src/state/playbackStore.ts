@@ -184,8 +184,9 @@ export function parsePlaybackState(payload: unknown): Parsed {
 export type NextTask = (run: () => void) => void;
 
 /**
- * The next task through a message port: not a timer, so a hidden window (a detached Preview
- * playing while the main window is minimized) does not throttle it to once a second.
+ * The next task through a message port rather than a timer or an animation frame: Chromium
+ * throttles timers in a hidden window and stops its animation frames, and the main window may
+ * be minimized while a detached Preview plays (WP-2H.15).
  */
 export const nextTask: NextTask = (run) => {
   if (typeof MessageChannel === "undefined") {
