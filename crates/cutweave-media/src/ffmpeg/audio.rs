@@ -130,7 +130,8 @@ fn open_codec(path: &Path, input: &Input, index: usize) -> Result<decoder::Audio
     dec.set_packet_time_base(st.time_base());
     dec.audio().map_err(|e| match e {
         Error::DecoderNotFound => MediaError::Unsupported {
-            message: format!("`{}`: no decoder for its audio codec", display(path)),
+            path: Some(display(path)),
+            message: "no decoder for its audio codec".to_owned(),
         },
         e => media_error(path, e),
     })
@@ -332,9 +333,9 @@ impl FfmpegAudioDecoder {
         let n = f.samples();
         if f.rate() != self.format.rate.hz() || f.channels() != self.format.channels {
             return Err(MediaError::Unsupported {
+                path: Some(display(&self.path)),
                 message: format!(
-                    "`{}`: the audio format changes mid-stream ({} Hz × {} to {} Hz × {})",
-                    display(&self.path),
+                    "the audio format changes mid-stream ({} Hz × {} to {} Hz × {})",
                     self.format.rate.hz(),
                     self.format.channels,
                     f.rate(),
@@ -361,11 +362,13 @@ impl FfmpegAudioDecoder {
             Sample::I64(t) | Sample::F64(t) => (8, t == SampleType::Planar),
             Sample::None => {
                 return Err(MediaError::Unsupported {
-                    message: format!("`{}`: audio sample format {format:?}", display(&self.path)),
+                    path: Some(display(&self.path)),
+                    message: format!("audio sample format {format:?}"),
                 });
             }
         };
         let short = || MediaError::Backend {
+            path: None,
             message: "a decoded audio frame is smaller than its sample count".to_owned(),
         };
         let convert = |b: &[u8]| -> f32 { sample_to_f32(format, b) };

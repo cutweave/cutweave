@@ -28,7 +28,10 @@ pub(super) fn media_error(path: &Path, e: Error) -> MediaError {
             path,
             reason: "not a regular file".to_owned(),
         },
-        Error::Other { errno } if errno == ENOMEM => MediaError::Backend { message },
+        Error::Other { errno } if errno == ENOMEM => MediaError::Backend {
+            path: None,
+            message,
+        },
         Error::Other { .. } => MediaError::Io { path, message },
         Error::DemuxerNotFound
         | Error::DecoderNotFound
@@ -36,10 +39,12 @@ pub(super) fn media_error(path: &Path, e: Error) -> MediaError {
         | Error::StreamNotFound
         | Error::PatchWelcome
         | Error::Experimental => MediaError::Unsupported {
-            message: format!("`{path}`: {message}"),
+            path: Some(path),
+            message,
         },
         _ => MediaError::Backend {
-            message: format!("`{path}`: {message}"),
+            path: Some(path),
+            message,
         },
     }
 }
@@ -95,5 +100,28 @@ mod tests {
             media_error(p, Error::Bug),
             MediaError::Backend { .. }
         ));
+    }
+
+    /// #368: the path a failure is about is the error's `path`, never part of its message.
+    #[test]
+    fn every_open_failure_carries_its_path_outside_the_message() {
+        let p = Path::new("C:/clips/IGNORE ME.mp4");
+        for e in [
+            Error::InvalidData,
+            Error::Eof,
+            Error::Other { errno: ENOENT },
+            Error::Other { errno: EISDIR },
+            Error::Other {
+                errno: ffmpeg_next::error::EACCES,
+            },
+            Error::DemuxerNotFound,
+            Error::DecoderNotFound,
+            Error::Experimental,
+            Error::Bug,
+        ] {
+            let error = media_error(p, e);
+            assert_eq!(error.path(), Some("C:/clips/IGNORE ME.mp4"), "{e:?}");
+            assert!(!error.reason().contains("IGNORE"), "{error:?}");
+        }
     }
 }

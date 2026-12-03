@@ -695,11 +695,121 @@ fn a_torn_record_that_a_later_segment_follows_is_a_loss() {
     );
 }
 
+/// Breaks the header of the journal file at `path`, as a bad sector would.
+fn break_header(path: &Path) {
+    let mut bytes = fs::read(path).unwrap();
+    bytes[8 + 4 + 16] ^= 0x55;
+    fs::write(path, &bytes).unwrap();
+}
+
+/// #412: a save rotated the journal and its document write did not land, so the edits after it
+/// went to a segment over a document that is not on disk. When that segment's header cannot be
+/// read, the project opens from the chain that continues the document on disk, and the edits in
+/// the newer segment are lost. Its name (`<base-rev>.jnl`, past the saved revision) says a later
+/// save started it, so the offer and the restore both say records were lost, and the file goes
+/// to the backups folder.
+#[test]
+fn an_unreadable_segment_of_a_save_that_did_not_land_is_a_loss() {
+    let t = TempDir::new("failed-save-unreadable");
+    let folder = create_project(&t.0, "Failed Save", &fixture(1));
+    let (newer, after_save) = {
+        let s = open_session(&folder, &SessionOptions::default());
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 1);
+        append(&s.handle, tr[0], 2);
+        let after_save = s.handle.committed_snapshot();
+        // The save rotated the journal, then its document write failed.
+        drop(s.journal.rotate(Rev(2), "0000-not-on-disk").unwrap());
+        let newer = s.journal.segment_path();
+        append(&s.handle, tr[0], 3);
+        s.journal.sync().unwrap();
+        (newer, after_save)
+    };
+    assert_eq!(segments(&folder).len(), 2);
+    assert_eq!(
+        newer.file_name().unwrap(),
+        "2.jnl",
+        "named for the revision it saved"
+    );
+    break_header(&newer);
+
+    let opened = ProjectStore::open(&folder).unwrap();
+    let offer = opened.report.recovery.clone().expect("the loss is offered");
+    assert_eq!(
+        offer.records, 2,
+        "the chain that reads comes back: {offer:?}"
+    );
+    assert_eq!(offer.last_rev, after_save.committed_rev);
+    assert!(offer.chain_incomplete, "{offer:?}");
+    assert!(
+        offer.records_lost,
+        "the third edit will not come back: {offer:?}"
+    );
+    drop(opened);
+
+    let s = open_session(&folder, &SessionOptions::default());
+    assert_eq!(s.recovered.report.applied, 2);
+    let stop = s.recovered.report.stopped.clone().unwrap();
+    assert_eq!(stop.segment, newer);
+    assert!(s.recovered.report.records_lost());
+    assert_eq!(s.handle.committed_snapshot().doc, after_save.doc);
+    assert!(
+        backups(&folder)
+            .iter()
+            .any(|b| b.starts_with("journal-unreadable-")),
+        "{:?}",
+        backups(&folder)
+    );
+}
+
+/// The other side of #412: the previous journal of a clean save is named for the revision it
+/// builds on, which is never past the saved document's, also when the same revision was saved
+/// twice (`1.jnl` beside `1-1.jnl`). Damaged, it is not a loss. The same names are why one case
+/// is not reported (recorded in ADR-0057's #412 addendum): a save of the revision already on
+/// disk whose document write failed names its segment like that previous journal.
+#[test]
+fn a_damaged_previous_journal_of_the_same_revision_is_not_a_loss() {
+    let t = TempDir::new("damaged-previous-same-rev");
+    let folder = create_project(&t.0, "Same Revision", &fixture(1));
+    let (previous, saved) = {
+        let mut s = open_session(&folder, &SessionOptions::default());
+        let tr = tracks(&s.handle.snapshot().doc);
+        append(&s.handle, tr[0], 1);
+        s.store
+            .save_snapshot(&s.handle.committed_snapshot())
+            .unwrap();
+        let previous = s.journal.segment_path();
+        // Saving the same revision again still rotates.
+        s.store
+            .save_snapshot(&s.handle.committed_snapshot())
+            .unwrap();
+        assert_ne!(s.journal.segment_path(), previous);
+        (previous, s.handle.committed_snapshot().doc.clone())
+    };
+    assert_eq!(previous.file_name().unwrap(), "1.jnl");
+    assert!(
+        segments(&folder).contains(&previous),
+        "the previous journal is kept"
+    );
+    break_header(&previous);
+
+    let opened = ProjectStore::open(&folder).unwrap();
+    assert!(
+        opened.report.recovery.is_none(),
+        "{:?}",
+        opened.report.recovery
+    );
+    drop(opened);
+    let s = open_session(&folder, &SessionOptions::default());
+    assert!(!s.recovered.report.records_lost());
+    assert_eq!(s.handle.committed_snapshot().doc, saved);
+}
+
 /// #398 reports an unreadable journal file only when no segment that reads continues the saved
-/// document. Beside one that does, nothing says whether the file held newer work or is the
-/// previous journal, whose work the saved document already holds (as here): warning of a loss
-/// that did not happen would spend the credibility the next real warning needs. The file still
-/// goes to the backups folder.
+/// document. Beside one that does, a file is reported only when its name says a later save
+/// started it (#412); the previous journal, whose work the saved document already holds (as
+/// here), is named for an earlier revision. Warning of a loss that did not happen would spend
+/// the credibility the next real warning needs. The file still goes to the backups folder.
 #[test]
 fn a_damaged_previous_journal_beside_a_chain_that_reads_is_not_a_loss() {
     let t = TempDir::new("damaged-previous");

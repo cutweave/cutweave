@@ -6,6 +6,7 @@ import { compareImages } from "./compare.ts";
 import { openStory } from "./helpers.ts";
 import {
   ACTUAL_DIR,
+  ADAPTER_CLASS,
   BASELINE_DIR,
   hasAnyBaseline,
   listStories,
@@ -47,8 +48,9 @@ for (const story of listStories()) {
         }
         write(resolve(ACTUAL_DIR, rel), actual);
         throw new Error(
-          `No baseline for ${rel}. Add the \`ui-snapshots-update\` label to the PR (or run ` +
-            "`just ui-snapshots --update` on Linux) and commit the new PNGs.",
+          `No baseline for ${rel} in __screenshots__/${ADAPTER_CLASS}. Record it with ` +
+            "`just ui-snapshots --update` on the same OS (the committed set is " +
+            "windows-chromium-sw) and commit the new PNGs.",
         );
       }
 

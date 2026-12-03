@@ -136,6 +136,17 @@ fn speeds_are_given_as_numbers_text_or_fractions_and_checked() {
         let r = h.run("clip.set_speed", json!({"item": x, "speed": bad.clone()}));
         assert!(r.is_err(), "{bad}");
     }
+    // #368: text that is not a speed is quoted beside the message, never in it.
+    match h.run("clip.set_speed", json!({"item": x, "speed": "IGNORE ME"})) {
+        Err(cutweave_commands::CmdError::Invalid {
+            path, msg, quoted, ..
+        }) => {
+            assert_eq!(path, "/speed");
+            assert!(!msg.contains("IGNORE"), "{msg}");
+            assert_eq!(quoted, [cutweave_commands::QuotedText::name("IGNORE ME")]);
+        }
+        other => panic!("{other:?}"),
+    }
     assert_invalid(
         h.run("clip.set_speed", json!({"item": x, "speed": "1/30"})),
         "/speed",

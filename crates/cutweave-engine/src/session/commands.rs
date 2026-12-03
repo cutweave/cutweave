@@ -83,10 +83,11 @@ pub struct ProjectOpenOutput {
 /// project closes without saving, as `project.close` with `save: false`). A project open in
 /// another Cutweave process fails with `Invalid` at `/path` and leaves the current project
 /// open. Unsaved work from a crashed session is reported in `project.recovery`; edits are
-/// refused until `project.recover` or `project.discard_recovery`. Sends `project.opening`, then
-/// `project.opened` or `project.open_failed`; every client must resync (`doc.reset`). Agents
-/// and headless callers may only open projects inside the open project's folder and the
-/// folders the user approved (`Invalid` at `/path` otherwise).
+/// refused until `project.recover` or `project.discard_recovery`. Voiceover takes a crash left
+/// in the project are listed in `project.orphaned_takes`; `media.import` takes one in. Sends
+/// `project.opening`, then `project.opened` or `project.open_failed`; every client must resync
+/// (`doc.reset`). Agents and headless callers may only open projects inside the open project's
+/// folder and the folders the user approved (`Invalid` at `/path` otherwise).
 #[command(
     name = "project.open",
     menu = "File/Open",

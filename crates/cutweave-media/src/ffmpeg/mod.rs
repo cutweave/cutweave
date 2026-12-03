@@ -246,10 +246,9 @@ impl MediaBackend for FfmpegBackend {
                     .any(|s| s.kind == cutweave_model::StreamKind::Video);
             if !picture {
                 return Err(MediaError::Unsupported {
-                    message: format!(
-                        "an image sequence is made of pictures, and `{}` is not one",
-                        crate::path::display(&run.first_file())
-                    ),
+                    path: Some(crate::path::display(&run.first_file())),
+                    message: "an image sequence is made of pictures, and this file is not one"
+                        .to_owned(),
                 });
             }
             return Ok(run.probe(first));

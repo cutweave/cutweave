@@ -30,8 +30,8 @@ use cutweave_ops::media::{
     AnalysisInput, AnalysisStage, AnalysisStages, FakeProbe, MediaEvent, MediaProbe,
 };
 use engine_support::{
-    TempDir, drain, empty_project, headless, must, new_document, oneshot, settle_threads,
-    thread_count, wait_for,
+    TempDir, drain, empty_project, engine_threads, engine_threads_left, headless, must,
+    new_document, oneshot, settle_threads, thread_count, wait_for,
 };
 use serde_json::json;
 
@@ -49,16 +49,50 @@ fn path_str(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
+/// How long the engine's threads get to end after a shutdown: the OS may list a thread for a
+/// moment after it returned. A leaked thread never ends, so this only bounds how
+/// long a failure takes to show.
+const THREADS_END: Duration = Duration::from_secs(30);
+
+/// The lifecycle test's leak check (#370): every thread the engine names (`cutweave-…`, `cw-…`)
+/// has ended within `wait`. Returns whether it could look: thread names cannot be read on
+/// macOS (see [`engine_support::engine_threads`]).
+fn assert_engine_threads_end(wait: Duration) -> bool {
+    let Some(left) = engine_threads_left(wait) else {
+        return false;
+    };
+    assert!(
+        left.is_empty(),
+        "threads the engine named outlived its shutdown: {left:?}"
+    );
+    true
+}
+
 /// Acceptance 1: a headless core engine opens a fixture project, runs a command and shuts down
-/// with the run-file gone, the lock released and the thread count back to its baseline.
+/// with the run-file gone, the lock released and its threads gone.
+///
+/// What "its threads gone" means depends on what the platform can tell (#370):
+///
+/// - **Windows and Linux** read thread names, so no thread that carries one of the engine's
+///   (`cutweave-…`, `cw-…`) may be left. A process-wide count includes threads the engine neither
+///   starts nor joins, and a window wide enough to ignore those would hide a leak of one or two.
+///   A leaked thread without such a name is not seen (the font scan in `cutweave-text` starts
+///   one); [`a_named_thread_left_running_fails_the_leak_check`] shows that a named one is.
+/// - **macOS** cannot read names, so it keeps the earlier check: after a warm-up engine, the
+///   process's thread count returns to within 2 of its baseline.
+///
+/// Both look at the whole process, so they rely on nextest running each test in its own.
 #[test]
 fn headless_engine_opens_a_project_runs_a_command_and_shuts_down_cleanly() {
     let t = TempDir::new("lifecycle");
     let folder = empty_project(t.path(), "Lifecycle");
-    // Warm up once, so lazily created process resources (OS thread pools, tracing callsites)
-    // exist before the baseline is taken.
-    Engine::start(headless(t.path())).unwrap().shutdown();
-    let baseline = thread_count();
+    assert_eq!(engine_threads().unwrap_or_default(), Vec::<String>::new());
+    // Without names: warm up once, so lazily created process resources (OS thread pools, tracing
+    // callsites) exist before the baseline is taken.
+    let baseline = engine_threads().is_none().then(|| {
+        Engine::start(headless(t.path())).unwrap().shutdown();
+        thread_count()
+    });
 
     let engine = Engine::start(headless(t.path())).unwrap();
     let run_file = engine.run_file_path().unwrap().to_path_buf();
@@ -77,6 +111,16 @@ fn headless_engine_opens_a_project_runs_a_command_and_shuts_down_cleanly() {
         ProjectStore::open(&folder),
         Err(ProjectIoError::Locked { .. })
     ));
+    // While it runs, the census sees the engine's threads, so an empty one later means they
+    // ended rather than that none was ever seen. It is taken before the edits: on Windows it
+    // takes seconds under load, longer than autosave's idle wait, which would then save the
+    // rename that this test expects to find only in the journal.
+    if let Some(running) = engine_threads() {
+        assert!(
+            running.iter().any(|n| n.starts_with("cutweave-")),
+            "{running:?}"
+        );
+    }
     new_document(&conn, "Lifecycle");
     let reply = conn
         .call(Call::new("project.rename", json!({ "name": "Renamed" })))
@@ -102,14 +146,48 @@ fn headless_engine_opens_a_project_runs_a_command_and_shuts_down_cleanly() {
         Some(2)
     );
     drop(reopened);
-    let after = settle_threads(baseline, 2);
-    println!("threads: baseline {baseline}, after shutdown {after}");
-    assert!(
-        after <= baseline + 2 && after + 2 >= baseline,
-        "thread count {after} is not within 2 of the baseline {baseline}"
-    );
+    if let Some(baseline) = baseline {
+        let after = settle_threads(baseline, 2);
+        println!("threads: baseline {baseline}, after shutdown {after}");
+        assert!(
+            after <= baseline + 2 && after + 2 >= baseline,
+            "thread count {after} is not within 2 of the baseline {baseline}"
+        );
+    } else {
+        assert!(assert_engine_threads_end(THREADS_END));
+    }
     // The handle outlives the engine but refuses work.
     assert!(handle.connect(&agent("cli")).is_err());
+}
+
+/// #370: the leak check is not vacuous. A thread named like the engine's that is still running
+/// fails it, and once that thread ends the same check passes.
+#[test]
+fn a_named_thread_left_running_fails_the_leak_check() {
+    let (stop, stopped) = std::sync::mpsc::channel::<()>();
+    let leaked = std::thread::Builder::new()
+        .name("cw-leak-probe".into())
+        .spawn(move || {
+            let _ = stopped.recv();
+        })
+        .unwrap();
+    let seen = engine_threads();
+    let caught = std::panic::catch_unwind(|| assert_engine_threads_end(Duration::from_secs(1)));
+    stop.send(()).unwrap();
+    leaked.join().unwrap();
+    let Some(seen) = seen else {
+        println!("thread names cannot be read on this platform: the leak check does not run");
+        return;
+    };
+    assert_eq!(seen, ["cw-leak-probe"]);
+    assert!(
+        caught.is_err(),
+        "a named thread left running must fail the check"
+    );
+    assert!(
+        assert_engine_threads_end(THREADS_END),
+        "and pass once it ended"
+    );
 }
 
 /// Acceptance 2: cold start to ready (server bound, run-file written) with an empty project.
@@ -264,6 +342,113 @@ fn opening_a_locked_project_fails_and_keeps_the_current_document() {
     assert_eq!(err.exit_code(), 10);
     assert_eq!(err.code(), "project_locked");
     drop(holder);
+    engine.shutdown();
+}
+
+/// #400, #401: a refused open, or a save-as onto a project, carries its `project.*` reason
+/// (ADR-0052) for a client to act on; its message names no path, process, computer or time,
+/// and the path (or the other computer's name) is in `quoted`.
+#[test]
+fn a_refused_open_says_why_in_a_reason_code_and_quotes_what_it_is_about() {
+    use cutweave_engine::project_io::{LockInfo, host_name};
+
+    let t = TempDir::new("open-reasons");
+    let engine = Engine::start(oneshot(t.path())).unwrap();
+    let conn = engine.handle().connect(&agent("cli")).unwrap();
+    let refusal = |name: &str, path: &Path| {
+        let err = conn
+            .call(Call::new(name, json!({ "path": path_str(path) })))
+            .unwrap_err();
+        assert_eq!(err.code(), "invalid", "{err}");
+        serde_json::to_value(&err).unwrap()
+    };
+    let quoted = |wire: &serde_json::Value| -> Vec<(String, String)> {
+        wire["quoted"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|q| {
+                (
+                    q["what"].as_str().unwrap().to_owned(),
+                    q["text"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let quotes_path = |wire: &serde_json::Value, p: &Path| {
+        let [(what, text)] = quoted(wire).try_into().unwrap();
+        assert_eq!(what, "path");
+        assert_eq!(Path::new(&text), std::path::absolute(p).unwrap(), "{wire}");
+    };
+
+    // Open in another process of this computer.
+    let busy = empty_project(t.path(), "Busy");
+    let holder = ProjectStore::open(&busy).unwrap();
+    let wire = refusal("project.open", &busy);
+    assert_eq!(wire["reason"], "project.locked");
+    assert_eq!(quoted(&wire), Vec::<(String, String)>::new(), "{wire}");
+    let pid = holder.store.lock_info().unwrap().pid.to_string();
+    let message = wire["message"].as_str().unwrap();
+    assert!(
+        !message.contains(&pid) && !message.contains("unix time"),
+        "{message}"
+    );
+    drop(holder);
+
+    // A lock another computer left: its own reason, its computer quoted and not in the text.
+    let synced = empty_project(t.path(), "Synced");
+    let elsewhere = format!("{}-OFFICE-PC", host_name());
+    let record = LockInfo {
+        pid: 4182,
+        host: elsewhere.clone(),
+        started: 1_767_225_600,
+    };
+    std::fs::write(
+        synced.join(".cutweave/lock"),
+        serde_json::to_string(&record).unwrap(),
+    )
+    .unwrap();
+    let wire = refusal("project.open", &synced);
+    assert_eq!(wire["reason"], "project.locked_elsewhere");
+    assert_eq!(quoted(&wire), [("name".to_owned(), elsewhere.clone())]);
+    let message = wire["message"].as_str().unwrap();
+    for leaked in [elsewhere.as_str(), "4182", "1767225600", "take over"] {
+        assert!(!message.contains(leaked), "{leaked} in {message}");
+    }
+
+    // Nothing to open, and two documents to choose from.
+    let nothing = t.path().join("Nothing");
+    std::fs::create_dir_all(&nothing).unwrap();
+    let wire = refusal("project.open", &nothing);
+    assert_eq!(wire["reason"], "project.not_found");
+    quotes_path(&wire, &nothing);
+    assert!(
+        !wire["message"].as_str().unwrap().contains("Nothing"),
+        "{wire}"
+    );
+    let missing = t.path().join("Gone");
+    let wire = refusal("project.open", &missing);
+    assert_eq!(wire["reason"], "project.not_found");
+    quotes_path(&wire, &missing);
+    let two = t.path().join("Two");
+    std::fs::create_dir_all(&two).unwrap();
+    for name in ["a.cutweave", "b.cutweave"] {
+        std::fs::write(two.join(name), "{}").unwrap();
+    }
+    let wire = refusal("project.open", &two);
+    assert_eq!(wire["reason"], "project.ambiguous");
+    quotes_path(&wire, &two);
+
+    // Saving as over a project that is already there.
+    new_document(&conn, "Mine");
+    let taken = empty_project(t.path(), "Taken");
+    let wire = refusal("project.save_as", &taken);
+    assert_eq!(wire["reason"], "project.exists");
+    quotes_path(&wire, &taken.join("Taken.cutweave"));
+    assert!(
+        !wire["message"].as_str().unwrap().contains("Taken"),
+        "{wire}"
+    );
     engine.shutdown();
 }
 

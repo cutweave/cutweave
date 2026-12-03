@@ -204,4 +204,38 @@ anyone outside can rely on, and it makes every message improvement a risk.
   because `reasons.ts` carried a pattern for it before this work, and removing a code from a
   published closed list is a breaking change while keeping an unreachable one costs a client only a
   branch it never takes. Do not delete it as dead code.
-- **Not done:** no other family has codes.
+- **Not done:** no other family has codes. (Since then: the `project` family, below.)
+
+## As built: the `project` family (issues #400, #401, 2026-12-02)
+
+The second family, added under this ADR's rule that a family gets codes when a client needs them:
+the editor told a refused `project.open` apart by four regular expressions over the engine's
+English (`packages/editor/src/session/errors.ts`), and one wording, a lock from another computer,
+matched none of them, so the person saw the raw sentence with a process id, a computer name and a
+Unix time in it (#400).
+
+- **Codes.** `ProjectReason`, wire `project.<code>`: `locked` (another Cutweave process has it
+  open, on this computer or a share whose locks reach it), `locked_elsewhere` (a lock record from
+  another computer, which cannot be checked from here), `not_found` (no `.cutweave` document at
+  the path), `ambiguous` (several in the folder and none named after it), `exists` (a project is
+  already there: `project.save_as` onto one, or onto the open project's own folder). The five
+  names are the issue's; the source showed no better split. `#[non_exhaustive]` like
+  `CompoundReason`.
+- **Where.** `session::io_error`, the one conversion of a `ProjectIoError` into a `CmdError`,
+  sets them, so `project.open` and `project.save_as` carry them. An engine *started* on a project
+  that will not open reports `StartError` and the launch protocol's codes, which are unchanged.
+  No `limit` is set.
+- **The messages lost their paths (#347's rule, #401).** `ProjectIoError`'s texts no longer
+  quote the path, the folder or the project name; `io_error` puts the path (or the name) in
+  `quoted`. A lock names neither its holder's process nor its start time in any message: they
+  are the `holder` of `ProjectIoError::Locked` and of the launch protocol's `project_locked`
+  line. A lock from another computer quotes that computer's name as a `name`. The text no longer
+  tells anyone to "choose to take over the lock": nothing offers that (`steal_foreign_lock` is no
+  command's param). An `Internal` for a failed file operation drops the path, as #347 did for
+  the others.
+- **Editor.** `describeProjectError` maps the five codes to text through a table, like
+  `reasons.ts`; `locked_elsewhere` has words of its own and `ambiguous` no longer reads as "could
+  not find". A reason it does not know falls back to the message.
+- **Not covered, deliberately:** a read-only refusal is `unsupported`, and this ADR gives a code
+  to `invalid` only, so the editor still tells it apart by its wording ("read-only"), pinned by
+  `errors.test.ts`. Giving `Unsupported` a reason would be a new decision, not a family.

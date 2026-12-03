@@ -18,10 +18,13 @@
 //! with several runs (a fresh engine each) the figure reported is the **median of the runs'
 //! p95s**, and the worst run's is reported as `*_worst_run_p95_ms`.
 //!
-//! Two sources: a 1080p30 file where every frame is a keyframe (`scrub_proxy_p95_ms`: "proxy or
-//! intra codec"; the engine's own proxies are not generated here, an intra file is what a proxy
-//! is for this purpose) and a 4K30 file with 250-frame GOPs and no proxy
-//! (`scrub_4k_longgop_p95_ms`).
+//! Three sources: a 1080p30 file where every frame is a keyframe (`scrub_proxy_p95_ms`: "proxy
+//! or intra codec"; the engine's own proxies are not generated here, an intra file is what a
+//! proxy is for this purpose); a 4K30 file with 30-frame (1 s) GOPs and no proxy
+//! (`scrub_4k_longgop_p95_ms`); and a 4K30 file with 250-frame (8.3 s) GOPs, reported as
+//! `scrub_4k_gop250_p95_ms` and not judged. Arch §19 bounds the 4K row to keyframe intervals up
+//! to about 1.4 s with hardware decode; longer GOPs scrub through proxies (ADR-0003), so the
+//! 8.3 s file is the ungated diagnostic of what a seek costs without one (issue #311).
 
 use std::time::{Duration, Instant};
 
@@ -54,14 +57,35 @@ struct Seek {
 const GIVE_UP: Duration = Duration::from_secs(10);
 
 struct Case {
-    id: &'static str,
+    id: String,
     what: &'static str,
     clip: Clip,
     /// The sequence's canvas.
     canvas: (u32, u32),
 }
 
-fn cases(setup: Setup) -> Vec<Case> {
+/// GOP of the 4K file the budget row is measured on: 1 s at 30 fps, inside §19's bound.
+pub const BUDGET_4K_GOP: u32 = 30;
+/// GOP of the 4K file reported beside it and not judged: 8.3 s at 30 fps.
+pub const LONG_4K_GOP: u32 = 250;
+
+/// A 4K30 test pattern of `gop`-frame GOPs (`tag` names the file).
+fn clip_4k(tag: &'static str, big: (u32, u32), secs: u32, gop: u32) -> Clip {
+    Clip {
+        tag,
+        width: big.0,
+        height: big.1,
+        fps: 30,
+        secs,
+        gop,
+        hue: 60,
+        kind: ClipKind::Pattern { tone: false },
+    }
+}
+
+/// The cases; `gop` (diagnostic, `--gop`) replaces the budget row's 30-frame GOP, and the case
+/// is then reported under an id of its own (`scrub_4k_gop{N}_p95_ms`), never the budget's.
+fn cases(setup: Setup, gop: Option<u32>) -> Vec<Case> {
     let secs = if setup.smoke { 6 } else { 30 };
     let (intra, big) = if setup.smoke {
         ((320, 180), (320, 180))
@@ -70,7 +94,7 @@ fn cases(setup: Setup) -> Vec<Case> {
     };
     vec![
         Case {
-            id: "scrub_proxy_p95_ms",
+            id: "scrub_proxy_p95_ms".to_owned(),
             what: "intra-coded source (every frame a keyframe), no proxy needed",
             clip: Clip {
                 tag: "scrub-intra",
@@ -85,18 +109,18 @@ fn cases(setup: Setup) -> Vec<Case> {
             canvas: intra,
         },
         Case {
-            id: "scrub_4k_longgop_p95_ms",
-            what: "4K long-GOP source (250-frame GOPs), no proxy",
-            clip: Clip {
-                tag: "scrub-4k",
-                width: big.0,
-                height: big.1,
-                fps: 30,
-                secs,
-                gop: 250,
-                hue: 60,
-                kind: ClipKind::Pattern { tone: false },
+            id: match gop {
+                Some(g) if g != BUDGET_4K_GOP => format!("scrub_4k_gop{g}_p95_ms"),
+                _ => "scrub_4k_longgop_p95_ms".to_owned(),
             },
+            what: "4K long-GOP source, no proxy",
+            clip: clip_4k("scrub-4k", big, secs, gop.unwrap_or(BUDGET_4K_GOP)),
+            canvas: (1920, 1080),
+        },
+        Case {
+            id: format!("scrub_4k_gop{LONG_4K_GOP}_p95_ms"),
+            what: "4K source with 8.3 s GOPs, no proxy: outside the 4K row (§19), not judged",
+            clip: clip_4k("scrub-4k-long", big, secs, LONG_4K_GOP),
             canvas: (1920, 1080),
         },
     ]
@@ -199,11 +223,12 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
     let mut probe = Probe::default();
     let mut jitter = Vec::new();
     for id in ["scrub_proxy_p95_ms", "scrub_4k_longgop_p95_ms"] {
-        if args.case.as_ref().is_none_or(|f| id.contains(f.as_str())) {
+        let replaced = id.contains("4k") && args.gop.is_some_and(|g| g != BUDGET_4K_GOP);
+        if !replaced && args.case.as_ref().is_none_or(|f| id.contains(f.as_str())) {
             probe.expects.push(id);
         }
     }
-    for case in cases(setup)
+    for case in cases(setup, args.gop)
         .into_iter()
         .filter(|c| args.case.as_ref().is_none_or(|f| c.id.contains(f.as_str())))
     {
@@ -291,7 +316,7 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
         let n = all_first.len();
         probe
             .metrics
-            .push(Metric::new(case.id, median(&p95s), "ms", n));
+            .push(Metric::new(&case.id, median(&p95s), "ms", n));
         let base = case.id.trim_end_matches("_p95_ms");
         let mut sorted = all_first.clone();
         sorted.sort_by(f64::total_cmp);
@@ -328,13 +353,14 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
             n,
         ));
         probe.notes.push(format!(
-            "{}: {} ({}x{} {} fps), {} run(s) of {} seeks to distinct random frames, {} first frames were \
-             already full quality (a cache hit)",
+            "{}: {} ({}x{} {} fps, {}-frame GOPs), {} run(s) of {} seeks to distinct random \
+             frames, {} first frames were already full quality (a cache hit)",
             case.id,
             case.what,
             case.clip.width,
             case.clip.height,
             case.clip.fps,
+            case.clip.gop,
             args.runs,
             seeks,
             cache_hits

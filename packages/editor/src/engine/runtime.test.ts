@@ -6,11 +6,12 @@ import {
   ManualTimers,
   type SentMessage,
 } from "@cutweave/protocol/test-support/fake-socket";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPrefsStore } from "../prefs/prefsStore.ts";
 import { createDocStore } from "../state/docStore.ts";
 import { createJobStore } from "../state/jobStore.ts";
 import { createPlaybackStore } from "../state/playbackStore.ts";
+import { createRecordingStore } from "../state/recordingStore.ts";
 import { createViewStore } from "../state/viewStore.ts";
 import { createEngineStore, type SupervisorStatus } from "./engineStore.ts";
 import {
@@ -145,7 +146,10 @@ describe("startEngineRuntime", () => {
     engine.last.emit("playback.state", { state: "playing", rate: 1, playhead: 99 });
     expect(stores.doc.getState().project?.meta.name).toBe("two");
     expect(stores.jobs.getState().jobs["job_1" as never]?.state).toBe("running");
-    expect(stores.playback.getState()).toMatchObject({ mode: "playing", playhead: 99 });
+    // Playback events are applied on the next task, the newest of them (issue #271).
+    await vi.waitFor(() =>
+      expect(stores.playback.getState()).toMatchObject({ mode: "playing", playhead: 99 }),
+    );
     await runtime.stop();
   });
 
@@ -514,12 +518,16 @@ function supervised() {
     playback: createPlaybackStore(),
     jobs: createJobStore(),
     engine: createEngineStore(),
+    recording: createRecordingStore(),
   };
   const errors: unknown[] = [];
+  /** How often the person was told a take ended with its engine. */
+  const interrupted: number[] = [];
   const runtime = startEngineRuntime(bridge, stores, {
     connection: { createSocket: engine.factory, timers },
     view: { timers },
     onError: (e) => errors.push(e),
+    onRecordingInterrupted: () => interrupted.push(interrupted.length + 1),
   });
   const states: string[] = [];
   runtime.connection.onStateChange((s) => states.push(s));
@@ -530,6 +538,7 @@ function supervised() {
     runtime,
     errors,
     states,
+    interrupted,
     emit(next: SupervisorStatus) {
       status = next;
       for (const listener of listeners) listener(next);
@@ -612,6 +621,59 @@ describe("startEngineRuntime across engine restarts", () => {
     expect(s.engine.sockets).toHaveLength(2);
     expect(s.engine.sockets[0]?.closedByClient).not.toBeNull();
     expect(s.engine.last.protocols).toEqual(["cutweave.token.tok-2"]);
+    await s.runtime.stop();
+  });
+
+  /** What the engine says about a take while it records (`audio.recording`). */
+  const recordingEvent = {
+    state: "recording",
+    level: [-20, -21],
+    at: 0,
+    duration: 2 * 254_016_000_000,
+    count_in_left: null,
+    device: "null",
+  };
+
+  it("forgets the take a crashed engine was recording, and says it was interrupted (#419)", async () => {
+    const s = supervised();
+    await s.runtime.connection.whenReady();
+    await flushPromises(50);
+    s.engine.last.emit("audio.recording", recordingEvent);
+    expect(s.stores.recording.getState().live).not.toBeNull();
+    // The engine dies mid-take: no "stopped" ever comes from it.
+    s.engine.last.serverClose(1006);
+    s.emit({ state: "crashed", generation: 1 });
+    s.emit({ state: "restarting", generation: 1 });
+    s.emit({ state: "ready", generation: 2 });
+    await s.runtime.connection.whenReady();
+    await flushPromises(80);
+    expect(s.stores.recording.getState().live).toBeNull();
+    expect(s.interrupted).toEqual([1]);
+    expect(s.errors).toEqual([]);
+    await s.runtime.stop();
+  });
+
+  it("keeps the take over a reconnect to the same engine, and says nothing", async () => {
+    const s = supervised();
+    await s.runtime.connection.whenReady();
+    await flushPromises(50);
+    s.engine.last.emit("audio.recording", recordingEvent);
+    // The socket drops; the engine (generation 1) is still running and recording.
+    s.engine.last.serverClose(1006);
+    s.emit({ state: "ready", generation: 1 });
+    s.timers.advance(0);
+    await s.runtime.connection.whenReady();
+    await flushPromises(80);
+    expect(s.engine.sockets).toHaveLength(2);
+    expect(s.stores.recording.getState().live).not.toBeNull();
+    expect(s.interrupted).toEqual([]);
+    // A restart with nothing recording has nothing to say about a take either.
+    s.stores.recording.getState().clear();
+    s.emit({ state: "ready", generation: 2 });
+    s.timers.advance(0);
+    await s.runtime.connection.whenReady();
+    await flushPromises(80);
+    expect(s.interrupted).toEqual([]);
     await s.runtime.stop();
   });
 

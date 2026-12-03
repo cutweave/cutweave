@@ -140,14 +140,15 @@ fn frame(n: u64, amplitude: u32) -> VideoFrame {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            let noise = (state % u64::from(amplitude * 2 + 1)) as i32 - amplitude as i32;
-            let base = ((x + y + n as u32 * 3) % 200) as i32 + 20;
+            let noise = i32::try_from(state % u64::from(amplitude * 2 + 1)).unwrap()
+                - i32::try_from(amplitude).unwrap();
+            let base = i32::try_from((u64::from(x + y) + n * 3) % 200).unwrap() + 20;
             let v = (base + noise).clamp(0, 255) as u8;
             data.extend_from_slice(&[v, 255 - v, (v / 2).saturating_add(40), 255]);
         }
     }
     VideoFrame {
-        pts: RATE.frame_to_time(n as i64).unwrap(),
+        pts: RATE.frame_to_time(i64::try_from(n).unwrap()).unwrap(),
         width: w,
         height: h,
         format: PixelFormat::Rgba8,
@@ -583,7 +584,7 @@ fn encode_audio(
         enc.push_audio(&noise_chunk(
             rate,
             channels,
-            n as i64 * per_frame as i64,
+            i64::try_from(n).unwrap() * i64::try_from(per_frame).unwrap(),
             per_frame,
         ))
         .unwrap_or_else(|e| panic!("{codec}: push_audio: {e}"));
@@ -660,7 +661,7 @@ fn audio_codecs_rates_and_channels() {
             enc.push_audio(&noise_chunk(
                 rate,
                 channels,
-                n as i64 * per_frame as i64,
+                i64::try_from(n).unwrap() * i64::try_from(per_frame).unwrap(),
                 per_frame,
             ))
             .unwrap_or_else(|e| panic!("{file}: push_audio: {e}"));

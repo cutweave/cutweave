@@ -7134,8 +7134,16 @@
     "message": "It is open in another Cutweave window. Close it there, then try again.",
     "args": []
   },
+  "projectUi.reason.lockedElsewhere": {
+    "message": "It is open on another computer, or was not closed there. Close it on that computer, then try again.",
+    "args": []
+  },
   "projectUi.reason.missing": {
     "message": "Cutweave could not find that project. Choose the project folder or its .cutweave file.",
+    "args": []
+  },
+  "projectUi.reason.ambiguous": {
+    "message": "That folder holds more than one project. Choose the .cutweave file to open.",
     "args": []
   },
   "projectUi.reason.exists": {
@@ -7399,6 +7407,45 @@
   },
   "relink.failed.file": {
     "message": "Could not use that file",
+    "args": []
+  },
+  "takes.title": {
+    "message": "{count, plural, one {# voiceover take from an interrupted recording was found} other {# voiceover takes from interrupted recordings were found}}",
+    "args": [
+      {
+        "name": "count",
+        "kind": "plural"
+      }
+    ]
+  },
+  "takes.body": {
+    "message": "{count, plural, one {It holds {duration} of audio that is not in the project yet. Not now keeps the file and asks again the next time the project opens.} other {They hold {duration} of audio that is not in the project yet. Not now keeps the files and asks again the next time the project opens.}}",
+    "args": [
+      {
+        "name": "count",
+        "kind": "plural"
+      },
+      {
+        "name": "duration",
+        "kind": "argument"
+      }
+    ]
+  },
+  "takes.bodyUnread": {
+    "message": "{count, plural, one {It could not be read, so importing it may fail. Not now keeps the file and asks again the next time the project opens.} other {They could not be read, so importing them may fail. Not now keeps the files and asks again the next time the project opens.}}",
+    "args": [
+      {
+        "name": "count",
+        "kind": "plural"
+      }
+    ]
+  },
+  "takes.import": {
+    "message": "Import",
+    "args": []
+  },
+  "takes.later": {
+    "message": "Not now",
     "args": []
   },
   "collect.title": {
@@ -7860,6 +7907,14 @@
   },
   "timeline.recordLost": {
     "message": "The microphone stopped",
+    "args": []
+  },
+  "timeline.recordInterruptedTitle": {
+    "message": "Recording stopped",
+    "args": []
+  },
+  "timeline.recordInterrupted": {
+    "message": "The engine restarted during the take. The audio recorded until then stays in the project folder, and the project offers it for import.",
     "args": []
   },
   "timeline.history.move": {

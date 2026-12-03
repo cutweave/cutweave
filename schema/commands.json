@@ -19259,7 +19259,9 @@
                     "x-ui": {
                       "advanced": true,
                       "keyframeable": true,
-                      "step": 1.0,
+                      "scale": 100.0,
+                      "step": 0.01,
+                      "unit": "%",
                       "widget": "vec2"
                     }
                   },
@@ -19288,8 +19290,9 @@
                     ],
                     "x-ui": {
                       "keyframeable": true,
-                      "step": 1.0,
-                      "unit": "px",
+                      "scale": 100.0,
+                      "step": 0.01,
+                      "unit": "%",
                       "widget": "vec2"
                     }
                   },
@@ -30175,7 +30178,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Bundles the project for storage or a handover: the project document, every media file it\nuses (under `media/`), its `generated/` folder, and a file list `archive.json` with the size\nand SHA-256 of every file. `format: \"folder\"` writes a project folder at `dest`;\n`format: \"zip\"` writes one `.zip` file at `dest` (the name must end in `.zip`) that holds\nthat folder, uncompressed, with Zip64 for large files. Proxies and caches are left out. The\nopen project and its files are not changed. Returns a background job; the archive is\ncomplete when the job succeeds: the zip gets its name only after it was read back and\ncompared with the file list, so a cancelled or failed run leaves no `.zip`. A folder\narchive that was cancelled continues when called again with the same folder. Fails with\n`Invalid` at `/dest` when the files do not fit on the drive, the folder already holds a\nproject or the `.zip` already exists, and at `/media` when a media file is missing (relink\nit first). `project.collect_estimate` with the same folder says what would be bundled.\nAgents and headless callers may only archive into folders the user approved.",
+        "description": "Bundles the project for storage or a handover: the project document, every media file it\nuses (under `media/`), its `generated/` folder, and a file list `archive.json` with the size\nand SHA-256 of every file. `format: \"folder\"` writes a project folder at `dest`;\n`format: \"zip\"` writes one `.zip` file at `dest` (the name must end in `.zip`) that holds\nthat folder, uncompressed, with Zip64 for large files. Proxies and caches are left out. The\nopen project and its files are not changed. Returns a background job; the archive is\ncomplete when the job succeeds: the zip gets its name only after it was read back and\ncompared with the file list, so a cancelled or failed run leaves no `.zip`. A folder\narchive that was cancelled continues when called again with the same folder. Fails with\n`Invalid` at `/dest` when the files do not fit on the drive, the folder already holds a\nproject or the `.zip` already exists, and at `/media` when a media file is missing (relink\nit first). `project.collect_estimate` with the same folder says what would be bundled.\nAgents and headless callers may only archive into folders the user approved, and only\nbundle files inside the project's folder or those folders, as for `project.collect`.",
         "properties": {
           "dest": {
             "description": "Absolute path of the archive: for `folder` a new or empty folder (or the folder of an\ninterrupted archive of this project), for `zip` a `.zip` file that does not exist yet.",
@@ -30391,6 +30394,46 @@
               "name": {
                 "description": "The project name (from the document).",
                 "type": "string"
+              },
+              "orphaned_takes": {
+                "description": "Voiceover takes a crash left in the project's `generated/recordings/` that no media asset\nrefers to (ADR-0060): `media.import` with a take's `path` puts it in the project, and\nuntil then it is listed every time the project opens. Looked for once the project is\neditable, so never while `recovery` awaits a decision nor in a read-only project. Left\nout when there are none.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A voiceover take a crash left in the project's `generated/recordings/` folder, which no media\nasset refers to (ADR-0060). `media.import` with its `path` puts it in the project, like any\nimport; until then it is offered every time the project opens.",
+                  "properties": {
+                    "duration": {
+                      "description": "How long the take is. Absent when the file cannot be read as a recording; it is then\nleft as it was, and an import may refuse it.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "path": {
+                      "description": "Absolute path of the file: what `media.import` takes.",
+                      "type": "string"
+                    },
+                    "path_rel": {
+                      "description": "The same file relative to the project folder, with `/` between the parts.",
+                      "type": "string"
+                    },
+                    "size": {
+                      "description": "The size of the file in bytes.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "path_rel",
+                    "duration",
+                    "size"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
               },
               "path": {
                 "description": "The project document (`.cutweave`) path; absent for an untitled document.",
@@ -31340,7 +31383,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Makes a self-contained copy of the project in another folder: the project document and\nevery media file it uses (under `media/`), with the copy's document pointing at the copied\nfiles, so the folder opens on any computer. The open project and its files are not changed.\nReturns a background job; the copy is complete when the job succeeds (the document is\nwritten last). Each copied file is compared with its original. Calling it again with the\nsame folder after a cancel or a crash continues without copying finished files again.\nFails with `Invalid` at `/dest` when the files do not fit on the drive or the folder\nalready holds a project, and at `/media` when a media file is missing (relink it first).\nAn image sequence is copied whole, every picture under its own name in one folder; a\npicture that is gone counts as a missing file.\nAgents and headless callers may only collect into folders the user approved.",
+        "description": "Makes a self-contained copy of the project in another folder: the project document and\nevery media file it uses (under `media/`), with the copy's document pointing at the copied\nfiles, so the folder opens on any computer. The open project and its files are not changed.\nReturns a background job; the copy is complete when the job succeeds (the document is\nwritten last). Each copied file is compared with its original. Calling it again with the\nsame folder after a cancel or a crash continues without copying finished files again.\nFails with `Invalid` at `/dest` when the files do not fit on the drive or the folder\nalready holds a project, and at `/media` when a media file is missing (relink it first).\nAn image sequence is copied whole, every picture under its own name in one folder; a\npicture that is gone counts as a missing file.\nAgents and headless callers may only collect into folders the user approved, and only copy\nfiles inside the project's folder or those folders: a file elsewhere fails with `Invalid` at\n`/media` (`/fonts` for a font file), its path in `quoted`; ask the user to add its folder.",
         "properties": {
           "dest": {
             "description": "Absolute path of the folder to collect into: a new or empty folder, or the folder of\nan interrupted collect of this project.",
@@ -31522,7 +31565,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Says what `project.collect` with the same params would copy: how many media files, how many\nbytes, the free space on the destination drive and whether the files fit, and which media\ncannot be copied because their file is missing (an image sequence counts every picture, and\nis listed with `missing_frames` when some are gone). Changes nothing.",
+        "description": "Says what `project.collect` with the same params would copy: how many media files, how many\nbytes, the free space on the destination drive and whether the files fit, and which media\ncannot be copied because their file is missing (an image sequence counts every picture, and\nis listed with `missing_frames` when some are gone). Changes nothing. Refused like\n`project.collect` when an agent may not copy a file the project uses.",
         "properties": {
           "dest": {
             "description": "Absolute path of the folder to collect into: a new or empty folder, or the folder of\nan interrupted collect of this project.",
@@ -31807,6 +31850,46 @@
               "name": {
                 "description": "The project name (from the document).",
                 "type": "string"
+              },
+              "orphaned_takes": {
+                "description": "Voiceover takes a crash left in the project's `generated/recordings/` that no media asset\nrefers to (ADR-0060): `media.import` with a take's `path` puts it in the project, and\nuntil then it is listed every time the project opens. Looked for once the project is\neditable, so never while `recovery` awaits a decision nor in a read-only project. Left\nout when there are none.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A voiceover take a crash left in the project's `generated/recordings/` folder, which no media\nasset refers to (ADR-0060). `media.import` with its `path` puts it in the project, like any\nimport; until then it is offered every time the project opens.",
+                  "properties": {
+                    "duration": {
+                      "description": "How long the take is. Absent when the file cannot be read as a recording; it is then\nleft as it was, and an import may refuse it.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "path": {
+                      "description": "Absolute path of the file: what `media.import` takes.",
+                      "type": "string"
+                    },
+                    "path_rel": {
+                      "description": "The same file relative to the project folder, with `/` between the parts.",
+                      "type": "string"
+                    },
+                    "size": {
+                      "description": "The size of the file in bytes.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "path_rel",
+                    "duration",
+                    "size"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
               },
               "path": {
                 "description": "The project document (`.cutweave`) path; absent for an untitled document.",
@@ -33167,7 +33250,7 @@
       },
       "input_schema": {
         "additionalProperties": false,
-        "description": "Opens a project (its folder or its `.cutweave` file), closing the current one first (saved\nwhen autosave is on, as `project.close` does). It never drops unsaved changes unasked\n(ADR-0029): when the open document has changes the close would not save (an untitled\ndocument, or a project with autosave off), it fails with `Conflict{reason:\nunsaved_changes}` and changes nothing, unless `discard_unsaved` is `true` (then the current\nproject closes without saving, as `project.close` with `save: false`). A project open in\nanother Cutweave process fails with `Invalid` at `/path` and leaves the current project\nopen. Unsaved work from a crashed session is reported in `project.recovery`; edits are\nrefused until `project.recover` or `project.discard_recovery`. Sends `project.opening`, then\n`project.opened` or `project.open_failed`; every client must resync (`doc.reset`). Agents\nand headless callers may only open projects inside the open project's folder and the\nfolders the user approved (`Invalid` at `/path` otherwise).",
+        "description": "Opens a project (its folder or its `.cutweave` file), closing the current one first (saved\nwhen autosave is on, as `project.close` does). It never drops unsaved changes unasked\n(ADR-0029): when the open document has changes the close would not save (an untitled\ndocument, or a project with autosave off), it fails with `Conflict{reason:\nunsaved_changes}` and changes nothing, unless `discard_unsaved` is `true` (then the current\nproject closes without saving, as `project.close` with `save: false`). A project open in\nanother Cutweave process fails with `Invalid` at `/path` and leaves the current project\nopen. Unsaved work from a crashed session is reported in `project.recovery`; edits are\nrefused until `project.recover` or `project.discard_recovery`. Voiceover takes a crash left\nin the project are listed in `project.orphaned_takes`; `media.import` takes one in. Sends\n`project.opening`, then `project.opened` or `project.open_failed`; every client must resync\n(`doc.reset`). Agents and headless callers may only open projects inside the open project's\nfolder and the folders the user approved (`Invalid` at `/path` otherwise).",
         "properties": {
           "discard_unsaved": {
             "default": null,
@@ -33228,6 +33311,46 @@
               "name": {
                 "description": "The project name (from the document).",
                 "type": "string"
+              },
+              "orphaned_takes": {
+                "description": "Voiceover takes a crash left in the project's `generated/recordings/` that no media asset\nrefers to (ADR-0060): `media.import` with a take's `path` puts it in the project, and\nuntil then it is listed every time the project opens. Looked for once the project is\neditable, so never while `recovery` awaits a decision nor in a read-only project. Left\nout when there are none.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A voiceover take a crash left in the project's `generated/recordings/` folder, which no media\nasset refers to (ADR-0060). `media.import` with its `path` puts it in the project, like any\nimport; until then it is offered every time the project opens.",
+                  "properties": {
+                    "duration": {
+                      "description": "How long the take is. Absent when the file cannot be read as a recording; it is then\nleft as it was, and an import may refuse it.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "path": {
+                      "description": "Absolute path of the file: what `media.import` takes.",
+                      "type": "string"
+                    },
+                    "path_rel": {
+                      "description": "The same file relative to the project folder, with `/` between the parts.",
+                      "type": "string"
+                    },
+                    "size": {
+                      "description": "The size of the file in bytes.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "path_rel",
+                    "duration",
+                    "size"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
               },
               "path": {
                 "description": "The project document (`.cutweave`) path; absent for an untitled document.",
@@ -34215,6 +34338,46 @@
               "name": {
                 "description": "The project name (from the document).",
                 "type": "string"
+              },
+              "orphaned_takes": {
+                "description": "Voiceover takes a crash left in the project's `generated/recordings/` that no media asset\nrefers to (ADR-0060): `media.import` with a take's `path` puts it in the project, and\nuntil then it is listed every time the project opens. Looked for once the project is\neditable, so never while `recovery` awaits a decision nor in a read-only project. Left\nout when there are none.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A voiceover take a crash left in the project's `generated/recordings/` folder, which no media\nasset refers to (ADR-0060). `media.import` with its `path` puts it in the project, like any\nimport; until then it is offered every time the project opens.",
+                  "properties": {
+                    "duration": {
+                      "description": "How long the take is. Absent when the file cannot be read as a recording; it is then\nleft as it was, and an import may refuse it.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "path": {
+                      "description": "Absolute path of the file: what `media.import` takes.",
+                      "type": "string"
+                    },
+                    "path_rel": {
+                      "description": "The same file relative to the project folder, with `/` between the parts.",
+                      "type": "string"
+                    },
+                    "size": {
+                      "description": "The size of the file in bytes.",
+                      "format": "uint64",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "path_rel",
+                    "duration",
+                    "size"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
               },
               "path": {
                 "description": "The project document (`.cutweave`) path; absent for an untitled document.",

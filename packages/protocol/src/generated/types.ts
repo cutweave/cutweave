@@ -7015,6 +7015,25 @@ export type OnMissing =
 "drop";
 
 /**
+ *  A voiceover take a crash left in the project's `generated/recordings/` folder, which no media
+ *  asset refers to (ADR-0060). `media.import` with its `path` puts it in the project, like any
+ *  import; until then it is offered every time the project opens.
+ */
+export type OrphanedTake = {
+	/**  Absolute path of the file: what `media.import` takes. */
+	path: string,
+	/**  The same file relative to the project folder, with `/` between the parts. */
+	path_rel: string,
+	/**
+	 *  How long the take is. Absent when the file cannot be read as a recording; it is then
+	 *  left as it was, and an import may refuse it.
+	 */
+	duration: Duration | null,
+	/**  The size of the file in bytes. */
+	size: number,
+};
+
+/**
  *  What to do when an item would overlap another one on its target track: the P1 `overlap`
  *  param, an alias of the placement `mode` (spec INV-40). `reject` fails with `Invalid`
  *  (default on free tracks); `new_track` places on a new track of the same kind directly above
@@ -7480,7 +7499,8 @@ export type Project = {
  *  `Invalid` at `/dest` when the files do not fit on the drive, the folder already holds a
  *  project or the `.zip` already exists, and at `/media` when a media file is missing (relink
  *  it first). `project.collect_estimate` with the same folder says what would be bundled.
- *  Agents and headless callers may only archive into folders the user approved.
+ *  Agents and headless callers may only archive into folders the user approved, and only
+ *  bundle files inside the project's folder or those folders, as for `project.collect`.
  */
 export type ProjectArchive = {
 	/**
@@ -7547,7 +7567,9 @@ export type ProjectClosed = {
  *  already holds a project, and at `/media` when a media file is missing (relink it first).
  *  An image sequence is copied whole, every picture under its own name in one folder; a
  *  picture that is gone counts as a missing file.
- *  Agents and headless callers may only collect into folders the user approved.
+ *  Agents and headless callers may only collect into folders the user approved, and only copy
+ *  files inside the project's folder or those folders: a file elsewhere fails with `Invalid` at
+ *  `/media` (`/fonts` for a font file), its path in `quoted`; ask the user to add its folder.
  */
 export type ProjectCollect = {
 	/**
@@ -7570,7 +7592,8 @@ export type ProjectCollect = {
  *  Says what `project.collect` with the same params would copy: how many media files, how many
  *  bytes, the free space on the destination drive and whether the files fit, and which media
  *  cannot be copied because their file is missing (an image sequence counts every picture, and
- *  is listed with `missing_frames` when some are gone). Changes nothing.
+ *  is listed with `missing_frames` when some are gone). Changes nothing. Refused like
+ *  `project.collect` when an agent may not copy a file the project uses.
  */
 export type ProjectCollectEstimate = {
 	/**
@@ -7729,10 +7752,11 @@ export type ProjectNewOutput = {
  *  project closes without saving, as `project.close` with `save: false`). A project open in
  *  another Cutweave process fails with `Invalid` at `/path` and leaves the current project
  *  open. Unsaved work from a crashed session is reported in `project.recovery`; edits are
- *  refused until `project.recover` or `project.discard_recovery`. Sends `project.opening`, then
- *  `project.opened` or `project.open_failed`; every client must resync (`doc.reset`). Agents
- *  and headless callers may only open projects inside the open project's folder and the
- *  folders the user approved (`Invalid` at `/path` otherwise).
+ *  refused until `project.recover` or `project.discard_recovery`. Voiceover takes a crash left
+ *  in the project are listed in `project.orphaned_takes`; `media.import` takes one in. Sends
+ *  `project.opening`, then `project.opened` or `project.open_failed`; every client must resync
+ *  (`doc.reset`). Agents and headless callers may only open projects inside the open project's
+ *  folder and the folders the user approved (`Invalid` at `/path` otherwise).
  */
 export type ProjectOpen = {
 	/**  Absolute path of the project folder or of its `.cutweave` document. */
@@ -7993,6 +8017,14 @@ export type ProjectStatus = {
 	dirty: boolean,
 	/**  Why the project is read-only (edits are refused), if it is. */
 	read_only: string | null,
+	/**
+	 *  Voiceover takes a crash left in the project's `generated/recordings/` that no media asset
+	 *  refers to (ADR-0060): `media.import` with a take's `path` puts it in the project, and
+	 *  until then it is listed every time the project opens. Looked for once the project is
+	 *  editable, so never while `recovery` awaits a decision nor in a read-only project. Left
+	 *  out when there are none.
+	 */
+	orphaned_takes?: OrphanedTake[],
 	/**
 	 *  Unsaved work from a previous session awaiting `project.recover` or
 	 *  `project.discard_recovery` (edits are refused until then).

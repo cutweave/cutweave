@@ -18,6 +18,7 @@ import { startHealthWiring } from "./media/health.ts";
 import { mediaStore } from "./media/mediaStore.ts";
 import { startMediaHttp } from "./media/mediaWiring.ts";
 import { startProxyWiring } from "./media/proxies.ts";
+import { takesStore } from "./media/takes.ts";
 import { migrateLegacyView } from "./prefs/legacy.ts";
 import { preferences, prefsStore } from "./prefs/prefsStore.ts";
 import { desktopFromWindow } from "./session/desktop.ts";
@@ -88,6 +89,7 @@ async function boot(): Promise<void> {
       agents: agentsStore,
       recording: recordingStore,
       voiceEffects: voiceEffectStore,
+      takes: takesStore,
     };
     // A notice names an agent when it connects or disconnects (Settings > Notifications).
     new AgentNotices({
@@ -118,6 +120,13 @@ async function boot(): Promise<void> {
           tone: "info",
           title: i18n.t("settings.audio.movedTitle"),
           message: i18n.t("settings.audio.moved", { device: to }),
+        }),
+      // The engine restarted while a voiceover recorded (#419): the take ended with it.
+      onRecordingInterrupted: () =>
+        toastStore.getState().push({
+          tone: "warning",
+          title: i18n.t("timeline.recordInterruptedTitle"),
+          message: i18n.t("timeline.recordInterrupted"),
         }),
       // An agent opened a project, or could not because of unsaved changes (ADR-0029).
       onOpenNotice: (notice) =>

@@ -34,6 +34,7 @@ import {
   movePlayhead,
   sec,
   sequence,
+  sequenceFormat,
   shortcut,
   showTimeline,
   snapshot,
@@ -262,11 +263,14 @@ test.describe("F70 graph editor", () => {
 
       // 1. A position animation of three keys from the Inspector: X is -300 at 2 s (the
       // diamond), 300 at 4 s and 100 at 6 s (typed: the property is animated, so they key).
+      // These are the engine's canvas units, which the graph shows; the Inspector takes pixels
+      // of the canvas (#362), so each is typed as that many canvas widths.
       await clickClip(page, id);
       const f = inspector(page);
+      const { width } = await sequenceFormat(page);
       const typeX = async (value: string) => {
         await f.positionX.dblclick();
-        await page.keyboard.type(value);
+        await page.keyboard.type(String(Number(value) * width));
         await page.keyboard.press("Enter");
       };
       await typeX("-300");

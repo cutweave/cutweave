@@ -35,6 +35,7 @@ import type { agentsStore } from "../agents/agentsStore.ts";
 import { bindCompoundTrail } from "../compound/actions.ts";
 import type { binStore } from "../media/binStore.ts";
 import type { mediaStore } from "../media/mediaStore.ts";
+import type { takesStore } from "../media/takes.ts";
 import { connectMeters } from "../mixer/feed.ts";
 import type { prefsStore } from "../prefs/prefsStore.ts";
 import { parseRingAnnouncement } from "../preview/ringPreview.ts";
@@ -91,6 +92,11 @@ export interface RuntimeStores {
   readonly recording?: typeof recordingStore;
   /** The clips whose voice effect is being prepared (`audio.voice_effects`, WP-2E.07). */
   readonly voiceEffects?: typeof voiceEffectStore;
+  /**
+   * The voiceover takes a crash left behind, from the project status of every handshake and
+   * every `project.opened` (issue #380, ADR-0060); optional for tests.
+   */
+  readonly takes?: typeof takesStore;
 }
 
 export interface EngineRuntime {
@@ -117,6 +123,12 @@ export interface RuntimeOptions {
   readonly onOpenNotice?: (notice: OpenNotice) => void;
   /** The sound moved to another output by itself, `audio.output_moved` (WP-2E.08): a toast. */
   readonly onAudioMoved?: (moved: { readonly from: string; readonly to: string }) => void;
+  /**
+   * The engine restarted while a voiceover was recording (issue #419): the take ended with the
+   * engine that recorded it. Tell the person (a toast); the project offers what it recorded
+   * when it opens (ADR-0060).
+   */
+  readonly onRecordingInterrupted?: () => void;
 }
 
 /** What the supervisor's state means for reconnecting (`supervisedPolicy`). */
@@ -251,6 +263,12 @@ export function startEngineRuntime(
     }
     // The project status first: the events that follow (dirty, saved) are newer than the hello.
     sessionSync?.applyHello(hello);
+    stores.takes?.getState().applyStatus(hello.project);
+    // A take belongs to the engine that records it (issue #419). A new engine launch records
+    // nothing, and no `audio.recording` "stopped" came from the one that died, so the toolbar
+    // would still offer Stop recording and keep the transport locked. Reconnecting to the same
+    // engine keeps the take: its events go on.
+    if (restarted) forgetTake();
     // How this editor wants its engine to save (File > Settings… > Saving), for every project.
     if (!mismatch) {
       await sendAutosave();
@@ -279,6 +297,14 @@ export function startEngineRuntime(
     ]);
     stores.jobs.getState().reset(list);
     if (restarted) await showRestartNotice();
+  }
+
+  /** Forgets the take a restarted engine was recording, and says it was interrupted. */
+  function forgetTake(): void {
+    const recording = stores.recording?.getState();
+    if (recording === undefined || recording.live === null) return;
+    recording.clear();
+    options.onRecordingInterrupted?.();
   }
 
   /** The agent connections open now (WP-1J.05): a new baseline after every handshake. */
@@ -445,10 +471,14 @@ export function startEngineRuntime(
         rpc.on("media.indexed", (e) => stores.media?.getState().applyIndexed(e)),
         rpc.on("project.opened", () => stores.bin?.getState().clearSearch()),
         rpc.on("project.closed", () => stores.bin?.getState().clearSearch()),
+        rpc.on("project.opened", (status) => stores.takes?.getState().applyStatus(status)),
+        rpc.on("project.closed", () => stores.takes?.getState().clear()),
         rpc.on("project.connection_opened", (c) => stores.agents?.getState().opened(c)),
         rpc.on("project.connection_closed", (c) => stores.agents?.getState().closed(c)),
+        // The newest on the next task: a page slower than 30 renders a second must not queue
+        // them up behind the answer of a pause (issue #271).
         rpc.onUntyped("playback.state", (payload) =>
-          stores.playback.getState().applyState(payload),
+          stores.playback.getState().applyEvent(payload),
         ),
         // The mixer's meters (WP-2E.05): a bus of their own, not a store the timeline reads.
         connectMeters(rpc, stores.playback),

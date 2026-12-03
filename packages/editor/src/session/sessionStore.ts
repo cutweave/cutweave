@@ -64,6 +64,14 @@ export interface SessionState {
   readonly autosaveFailed: boolean;
   /** A project is opening, until its document is in the mirror (or the open failed). */
   readonly opening: OpeningProject | null;
+  /**
+   * The engine left a project for an untitled document (`project.closed`, or a status without a
+   * path after one with a path) and the document mirror still holds the closed project's
+   * document, because the snapshot `doc.reset` asks for has not landed yet (`SessionSync` clears
+   * this when it has). That document is not the untitled one, so its media and clips are not
+   * unsaved work (issue #366).
+   */
+  readonly staleDocument: boolean;
 }
 
 export interface SessionStore extends SessionState {
@@ -77,6 +85,8 @@ export interface SessionStore extends SessionState {
   setStacks(stacks: UndoStacks): void;
   setAutosaveFailed(failed: boolean): void;
   setOpening(opening: OpeningProject | null): void;
+  /** The mirror holds the engine's document again: the one that came after a close. */
+  setDocumentCurrent(): void;
 }
 
 export const initialSessionState: SessionState = {
@@ -90,13 +100,14 @@ export const initialSessionState: SessionState = {
   stacks: EMPTY_STACKS,
   autosaveFailed: false,
   opening: null,
+  staleDocument: false,
 };
 
 export function createSessionStore() {
   return createStore<SessionStore>()((set) => ({
     ...initialSessionState,
     applyStatus: (s) =>
-      set({
+      set((state) => ({
         known: true,
         path: s.path,
         name: s.name,
@@ -105,7 +116,9 @@ export function createSessionStore() {
         violations: s.violations ?? [],
         recovery: s.recovery,
         autosaveFailed: false,
-      }),
+        // The answer to this app's own `project.close` can come before `project.closed` does.
+        staleDocument: state.staleDocument || (state.path !== null && s.path === null),
+      })),
     applyClosed: () =>
       set({
         known: true,
@@ -115,6 +128,7 @@ export function createSessionStore() {
         violations: [],
         recovery: null,
         autosaveFailed: false,
+        staleDocument: true,
       }),
     applySaved: (path) => set({ known: true, path, dirty: false, autosaveFailed: false }),
     setDirty: (dirty) => set({ dirty }),
@@ -122,6 +136,7 @@ export function createSessionStore() {
     setStacks: (stacks) => set({ stacks }),
     setAutosaveFailed: (autosaveFailed) => set({ autosaveFailed }),
     setOpening: (opening) => set({ opening }),
+    setDocumentCurrent: () => set({ staleDocument: false }),
   }));
 }
 
@@ -141,9 +156,15 @@ export function documentHasContent(project: Project | null): boolean {
 /**
  * Whether leaving now would lose work: the engine says the project has unsaved changes
  * (`project.dirty`), or the document is untitled (never saved, not journaled) and has content.
+ * The document of a project the engine has just closed is not the untitled one, even while the
+ * mirror still holds it (`staleDocument`): counting it made the window report unsaved work for a
+ * project it had just closed, and that report re-armed main's close guard (issue #366).
  */
 export function hasUnsavedWork(session: SessionState, project: Project | null): boolean {
-  return session.dirty || (session.known && session.path === null && documentHasContent(project));
+  if (session.dirty) return true;
+  return (
+    session.known && session.path === null && !session.staleDocument && documentHasContent(project)
+  );
 }
 
 /**

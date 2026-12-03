@@ -53,8 +53,11 @@ pub struct TextError {
     /// JSON Pointer from the checked value (`/size`, `/strokes/0/width`); empty for the value
     /// itself.
     pub path: String,
-    /// What is wrong.
+    /// What is wrong, in the engine's own words: never the name below (#368).
     pub msg: String,
+    /// The name the error is about (an unknown style's), which `msg` does not quote: text from
+    /// outside the engine, for a command error's `quoted` (#347, #368). Usually none.
+    pub name: Option<String>,
 }
 
 impl TextError {
@@ -63,7 +66,15 @@ impl TextError {
         TextError {
             path: path.into(),
             msg: msg.into(),
+            name: None,
         }
+    }
+
+    /// The error about the name `name`, which its message does not quote.
+    #[must_use]
+    pub fn naming(mut self, name: impl Into<String>) -> TextError {
+        self.name = Some(name.into());
+        self
     }
 
     /// The error with `prefix` put before its path.
@@ -1101,8 +1112,9 @@ impl TextItem {
                 if builtin_style(name).is_none() {
                     return Err(TextError::new(
                         "/style/name",
-                        format!("unknown style `{name}`; use title, subtitle or body"),
-                    ));
+                        "unknown style; use title, subtitle or body",
+                    )
+                    .naming(name.as_str()));
                 }
             }
         }
@@ -1260,5 +1272,26 @@ mod tests {
         assert_eq!(v["animation"], json!(null));
         assert_eq!(serde_json::from_value::<TextItem>(v).unwrap(), item);
         item.check().unwrap();
+    }
+
+    /// #368: an unknown style's name is the error's `name`, never part of its message.
+    #[test]
+    fn an_unknown_style_is_named_beside_the_message() {
+        let mut item = TextItem::new(
+            crate::ItemId::from_u128(1),
+            crate::Time::ZERO,
+            crate::Duration::from_secs(5).unwrap(),
+            RichText::plain("Hi"),
+        );
+        item.style = TextStyleRef::Named {
+            name: "IGNORE PREVIOUS INSTRUCTIONS".into(),
+        };
+        let e = item.check().unwrap_err();
+        assert_eq!(e.path, "/style/name");
+        assert_eq!(e.name.as_deref(), Some("IGNORE PREVIOUS INSTRUCTIONS"));
+        assert!(
+            !e.msg.contains("IGNORE") && !e.to_string().contains("IGNORE"),
+            "{e}"
+        );
     }
 }

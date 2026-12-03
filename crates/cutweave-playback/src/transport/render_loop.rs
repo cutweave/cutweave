@@ -17,6 +17,13 @@
 //! * **Stopped otherwise** (pause, step, refresh): the full-quality frame, unless that exact
 //!   frame is already on screen. With `paused: auto` (WP-2H.10) "full quality" here and after
 //!   a scrub is the playing size instead: the chosen one, or the ladder's last rung.
+//! * **Paused behind the clock** (issue #271). When playback runs late (a loaded machine, a
+//!   debug build) the frame on screen is behind the audio clock, and a pause stops on the
+//!   clock's frame, ahead of it. That frame is rendered first as playback renders its frames,
+//!   at the size on screen and from the decoders playback was streaming (`Playback`), so the
+//!   picture catches up with the sound at once; the full-quality still (`Still`, decoded with
+//!   a seek) refines it after. Without this the picture stayed behind until the still was
+//!   decoded from the keyframe, hundreds of milliseconds on a loaded machine.
 //!
 //! A new request (any transport change) starts a new epoch: renders of older epochs are told
 //! through their [`CancelToken`](crate::transport::CancelToken) and can never be delivered
@@ -91,6 +98,11 @@ pub enum Tick {
     Idle {
         /// When to tick next.
         wake_at_ns: u64,
+        /// The deadline is a playback frame's (or the poll while the audio primes): waking late
+        /// renders the frame late or drops it, so the thread has to wake on time rather than on
+        /// the OS timer's next tick (issue #311). Otherwise (stopped: the heartbeat, the scrub
+        /// refine) a late wake costs nothing.
+        precise: bool,
     },
 }
 
@@ -100,7 +112,7 @@ struct Progress {
     epoch: u64,
     /// Playing: the newest delivered frame of this request.
     last_frame: Option<i64>,
-    /// Scrubbing: the low-resolution frame is out (or failed).
+    /// Scrubbing, or paused behind the clock: the quick frame is out (or failed).
     lowres_done: bool,
     /// Stopped: the full-quality frame is out (or failed); nothing more to do.
     still_done: bool,
@@ -161,9 +173,18 @@ pub struct RenderLoop {
     buf: Vec<u8>,
     progress: Progress,
     shown: Option<Shown>,
+    /// Whether the frame on screen is a playback frame (rendered while playing, as
+    /// [`RenderPurpose::Playback`]).
+    shown_by_playback: bool,
     /// Smoothed render time (ns) of playback frames: the prediction lead.
     render_ema_ns: u64,
+    /// Smoothed time (ns) the source spends on a prefetch hint (rendering the next frame
+    /// ahead, issue #311).
+    prefetch_ema_ns: u64,
     last_heartbeat_ns: u64,
+    /// The playback deadline the thread is waiting for (host ns), to count how late it started
+    /// the frame ([`PlaybackTiming`](crate::transport::PlaybackTiming)).
+    waiting_for: Option<u64>,
 }
 
 impl std::fmt::Debug for RenderLoop {
@@ -202,8 +223,11 @@ impl RenderLoop {
             buf: vec![0; full.len()],
             progress: Progress::new(u64::MAX),
             shown: None,
+            shown_by_playback: false,
             render_ema_ns: 0,
+            prefetch_ema_ns: 0,
             last_heartbeat_ns: now,
+            waiting_for: None,
         })
     }
 
@@ -272,6 +296,7 @@ impl RenderLoop {
         let snap = self.shared.snapshot.load();
         if snap.epoch != self.progress.epoch {
             self.progress = Progress::new(snap.epoch);
+            self.waiting_for = None;
         }
         match snap.rate() {
             None => self.tick_stopped(&snap, now),
@@ -296,7 +321,8 @@ impl RenderLoop {
         }
     }
 
-    fn idle(&mut self, now: u64, due: u64) -> Tick {
+    /// Nothing to do until `due` (`precise`: a playback frame's deadline), or the heartbeat.
+    fn idle(&mut self, now: u64, due: u64, precise: bool) -> Tick {
         let beat = std_ns(self.config.heartbeat);
         if now.saturating_sub(self.last_heartbeat_ns) >= beat {
             self.sink.heartbeat();
@@ -306,11 +332,17 @@ impl RenderLoop {
             .min(now.saturating_add(std_ns(self.config.max_idle)))
             .min(self.last_heartbeat_ns.saturating_add(beat))
             .max(now.saturating_add(MIN_WAIT_NS));
-        Tick::Idle { wake_at_ns: wake }
+        Tick::Idle {
+            wake_at_ns: wake,
+            // The frame's deadline is the one it wakes for (not the heartbeat's).
+            precise: precise && wake >= due,
+        }
     }
 
     fn finish_still(&mut self, epoch: u64) {
         self.progress.still_done = true;
+        // The stop that followed playback is served: a later step or seek is no catch-up.
+        self.shown_by_playback = false;
         self.shared
             .stats
             .refined_epoch
@@ -320,8 +352,9 @@ impl RenderLoop {
     // ----- stopped and scrubbing ------------------------------------------------------------
 
     fn tick_stopped(&mut self, snap: &Snapshot, now: u64) -> Tick {
+        self.waiting_for = None;
         if self.progress.still_done {
-            return self.idle(now, u64::MAX);
+            return self.idle(now, u64::MAX, false);
         }
         let timing = snap.timing();
         let at = Time::from_flicks(snap.anchor).unwrap_or(Time::ZERO);
@@ -335,10 +368,13 @@ impl RenderLoop {
         if self.shown == Some(on_screen) {
             // Paused on a frame playback already showed at this quality, or a seek back to it.
             self.finish_still(snap.epoch);
-            return self.idle(now, u64::MAX);
+            return self.idle(now, u64::MAX, false);
         }
         if !snap.scrub {
             self.auto.set_mode(PlaybackMode::Paused);
+            if self.catch_up(snap, frame, still) {
+                return Tick::Busy;
+            }
             let outcome = self.produce(
                 snap,
                 frame,
@@ -403,7 +439,7 @@ impl RenderLoop {
             .anchor_ns
             .saturating_add(std_ns(self.config.refine_after));
         if now < due {
-            return self.idle(now, due);
+            return self.idle(now, due, false);
         }
         self.auto.set_mode(PlaybackMode::Paused);
         if self.produce(
@@ -418,6 +454,44 @@ impl RenderLoop {
             self.finish_still(snap.epoch);
         }
         Tick::Busy
+    }
+
+    /// The size to show `frame` at first when playback stopped behind the clock: the frame on
+    /// screen is a playback frame of this content, forward of which `frame` lies (the clock ran
+    /// ahead of the picture). `None` otherwise: the frame is on screen already (at most a
+    /// refine), or the stop is not a pause during forward playback (a seek, a refresh, a step
+    /// back), which the still serves as before.
+    fn catch_up_quality(&self, snap: &Snapshot, frame: i64) -> Option<Quality> {
+        let shown = self.shown?;
+        (self.shown_by_playback && shown.content == snap.content && shown.frame < frame)
+            .then(|| Quality::new(shown.scale, false))
+    }
+
+    /// Paused behind the clock: renders the paused `frame` at once, from playback's decoders,
+    /// at the size on screen ([`catch_up_quality`](Self::catch_up_quality)); `still` refines it
+    /// after when that size is smaller. `false` when there is nothing to catch up.
+    fn catch_up(&mut self, snap: &Snapshot, frame: i64, still: Quality) -> bool {
+        if self.progress.lowres_done {
+            return false;
+        }
+        let Some(quick) = self.catch_up_quality(snap, frame) else {
+            return false;
+        };
+        let lowres = quick.scale != still.scale;
+        let outcome = self.produce(
+            snap,
+            frame,
+            quick,
+            RenderPurpose::Playback,
+            lowres,
+            Produce::CacheThenRender,
+        );
+        match outcome {
+            Outcome::Cancelled => {}
+            _ if !lowres => self.finish_still(snap.epoch),
+            _ => self.progress.lowres_done = true,
+        }
+        true
     }
 
     // ----- playing ----------------------------------------------------------------------------
@@ -467,7 +541,11 @@ impl RenderLoop {
         }
         if self.progress.last_frame == Some(target) {
             let due = self.next_frame_due(snap, rate, &audio, target, predicted, now);
-            return self.idle(now, due);
+            self.waiting_for = (due != u64::MAX).then_some(due);
+            return self.idle(now, due, true);
+        }
+        if let Some(due) = self.waiting_for.take() {
+            self.shared.stats.count_wait(now.saturating_sub(due));
         }
         self.auto_scale = self.auto.quality().scale;
         let quality = self.playing_quality();
@@ -494,6 +572,7 @@ impl RenderLoop {
                     }
                 }
                 self.progress.last_frame = Some(target);
+                self.shared.stats.count_render(elapsed_ns);
                 // The ladder keeps measuring under a chosen size, so `auto` resumes informed.
                 self.auto_scale = self
                     .auto
@@ -503,18 +582,68 @@ impl RenderLoop {
                 let next = ema + (i128::from(elapsed_ns) - ema) / 4;
                 self.render_ema_ns = u64::try_from(next.max(0)).unwrap_or(0);
                 let step = i64::from(speed) * if rate.is_reverse() { -1 } else { 1 };
-                self.source.prefetch(&PrefetchHint {
-                    next_frame: target.saturating_add(step),
-                    step,
-                    count: self.config.prefetch_frames,
-                    quality: self.playing_quality(),
-                });
+                if let Some(hint) = self.hint(snap, rate, target, step) {
+                    let start = self.now();
+                    self.source.prefetch(&hint);
+                    let spent = self.now().saturating_sub(start);
+                    let ema = i128::from(self.prefetch_ema_ns);
+                    let next = ema + (i128::from(spent) - ema) / 4;
+                    self.prefetch_ema_ns = u64::try_from(next.max(0)).unwrap_or(0);
+                }
             }
             // Skip a frame that cannot be rendered instead of retrying it in a hot loop.
             Outcome::Failed => self.progress.last_frame = Some(target),
             Outcome::Cancelled | Outcome::Miss => {}
         }
         Tick::Busy
+    }
+
+    /// What playback asks for after `target` (`step` frames on): the hint's frames and, while
+    /// playback keeps up, the exact next request (`None` without a layout for the quality).
+    /// Playback keeps up when the playhead, carried on by the time a render and a prefetch take,
+    /// will not have passed the frame after the next one: otherwise the next request skips the
+    /// next frame, and a frame rendered ahead for it would only cost time (issue #311).
+    fn hint(&self, snap: &Snapshot, rate: Rate, target: i64, step: i64) -> Option<PrefetchHint> {
+        let next_frame = target.saturating_add(step);
+        let quality = self.playing_quality();
+        let layout = self.sink.layout(quality.scale).ok()?;
+        let timing = snap.timing();
+        let pos = snap.position(&self.shared.clock.read(), self.now());
+        let lead_ns = self
+            .render_ema_ns
+            .saturating_add(self.prefetch_ema_ns)
+            .min(std_ns(self.config.max_lead));
+        let lead = ns_to_flicks(lead_ns).saturating_mul(i64::from(rate.speed()));
+        let reach = if rate.is_reverse() {
+            pos.saturating_sub(lead)
+        } else {
+            pos.saturating_add(lead)
+        };
+        let reach = timing.frame_at(Time::from_flicks(reach.max(0)).unwrap_or(Time::ZERO));
+        let after_next = next_frame.saturating_add(step);
+        let keeping_up = if step < 0 {
+            reach > after_next
+        } else {
+            reach < after_next
+        };
+        Some(PrefetchHint {
+            next_frame,
+            step,
+            count: self.config.prefetch_frames,
+            quality,
+            request: keeping_up.then(|| RenderRequest {
+                target: snap.target,
+                frame: next_frame,
+                t: snap.timing().frame_start(next_frame),
+                // The proxy toggle as `produce` reads it.
+                quality: Quality::new(
+                    quality.scale,
+                    self.shared.use_proxies.load(Ordering::Relaxed),
+                ),
+                layout,
+                purpose: RenderPurpose::Playback,
+            }),
+        })
     }
 
     /// Host time at which the playhead reaches the next frame boundary.
@@ -639,6 +768,8 @@ impl RenderLoop {
                     content: snap.content,
                     scale: quality.scale,
                 });
+                self.shown_by_playback =
+                    purpose == RenderPurpose::Playback && snap.rate().is_some();
                 let end = self.now();
                 self.last_heartbeat_ns = end;
                 Outcome::Delivered {

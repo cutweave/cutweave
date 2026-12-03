@@ -13,7 +13,7 @@ import {
   type SettingsPageGroup,
   SettingsResultGroup,
 } from "@cutweave/ui";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { useEngineReady } from "../engine/engineStore.ts";
@@ -70,8 +70,20 @@ interface PageBodyProps {
   engineReady: boolean;
 }
 
-/** One page: its note, its own find field when it has one, and its rows under their sections. */
-function PageBody({ page, highlight, filter, onFilter, ctx, engineReady }: PageBodyProps) {
+/**
+ * One page: its note, its own find field when it has one, and its rows under their sections.
+ * Drawn again only when its own props change, not with the rest of the dialog: the shortcut page
+ * has a row per command (about 140), and the search field's focus, the status line and a confirm
+ * prompt are dialog state that the rows do not show (issue #277).
+ */
+const PageBody = memo(function PageBody({
+  page,
+  highlight,
+  filter,
+  onFilter,
+  ctx,
+  engineReady,
+}: PageBodyProps) {
   const { t } = useTranslation();
   const filtering = page.filterable === true && filter.trim() !== "";
   const hits = useMemo(
@@ -133,13 +145,14 @@ function PageBody({ page, highlight, filter, onFilter, ctx, engineReady }: PageB
       )}
     </>
   );
-}
+});
 
 function SettingsContent() {
   const { t } = useTranslation();
   const pages = useSettingsPages();
   const target = useStore(settingsStore, (s) => s.target);
   const values = usePrefs((s) => s.values);
+  const defaults = usePrefs((s) => s.defaults);
   const engineReady = useEngineReady();
   const searchRef = useRef<HTMLInputElement>(null);
   // Only the target at the moment of opening decides the first page.
@@ -178,7 +191,9 @@ function SettingsContent() {
           setConfirm({ spec, resolve });
         }),
     }),
-    [t, values],
+    // `defaults` too: a row reads them through `client` to show its reset, and the page is
+    // drawn again only when its props change (`PageBody`).
+    [t, values, defaults],
   );
 
   const searching = query.trim() !== "";
@@ -200,7 +215,6 @@ function SettingsContent() {
     [pages, t],
   );
 
-  const defaults = usePrefs((s) => s.defaults);
   const modifiedKeys =
     page === undefined
       ? []

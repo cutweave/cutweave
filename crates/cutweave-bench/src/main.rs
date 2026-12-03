@@ -28,7 +28,7 @@ use cutweave_bench::probes::{LONG_SESSION, Scale, Workspace, editing, run_all};
 use cutweave_bench::{BenchError, cli, workspace_root};
 
 const USAGE: &str = "usage: cutweave-bench \
-     <gen|run|engine|crash|agent-eval|playback|scrub|sync|export|validate> [options]
+     <gen|run|engine|crash|agent-eval|playback|scrub|sync|export|pause|validate> [options]
   gen [...]     write fixture projects (`gen --help`)
   run [--smoke] [--with-media] [--long] [--editing] [--out FILE]
                 run the engine suite once and write the result JSON (--long: the editing
@@ -41,9 +41,9 @@ const USAGE: &str = "usage: cutweave-bench \
   agent-eval [--model ID] [--dry-run] [--replay FILE] [...]
                 give a model the evaluation's tasks over MCP and measure how it uses the
                 tools; needs ANTHROPIC_API_KEY, never part of the gate (`agent-eval --help`)
-  playback|scrub|sync|export [...]
-                the playback benchmarks (WP-2J.03), each with its own result file
-                (`playback --help`)
+  playback|scrub|sync|export|pause [...]
+                the playback benchmarks (WP-2J.03) and the pause diagnostic (#271), each
+                with its own result file (`playback --help`)
   validate [--fixture NAME] [--runs N]
                 time one whole-document `Project::violations()` on the fixtures (#337); no
                 engine, no I/O (`validate --help`)";
@@ -141,11 +141,13 @@ fn main() -> ExitCode {
             print!("{report}");
             true
         }),
-        Some("playback" | "scrub" | "sync" | "export") if args.iter().any(|a| a == "--help") => {
+        Some("playback" | "scrub" | "sync" | "export" | "pause")
+            if args.iter().any(|a| a == "--help") =>
+        {
             println!("{}", cutweave_bench::playback::USAGE);
             Ok(true)
         }
-        Some(name @ ("playback" | "scrub" | "sync" | "export")) => {
+        Some(name @ ("playback" | "scrub" | "sync" | "export" | "pause")) => {
             cutweave_bench::playback::command(&workspace_root(), name, &args[1..]).map(
                 |(report, passed)| {
                     print!("{report}");

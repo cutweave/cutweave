@@ -206,6 +206,10 @@ struct TestSource {
     during: Option<During>,
     transport: Arc<OnceLock<Transport>>,
     hints: Arc<Mutex<Vec<PrefetchHint>>>,
+    /// The playback requests rendered, in order.
+    requests: Arc<Mutex<Vec<RenderRequest>>>,
+    /// Every render asked for: the frame, why, and at what size.
+    renders: Arc<Mutex<Vec<(i64, RenderPurpose, Scale)>>>,
 }
 
 impl TestSource {
@@ -229,6 +233,13 @@ impl FrameSource for TestSource {
         cancel: &CancelToken,
         out: &mut [u8],
     ) -> Result<Rendered, SourceError> {
+        if request.purpose == RenderPurpose::Playback {
+            self.requests.lock().unwrap().push(*request);
+        }
+        self.renders
+            .lock()
+            .unwrap()
+            .push((request.frame, request.purpose, request.quality.scale));
         let cost = self.cost_ns[match request.quality.scale {
             Scale::Full => 0,
             Scale::Half => 1,
@@ -305,6 +316,8 @@ struct Harness {
     sink_dropped: Arc<AtomicU64>,
     heartbeats: Arc<AtomicU64>,
     hints: Arc<Mutex<Vec<PrefetchHint>>>,
+    requests: Arc<Mutex<Vec<RenderRequest>>>,
+    renders: Arc<Mutex<Vec<(i64, RenderPurpose, Scale)>>>,
     /// `playback.state` events with their host time.
     events: Vec<(u64, PlaybackState)>,
 }
@@ -319,6 +332,8 @@ impl Harness {
         let sink_dropped = Arc::new(AtomicU64::new(0));
         let heartbeats = Arc::new(AtomicU64::new(0));
         let hints = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let renders = Arc::new(Mutex::new(Vec::new()));
         let source = TestSource {
             inner: SyntheticSource::new(timing(setup.secs)),
             host: host.clone(),
@@ -329,6 +344,8 @@ impl Harness {
             during: setup.during,
             transport: Arc::clone(&cell),
             hints: Arc::clone(&hints),
+            requests: Arc::clone(&requests),
+            renders: Arc::clone(&renders),
         };
         let sink = RecordingSink {
             preview: PreviewConfig {
@@ -367,6 +384,8 @@ impl Harness {
             sink_dropped,
             heartbeats,
             hints,
+            requests,
+            renders,
             events: Vec::new(),
         }
     }
@@ -374,7 +393,7 @@ impl Harness {
     /// Ticks until the render loop has nothing to do at this instant.
     fn settle(&mut self) {
         for _ in 0..100_000 {
-            if let Tick::Idle { wake_at_ns } = self.render.tick() {
+            if let Tick::Idle { wake_at_ns, .. } = self.render.tick() {
                 assert!(
                     wake_at_ns > self.host.now_ns(),
                     "idle deadlines are in the future"
@@ -506,6 +525,15 @@ fn ten_seconds_at_30_fps_deliver_exactly_300_frames_in_sync() {
     assert_eq!(hints.len(), 300);
     assert_eq!(hints[10].next_frame, 11);
     assert_eq!((hints[10].step, hints[10].count), (1, 8));
+    // Issue #311: each hint carries the request playback made next (the source may render it
+    // ahead), here always on time.
+    let requests = h.requests.lock().unwrap();
+    for (i, hint) in hints.iter().enumerate().take(299) {
+        assert_eq!(hint.request, Some(requests[i + 1]), "hint after frame {i}");
+    }
+    let next = hints[10].request.unwrap();
+    assert_eq!(next.t.flicks(), 11 * FRAME_30);
+    assert_eq!(next.purpose, RenderPurpose::Playback);
 }
 
 #[test]
@@ -546,6 +574,16 @@ fn a_render_three_times_slower_than_real_time_drops_frames_but_never_stalls_audi
     // Audio was never paused or re-seeked to wait for video.
     let calls = h.audio.calls();
     assert_eq!((calls.seek, calls.play, calls.pause), (1, 1, 1));
+    // Issue #311: behind, the hints name no next request (it will skip that frame), so a
+    // source does not render ahead for nothing; the frames hinted are still listed.
+    {
+        let hints = h.hints.lock().unwrap();
+        assert!(hints.len() >= 90);
+        assert!(
+            hints.iter().skip(2).all(|hint| hint.request.is_none()),
+            "no request is promised while playback is behind"
+        );
+    }
     // Once the render-time prediction has settled, frames arrive when they are due (until the
     // playhead runs past the end of the content).
     let end = Time::from_secs(10).unwrap();
@@ -889,6 +927,45 @@ fn a_scrub_shows_a_quarter_frame_at_once_and_refines_after_100_ms_idle() {
     h.run_ms(200);
     assert_eq!(h.records_after(before).len(), 1);
     assert_eq!(h.transport.stats().errors, 0);
+}
+
+/// Issue #329: the counters name the request epoch and the clock's generation, so an observer
+/// that reads them at every frame can tell a transport event (play, seek, pause) from steady
+/// playback, and an audio seek from a change that left the audio alone.
+#[test]
+fn the_counters_name_the_transport_epoch_and_the_clock_generation() {
+    let mut h = Harness::new(Setup::default());
+    let start = h.transport.stats();
+    assert_eq!(start.epoch, h.transport.epoch());
+    h.transport.play();
+    h.run_ms(100);
+    let playing = h.transport.stats();
+    assert!(playing.epoch > start.epoch, "a play is a transport event");
+    assert!(
+        playing.clock_generation > start.clock_generation,
+        "and it seeks the audio"
+    );
+    h.run_ms(300);
+    let steady = h.transport.stats();
+    assert!(steady.delivered > playing.delivered);
+    assert_eq!(
+        (steady.epoch, steady.clock_generation),
+        (playing.epoch, playing.clock_generation),
+        "steady playback is neither"
+    );
+    h.transport.seek(t(150 * FRAME_30));
+    h.run_ms(50);
+    let sought = h.transport.stats();
+    assert!(sought.epoch > steady.epoch);
+    assert!(sought.clock_generation > steady.clock_generation);
+    h.transport.pause();
+    let paused = h.transport.stats();
+    assert_eq!(paused.epoch, h.transport.epoch());
+    assert!(paused.epoch > sought.epoch, "a pause is a transport event");
+    assert_eq!(
+        paused.clock_generation, sought.clock_generation,
+        "that leaves the audio where it is"
+    );
 }
 
 #[test]
@@ -1411,11 +1488,20 @@ fn pausing_refines_a_reduced_playback_frame_and_keeps_a_full_one() {
     h.run_ms(600);
     assert!(!h.render.playback_quality().is_full());
     let before = h.last_seq();
+    h.renders.lock().unwrap().clear();
     let s = h.transport.pause();
     h.settle();
     let refine = h.records_after(before);
     assert_eq!(refine.len(), 1);
     assert!(refine[0].quality.is_full());
+    assert!(
+        h.renders
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|r| r.1 == RenderPurpose::Still),
+        "the frame on screen is the paused one: no catch-up"
+    );
     assert_eq!(refine[0].frame, h.transport.timing().frame_at(s.t));
     // Full-quality playback paused: the frame on screen is already final.
     let mut h = Harness::new(Setup::default());
@@ -1430,6 +1516,81 @@ fn pausing_refines_a_reduced_playback_frame_and_keeps_a_full_one() {
     h.run_ms(40);
     let resumed = h.records_after(before);
     assert_eq!(resumed[0].frame, h.records()[before as usize - 1].frame + 1);
+}
+
+/// Issue #271: when playback ran behind the clock (renders slower than the lead can hide), a
+/// pause stops on the clock's frame, ahead of the one on screen. That frame comes at once at
+/// the size on screen, from playback's own decoders (`Playback`), and only then as the
+/// full-quality still (`Still`); the playhead stays where the pause put it. A pause on the
+/// frame already on screen renders nothing new but the refine, and a step afterwards is no
+/// catch-up.
+#[test]
+fn a_pause_behind_the_clock_shows_the_paused_frame_at_the_playing_size_first() {
+    let mut h = Harness::new(Setup {
+        // Slower than a frame and than the lead's 100 ms cap: playback falls behind.
+        cost_ns: [150 * MS, 150 * MS, 150 * MS],
+        ..Setup::default()
+    });
+    view_call(
+        &h.transport,
+        "view.set_preview_quality",
+        json!({ "playing": "half" }),
+        Access::UI,
+    )
+    .unwrap();
+    h.transport.play();
+    // Each tick renders one frame, and each frame costs 150 ms of both clocks: a dozen of
+    // them is 1.8 s of playback that never caught up (a settle would run to the end).
+    for _ in 0..12 {
+        assert_eq!(h.render.tick(), Tick::Busy);
+    }
+    let shown = h.records().last().unwrap().clone();
+    assert_eq!(shown.quality.scale, Scale::Half);
+    let before = h.last_seq();
+    h.renders.lock().unwrap().clear();
+    let paused = h.transport.pause();
+    let frame = h.transport.timing().frame_at(paused.t);
+    assert!(
+        frame > shown.frame,
+        "playback ran behind: {frame} vs {}",
+        shown.frame
+    );
+    h.run_ms(1_000);
+    let after = h.records_after(before);
+    assert_eq!(
+        after.len(),
+        2,
+        "{after:?} {:?} shown {shown:?}",
+        h.renders.lock().unwrap()
+    );
+    assert_eq!(after[0].frame, frame);
+    assert_eq!(after[0].quality.scale, Scale::Half);
+    assert!(
+        after[0].lowres,
+        "a full-size frame of the same time follows"
+    );
+    assert_eq!(after[1].frame, frame);
+    assert!(after[1].quality.is_full() && !after[1].lowres);
+    assert_eq!(
+        *h.renders.lock().unwrap(),
+        vec![
+            (frame, RenderPurpose::Playback, Scale::Half),
+            (frame, RenderPurpose::Still, Scale::Full),
+        ]
+    );
+    assert_eq!(h.transport.state().t, paused.t, "the playhead stays");
+    assert_eq!(h.transport.state().state, TransportMode::Stopped);
+    // A step from there is an ordinary still.
+    let cut = h.last_seq();
+    h.renders.lock().unwrap().clear();
+    h.transport.step(1);
+    h.run_ms(1_000);
+    assert_eq!(h.records_after(cut).len(), 1);
+    assert_eq!(
+        *h.renders.lock().unwrap(),
+        vec![(frame + 1, RenderPurpose::Still, Scale::Full)]
+    );
+    assert_never_stale(&h.records());
 }
 
 #[test]
@@ -2143,4 +2304,133 @@ fn the_paused_frame_is_full_or_stays_at_the_playing_quality() {
         (PlayingQuality::Quarter, PausedQuality::Full)
     );
     assert_never_stale(&h.records());
+}
+
+/// The idle tick right now (ticking through any work first).
+fn idle_tick(h: &mut Harness) -> (u64, bool) {
+    for _ in 0..100_000 {
+        if let Tick::Idle {
+            wake_at_ns,
+            precise,
+        } = h.render.tick()
+        {
+            return (wake_at_ns, precise);
+        }
+    }
+    panic!("the render loop never idles");
+}
+
+/// Issue #311: a playing render thread waits for its next frame's deadline precisely (not on
+/// the OS timer's next tick, 15.6 ms late on Windows), and only then: stopped, its deadlines
+/// (the heartbeat, the scrub refine) wait the cheap way.
+#[test]
+fn only_playback_frame_deadlines_ask_for_a_precise_wake() {
+    let mut h = Harness::new(Setup::default());
+    let (_, precise) = idle_tick(&mut h);
+    assert!(!precise, "stopped: the heartbeat");
+    h.transport.play();
+    h.run_ms(100);
+    for _ in 0..20 {
+        let (wake, precise) = idle_tick(&mut h);
+        assert!(precise, "playing: the next frame's deadline");
+        assert!(
+            wake - h.host.now_ns() <= 34 * MS,
+            "at most a frame (33.3 ms) ahead"
+        );
+        h.run_ms(3);
+    }
+    h.transport.pause();
+    h.run_ms(10);
+    let (_, precise) = idle_tick(&mut h);
+    assert!(!precise, "paused");
+    h.transport.seek(t(5 * FRAME_30));
+    h.settle();
+    let (_, precise) = idle_tick(&mut h);
+    assert!(!precise, "scrubbing: the refine after 100 ms");
+}
+
+/// The diagnostics of issue #311: how long playback frames take and how late the thread starts
+/// them. In virtual time the harness wakes the loop within the millisecond of each deadline.
+#[test]
+fn playback_timing_counts_render_time_and_how_late_frames_start() {
+    let mut h = Harness::new(Setup {
+        cost_ns: [6 * MS, 3 * MS, 2 * MS],
+        ..Setup::default()
+    });
+    assert_eq!(h.transport.stats().timing, PlaybackTiming::default());
+    h.transport.play();
+    h.run_ms(1_000);
+    let timing = h.transport.stats().timing;
+    let delivered = h.transport.stats().delivered;
+    assert!(
+        timing.frames >= 28 && timing.frames <= delivered,
+        "{timing:?}"
+    );
+    // Every playback frame took the render's 6 ms (the sink costs nothing here).
+    assert_eq!(timing.render_ns, timing.frames * 6 * MS);
+    assert_eq!(timing.render_max_ns, 6 * MS);
+    // Each frame after the first started within the millisecond its deadline fell in.
+    assert!(timing.waits + 2 >= timing.frames, "{timing:?}");
+    assert!(timing.late_max_ns < MS, "{timing:?}");
+    // Stopped, nothing more is counted.
+    h.transport.pause();
+    h.run_ms(500);
+    assert_eq!(h.transport.stats().timing.frames, timing.frames);
+}
+
+#[test]
+fn a_precise_wait_parks_while_far_off_and_sleeps_in_short_slices_near_the_deadline() {
+    use super::engine::{PRECISE_SLICE, Wait, precise_step};
+    let ms = StdDuration::from_millis;
+    // Windows' park overshoots by up to a timer tick: park until a tick before, then slices.
+    let tick = ms(16);
+    assert_eq!(precise_step(ms(100), tick), Wait::Park(ms(84)));
+    assert_eq!(precise_step(ms(17) + ms(1), tick), Wait::Park(ms(2)));
+    assert_eq!(precise_step(ms(17), tick), Wait::Sleep(PRECISE_SLICE));
+    assert_eq!(precise_step(ms(5), tick), Wait::Sleep(PRECISE_SLICE));
+    assert_eq!(
+        precise_step(StdDuration::from_micros(300), tick),
+        Wait::Sleep(StdDuration::from_micros(300))
+    );
+    // Where parks are precise, a wait is one park.
+    assert_eq!(precise_step(ms(5), StdDuration::ZERO), Wait::Park(ms(5)));
+    assert_eq!(
+        precise_step(StdDuration::from_micros(800), StdDuration::ZERO),
+        Wait::Sleep(StdDuration::from_micros(800))
+    );
+}
+
+/// The real thing, on this machine's timer: a 5 ms wait for a frame deadline ends within a
+/// couple of milliseconds of it at the median, where a plain `park_timeout` may end up to a
+/// timer tick (15.6 ms on Windows) late. Lenient bounds: a busy machine stretches sleeps.
+#[test]
+fn a_precise_wait_wakes_close_to_its_deadline() {
+    use super::engine::{PARK_GRANULARITY, PRECISE_SLICE, Wait, precise_step};
+    let host = SystemClock;
+    let mut late = Vec::new();
+    for _ in 0..30 {
+        let deadline = host.now_ns() + 5 * MS;
+        loop {
+            let now = host.now_ns();
+            if now >= deadline {
+                late.push(now - deadline);
+                break;
+            }
+            match precise_step(StdDuration::from_nanos(deadline - now), PARK_GRANULARITY) {
+                Wait::Park(d) => std::thread::park_timeout(d),
+                Wait::Sleep(d) => {
+                    assert!(d <= PRECISE_SLICE);
+                    std::thread::sleep(d);
+                }
+            }
+        }
+    }
+    late.sort_unstable();
+    let median = late[late.len() / 2];
+    println!(
+        "precise 5 ms waits: late by median {:.2} ms, max {:.2} ms",
+        median as f64 / MS as f64,
+        late[late.len() - 1] as f64 / MS as f64
+    );
+    assert!(median < 4 * MS, "median lateness {median} ns");
 }

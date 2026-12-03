@@ -24,6 +24,7 @@ import {
   rulerY,
   sec,
   sequence,
+  sequenceFormat,
   shortcut,
   snapshot,
   timecode,
@@ -132,12 +133,17 @@ test.describe("F6 inspector", () => {
         .poll(async () => Math.round((await item(page, id)).visual.opacity * 100))
         .toBe(dragged - 1);
 
-      // Position X: double-click to type a value.
+      // Position X: double-click to type a value, in pixels of the canvas (#362); the engine
+      // keeps canvas units (one canvas width is 1).
+      const canvas = await sequenceFormat(page);
       await f.positionX.dblclick();
       await page.keyboard.type("120");
       await page.keyboard.press("Enter");
-      await expect.poll(async () => (await item(page, id)).visual.transform.position.x).toBe(120);
+      await expect
+        .poll(async () => (await item(page, id)).visual.transform.position.x)
+        .toBe(120 / canvas.width);
       await expect(f.positionX).toHaveAttribute("aria-valuenow", "120");
+      await expect(f.positionX).toHaveAttribute("aria-valuetext", "120 px");
 
       // Position Y: scrub by dragging the field to the right.
       // Aim at what is on screen: the panel may have scrolled, and a reset button appears beside
@@ -165,7 +171,10 @@ test.describe("F6 inspector", () => {
         .poll(async () => (await item(page, id)).visual.transform.position.y)
         .toBeGreaterThan(0);
       const scrubbed = (await item(page, id)).visual.transform.position.y;
-      await expect(f.positionY).toHaveAttribute("aria-valuenow", String(scrubbed));
+      // A whole number of pixels: the scrub steps one pixel at a time.
+      const scrubbedPx = Math.round(scrubbed * canvas.height * 1e6) / 1e6;
+      expect(Number.isInteger(scrubbedPx)).toBe(true);
+      await expect(f.positionY).toHaveAttribute("aria-valuenow", String(scrubbedPx));
 
       // Scale typed; rotation by keys (Up = 1°, Shift+Up = 10°).
       await f.scale.dblclick();
@@ -296,10 +305,12 @@ test.describe("F6 inspector", () => {
       await page.keyboard.type("100");
       await page.keyboard.press("Enter");
       await expect.poll(async () => (await positionOf(page, videoId)).keyframes?.length).toBe(2);
+      // Typed in pixels, kept in canvas units (#362).
+      const { width } = await sequenceFormat(page);
       const position = await positionOf(page, videoId);
       expect(position.keyframes?.map((k) => [k.t / FLICKS, k.value.x])).toEqual([
         [1, 0],
-        [3, 100],
+        [3, 100 / width],
       ]);
       // Halfway between the keys the shown value is the engine's interpolation.
       g = await timelineGeometry(page);

@@ -1954,7 +1954,9 @@
     },
     "reason": {
       "locked": "It is open in another Cutweave window. Close it there, then try again.",
+      "lockedElsewhere": "It is open on another computer, or was not closed there. Close it on that computer, then try again.",
       "missing": "Cutweave could not find that project. Choose the project folder or its .cutweave file.",
+      "ambiguous": "That folder holds more than one project. Choose the .cutweave file to open.",
       "exists": "That folder already holds a project. Choose another name or location.",
       "readOnly": "This project is read-only. Use Save as to keep an editable copy.",
       "other": "The engine said: {message}",
@@ -2011,6 +2013,13 @@
       "folder": "Could not search that folder",
       "file": "Could not use that file"
     }
+  },
+  "takes": {
+    "title": "{count, plural, one {# voiceover take from an interrupted recording was found} other {# voiceover takes from interrupted recordings were found}}",
+    "body": "{count, plural, one {It holds {duration} of audio that is not in the project yet. Not now keeps the file and asks again the next time the project opens.} other {They hold {duration} of audio that is not in the project yet. Not now keeps the files and asks again the next time the project opens.}}",
+    "bodyUnread": "{count, plural, one {It could not be read, so importing it may fail. Not now keeps the file and asks again the next time the project opens.} other {They could not be read, so importing them may fail. Not now keeps the files and asks again the next time the project opens.}}",
+    "import": "Import",
+    "later": "Not now"
   },
   "collect": {
     "title": "Collect files",
@@ -2112,6 +2121,8 @@
     "recordElapsed": "Recorded so far",
     "recordCountdown": "Recording starts in",
     "recordLost": "The microphone stopped",
+    "recordInterruptedTitle": "Recording stopped",
+    "recordInterrupted": "The engine restarted during the take. The audio recorded until then stays in the project folder, and the project offers it for import.",
     "history": {
       "move": "Move clip",
       "trim": "Trim clip",

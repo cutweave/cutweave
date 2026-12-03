@@ -19,9 +19,21 @@
 //!   also keeps. It no longer exits 11 during launch; exit 11 keeps its meaning for a GPU
 //!   failure detected before the ready line is claimed, which now means only one that stops the
 //!   `cw-gpu-init` thread from starting at all.
+//!
+//! **A one-shot engine opens no device until something needs one** (issue #420). It runs one
+//! request (`cutweave exec`, `query`, `render`) and stops, and most requests never draw. Opened
+//! at start, the device was wasted work its shutdown then waited for, because shutdown joins
+//! `cw-gpu-init`: seconds on every call, and for ever where the driver never answers (a D3D12
+//! device in a fresh Windows profile on a separate desktop hung the user flows). So there the
+//! opener is [`deferred`](LateGpu::deferred) and the first `render.frame`, export or frame import
+//! starts it ([`LateGpu::demand`]), then waits as above; preview never asks for it, since a
+//! one-shot engine's preview goes nowhere. The app's engine and a headless one still open it at
+//! start, where preview and agents need it soon.
 
+use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cutweave_render::gpu::{
@@ -47,11 +59,26 @@ struct State {
     preview: Option<Compositor>,
 }
 
+/// Starts the thread that opens the device and settles it into the [`LateGpu`] it is given.
+pub(crate) type OpenGpu = Box<dyn FnOnce(Arc<LateGpu>) -> io::Result<JoinHandle<()>> + Send>;
+
+/// Whether the device has been asked for.
+enum Opener {
+    /// Not yet: [`LateGpu::demand`] starts it.
+    Waiting(OpenGpu),
+    /// Asked for: the thread opening it (`None` while it is being started, or if it could not
+    /// be), joined at shutdown.
+    Started(Option<JoinHandle<()>>),
+    /// Nothing opens a device any more (shut down, or a GPU settled by hand).
+    Closed,
+}
+
 /// The GPU as it arrives (see the module docs).
 pub(crate) struct LateGpu {
     state: Mutex<State>,
     changed: Condvar,
     settled: AtomicBool,
+    opener: Mutex<Opener>,
 }
 
 impl std::fmt::Debug for LateGpu {
@@ -63,7 +90,18 @@ impl std::fmt::Debug for LateGpu {
 }
 
 impl LateGpu {
+    /// A GPU that is settled by hand ([`settle`](Self::settle)); nothing opens it (tests).
+    #[cfg(test)]
     pub(crate) fn new() -> LateGpu {
+        LateGpu::with_opener(Opener::Closed)
+    }
+
+    /// A GPU that `open` opens once something asks for it ([`demand`](Self::demand)).
+    pub(crate) fn deferred(open: OpenGpu) -> LateGpu {
+        LateGpu::with_opener(Opener::Waiting(open))
+    }
+
+    fn with_opener(opener: Opener) -> LateGpu {
         LateGpu {
             state: Mutex::new(State {
                 settled: false,
@@ -73,11 +111,61 @@ impl LateGpu {
             }),
             changed: Condvar::new(),
             settled: AtomicBool::new(false),
+            opener: Mutex::new(opener),
         }
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lock_opener(&self) -> MutexGuard<'_, Opener> {
+        self.opener.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Starts opening the device unless that has started already (or the GPU is closed).
+    ///
+    /// # Errors
+    /// The opening thread could not be started; the GPU is then settled without a device, so
+    /// whoever waits for it renders on the CPU.
+    pub(crate) fn demand(self: &Arc<Self>) -> io::Result<()> {
+        let mut opener = self.lock_opener();
+        let open = match std::mem::replace(&mut *opener, Opener::Started(None)) {
+            Opener::Waiting(open) => open,
+            other => {
+                *opener = other;
+                return Ok(());
+            }
+        };
+        match open(Arc::clone(self)) {
+            Ok(thread) => {
+                *opener = Opener::Started(Some(thread));
+                Ok(())
+            }
+            Err(e) => {
+                drop(opener);
+                self.settle(None);
+                Err(e)
+            }
+        }
+    }
+
+    /// Shutdown: waits for a device that is still opening (joins its thread), and makes sure one
+    /// that was never asked for is not opened any more. A waiter, if any, then renders on the CPU.
+    pub(crate) fn stop(&self) {
+        let opener = std::mem::replace(&mut *self.lock_opener(), Opener::Closed);
+        match opener {
+            Opener::Waiting(_) => self.settle(None),
+            Opener::Started(Some(thread)) => {
+                if !self.is_settled() {
+                    tracing::info!("waiting for the GPU device that is still opening");
+                }
+                if thread.join().is_err() {
+                    tracing::error!("the GPU thread panicked");
+                }
+            }
+            Opener::Started(None) | Opener::Closed => {}
+        }
     }
 
     /// Whether the GPU is open (or known to be absent).
@@ -208,8 +296,11 @@ impl LateRenderer {
         }
         // The engine reports ready before the device is open (ADR-0051), so the first frame
         // asked for is the one that waits for it; the wait is logged, since from outside it
-        // looks like a slow render.
+        // looks like a slow render. A one-shot engine opens it only now.
         let began = Instant::now();
+        if let Err(e) = self.gpu.demand() {
+            tracing::warn!(error = %e, "no GPU thread; this frame renders on the CPU");
+        }
         if !self.gpu.wait_settled(RENDER_WAIT) {
             tracing::warn!("the GPU did not open in time; this frame renders on the CPU");
             return;
@@ -261,6 +352,9 @@ impl FrameBackend for LateRenderer {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::mpsc;
+
     use super::*;
 
     #[test]
@@ -296,5 +390,72 @@ mod tests {
         assert!(gpu.is_settled());
         assert!(!gpu.has_gpu());
         assert_eq!(gpu.adapter(), None);
+    }
+
+    /// A deferred GPU (#420) whose opener counts its calls and starts a thread that settles only
+    /// once `release` sends (or is dropped): a driver that does not answer until then.
+    fn unanswered() -> (Arc<LateGpu>, Arc<AtomicUsize>, mpsc::Sender<()>) {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let (release, released) = mpsc::channel::<()>();
+        let counter = Arc::clone(&asked);
+        let gpu = Arc::new(LateGpu::deferred(Box::new(move |gpu: Arc<LateGpu>| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            std::thread::Builder::new().spawn(move || {
+                let _ = released.recv();
+                gpu.settle(None);
+            })
+        })));
+        (gpu, asked, release)
+    }
+
+    #[test]
+    fn a_device_nobody_asks_for_is_never_opened_and_stopping_does_not_wait_for_it() {
+        let (gpu, asked, _release) = unanswered();
+        assert!(!gpu.is_settled());
+        // A one-shot engine's shutdown: nothing asked for the device, so nothing is waited for,
+        // although this one, once started, would not open until the test said so.
+        gpu.stop();
+        assert_eq!(
+            asked.load(Ordering::SeqCst),
+            0,
+            "the device started opening"
+        );
+        // Whoever asks afterwards is not left waiting: there is no device, render on the CPU.
+        assert!(gpu.is_settled() && !gpu.has_gpu());
+        gpu.demand().unwrap();
+        assert_eq!(
+            asked.load(Ordering::SeqCst),
+            0,
+            "a stopped GPU started opening"
+        );
+    }
+
+    #[test]
+    fn the_first_request_that_needs_the_device_opens_it_and_stopping_waits_for_it() {
+        let (gpu, asked, release) = unanswered();
+        gpu.demand().unwrap();
+        gpu.demand().unwrap();
+        assert_eq!(
+            asked.load(Ordering::SeqCst),
+            1,
+            "the device was opened twice"
+        );
+        assert!(!gpu.wait_settled(Duration::from_millis(20)));
+        // Shutdown waits for a device that is still opening (its thread is joined).
+        let (done, stopped) = mpsc::channel();
+        let stopping = std::thread::spawn({
+            let gpu = Arc::clone(&gpu);
+            move || {
+                gpu.stop();
+                let _ = done.send(());
+            }
+        });
+        assert!(
+            stopped.recv_timeout(Duration::from_millis(50)).is_err(),
+            "stopping returned while the device was still opening"
+        );
+        release.send(()).unwrap();
+        stopping.join().unwrap();
+        assert!(gpu.is_settled());
     }
 }

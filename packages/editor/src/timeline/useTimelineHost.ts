@@ -26,6 +26,7 @@ import { isHTMLElement } from "../shell/realm.ts";
 import { forEveryWindow, framesOf } from "../shell/windows.ts";
 import { matchFrame } from "../source/actions.ts";
 import { docStore } from "../state/docStore.ts";
+import { onEndGestures } from "../state/openGestures.ts";
 import { recordingStore } from "../state/recordingStore.ts";
 import { selectTimelineModel } from "../state/selectors.ts";
 import { toastStore } from "../state/toastStore.ts";
@@ -209,6 +210,9 @@ export function useTimelineHost(): TimelineBinding {
   // Commands outside the panel (the palette's Split at playhead) reach it through this.
   useEffect(() => setActiveTimelineHost(host), [host]);
 
+  /** The pointer the last press on the canvas captured (the canvas keeps it until it comes up). */
+  const pressed = useRef<{ readonly target: Element; readonly pointerId: number } | null>(null);
+
   // Losing the window mid-drag cancels the gesture (the pointer-up may never arrive): any editor
   // window, since the Timeline may be in a detached one.
   // The host follows the stores while the panel is mounted; unmounting rolls back a gesture.
@@ -219,6 +223,16 @@ export function useTimelineHost(): TimelineBinding {
       trackDrag.cancel();
       host.cancel();
     };
+    // Closing the window or quitting mid-drag ends the gesture the same way, and gives the
+    // pointer back, so the question the editor asks next gets its clicks (issue #409).
+    const offEnd = onEndGestures(() => {
+      blur();
+      const press = pressed.current;
+      pressed.current = null;
+      if (press?.target.hasPointerCapture(press.pointerId)) {
+        press.target.releasePointerCapture(press.pointerId);
+      }
+    });
     // A change in Settings reaches the machine at once.
     const offPrefs = prefsStore.subscribe((state, previous) => {
       if (state.values !== previous.values) host.syncPrefs();
@@ -229,6 +243,7 @@ export function useTimelineHost(): TimelineBinding {
     });
     return () => {
       off();
+      offEnd();
       offPrefs();
       markerDrag.cancel();
       trackDrag.cancel();
@@ -272,6 +287,16 @@ export function useTimelineHost(): TimelineBinding {
       }
       // Keys go where the pointer acted: focus the canvas on a press.
       if (e.type === "down") (e.original.target as HTMLElement | null)?.focus?.();
+      // The element, by its shape: in a detached panel's window it is another window's Element.
+      const target = e.original.target as Element | null;
+      const pointerId = (e.original as Partial<PointerEvent>).pointerId;
+      if (
+        e.type === "down" &&
+        typeof pointerId === "number" &&
+        typeof target?.hasPointerCapture === "function"
+      ) {
+        pressed.current = { target, pointerId };
+      }
       // A double-click on a marker opens its Edit… dialog (issue #222).
       if (e.type === "dblclick" && onRuler(e)) {
         const marker = view.current?.markerAt(e.x, e.y) ?? null;
