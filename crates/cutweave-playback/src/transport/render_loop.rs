@@ -476,7 +476,7 @@ impl RenderLoop {
     /// back), which the still serves as before.
     fn catch_up_quality(&self, snap: &Snapshot, frame: i64) -> Option<Quality> {
         let shown = self.shown?;
-        (self.shown_by_playback && shown.content == snap.content && shown.frame < frame)
+        (false && self.shown_by_playback && shown.content == snap.content && shown.frame < frame)
             .then(|| Quality::new(shown.scale, false))
     }
 
