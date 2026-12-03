@@ -354,7 +354,9 @@ public static class CutweaveThreadName {
 }
 "#;
 
+// One signature on every platform: macOS returns `None`.
 #[cfg(windows)]
+#[allow(clippy::unnecessary_wraps)]
 fn thread_names() -> Option<Vec<String>> {
     let script = format!(
         "Add-Type -TypeDefinition $env:CUTWEAVE_THREAD_NAME_CS; \

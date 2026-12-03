@@ -948,8 +948,11 @@ fn a_link_out_of_the_project_folder_is_not_inside_it() {
             .is_ok_and(|o| o.status.success());
     #[cfg(not(any(unix, windows)))]
     let linked = false;
+    assert!(
+        linked || !cfg!(any(unix, windows)),
+        "could not create a link"
+    );
     if !linked {
-        assert!(!cfg!(any(unix, windows)), "could not create a link");
         return;
     }
     let through = s(&link.join("key.mp4"));
@@ -1009,7 +1012,9 @@ fn an_agent_collects_fonts_only_from_the_project_or_its_folders() {
     let doc = ctx_with(std::slice::from_ref(&climbing), None).doc;
     let plan = plan_collect(&doc, Some(&f.root()), &options(&dest));
     assert!(
-        plan.files.iter().all(|p| p.from != PathBuf::from(&escaped)),
+        plan.files
+            .iter()
+            .all(|p| p.from.as_path() != Path::new(&escaped)),
         "{:?}",
         plan.files
     );
