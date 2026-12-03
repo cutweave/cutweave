@@ -272,11 +272,11 @@ pub struct QuickJsRuntime {
 impl QuickJsRuntime {
     /// Creates a sandbox, loads `@cutweave/compose` and the composition, and reads its
     /// description.
-    #[allow(clippy::too_many_lines)] // One load sequence, read top to bottom.
     ///
     /// # Errors
     /// A [`LoadError`] when a module throws while loading (`CW0301`), runs out of time or memory,
     /// the default export is not a composition (`CW0306`), or the runtime cannot start (`CW0309`).
+    #[allow(clippy::too_many_lines)] // One load sequence, read top to bottom.
     pub fn new(compiled: &Compiled, limits: Limits) -> Result<QuickJsRuntime, LoadError> {
         let engine = |e: &dyn std::fmt::Display| LoadError {
             diagnostic: Diagnostic::error(
@@ -509,6 +509,7 @@ impl QuickJsRuntime {
         let (w, h, seed) = (input.size.w, input.size.h, input.seed);
         let max_nodes = self.limits.max_nodes;
         let subtrees = &mut self.subtrees;
+        let guard = Rc::clone(&self.guard);
         let start = Instant::now();
         let parts = Parts {
             ctx: &self.ctx,
@@ -532,8 +533,9 @@ impl QuickJsRuntime {
                 other => other,
             };
             // Microtasks queued by render() cannot change the scene; run them inside the same
-            // budget so they cannot pile up across frames (an endless chain is interrupted).
-            while ctx.execute_pending_job() {}
+            // budget so they cannot pile up across frames. Once the budget is spent, the rest
+            // are left: the frame has failed anyway.
+            while !guard.fired.get() && ctx.execute_pending_job() {}
             let logs: Option<String> = logs_fn.restore(ctx)?.call(())?;
             Ok((nodes, logs))
         });
@@ -790,6 +792,9 @@ impl Parts<'_> {
         g.deadline.set(None);
         g.fuel_end.set(None);
         let result = match result {
+            // An interrupt can end a microtask without failing the call that ran it; the
+            // budget was still spent.
+            Ok(_) if g.fired.get() => Err(self.timeout(limit, false)),
             // The interrupt is polled in bytecode and the regex engine only: a long native
             // builtin (a huge default sort) can return after the limit. It still failed.
             Ok(_) if start.elapsed() > limit => Err(self.timeout(limit, true)),

@@ -419,10 +419,15 @@ fn an_async_render() {
 
 #[test]
 fn a_microtask_flood() {
-    contained_by_the_watchdog(
-        "const flood = (): Promise<void> => Promise.resolve().then(flood); flood();",
-        codes::TIMEOUT,
-    );
+    let flood = "const flood = (): Promise<void> => Promise.resolve().then(flood); flood();";
+    contained_by_the_watchdog(flood, codes::TIMEOUT);
+    // Fuel stops it too, and the frame fails even though each microtask is cut off quietly.
+    let limits = Limits {
+        fuel: Some(20),
+        hard_time: Duration::from_secs(5),
+        ..Limits::default()
+    };
+    contained_with(flood, codes::TIMEOUT, None, limits);
 }
 
 #[test]
