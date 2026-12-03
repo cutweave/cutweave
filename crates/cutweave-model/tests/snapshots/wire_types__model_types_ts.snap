@@ -375,7 +375,11 @@ export type EntityKind =
 /**  A collection of media (`col_`, ADR-0036). */
 "collection" | 
 /**  A transcript (`trn_`, ADR-0061). */
-"transcript";
+"transcript" | 
+/**  A word of a transcript (`wrd_`, ADR-0061). */
+"word" | 
+/**  A speaker of a transcript (`spk_`, ADR-0061). */
+"speaker";
 
 /**
  *  A fade at one end of a clip. A zero duration is no fade. Fades are measured on the clip as
@@ -1394,7 +1398,7 @@ export type SourceRange = {
 
 /**  Someone who speaks in a transcript. */
 export type Speaker = {
-	/**  The speaker's id, unique in its transcript. */
+	/**  The speaker's id (unique in the project). */
 	id: SpeakerId,
 	/**
 	 *  The name shown: 1 to 80 characters without control characters, unique among the
@@ -1409,10 +1413,11 @@ export type Speaker = {
 };
 
 /**
- *  The id of a speaker of a transcript: an integer that is unique in that transcript and never
- *  reused there.
+ *  The ID of a speaker of a transcript (ADR-0061): `spk_…`. Unique in the project.
+ * 
+ *  Serialized as a string, exported to TypeScript as `string`.
  */
-export type SpeakerId = number;
+export type SpeakerId = string;
 
 /**
  *  A constant playback speed: `num/den` times normal, from 1/10 to 100, in lowest terms.
@@ -1737,10 +1742,6 @@ export type Transcript = {
 	speakers?: Speaker[],
 	/**  How it came to be. */
 	provenance: Provenance,
-	/**  The id the next new word gets: above every id the transcript has used. */
-	next_word: number,
-	/**  The id the next new speaker gets: above every id the transcript has used. */
-	next_speaker: number,
 	/**  Plugin data (arch §4.3). */
 	custom: { [key in string]: JsonValue },
 } & { [key in string]: unknown };
@@ -1875,7 +1876,7 @@ noise_db?: number | null };
 
 /**  One word of a transcript. */
 export type Word = {
-	/**  The word's id, unique in its transcript. */
+	/**  The word's id (unique in the project). */
 	id: WordId,
 	/**
 	 *  The text: 1 to 200 characters, no spaces around it and no control characters. It is
@@ -1906,10 +1907,11 @@ export type WordFlag =
 "filler";
 
 /**
- *  The id of a word of a transcript: an integer that is unique in that transcript and never
- *  reused there. Not a project-wide id: a word is named by its transcript and this id.
+ *  The ID of a word of a transcript (ADR-0061): `wrd_…`. Unique in the project.
+ * 
+ *  Serialized as a string, exported to TypeScript as `string`.
  */
-export type WordId = number;
+export type WordId = string;
 
 /**  What a word is. */
 export type WordKind = 

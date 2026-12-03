@@ -617,6 +617,9 @@ impl Project {
                 reason: format!("a project has at most {MAX_TRANSCRIPTS} transcripts"),
             });
         }
+        // Words and speakers are addressed by id alone, so an id names one in the whole project.
+        let mut words = std::collections::HashSet::new();
+        let mut speakers = std::collections::HashSet::new();
         for (key, transcript) in &self.transcripts {
             if *key != transcript.id {
                 out.push(Invariant::KeyMismatch {
@@ -629,6 +632,23 @@ impl Project {
                 out.push(Invariant::InvalidValue {
                     path: format!("/transcripts/{key}{}", problem.path),
                     reason: problem.msg,
+                });
+            }
+            let shared_word = transcript.words.iter().position(|w| !words.insert(w.id));
+            if let Some(i) = shared_word {
+                out.push(Invariant::InvalidValue {
+                    path: format!("/transcripts/{key}/words/{i}/id"),
+                    reason: "another transcript has a word with the same id".into(),
+                });
+            }
+            let shared_speaker = transcript
+                .speakers
+                .iter()
+                .position(|s| !speakers.insert(s.id));
+            if let Some(i) = shared_speaker {
+                out.push(Invariant::InvalidValue {
+                    path: format!("/transcripts/{key}/speakers/{i}/id"),
+                    reason: "another transcript has a speaker with the same id".into(),
                 });
             }
         }

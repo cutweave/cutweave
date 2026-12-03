@@ -81,13 +81,13 @@
       "language": "en",
       "words": [
         {
-          "id": 0,
+          "id": "wrd_0000000000017000800000000000f001",
           "text": "one",
           "start": 0,
           "end": 705600000
         },
         {
-          "id": 1,
+          "id": "wrd_0000000000017000800000000000f002",
           "text": "two",
           "start": 352800000,
           "end": 1058400000
@@ -96,8 +96,6 @@
       "provenance": {
         "origin": "import"
       },
-      "next_word": 2,
-      "next_speaker": 0,
       "custom": {}
     }
   },

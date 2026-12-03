@@ -78,8 +78,8 @@
   },
   "folders": {},
   "transcripts": {
-    "trn_00000000000279ce9f1ee4e0f9627211": {
-      "id": "trn_00000000000279ce9f1ee4e0f9627211",
+    "trn_00000000000c701c92a88085a08e343a": {
+      "id": "trn_00000000000c701c92a88085a08e343a",
       "name": "Interview",
       "source": {
         "type": "media",
@@ -93,23 +93,23 @@
       "language": "en",
       "words": [
         {
-          "id": 0,
+          "id": "wrd_00000000000279ce9f1ee4e0f9627211",
           "text": "Hello",
           "start": 84672000,
           "end": 338688000,
           "conf": 0.98,
-          "speaker": 0
+          "speaker": "spk_00000000000a7b2cbceb1dd91cfe775d"
         },
         {
-          "id": 1,
+          "id": "wrd_000000000003728c9cfea2f565ac683c",
           "text": ",",
           "start": 338688000,
           "end": 338688000,
-          "speaker": 0,
+          "speaker": "spk_00000000000a7b2cbceb1dd91cfe775d",
           "kind": "punct"
         },
         {
-          "id": 2,
+          "id": "wrd_0000000000047b4a904e82fda5f5d761",
           "text": "um",
           "start": 493920000,
           "end": 635040000,
@@ -118,7 +118,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": "wrd_0000000000057616a20fedeadb31dea5",
           "text": "world",
           "start": 635040000,
           "end": 1058400000,
@@ -129,38 +129,38 @@
           ]
         },
         {
-          "id": 4,
+          "id": "wrd_00000000000670cb91f53f65e7fb249a",
           "text": "(laughter)",
           "start": 1411200000,
           "end": 1834560000,
           "kind": "audio_event"
         },
         {
-          "id": 5,
+          "id": "wrd_000000000007785ebbbf601159167e78",
           "text": "Café",
           "start": 2116800000,
           "end": 2399040000,
-          "speaker": 1
+          "speaker": "spk_00000000000b77d7878280ff4b9a91c9"
         }
       ],
       "segments": [
         {
-          "first": 0,
-          "last": 3
+          "first": "wrd_00000000000279ce9f1ee4e0f9627211",
+          "last": "wrd_0000000000057616a20fedeadb31dea5"
         },
         {
-          "first": 5,
-          "last": 5
+          "first": "wrd_000000000007785ebbbf601159167e78",
+          "last": "wrd_000000000007785ebbbf601159167e78"
         }
       ],
       "speakers": [
         {
-          "id": 0,
+          "id": "spk_00000000000a7b2cbceb1dd91cfe775d",
           "label": "Ana",
           "colour": "#e8a317"
         },
         {
-          "id": 1,
+          "id": "spk_00000000000b77d7878280ff4b9a91c9",
           "label": "Ben"
         }
       ],
@@ -169,18 +169,16 @@
         "provider": "local.whisper",
         "model": "base"
       },
-      "next_word": 6,
-      "next_speaker": 2,
       "custom": {}
     },
-    "trn_000000000003728c9cfea2f565ac683c": {
-      "id": "trn_000000000003728c9cfea2f565ac683c",
+    "trn_00000000000d773e9a874f32e7cfda70": {
+      "id": "trn_00000000000d773e9a874f32e7cfda70",
       "source": {
         "type": "synthetic"
       },
       "words": [
         {
-          "id": 0,
+          "id": "wrd_0000000000087225ad47b4557cc59c19",
           "text": "Only",
           "start": 0,
           "end": 352800000,
@@ -189,7 +187,7 @@
           ]
         },
         {
-          "id": 1,
+          "id": "wrd_000000000009756a925b8461529c582b",
           "text": "text",
           "start": 352800000,
           "end": 705600000,
@@ -202,8 +200,6 @@
         "origin": "import",
         "format": "srt"
       },
-      "next_word": 2,
-      "next_speaker": 0,
       "custom": {}
     }
   },

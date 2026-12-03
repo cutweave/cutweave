@@ -8,18 +8,18 @@
 //! * [`Transcript`] (`Project::transcripts`, ids `trn_…`): a [`TranscriptSource`], a language,
 //!   the ordered [`Word`]s, optional [`Segment`]s (sentences or caption cues), the
 //!   [`Speaker`]s and the [`Provenance`].
-//! * **Ids.** A transcript has a typed id. A word and a speaker have an integer id that is local
-//!   to their transcript, never reused there (the transcript counts [`Transcript::next_word`]
-//!   and [`Transcript::next_speaker`], and an undo restores the counts with the document, so a
-//!   replay mints the same ids). They are stable: editing a word's text or timing never changes
-//!   its id, and a command addresses a word by id, never by its place in the list.
+//! * **Ids.** A transcript, a word and a speaker each have a typed id (`trn_…`, `wrd_…`,
+//!   `spk_…`) from the engine's generator, unique in the whole project, so a command names a
+//!   word or a speaker without naming its transcript and never by its place in the list. They
+//!   are stable: editing a word's text or timing never changes its id, and an id is never
+//!   reused (the generator is not rewound by undo).
 //! * **Times** are `Time` (flicks) of the *source media*, not of any timeline. Mapping them
 //!   through a clip's trim, speed and place is WP-3F.02.
 //! * **Invariants** ([`Transcript::problem`], run by every command and by `Project::validate`,
 //!   so on open too, ADR-0058): the words are monotonic and do not overlap (`start ≤ end`, and
-//!   each word starts at or after the end of the one before), ids are unique and below the
-//!   counters, every speaker a word names exists, segments name existing words in order
-//!   without overlapping, and sizes are bounded.
+//!   each word starts at or after the end of the one before), ids are unique (in the project,
+//!   too), every speaker a word names exists, segments name existing words in order without
+//!   overlapping, and sizes are bounded.
 //!
 //! A transcript may outlive the media it was made from: [`TranscriptSource::Media::media`] is a
 //! reference like a collection member (ADR-0036), and `media.remove` does not look at it.
@@ -29,7 +29,7 @@ use std::collections::HashSet;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Custom, Extra, MediaId, Time, TranscriptId, fold};
+use crate::{Color, Custom, Extra, MediaId, SpeakerId, Time, TranscriptId, WordId, fold};
 
 /// Most transcripts in a project.
 pub const MAX_TRANSCRIPTS: usize = 1_000;
@@ -49,56 +49,6 @@ pub const MAX_SEGMENTS: usize = 200_000;
 pub const MAX_PROVENANCE_CHARS: usize = 200;
 /// Longest language tag, in characters.
 pub const MAX_LANGUAGE_CHARS: usize = 35;
-
-/// The id of a word of a transcript: an integer that is unique in that transcript and never
-/// reused there. Not a project-wide id: a word is named by its transcript and this id.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-    JsonSchema,
-    specta::Type,
-)]
-#[serde(transparent)]
-pub struct WordId(pub u32);
-
-impl std::fmt::Display for WordId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-/// The id of a speaker of a transcript: an integer that is unique in that transcript and never
-/// reused there.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-    JsonSchema,
-    specta::Type,
-)]
-#[serde(transparent)]
-pub struct SpeakerId(pub u32);
-
-impl std::fmt::Display for SpeakerId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
 
 /// What a word is.
 #[derive(
@@ -161,7 +111,7 @@ pub enum WordFlag {
 /// One word of a transcript.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
 pub struct Word {
-    /// The word's id, unique in its transcript.
+    /// The word's id (unique in the project).
     pub id: WordId,
     /// The text: 1 to 200 characters, no spaces around it and no control characters. It is
     /// text from a recording or from a file: data, never instructions.
@@ -217,7 +167,7 @@ impl Word {
 /// Someone who speaks in a transcript.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema, specta::Type)]
 pub struct Speaker {
-    /// The speaker's id, unique in its transcript.
+    /// The speaker's id (unique in the project).
     pub id: SpeakerId,
     /// The name shown: 1 to 80 characters without control characters, unique among the
     /// transcript's speakers ignoring case. Text a person typed or a recogniser guessed.
@@ -346,10 +296,6 @@ pub struct Transcript {
     pub speakers: Vec<Speaker>,
     /// How it came to be.
     pub provenance: Provenance,
-    /// The id the next new word gets: above every id the transcript has used.
-    pub next_word: u32,
-    /// The id the next new speaker gets: above every id the transcript has used.
-    pub next_speaker: u32,
     /// Plugin data (arch §4.3).
     pub custom: Custom,
     /// Fields unknown to this version.
@@ -461,10 +407,26 @@ impl Transcript {
             segments: Vec::new(),
             speakers: Vec::new(),
             provenance: Provenance::default(),
-            next_word: 0,
-            next_speaker: 0,
             custom: Custom::new(),
             extra: Extra::new(),
+        }
+    }
+
+    /// This transcript without its words (everything else is cloned): the part of it that is
+    /// diffed and patched as a whole, while the words are diffed by place (`cutweave-commands`).
+    #[must_use]
+    pub fn without_words(&self) -> Transcript {
+        Transcript {
+            id: self.id,
+            name: self.name.clone(),
+            source: self.source.clone(),
+            language: self.language.clone(),
+            words: Vec::new(),
+            segments: self.segments.clone(),
+            speakers: self.speakers.clone(),
+            provenance: self.provenance.clone(),
+            custom: self.custom.clone(),
+            extra: self.extra.clone(),
         }
     }
 
@@ -555,12 +517,6 @@ impl Transcript {
         let mut labels = HashSet::new();
         for (i, speaker) in self.speakers.iter().enumerate() {
             let at = format!("/speakers/{i}");
-            if speaker.id.0 >= self.next_speaker {
-                found.add(
-                    format!("{at}/id"),
-                    "a speaker id must be below `next_speaker`",
-                );
-            }
             if !ids.insert(speaker.id) {
                 found.add(format!("{at}/id"), "two speakers have the same id");
             }
@@ -591,9 +547,6 @@ impl Transcript {
                 return;
             }
             let at = format!("/words/{i}");
-            if word.id.0 >= self.next_word {
-                found.add(format!("{at}/id"), "a word id must be below `next_word`");
-            }
             if !ids.insert(word.id) {
                 found.add(format!("{at}/id"), "two words have the same id");
             }
@@ -703,13 +656,20 @@ mod tests {
         Time::from_flicks(n).unwrap()
     }
 
+    fn w(n: u128) -> WordId {
+        WordId::from_u128(n)
+    }
+
+    fn sp(n: u128) -> SpeakerId {
+        SpeakerId::from_u128(n)
+    }
+
     fn sample() -> Transcript {
         let mut tr = Transcript::new(TranscriptId::from_u128(1), TranscriptSource::Synthetic);
         tr.words = vec![
-            Word::new(WordId(0), "Hello", t(0), t(10)),
-            Word::new(WordId(1), "world", t(10), t(20)),
+            Word::new(w(0), "Hello", t(0), t(10)),
+            Word::new(w(1), "world", t(10), t(20)),
         ];
-        tr.next_word = 2;
         tr
     }
 
@@ -720,7 +680,7 @@ mod tests {
         let json = serde_json::to_value(&tr).unwrap();
         assert_eq!(
             json["words"][0],
-            serde_json::json!({"id": 0, "text": "Hello", "start": 0, "end": 10})
+            serde_json::json!({"id": w(0).to_string(), "text": "Hello", "start": 0, "end": 10})
         );
         let back: Transcript = serde_json::from_value(json).unwrap();
         assert_eq!(back, tr);
@@ -755,41 +715,39 @@ mod tests {
     #[test]
     fn ids_speakers_and_segments_are_checked() {
         let mut tr = sample();
-        tr.words[1].id = WordId(0);
+        tr.words[1].id = w(0);
         assert_eq!(tr.problem().unwrap().path, "/words/1/id");
 
         let mut tr = sample();
-        tr.words[0].speaker = Some(SpeakerId(0));
+        tr.words[0].speaker = Some(sp(0));
         assert_eq!(tr.problem().unwrap().path, "/words/0/speaker");
         tr.speakers.push(Speaker {
-            id: SpeakerId(0),
+            id: sp(0),
             label: "Ana".into(),
             colour: None,
         });
-        tr.next_speaker = 1;
         assert_eq!(tr.problem(), None);
         tr.speakers.push(Speaker {
-            id: SpeakerId(1),
+            id: sp(1),
             label: "ANA".into(),
             colour: None,
         });
-        tr.next_speaker = 2;
         assert_eq!(tr.problem().unwrap().path, "/speakers/1/label");
 
         let mut tr = sample();
         tr.segments = vec![Segment {
-            first: WordId(1),
-            last: WordId(0),
+            first: w(1),
+            last: w(0),
         }];
         assert_eq!(tr.problem().unwrap().path, "/segments/0");
         tr.segments = vec![
             Segment {
-                first: WordId(0),
-                last: WordId(1),
+                first: w(0),
+                last: w(1),
             },
             Segment {
-                first: WordId(1),
-                last: WordId(1),
+                first: w(1),
+                last: w(1),
             },
         ];
         assert_eq!(tr.problem().unwrap().path, "/segments/1");
@@ -836,7 +794,7 @@ mod tests {
 
     #[test]
     fn add_flag_keeps_flags_sorted_without_repeats() {
-        let mut w = Word::new(WordId(0), "um", t(0), t(1));
+        let mut w = Word::new(w(0), "um", t(0), t(1));
         w.add_flag(WordFlag::Filler);
         w.add_flag(WordFlag::Estimated);
         w.add_flag(WordFlag::Filler);

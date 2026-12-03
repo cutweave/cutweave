@@ -7,6 +7,7 @@
 
 use cutweave_model::{
     BackgroundFill, Collection, Item, Markers, MediaAsset, Project, Sequence, Track, TrackItems,
+    Transcript,
 };
 use imbl::{OrdMap, ordmap::DiffItem};
 use serde::Serialize;
@@ -47,6 +48,7 @@ fn diff_project(before: &Project, after: &Project, out: &mut Ops) -> Result<(), 
     let shallow = |p: &Project| Project {
         media: OrdMap::new(),
         collections: OrdMap::new(),
+        transcripts: OrdMap::new(),
         sequences: OrdMap::new(),
         ..p.clone()
     };
@@ -54,8 +56,15 @@ fn diff_project(before: &Project, after: &Project, out: &mut Ops) -> Result<(), 
         &root,
         &shallow(before),
         &shallow(after),
-        &["media", "collections", "sequences"],
+        &["media", "collections", "transcripts", "sequences"],
         out,
+    )?;
+    diff_omitted_while_empty(
+        &root.join("transcripts"),
+        &before.transcripts,
+        &after.transcripts,
+        out,
+        diff_transcript,
     )?;
     diff_omitted_while_empty(
         &root.join("collections"),
@@ -385,6 +394,44 @@ where
     Ok(())
 }
 
+/// A transcript is diffed as its fields other than the words, then the words by place: a
+/// 10,000-word transcript with one word edited is one `replace` op, not 10,000 words in their
+/// JSON form (WP-3D.01). The words that differ are paired by place from the first one that
+/// differs (a changed word is diffed field by field), then the surplus words of the longer list
+/// are removed from the end or added in order. The patch is verified like any other (`diff`).
+fn diff_transcript(
+    path: &DocPath,
+    before: &Transcript,
+    after: &Transcript,
+    out: &mut Ops,
+) -> Result<(), PatchError> {
+    diff_value(path, &before.without_words(), &after.without_words(), out)?;
+    let (a, b) = (&before.words, &after.words);
+    if a == b {
+        return Ok(());
+    }
+    let words = path.join("words");
+    let prefix = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let suffix = a[prefix..]
+        .iter()
+        .rev()
+        .zip(b[prefix..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    let (old, new) = (&a[prefix..a.len() - suffix], &b[prefix..b.len() - suffix]);
+    let paired = old.len().min(new.len());
+    for (k, (was, now)) in old.iter().zip(new).enumerate() {
+        diff_value(&words.join(prefix + k), was, now, out)?;
+    }
+    for (k, was) in old.iter().enumerate().skip(paired).rev() {
+        remove(&words.join(prefix + k), was, out)?;
+    }
+    for (k, now) in new.iter().enumerate().skip(paired) {
+        add(&words.join(prefix + k), now, out)?;
+    }
+    Ok(())
+}
+
 /// A collection that changes kind is replaced whole: a manual and a smart collection share no
 /// member of `kind`, and the halfway states are not valid values.
 fn diff_collection(
@@ -620,5 +667,134 @@ mod tests {
         )]);
         assert_eq!(ops(&manual, &smart), [format!("replace /collections/{a}")]);
         assert_eq!(ops(&smart, &manual), [format!("replace /collections/{a}")]);
+    }
+
+    // ----- transcripts (WP-3D.01) ----------------------------------------------------------------
+
+    fn transcript_doc(words: u128) -> (Project, cutweave_model::TranscriptId) {
+        use cutweave_model::{Time, Transcript, TranscriptId, TranscriptSource, Word, WordId};
+        let mut doc = Project::new("Words");
+        let id = TranscriptId::from_u128(1);
+        let mut t = Transcript::new(id, TranscriptSource::Synthetic);
+        for n in 0..words {
+            let start = Time::from_flicks(i64::try_from(n).unwrap() * 10).unwrap();
+            let end = Time::from_flicks(i64::try_from(n).unwrap() * 10 + 5).unwrap();
+            t.words.push(Word::new(
+                WordId::from_u128(100 + n),
+                format!("w{n}"),
+                start,
+                end,
+            ));
+        }
+        doc.transcripts.insert(id, t);
+        (doc, id)
+    }
+
+    fn edit_transcript_of(
+        doc: &Project,
+        id: cutweave_model::TranscriptId,
+        f: impl FnOnce(&mut cutweave_model::Transcript),
+    ) -> Project {
+        let mut after = doc.clone();
+        f(after.transcripts.get_mut(&id).unwrap());
+        after
+    }
+
+    #[test]
+    fn transcripts_appear_and_disappear_whole_and_are_never_left_present_and_empty() {
+        let (with_one, id) = transcript_doc(3);
+        let none = Project::new("Words");
+        assert_eq!(ops(&none, &with_one), ["add /transcripts"]);
+        assert_eq!(ops(&with_one, &none), ["remove /transcripts"]);
+        let two = edit_transcript_of(&with_one, id, |_| {});
+        let mut two = two;
+        let other = cutweave_model::TranscriptId::from_u128(2);
+        two.transcripts.insert(
+            other,
+            cutweave_model::Transcript::new(other, cutweave_model::TranscriptSource::Synthetic),
+        );
+        assert_eq!(ops(&with_one, &two), [format!("add /transcripts/{other}")]);
+        assert_eq!(
+            ops(&two, &with_one),
+            [format!("remove /transcripts/{other}")]
+        );
+    }
+
+    #[test]
+    fn one_edited_word_is_one_op_on_that_word() {
+        let (doc, id) = transcript_doc(10_000);
+        let after = edit_transcript_of(&doc, id, |t| t.words[4_321].text = "changed".into());
+        assert_eq!(
+            ops(&doc, &after),
+            [format!("replace /transcripts/{id}/words/4321/text")]
+        );
+        let after = edit_transcript_of(&doc, id, |t| {
+            t.words[7].conf = Some(0.5);
+            t.words[7].flags = vec![cutweave_model::WordFlag::Edited];
+        });
+        let changed = ops(&doc, &after);
+        assert!(
+            changed
+                .iter()
+                .all(|op| op.contains(&format!("/transcripts/{id}/words/7/"))),
+            "{changed:?}"
+        );
+    }
+
+    #[test]
+    fn words_added_in_the_middle_and_removed_are_ops_on_the_words_that_changed() {
+        let (doc, id) = transcript_doc(6);
+        let extra = cutweave_model::Word::new(
+            cutweave_model::WordId::from_u128(900),
+            "new",
+            cutweave_model::Time::from_flicks(22).unwrap(),
+            cutweave_model::Time::from_flicks(24).unwrap(),
+        );
+        let inserted = edit_transcript_of(&doc, id, |t| t.words.insert(3, extra.clone()));
+        assert_eq!(
+            ops(&doc, &inserted),
+            [format!("add /transcripts/{id}/words/3")]
+        );
+        assert_eq!(
+            ops(&inserted, &doc),
+            [format!("remove /transcripts/{id}/words/3")]
+        );
+        // Three words go from the middle: removed from the end so every place stays valid.
+        let removed = edit_transcript_of(&doc, id, |t| {
+            t.words.drain(1..4);
+        });
+        assert_eq!(
+            ops(&doc, &removed),
+            [
+                format!("remove /transcripts/{id}/words/3"),
+                format!("remove /transcripts/{id}/words/2"),
+                format!("remove /transcripts/{id}/words/1"),
+            ]
+        );
+        // A run replaced by a longer one: the first words are paired, the rest are added.
+        let replaced = edit_transcript_of(&doc, id, |t| {
+            let mut new = vec![extra.clone()];
+            let mut second = extra.clone();
+            second.id = cutweave_model::WordId::from_u128(901);
+            new.push(second);
+            t.words.splice(2..3, new);
+        });
+        // The paired word differs in id, text, start and end (four replaces); the other is added.
+        assert_eq!(ops(&doc, &replaced).len(), 5);
+    }
+
+    #[test]
+    fn a_change_outside_the_words_does_not_touch_them() {
+        let (doc, id) = transcript_doc(5);
+        let after = edit_transcript_of(&doc, id, |t| {
+            t.name = Some("Interview".into());
+            t.language = Some("en".into());
+        });
+        let changed = ops(&doc, &after);
+        assert!(
+            changed.iter().all(|op| !op.contains("/words")),
+            "{changed:?}"
+        );
+        assert_eq!(changed.len(), 2);
     }
 }

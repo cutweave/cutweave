@@ -51,6 +51,10 @@ pub enum EntityKind {
     Collection,
     /// A transcript (`trn_`, ADR-0061).
     Transcript,
+    /// A word of a transcript (`wrd_`, ADR-0061).
+    Word,
+    /// A speaker of a transcript (`spk_`, ADR-0061).
+    Speaker,
 }
 
 impl EntityKind {
@@ -67,6 +71,8 @@ impl EntityKind {
             EntityKind::Folder => "fld",
             EntityKind::Collection => "col",
             EntityKind::Transcript => "trn",
+            EntityKind::Word => "wrd",
+            EntityKind::Speaker => "spk",
         }
     }
 
@@ -83,6 +89,8 @@ impl EntityKind {
             EntityKind::Folder => "folder",
             EntityKind::Collection => "collection",
             EntityKind::Transcript => "transcript",
+            EntityKind::Word => "word",
+            EntityKind::Speaker => "speaker",
         }
     }
 }
@@ -108,7 +116,7 @@ mod sealed {
 }
 
 /// Implemented by every typed ID ([`MediaId`], [`SequenceId`], [`TrackId`], [`ItemId`],
-/// [`GroupId`], [`MarkerId`], [`FolderId`], [`CollectionId`], [`TranscriptId`]). Sealed: the set of ID kinds is part of the project
+/// [`GroupId`], [`MarkerId`], [`FolderId`], [`CollectionId`], [`TranscriptId`], [`WordId`], [`SpeakerId`]). Sealed: the set of ID kinds is part of the project
 /// format.
 pub trait EntityId:
     Copy
@@ -307,6 +315,18 @@ entity_id!(
     Transcript,
     "^trn_[0-9a-f]{32}$"
 );
+entity_id!(
+    /// The ID of a word of a transcript (ADR-0061): `wrd_…`. Unique in the project.
+    WordId,
+    Word,
+    "^wrd_[0-9a-f]{32}$"
+);
+entity_id!(
+    /// The ID of a speaker of a transcript (ADR-0061): `spk_…`. Unique in the project.
+    SpeakerId,
+    Speaker,
+    "^spk_[0-9a-f]{32}$"
+);
 
 /// A source of fresh 128-bit UUIDv7(-shaped) values for new IDs.
 ///
@@ -479,6 +499,8 @@ mod tests {
             EntityKind::Folder,
             EntityKind::Collection,
             EntityKind::Transcript,
+            EntityKind::Word,
+            EntityKind::Speaker,
         ];
         let prefixes: std::collections::BTreeSet<_> = kinds.iter().map(|k| k.prefix()).collect();
         assert_eq!(prefixes.len(), kinds.len());

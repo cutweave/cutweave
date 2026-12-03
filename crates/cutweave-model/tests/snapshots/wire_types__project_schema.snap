@@ -2471,12 +2471,14 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
       "description": "A run of consecutive words, such as a sentence or a subtitle cue: from the word `first`\nthrough the word `last`, both included.",
       "properties": {
         "first": {
-          "$ref": "#/$defs/WordId",
-          "description": "The first word."
+          "description": "The first word.",
+          "pattern": "^wrd_[0-9a-f]{32}$",
+          "type": "string"
         },
         "last": {
-          "$ref": "#/$defs/WordId",
-          "description": "The last word (the same word for a one-word segment)."
+          "description": "The last word (the same word for a one-word segment).",
+          "pattern": "^wrd_[0-9a-f]{32}$",
+          "type": "string"
         }
       },
       "required": [
@@ -2704,8 +2706,9 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           ]
         },
         "id": {
-          "$ref": "#/$defs/SpeakerId",
-          "description": "The speaker's id, unique in its transcript."
+          "description": "The speaker's id (unique in the project).",
+          "pattern": "^spk_[0-9a-f]{32}$",
+          "type": "string"
         },
         "label": {
           "description": "The name shown: 1 to 80 characters without control characters, unique among the\ntranscript's speakers ignoring case. Text a person typed or a recogniser guessed.",
@@ -2717,12 +2720,6 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         "label"
       ],
       "type": "object"
-    },
-    "SpeakerId": {
-      "description": "The id of a speaker of a transcript: an integer that is unique in that transcript and never\nreused there.",
-      "format": "uint32",
-      "minimum": 0,
-      "type": "integer"
     },
     "Speed": {
       "additionalProperties": false,
@@ -3499,18 +3496,6 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
             "null"
           ]
         },
-        "next_speaker": {
-          "description": "The id the next new speaker gets: above every id the transcript has used.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "next_word": {
-          "description": "The id the next new word gets: above every id the transcript has used.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
         "provenance": {
           "$ref": "#/$defs/Provenance",
           "description": "How it came to be."
@@ -3546,8 +3531,6 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
         "source",
         "words",
         "provenance",
-        "next_word",
-        "next_speaker",
         "custom"
       ],
       "type": "object"
@@ -3882,23 +3865,21 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           "type": "array"
         },
         "id": {
-          "$ref": "#/$defs/WordId",
-          "description": "The word's id, unique in its transcript."
+          "description": "The word's id (unique in the project).",
+          "pattern": "^wrd_[0-9a-f]{32}$",
+          "type": "string"
         },
         "kind": {
           "$ref": "#/$defs/WordKind",
           "description": "Word, punctuation or sound. `word` is left out of the file."
         },
         "speaker": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SpeakerId"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Who said it: a speaker of the transcript. Absent when unknown."
+          "description": "Who said it: a speaker of the transcript. Absent when unknown.",
+          "pattern": "^spk_[0-9a-f]{32}$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "start": {
           "anyOf": [
@@ -3946,12 +3927,6 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
           "type": "string"
         }
       ]
-    },
-    "WordId": {
-      "description": "The id of a word of a transcript: an integer that is unique in that transcript and never\nreused there. Not a project-wide id: a word is named by its transcript and this id.",
-      "format": "uint32",
-      "minimum": 0,
-      "type": "integer"
     },
     "WordKind": {
       "description": "What a word is.",

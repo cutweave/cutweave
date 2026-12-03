@@ -648,6 +648,8 @@ fn expected_transcripts() -> Project {
         "/media/interview.mp4",
         video_probe(10),
     );
+    let word_ids: Vec<WordId> = (0..8).map(|_| ids.mint()).collect();
+    let speaker_ids: Vec<SpeakerId> = (0..2).map(|_| ids.mint()).collect();
     let at = |ms: i64| Time::from_flicks(ms * 705_600).unwrap();
 
     let mut spoken = Transcript::new(
@@ -671,57 +673,54 @@ fn expected_transcripts() -> Project {
     };
     spoken.speakers = vec![
         Speaker {
-            id: SpeakerId(0),
+            id: speaker_ids[0],
             label: "Ana".into(),
             colour: Some("#e8a317".parse().unwrap()),
         },
         Speaker {
-            id: SpeakerId(1),
+            id: speaker_ids[1],
             label: "Ben".into(),
             colour: None,
         },
     ];
-    spoken.next_speaker = 2;
     let mut words = vec![
-        Word::new(WordId(0), "Hello", at(120), at(480)),
-        Word::new(WordId(1), ",", at(480), at(480)),
-        Word::new(WordId(2), "um", at(700), at(900)),
-        Word::new(WordId(3), "world", at(900), at(1500)),
-        Word::new(WordId(4), "(laughter)", at(2000), at(2600)),
-        Word::new(WordId(5), "Caf\u{e9}", at(3000), at(3400)),
+        Word::new(word_ids[0], "Hello", at(120), at(480)),
+        Word::new(word_ids[1], ",", at(480), at(480)),
+        Word::new(word_ids[2], "um", at(700), at(900)),
+        Word::new(word_ids[3], "world", at(900), at(1500)),
+        Word::new(word_ids[4], "(laughter)", at(2000), at(2600)),
+        Word::new(word_ids[5], "Caf\u{e9}", at(3000), at(3400)),
     ];
     words[0].conf = Some(0.98);
-    words[0].speaker = Some(SpeakerId(0));
+    words[0].speaker = Some(speaker_ids[0]);
     words[1].kind = WordKind::Punct;
-    words[1].speaker = Some(SpeakerId(0));
+    words[1].speaker = Some(speaker_ids[0]);
     words[2].flags = vec![WordFlag::Filler];
     words[3].conf = Some(0.41);
     words[3].flags = vec![WordFlag::Estimated, WordFlag::Edited];
     words[4].kind = WordKind::AudioEvent;
-    words[5].speaker = Some(SpeakerId(1));
+    words[5].speaker = Some(speaker_ids[1]);
     spoken.words = words;
-    spoken.next_word = 6;
     spoken.segments = vec![
         Segment {
-            first: WordId(0),
-            last: WordId(3),
+            first: word_ids[0],
+            last: word_ids[3],
         },
         Segment {
-            first: WordId(5),
-            last: WordId(5),
+            first: word_ids[5],
+            last: word_ids[5],
         },
     ];
 
     let mut typed = Transcript::new(ids.mint::<TranscriptId>(), TranscriptSource::Synthetic);
     typed.provenance.format = Some("srt".into());
     typed.words = vec![
-        Word::new(WordId(0), "Only", Time::ZERO, at(500)),
-        Word::new(WordId(1), "text", at(500), at(1000)),
+        Word::new(word_ids[6], "Only", Time::ZERO, at(500)),
+        Word::new(word_ids[7], "text", at(500), at(1000)),
     ];
     for w in &mut typed.words {
         w.flags = vec![WordFlag::Estimated];
     }
-    typed.next_word = 2;
 
     project.media.insert(media.id, media);
     project.transcripts.insert(spoken.id, spoken);
@@ -1069,7 +1068,7 @@ fn the_transcripts_fixture_keeps_every_field() {
     // A bare word has no optional member in the file.
     let doc: Value = serde_json::from_str(&text).unwrap();
     let word = &doc["transcripts"][spoken.id.to_string()]["words"][5];
-    assert_eq!(word["speaker"], 1);
+    assert_eq!(word["speaker"], spoken.speakers[1].id.to_string());
     assert!(word.get("conf").is_none() && word.get("kind").is_none());
     assert_eq!(to_document_string(&project).unwrap(), text);
 
