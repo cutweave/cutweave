@@ -145,6 +145,11 @@ pub fn parse(text: &str) -> Result<Vec<Cue>, String> {
     Ok(cues)
 }
 
+/// The length of `text` in characters, the weight a word has in its cue.
+fn chars(text: &str) -> i128 {
+    i128::from(u32::try_from(text.chars().count()).unwrap_or(u32::MAX))
+}
+
 /// The words of `cues` with estimated times, in order. A cue that starts before the previous
 /// one's start is an error (the file must be in time order); one that starts before the previous
 /// one ends makes that one end there.
@@ -162,7 +167,7 @@ pub fn words(cues: &[Cue]) -> Result<Vec<CueWord>, String> {
             end = end.min(next.start);
         }
         let tokens: Vec<&str> = cue.text.split_whitespace().collect();
-        let total_chars: i128 = tokens.iter().map(|t| t.chars().count() as i128).sum();
+        let total_chars: i128 = tokens.iter().map(|t| chars(t)).sum();
         let span = i128::from(end.flicks()) - i128::from(cue.start.flicks());
         let mut seen: i128 = 0;
         for token in tokens {
@@ -174,7 +179,7 @@ pub fn words(cues: &[Cue]) -> Result<Vec<CueWord>, String> {
                     .ok_or_else(|| format!("cue {} is too long", cue.number))
             };
             let start = at(seen)?;
-            seen += token.chars().count() as i128;
+            seen += chars(token);
             out.push(CueWord {
                 text: token.to_owned(),
                 start,

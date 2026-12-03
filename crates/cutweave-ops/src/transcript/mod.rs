@@ -429,7 +429,7 @@ impl Command for TranscriptImport {
             })
             .collect::<Vec<_>>();
         let mut transcript = Transcript::new(id, source);
-        transcript.language = self.language.clone();
+        transcript.language.clone_from(&self.language);
         transcript.provenance = Provenance {
             origin: ProvenanceOrigin::Import,
             format: Some(prepared.format.to_owned()),

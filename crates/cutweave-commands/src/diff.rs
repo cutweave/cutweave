@@ -787,7 +787,7 @@ mod tests {
     fn a_change_outside_the_words_does_not_touch_them() {
         let (doc, id) = transcript_doc(5);
         let after = edit_transcript_of(&doc, id, |t| {
-            t.name = Some("Interview".into());
+            t.provenance.format = Some("srt".into());
             t.language = Some("en".into());
         });
         let changed = ops(&doc, &after);

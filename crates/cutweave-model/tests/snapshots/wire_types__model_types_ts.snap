@@ -1160,8 +1160,8 @@ export type Project = {
 	 */
 	assets?: Assets,
 	/**
-	 *  Transcripts, keyed by ID (ADR-0061, schema v4). Left out of the file while empty. A
-	 *  build that reads an older schema refuses a document that has them.
+	 *  Transcripts, keyed by ID (ADR-0061). Left out of the file while empty, so documents
+	 *  written before the field read the same (an optional field of schema v3, no bump).
 	 */
 	transcripts?: { [key in TranscriptId]: Transcript },
 	/**  Sequences, keyed by ID. */
@@ -1728,8 +1728,6 @@ export type TrackRole =
 export type Transcript = {
 	/**  The transcript id (also its key in `Project::transcripts`). */
 	id: TranscriptId,
-	/**  A name for lists: 1 to 255 characters without control characters. Absent: the source's. */
-	name?: string | null,
 	/**  What it was made from. */
 	source: TranscriptSource,
 	/**  The language of the speech, as a BCP 47 tag (`en`, `pt-BR`). Absent when unknown. */

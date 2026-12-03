@@ -1,6 +1,6 @@
 {
   "meta": {
-    "schema_version": 4,
+    "schema_version": 3,
     "name": "Invalid fixture",
     "created": null,
     "app_version": null

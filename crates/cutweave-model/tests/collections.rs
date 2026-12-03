@@ -91,7 +91,7 @@ fn editable(text: &str) -> Project {
 
 #[test]
 fn no_schema_bump_and_nothing_new_in_a_document_without_the_fields() {
-    // ADR-0036 added these as optional fields of v3, without a bump (v4 is ADR-0061's).
+    assert_eq!(CURRENT_SCHEMA_VERSION, 3);
     let mut doc = Project::new("Plain");
     asset(&mut doc, 1);
     let json = serde_json::to_value(&doc).unwrap();
@@ -103,9 +103,8 @@ fn no_schema_bump_and_nothing_new_in_a_document_without_the_fields() {
 }
 
 #[test]
-fn current_documents_without_the_fields_read_and_save_the_same() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("tests/fixtures/v{CURRENT_SCHEMA_VERSION}"));
+fn v3_documents_written_before_the_fields_read_and_save_the_same() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/v3");
     let mut seen = 0;
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -127,7 +126,7 @@ fn current_documents_without_the_fields_read_and_save_the_same() {
         );
         seen += 1;
     }
-    assert!(seen >= 5, "{seen} current fixtures");
+    assert!(seen >= 5, "{seen} v3 fixtures");
 }
 
 #[test]

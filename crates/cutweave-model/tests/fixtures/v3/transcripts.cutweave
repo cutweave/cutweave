@@ -1,6 +1,6 @@
 {
   "meta": {
-    "schema_version": 4,
+    "schema_version": 3,
     "name": "Transcripts",
     "created": "2026-11-22T09:30:00Z",
     "app_version": "0.1.0"
@@ -80,7 +80,6 @@
   "transcripts": {
     "trn_00000000000c701c92a88085a08e343a": {
       "id": "trn_00000000000c701c92a88085a08e343a",
-      "name": "Interview",
       "source": {
         "type": "media",
         "media": "med_0000000000017ec7abff08b0ec995ddc",

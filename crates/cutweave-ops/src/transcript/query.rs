@@ -618,12 +618,12 @@ impl Query for TranscriptSearch {
         };
         let end = all.len().min(start + limit as usize);
         let next_cursor = all.get(end).map(Hit::first_id);
-        let matches = all[start..end]
+        let page = all[start..end]
             .iter()
             .map(|h| h.build(context as usize))
             .collect();
         Ok(TranscriptSearchOutput {
-            matches,
+            matches: page,
             total,
             next_cursor,
         })

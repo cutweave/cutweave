@@ -3489,13 +3489,6 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
             "null"
           ]
         },
-        "name": {
-          "description": "A name for lists: 1 to 255 characters without control characters. Absent: the source's.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "provenance": {
           "$ref": "#/$defs/Provenance",
           "description": "How it came to be."
@@ -4021,7 +4014,7 @@ expression: "cutweave_model::canonical_json_pretty(&schema)"
     },
     "transcripts": {
       "additionalProperties": false,
-      "description": "Transcripts, keyed by ID (ADR-0061, schema v4). Left out of the file while empty. A\nbuild that reads an older schema refuses a document that has them.",
+      "description": "Transcripts, keyed by ID (ADR-0061). Left out of the file while empty, so documents\nwritten before the field read the same (an optional field of schema v3, no bump).",
       "patternProperties": {
         "^trn_[0-9a-f]{32}$": {
           "$ref": "#/$defs/Transcript"

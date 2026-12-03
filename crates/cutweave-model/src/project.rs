@@ -152,8 +152,8 @@ pub struct Project {
     /// out of the file while empty, so documents written before it read the same.
     #[serde(default, skip_serializing_if = "Assets::is_empty")]
     pub assets: Assets,
-    /// Transcripts, keyed by ID (ADR-0061, schema v4). Left out of the file while empty. A
-    /// build that reads an older schema refuses a document that has them.
+    /// Transcripts, keyed by ID (ADR-0061). Left out of the file while empty, so documents
+    /// written before the field read the same (an optional field of schema v3, no bump).
     #[serde(default, skip_serializing_if = "OrdMap::is_empty")]
     #[schemars(with = "BTreeMap<TranscriptId, Transcript>")]
     #[specta(type = BTreeMap<TranscriptId, Transcript>)]
