@@ -390,3 +390,22 @@ fn portrait_canvases_get_portrait_scenes() {
     assert_eq!((r.w, r.h), (1080.0, 1920.0));
     let _ = (hd(), rate(30));
 }
+
+/// The default fuel (1,000 polls a frame) is far above what a heavy frame uses: the fully
+/// animated 200-node scene stays under 10 polls a frame. Polls are counted, not timed, so this
+/// holds on every machine.
+#[test]
+fn the_default_fuel_leaves_a_hundredfold_headroom() {
+    let mut rt = runtime(ANIMATED_200);
+    let props = json!({});
+    let before = rt.polls();
+    for frame in 0..30 {
+        assert!(rt.eval(&at(frame, &props)).is_ok());
+    }
+    let per_frame = (rt.polls() - before) / 30;
+    assert!(per_frame < 10, "{per_frame} polls a frame");
+    let default_fuel = cutweave_compose::Limits::default()
+        .fuel
+        .expect("fuel by default");
+    assert!(default_fuel >= 100 * 10, "{default_fuel}");
+}

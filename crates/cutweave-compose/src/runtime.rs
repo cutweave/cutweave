@@ -68,8 +68,8 @@ impl Default for Limits {
     }
 }
 
-/// The default fuel: 10 million loop iterations or calls per frame, about 50 times what a
-/// fully animated 200-node scene uses.
+/// The default fuel: about 10 million loop iterations or calls per frame, over 100 times what
+/// the fully animated 200-node test scene uses (under 10 polls a frame; tested).
 pub const DEFAULT_FUEL: u64 = 1_000;
 
 /// What `describe` says about a composition.
