@@ -23,12 +23,13 @@ export async function loadComposition(file: URL): Promise<Composition<Record<str
   const out = await build({
     configFile: false,
     logLevel: "silent",
-    oxc: { jsx: { runtime: "automatic", importSource: "@cutweave/compose" } },
+    mode: "production",
+    oxc: { jsx: { runtime: "automatic", importSource: "@cutweave/compose", development: false } },
     build: {
       write: false,
       minify: false,
       lib: { entry: fileURLToPath(file), formats: ["cjs"], fileName: "composition" },
-      rollupOptions: { external: Object.keys(MODULES) },
+      rollupOptions: { external: Object.keys(MODULES), output: { exports: "named" } },
     },
   });
   const outputs = Array.isArray(out) ? out : [out];

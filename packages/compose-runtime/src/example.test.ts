@@ -23,10 +23,15 @@ describe("the architecture §12 example", () => {
   it("is the same text in docs/01-architecture.md, docs/reference/compose.md and examples/", () => {
     const example = read(EXAMPLE).replace(/^\/\/ SPDX-License-Identifier: .*\n/, "");
     const architecture = read("docs/01-architecture.md");
-    const section12 = architecture.slice(architecture.indexOf("## 12."), architecture.indexOf("## 13."));
+    const section12 = architecture.slice(
+      architecture.indexOf("## 12."),
+      architecture.indexOf("## 13."),
+    );
     expect(exampleBlock(section12)).toBe(example);
     expect(exampleBlock(read("docs/reference/compose.md"))).toBe(example);
-    expect(example).toContain('import { defineComposition, p, interpolate, spring, Text, Rect, Group } from "@cutweave/compose";');
+    expect(example).toContain(
+      'import { defineComposition, p, interpolate, spring, Text, Rect, Group } from "@cutweave/compose";',
+    );
   });
 
   it("compiles, describes itself and renders scenes that match the scene-graph schema", async () => {
@@ -76,7 +81,15 @@ describe("the architecture §12 example", () => {
           children: [
             { type: "rect", w: 520, h: 110, radius: 18, fill: "#7c5cff" },
             { type: "text", x: 24, y: 18, font: "Inter 700", size: 42, text: "Ada Lovelace" },
-            { type: "text", x: 24, y: 66, font: "Inter 400", size: 26, opacity: 0.85, text: "Engineer" },
+            {
+              type: "text",
+              x: 24,
+              y: 66,
+              font: "Inter 400",
+              size: 26,
+              opacity: 0.85,
+              text: "Engineer",
+            },
           ],
         },
       ],

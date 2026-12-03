@@ -27,7 +27,12 @@ const schema = JSON.parse(committed) as Record<string, never>;
 
 describe("scene nodes", () => {
   it("are plain JSON objects tagged with their type", () => {
-    expect(Rect({ w: 10, h: 20, fill: "#ff0000" })).toEqual({ type: "rect", w: 10, h: 20, fill: "#ff0000" });
+    expect(Rect({ w: 10, h: 20, fill: "#ff0000" })).toEqual({
+      type: "rect",
+      w: 10,
+      h: 20,
+      fill: "#ff0000",
+    });
     expect(Ellipse({ w: 4, h: 4 })).toEqual({ type: "ellipse", w: 4, h: 4 });
     expect(Path({ d: "M0 0 L10 10", stroke: "#ffffff", strokeWidth: 2 })).toEqual({
       type: "path",
@@ -45,13 +50,23 @@ describe("scene nodes", () => {
   });
 
   it("drop props that are undefined", () => {
-    expect(Rect({ w: 1, h: 1, radius: undefined as unknown as number })).toEqual({ type: "rect", w: 1, h: 1 });
+    expect(Rect({ w: 1, h: 1, radius: undefined as unknown as number })).toEqual({
+      type: "rect",
+      w: 1,
+      h: 1,
+    });
   });
 
   it("flatten container children: arrays, fragments, null, undefined and booleans", () => {
     const a = Rect({ w: 1, h: 1 });
     const b = Ellipse({ w: 2, h: 2 });
-    const children: SceneChild = [a, null, false, [b, undefined, [true]], Fragment({ children: [a] })];
+    const children: SceneChild = [
+      a,
+      null,
+      false,
+      [b, undefined, [true]],
+      Fragment({ children: [a] }),
+    ];
     expect(Group({ children })).toEqual({ type: "group", children: [a, b, a] });
     expect(Group({ x: 3 })).toEqual({ type: "group", x: 3, children: [] });
   });
@@ -81,7 +96,13 @@ describe("scene nodes", () => {
       invert: true,
       children: [content],
     });
-    expect(EffectRef({ effect: "cutweave.fx.gaussian-blur@1", params: { radius: 8 }, children: [content] })).toEqual({
+    expect(
+      EffectRef({
+        effect: "cutweave.fx.gaussian-blur@1",
+        params: { radius: 8 },
+        children: [content],
+      }),
+    ).toEqual({
       type: "effect",
       effect: "cutweave.fx.gaussian-blur@1",
       params: { radius: 8 },
@@ -91,7 +112,20 @@ describe("scene nodes", () => {
 
   it("cover every node kind of the scene-graph schema", () => {
     const components = [Group, Rect, Ellipse, Path, Text, Image, Video, EffectRef, Mask];
-    const tags = components.map((c) => (c({ w: 1, h: 1, d: "", asset: "a", time: 0, effect: "a.b", mask: null } as never) as SceneNode).type);
+    const tags = components.map(
+      (c) =>
+        (
+          c({
+            w: 1,
+            h: 1,
+            d: "",
+            asset: "a",
+            time: 0,
+            effect: "a.b",
+            mask: null,
+          } as never) as SceneNode
+        ).type,
+    );
     expect(tags.sort()).toEqual(Object.keys(nodeDefs).sort());
   });
 });
@@ -117,7 +151,11 @@ describe("the JSX runtime", () => {
 
   it("supports the classic createElement fallback (a key after a spread)", () => {
     const a = Rect({ w: 1, h: 1 });
-    expect(createElement(Group, { x: 1, key: "g" }, a, a)).toEqual({ type: "group", x: 1, children: [a, a] });
+    expect(createElement(Group, { x: 1, key: "g" }, a, a)).toEqual({
+      type: "group",
+      x: 1,
+      children: [a, a],
+    });
     expect(createElement(Text, null, "Hi")).toEqual({ type: "text", text: "Hi" });
   });
 
@@ -135,7 +173,8 @@ describe("schema/scene-graph.json", () => {
   });
 
   it("lists exactly the node kinds the package defines", () => {
-    const defs = (schema as { $defs: Record<string, { oneOf?: { $ref: string }[] }> }).$defs;
+    const defs = (schema as unknown as { $defs: Record<string, { oneOf?: { $ref: string }[] }> })
+      .$defs;
     const refs = (defs.Node?.oneOf ?? []).map((r) => r.$ref);
     expect(refs.length).toBe(Object.keys(nodeDefs).length);
   });
@@ -162,14 +201,59 @@ describe("schema/scene-graph.json", () => {
           blend: "soft_light",
           clip: { w: 100, h: 50, radius: 4 },
           children: [
-            Rect({ w: 10, h: 20, radius: 3, fill: gradient, stroke: "#000000", strokeWidth: 2, anchor: { x: 0.5, y: 0.5 } }),
-            Ellipse({ w: 5, h: 6, fill: { kind: "radial", center: { x: 0.5, y: 0.5 }, radius: 0.5, stops: gradient.stops } }),
-            Path({ d: "M0 0 C10 0 10 10 0 10 Z", fill: "none", stroke: "#ffffff", dash: [4, 2], dashOffset: 1, cap: "round", join: "bevel", fillRule: "evenodd" }),
-            Text({ font: "Noto Sans JP 700 italic", size: 40, fill: "#ffffffcc", align: "justify", width: 300, lineHeight: 1.1, letterSpacing: 0.05, anchor: { x: 0, y: 1 }, children: "Hi" }),
+            Rect({
+              w: 10,
+              h: 20,
+              radius: 3,
+              fill: gradient,
+              stroke: "#000000",
+              strokeWidth: 2,
+              anchor: { x: 0.5, y: 0.5 },
+            }),
+            Ellipse({
+              w: 5,
+              h: 6,
+              fill: {
+                kind: "radial",
+                center: { x: 0.5, y: 0.5 },
+                radius: 0.5,
+                stops: gradient.stops,
+              },
+            }),
+            Path({
+              d: "M0 0 C10 0 10 10 0 10 Z",
+              fill: "none",
+              stroke: "#ffffff",
+              dash: [4, 2],
+              dashOffset: 1,
+              cap: "round",
+              join: "bevel",
+              fillRule: "evenodd",
+            }),
+            Text({
+              font: "Noto Sans JP 700 italic",
+              size: 40,
+              fill: "#ffffffcc",
+              align: "justify",
+              width: 300,
+              lineHeight: 1.1,
+              letterSpacing: 0.05,
+              anchor: { x: 0, y: 1 },
+              children: "Hi",
+            }),
             Image({ asset: "pack:cutweave.pack.core/star", w: 64, fit: "cover" }),
             Video({ asset: "media:01H", time, h: 120, fit: "fill" }),
-            EffectRef({ effect: "cutweave.fx.gaussian-blur@1", params: { radius: 8, tint: [1, 2], on: true, name: "x", deep: { a: null } }, children: Rect({ w: 1, h: 1 }) }),
-            Mask({ mask: [Ellipse({ w: 10, h: 10 })], mode: "luminance", invert: true, children: Text({ children: "masked" }) }),
+            EffectRef({
+              effect: "cutweave.fx.gaussian-blur@1",
+              params: { radius: 8, tint: [1, 2], on: true, name: "x", deep: { a: null } },
+              children: Rect({ w: 1, h: 1 }),
+            }),
+            Mask({
+              mask: [Ellipse({ w: 10, h: 10 })],
+              mode: "luminance",
+              invert: true,
+              children: Text({ children: "masked" }),
+            }),
           ],
         }),
     });
@@ -183,11 +267,21 @@ describe("schema/scene-graph.json", () => {
     expect(validate(schema, ok)).toEqual([]);
     expect(validate(schema, { version: 2, nodes: [] })).not.toEqual([]);
     expect(validate(schema, { version: 1, nodes: [{ type: "star", w: 1 }] })).not.toEqual([]);
-    expect(validate(schema, { version: 1, nodes: [{ type: "rect", w: 1, h: 1, colour: "#ffffff" }] })).not.toEqual([]);
-    expect(validate(schema, { version: 1, nodes: [{ type: "rect", w: 1, h: 1, fill: "red" }] })).not.toEqual([]);
+    expect(
+      validate(schema, { version: 1, nodes: [{ type: "rect", w: 1, h: 1, colour: "#ffffff" }] }),
+    ).not.toEqual([]);
+    expect(
+      validate(schema, { version: 1, nodes: [{ type: "rect", w: 1, h: 1, fill: "red" }] }),
+    ).not.toEqual([]);
     expect(validate(schema, { version: 1, nodes: [{ type: "rect", w: 1 }] })).not.toEqual([]);
-    expect(validate(schema, { version: 1, nodes: [{ type: "group", anchor: { x: 0, y: 0 } }] })).not.toEqual([]);
-    expect(validate(schema, { version: 1, nodes: [{ type: "effect", effect: "Blur", children: [] }] })).not.toEqual([]);
-    expect(validate(schema, { version: 1, nodes: [{ type: "text", text: "a", blend: "dissolve" }] })).not.toEqual([]);
+    expect(
+      validate(schema, { version: 1, nodes: [{ type: "group", anchor: { x: 0, y: 0 } }] }),
+    ).not.toEqual([]);
+    expect(
+      validate(schema, { version: 1, nodes: [{ type: "effect", effect: "Blur", children: [] }] }),
+    ).not.toEqual([]);
+    expect(
+      validate(schema, { version: 1, nodes: [{ type: "text", text: "a", blend: "dissolve" }] }),
+    ).not.toEqual([]);
   });
 });

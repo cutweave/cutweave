@@ -94,7 +94,11 @@ describe("p: JSON Schema 2020-12 with x-cutweave-ui hints", () => {
           default: "#7c5cff",
           "x-cutweave-ui": { widget: "color", animatable: true },
         },
-        logo: { type: "string", minLength: 1, "x-cutweave-ui": { widget: "asset", asset: "image" } },
+        logo: {
+          type: "string",
+          minLength: 1,
+          "x-cutweave-ui": { widget: "asset", asset: "image" },
+        },
       },
       required: ["name", "title"],
       additionalProperties: false,
@@ -165,7 +169,11 @@ describe("applyDefaults", () => {
   });
 
   it("keeps given values and leaves optional props absent", () => {
-    const out = applyDefaults(schema, { name: "Ada", accent: "#000000", box: { pad: 2 } });
+    const out = applyDefaults(schema, {
+      name: "Ada",
+      accent: "#000000",
+      box: { pad: 2 },
+    }) as object;
     expect(out).toEqual({
       name: "Ada",
       accent: "#000000",

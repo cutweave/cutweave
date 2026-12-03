@@ -57,7 +57,8 @@ export function validate(schema: Schema, value: unknown): string[] {
           break;
         }
         case "const":
-          if (JSON.stringify(v) !== JSON.stringify(k)) out.push(`${path}: expected ${JSON.stringify(k)}`);
+          if (JSON.stringify(v) !== JSON.stringify(k))
+            out.push(`${path}: expected ${JSON.stringify(k)}`);
           break;
         case "enum":
           if (!(k as Json[]).some((e) => JSON.stringify(e) === JSON.stringify(v))) {

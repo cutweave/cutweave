@@ -11,15 +11,16 @@ import {
   type InferProps,
   interpolate,
   p,
-  type RenderContext,
   Rect,
+  type RenderContext,
   type SceneChild,
   type SceneNode,
   spring,
   Text,
 } from "./index.ts";
 
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Expect<T extends true> = T;
 
 // ----- props inference ------------------------------------------------------------------------------
@@ -77,7 +78,9 @@ export const typedContext = defineComposition({
     ctx.props.colour;
     const r: number = ctx.random("x") + ctx.random(1);
     return ctx.seq(0, 1, (local) =>
-      local.series([{ duration: 1, render: () => (ok.length + r > 0 ? <Rect w={1} h={1} /> : null) }]),
+      local.series([
+        { duration: 1, render: () => (ok.length + r > 0 ? <Rect w={1} h={1} /> : null) },
+      ]),
     );
   },
 });
@@ -110,7 +113,11 @@ export const mathTypes = () => {
 export const jsxTypes = (): SceneChild => {
   const node: SceneChild = (
     <Group x={10} scale={{ x: 1, y: 2 }} blend="multiply" clip={{ w: 10, h: 10 }}>
-      <Rect w={10} h={10} fill={{ kind: "linear", angle: 0, stops: [{ at: 0, color: "#000000" }] }} />
+      <Rect
+        w={10}
+        h={10}
+        fill={{ kind: "linear", angle: 0, stops: [{ at: 0, color: "#000000" }] }}
+      />
       <Text font="Inter 700" size={20} anchor={{ x: 0.5, y: 0.5 }}>
         {"a"}
         {1}
@@ -128,8 +135,12 @@ export const jsxTypes = (): SceneChild => {
   const noSize = <Rect w={1} />;
   // @ts-expect-error unknown props are errors (a typo is not silently ignored)
   const typo = <Rect w={1} h={1} colour="#ffffff" />;
-  // @ts-expect-error <Text> holds text, not nodes
-  const nested = <Text><Rect w={1} h={1} /></Text>;
+  const nested = (
+    <Text>
+      {/* @ts-expect-error <Text> holds text, not nodes */}
+      <Rect w={1} h={1} />
+    </Text>
+  );
   // @ts-expect-error groups have no anchor: they turn around their local origin
   const anchored = <Group anchor={{ x: 0.5, y: 0.5 }} />;
   // @ts-expect-error blend modes are the engine's names

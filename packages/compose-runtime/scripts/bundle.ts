@@ -35,10 +35,16 @@ export async function bundleCompose(): Promise<Bundle> {
       minify: true,
       target: "es2023",
       lib: {
-        entry: { index: src("index.ts"), "jsx-runtime": src("jsx-runtime.ts"), host: src("host.ts") },
+        entry: {
+          index: src("index.ts"),
+          "jsx-runtime": src("jsx-runtime.ts"),
+          host: src("host.ts"),
+        },
         formats: ["es"],
         fileName: (_format, name) => `${name}.js`,
       },
+      // Vite keeps whitespace in ES library builds; the budget is for fully minified code.
+      rollupOptions: { output: { minify: true, comments: false } },
     },
   });
   const outputs = Array.isArray(out) ? out : [out];
@@ -53,8 +59,11 @@ export async function bundleCompose(): Promise<Bundle> {
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
   const bundle = await bundleCompose();
-  for (const f of bundle.files) console.info(`${f.name}: ${Buffer.byteLength(f.code, "utf8")} bytes`);
-  console.info(`total: ${bundle.bytes} bytes minified (budget ${BUNDLE_BUDGET_BYTES}), ${bundle.gzipBytes} gzipped`);
+  for (const f of bundle.files)
+    console.info(`${f.name}: ${Buffer.byteLength(f.code, "utf8")} bytes`);
+  console.info(
+    `total: ${bundle.bytes} bytes minified (budget ${BUNDLE_BUDGET_BYTES}), ${bundle.gzipBytes} gzipped`,
+  );
   if (process.argv.includes("--write")) {
     const dir = new URL("../dist/bundle/", import.meta.url);
     mkdirSync(dir, { recursive: true });

@@ -37,7 +37,9 @@ describe("the runtime bundle", () => {
       `@cutweave/compose bundle: ${bundle.bytes} bytes minified, ${bundle.gzipBytes} gzipped ` +
         `(${bundle.files.map((f) => `${f.name} ${f.code.length}`).join(", ")})`,
     );
-    expect(bundle.files.map((f) => f.name)).toEqual(expect.arrayContaining(["index.js", "jsx-runtime.js", "host.js"]));
+    expect(bundle.files.map((f) => f.name)).toEqual(
+      expect.arrayContaining(["index.js", "jsx-runtime.js", "host.js"]),
+    );
     expect(bundle.bytes).toBeLessThanOrEqual(BUNDLE_BUDGET_BYTES);
   });
 
@@ -51,7 +53,9 @@ describe("the runtime bundle", () => {
 
 describe("the runtime sources", () => {
   it("are all scanned", () => {
-    expect(runtimeSources).toEqual(expect.arrayContaining(["index.ts", "math.ts", "context.ts", "host.ts"]));
+    expect(runtimeSources).toEqual(
+      expect.arrayContaining(["index.ts", "math.ts", "context.ts", "host.ts"]),
+    );
   });
 
   for (const file of runtimeSources) {
@@ -67,7 +71,9 @@ describe("the runtime sources", () => {
     expect(forbiddenIn("Math.random()")).toEqual(["Math.random"]);
     expect(forbiddenIn('Math["random"]()')).toEqual(["Math.random"]);
     expect(forbiddenIn("Math . random ()")).toEqual(["Math.random"]);
-    expect(forbiddenIn("// Date.now() in a comment\n/* Math.random() */ const x = Math.sin(1);")).toEqual([]);
+    expect(
+      forbiddenIn("// Date.now() in a comment\n/* Math.random() */ const x = Math.sin(1);"),
+    ).toEqual([]);
     expect(forbiddenIn("const updated = 1; const randomize = 2;")).toEqual([]);
   });
 });

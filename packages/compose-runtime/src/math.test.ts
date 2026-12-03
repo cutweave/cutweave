@@ -40,7 +40,9 @@ function curve(name: string): EasingFunction {
 
 describe("Easing", () => {
   it("has exactly the curves the reference tables cover, plus cubicBezier", () => {
-    expect(Object.keys(Easing).sort()).toEqual([...Object.keys(fixtures.easing), "cubicBezier"].sort());
+    expect(Object.keys(Easing).sort()).toEqual(
+      [...Object.keys(fixtures.easing), "cubicBezier"].sort(),
+    );
   });
 
   for (const [name, table] of Object.entries(fixtures.easing)) {
