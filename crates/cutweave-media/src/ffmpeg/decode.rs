@@ -282,8 +282,8 @@ fn open_input(
     let stream = usize::try_from(index.stream()).unwrap_or(usize::MAX);
     let not_this_file = || MediaError::Invalid {
         message: format!(
-            "the frame index passed for `{}` is another file's (stream {} in time base {}/{})",
-            shown(path),
+            "the frame index passed for this file is another file's (stream {} in time base \
+             {}/{})",
             index.stream(),
             index.time_base().num,
             index.time_base().den
@@ -344,7 +344,8 @@ fn open_codec(
     hw: Option<&Choice>,
 ) -> Result<Codec, MediaError> {
     let st = input.stream(stream).ok_or_else(|| MediaError::Backend {
-        message: format!("`{}`: stream {stream} went away", shown(path)),
+        path: Some(shown(path)),
+        message: format!("stream {stream} went away"),
     })?;
     let mut ctx =
         codec::Context::from_parameters(st.parameters()).map_err(|e| media_error(path, e))?;
@@ -356,6 +357,7 @@ fn open_codec(
         }) => Some(
             HwDecode::attach(&mut ctx, device, *surface_format).map_err(|e| {
                 MediaError::Backend {
+                    path: None,
                     message: format!("attaching the hardware device failed: {e}"),
                 }
             })?,
@@ -363,6 +365,7 @@ fn open_codec(
         #[cfg(test)]
         Some(Backing::Pseudo(faults)) if faults.open => {
             return Err(MediaError::Backend {
+                path: None,
                 message: "the hardware device did not open (injected)".to_owned(),
             });
         }
@@ -372,7 +375,8 @@ fn open_codec(
     dec.set_packet_time_base(time_base);
     let decoder = dec.video().map_err(|e| match e {
         Error::DecoderNotFound => MediaError::Unsupported {
-            message: format!("`{}`: no decoder for its video codec", shown(path)),
+            path: Some(shown(path)),
+            message: "no decoder for its video codec".to_owned(),
         },
         e => media_error(path, e),
     })?;
@@ -420,6 +424,7 @@ impl Fail {
         match self {
             Fail::Media(e) => e,
             Fail::Hardware(why) => MediaError::Backend {
+                path: None,
                 message: format!("hardware decode failed after the software fallback: {why}"),
             },
         }
@@ -1065,6 +1070,7 @@ impl Drop for FfmpegVideoDecoder {
 /// The error for a decoder whose codec is missing (only between a close and a reopen).
 fn not_open() -> MediaError {
     MediaError::Backend {
+        path: None,
         message: "the decoder is not open".to_owned(),
     }
 }
@@ -1186,6 +1192,7 @@ impl Output {
         let (width, height) = (src.width(), src.height());
         if width == 0 || height == 0 {
             return Err(Fault::Media(MediaError::Backend {
+                path: None,
                 message: format!("the decoder returned an empty {width}x{height} frame"),
             }));
         }
@@ -1198,6 +1205,7 @@ impl Output {
             (None, Some(n)) => n,
             (None, None) => fallback_layout(pixel).ok_or_else(|| {
                 Fault::Media(MediaError::Unsupported {
+                    path: None,
                     message: format!(
                         "decoded frames in `{}` cannot be read",
                         pixel.descriptor().map_or("?", |d| d.name())
@@ -1258,6 +1266,7 @@ fn copy_planes(src: &frame::Video, layout: PixelFormat) -> Result<Vec<Plane>, Fa
             let row = w as usize * bpt as usize;
             let data = sys::copy_plane(src, i, row, h as usize).ok_or_else(|| {
                 Fault::Media(MediaError::Backend {
+                    path: None,
                     message: format!("plane {i} of a decoded {layout:?} frame is too small"),
                 })
             })?;

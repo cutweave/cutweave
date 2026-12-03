@@ -353,7 +353,7 @@ fn parse_key<T: AnimValue>(
     i: usize,
     prev: Option<Time>,
 ) -> Result<Keyframe<T>, KeyframeError> {
-    let path = at_key(i);
+    let pointer = at_key(i);
     let obj = raw.as_object();
     let field = |name: &str| obj.and_then(|o| o.get(name));
     let t = field("t")
@@ -363,7 +363,7 @@ fn parse_key<T: AnimValue>(
         .ok_or_else(|| {
             KeyframeError::rule(
                 KeyframeRule::Kf3,
-                format!("{path}/t"),
+                format!("{pointer}/t"),
                 format!(
                     "t {} is not an integer flick time within ±(2^53 - 1)",
                     field("t").unwrap_or(&Value::Null)
@@ -376,7 +376,7 @@ fn parse_key<T: AnimValue>(
         .ok_or_else(|| {
             KeyframeError::rule(
                 KeyframeRule::Kf4,
-                format!("{path}/value"),
+                format!("{pointer}/value"),
                 format!(
                     "{} is not a valid value of this property",
                     field("value").unwrap_or(&Value::Null)
@@ -385,7 +385,7 @@ fn parse_key<T: AnimValue>(
         })?;
     check_value(&value, ValueRange::ANY, i)?;
     let interp = interp::parse(field("interp").unwrap_or(&Value::Null), T::DISCRETE)
-        .map_err(|e| e.under(&format!("{path}/interp")))?;
+        .map_err(|e| e.under(&format!("{pointer}/interp")))?;
     let extra = obj.map(|o| extra_of(o, &["t", "value", "interp"]));
     Ok(Keyframe {
         t,

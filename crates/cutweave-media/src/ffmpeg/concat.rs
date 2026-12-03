@@ -37,12 +37,10 @@ fn container(path: &Path) -> Result<&'static str, MediaError> {
     {
         Some("mov") => Ok("mov"),
         Some("mp4" | "m4v") => Ok("mp4"),
-        other => Err(MediaError::Unsupported {
-            message: format!(
-                "`{}`: cannot join into the {} container (MOV or MP4)",
-                display(path),
-                other.unwrap_or("unnamed")
-            ),
+        // The container is the file's extension, part of the path the error carries (#368).
+        _ => Err(MediaError::Unsupported {
+            path: Some(display(path)),
+            message: "not a container parts can be joined into (MOV or MP4)".to_owned(),
         }),
     }
 }
@@ -111,7 +109,8 @@ fn cancelled(cancel: Option<&CancelCheck>) -> Result<(), MediaError> {
 
 fn write_error(path: &Path, e: Error) -> MediaError {
     MediaError::Backend {
-        message: format!("writing `{}`: {e}", display(path)),
+        path: Some(display(path)),
+        message: format!("writing the file failed: {e}"),
     }
 }
 
@@ -169,15 +168,11 @@ fn add_streams(
 fn map_streams(
     input: &format::context::Input,
     outs: &[Out],
-    part: &Path,
-    first_path: &Path,
 ) -> Result<Vec<Option<usize>>, MediaError> {
     let mismatch = || MediaError::Invalid {
-        message: format!(
-            "`{}` does not have the streams of `{}`; parts must match to be joined",
-            display(part),
-            display(first_path)
-        ),
+        message: "a part does not have the streams of the first part; parts must match to be \
+                  joined"
+            .to_owned(),
     };
     let mut map: Vec<Option<usize>> = Vec::new();
     let mut next = 0_usize;
@@ -214,7 +209,7 @@ fn copy_part(
 ) -> Result<u64, MediaError> {
     let cancel = spec.cancel.as_ref();
     let mut input = input::open(part)?;
-    let map = map_streams(&input, outs, part, &spec.parts[0])?;
+    let map = map_streams(&input, outs)?;
     let time_bases: Vec<Rational> = input.streams().map(|s| s.time_base()).collect();
     let mut ends: Vec<i64> = outs.iter().map(|o| o.offset).collect();
     let mut video_frames = 0_u64;

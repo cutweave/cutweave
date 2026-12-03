@@ -150,6 +150,7 @@ pub(super) fn open_with(
         }
     }
     Err(MediaError::Backend {
+        path: None,
         message: "no video encoder to try".to_owned(),
     })
 }
@@ -212,13 +213,12 @@ fn check_container(spec: &EncodeSpec) -> Result<&'static str, MediaError> {
         MOV => return Ok(MOV),
         _ => {}
     }
+    // The container is the file's extension, part of the path the error carries (#368).
     Err(MediaError::Unsupported {
-        message: format!(
-            "`{}`: the {} container; this backend writes MP4 and MOV (other containers arrive \
-             with the export presets, P2)",
-            display(&spec.path),
-            if name.is_empty() { "unnamed" } else { &name }
-        ),
+        path: Some(display(&spec.path)),
+        message: "not a container this backend writes: it writes MP4 and MOV (other containers \
+                  arrive with the export presets, P2)"
+            .to_owned(),
     })
 }
 
@@ -236,16 +236,17 @@ fn check_target(path: &Path) -> Result<(), MediaError> {
         _ => Path::new("."),
     };
     if !parent.is_dir() {
-        return Err(invalid(format!(
-            "the folder `{}` does not exist",
-            display(parent)
-        )));
+        // The folder is the start of `path`, which the error carries (#368).
+        return Err(invalid("its folder does not exist".to_owned()));
     }
     Ok(())
 }
 
 fn unsupported(message: String) -> MediaError {
-    MediaError::Unsupported { message }
+    MediaError::Unsupported {
+        path: None,
+        message,
+    }
 }
 
 /// A [`FrameRate`] or sample rate as an FFmpeg rational.
@@ -438,10 +439,11 @@ impl VideoPlan {
                     .map_or("", TransferCharacteristics::as_str)
             )));
         }
-        if let Some(name) = unknown_color_name(&color) {
-            return Err(unsupported(format!(
-                "output color `{name}`: not a color tag this encoder writes"
-            )));
+        // An unknown tag's name is the source file's or the caller's text (#368): not quoted.
+        if unknown_color_name(&color).is_some() {
+            return Err(unsupported(
+                "an output color tag this encoder does not write".to_owned(),
+            ));
         }
         if !spec.advanced.tag_only
             && spec.input_format == PixelFormat::Rgba8
@@ -654,6 +656,7 @@ impl AudioPlan {
             (1..=8).contains(&spec.channels)
         };
         if !channels_ok {
+            // error-text: allow `name` is one of the engine's codec constants (AAC, MP3, ...)
             return Err(unsupported(format!(
                 "{} audio channels: {name} here takes {}",
                 spec.channels,
@@ -672,6 +675,7 @@ impl AudioPlan {
             .and_then(|a| a.rates())
             .is_none_or(|mut rates| rates.any(|r| r == rate));
         if !supported {
+            // error-text: allow `name` is one of the engine's codec constants (AAC, MP3, ...)
             return Err(unsupported(format!("{name} at {}", spec.rate)));
         }
         Ok(AudioPlan {
@@ -703,9 +707,11 @@ impl PartialFile {
             .write(true)
             .create_new(true)
             .open(&path)
+            // The partial file is the target's name with a prefix and a suffix: its path is the
+            // target's, which the error carries (#368).
             .map_err(|e| MediaError::Io {
                 path: display(target),
-                message: format!("cannot create `{}`: {e}", display(&path)),
+                message: format!("cannot create the partial file next to it: {e}"),
             })?;
         Ok((
             PartialFile {
@@ -934,6 +940,7 @@ impl Convert {
 fn copy_planes(frame: &VideoFrame, dst: &mut frame::Video) -> Result<(), Fault> {
     let short = || {
         Fault::Media(MediaError::Backend {
+            path: None,
             message: "an FFmpeg frame is smaller than its layout".to_owned(),
         })
     };
@@ -988,6 +995,7 @@ impl VideoEncoder {
         };
         #[cfg(test)]
         if injected(choice).is_some_and(|f| f.open) {
+            // error-text: allow `name` is the encoder's name in the engine's own table
             return Err(fault(format!("{name} could not open (injected)")));
         }
         if spec.bit_depth > 8
@@ -1039,6 +1047,7 @@ impl VideoEncoder {
         }
         let surfaces = if let Some((device, format)) = choice.surfaces() {
             let pool = HwFrames::new(device, format, (spec.width, spec.height))
+                // error-text: allow `name` is the encoder's name in the engine's own table
                 .map_err(|e| fault(format!("{name}: no {device:?} surfaces: {e}")))?;
             pool.attach(&mut ctx)
                 .map_err(|e| fault(format!("{name}: {e}")))?;
@@ -1369,6 +1378,7 @@ impl FfmpegEncoder {
         let rest = out.write_header_with(options).map_err(Fault::Write)?;
         if rest.get("movflags").is_some() {
             return Err(Fault::Media(MediaError::Backend {
+                path: None,
                 message: format!("the {container} muxer ignored `movflags`"),
             }));
         }
@@ -1400,11 +1410,13 @@ impl FfmpegEncoder {
         }
         match fault {
             Fault::Encode(which, e) => MediaError::Backend {
+                path: None,
                 message: format!("{which}: {e}"),
             },
             Fault::Hardware(reason) => MediaError::HwUnavailable { reason },
             Fault::Write(e) => MediaError::Backend {
-                message: format!("writing `{}`: {e}", display(&self.path)),
+                path: Some(display(&self.path)),
+                message: format!("writing the file failed: {e}"),
             },
             Fault::Media(e) => e,
             Fault::Cancelled => MediaError::Cancelled,
@@ -1579,6 +1591,7 @@ fn drain(
 fn stream_time_base(out: &Output, index: usize) -> Result<Rational, Fault> {
     out.stream(index).map(|s| s.time_base()).ok_or_else(|| {
         Fault::Media(MediaError::Backend {
+            path: None,
             message: format!("the muxer lost stream {index}"),
         })
     })
@@ -1636,6 +1649,7 @@ fn open_audio(out: &mut Output, plan: &AudioPlan, global_header: bool) -> Result
         ctx.set_flags(codec::Flags::GLOBAL_HEADER);
     }
     let encoder = ctx.open_with(Dictionary::new()).map_err(|e| {
+        // error-text: allow `name` is one of the engine's codec constants (AAC, MP3, ...)
         Fault::Media(unsupported(format!(
             "{name} refused {} x{} at {} b/s: {e}",
             spec.rate, spec.channels, spec.bitrate

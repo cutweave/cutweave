@@ -49,6 +49,35 @@ pub enum ProbeError {
     },
 }
 
+impl ProbeError {
+    /// The file the probe was of: text from outside the engine, for a command error's
+    /// `quoted` (#347, #368).
+    #[must_use]
+    pub fn path(&self) -> &str {
+        match self {
+            ProbeError::NotFound(path)
+            | ProbeError::TimedOut(path)
+            | ProbeError::Unsupported { path, .. }
+            | ProbeError::Io { path, .. } => path,
+        }
+    }
+
+    /// What went wrong without the [path](Self::path), for a command error's message (#368).
+    /// The `reason` of a prober is its own words; the engine's prober leaves the path out of
+    /// it (`MediaError::reason`).
+    #[must_use]
+    pub fn reason(&self) -> String {
+        match self {
+            ProbeError::NotFound(_) => "there is no readable file there".to_owned(),
+            ProbeError::Unsupported { reason, .. } => {
+                format!("it is not a supported media file: {reason}")
+            }
+            ProbeError::TimedOut(_) => "probing it timed out".to_owned(),
+            ProbeError::Io { reason, .. } => format!("it could not be read: {reason}"),
+        }
+    }
+}
+
 /// Reads media files for `media.import` (arch §7): the stream probe plus a fast content hash.
 ///
 /// Implementations probe synchronously. `media.import` runs each probe on its own thread

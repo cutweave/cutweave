@@ -267,6 +267,113 @@ fn opening_a_locked_project_fails_and_keeps_the_current_document() {
     engine.shutdown();
 }
 
+/// #400, #401: a refused open, or a save-as onto a project, carries its `project.*` reason
+/// (ADR-0052) for a client to act on; its message names no path, process, computer or time,
+/// and the path (or the other computer's name) is in `quoted`.
+#[test]
+fn a_refused_open_says_why_in_a_reason_code_and_quotes_what_it_is_about() {
+    use cutweave_engine::project_io::{LockInfo, host_name};
+
+    let t = TempDir::new("open-reasons");
+    let engine = Engine::start(oneshot(t.path())).unwrap();
+    let conn = engine.handle().connect(&agent("cli")).unwrap();
+    let refusal = |name: &str, path: &Path| {
+        let err = conn
+            .call(Call::new(name, json!({ "path": path_str(path) })))
+            .unwrap_err();
+        assert_eq!(err.code(), "invalid", "{err}");
+        serde_json::to_value(&err).unwrap()
+    };
+    let quoted = |wire: &serde_json::Value| -> Vec<(String, String)> {
+        wire["quoted"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|q| {
+                (
+                    q["what"].as_str().unwrap().to_owned(),
+                    q["text"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let quotes_path = |wire: &serde_json::Value, p: &Path| {
+        let [(what, text)] = quoted(wire).try_into().unwrap();
+        assert_eq!(what, "path");
+        assert_eq!(Path::new(&text), std::path::absolute(p).unwrap(), "{wire}");
+    };
+
+    // Open in another process of this computer.
+    let busy = empty_project(t.path(), "Busy");
+    let holder = ProjectStore::open(&busy).unwrap();
+    let wire = refusal("project.open", &busy);
+    assert_eq!(wire["reason"], "project.locked");
+    assert_eq!(quoted(&wire), Vec::<(String, String)>::new(), "{wire}");
+    let pid = holder.store.lock_info().unwrap().pid.to_string();
+    let message = wire["message"].as_str().unwrap();
+    assert!(
+        !message.contains(&pid) && !message.contains("unix time"),
+        "{message}"
+    );
+    drop(holder);
+
+    // A lock another computer left: its own reason, its computer quoted and not in the text.
+    let synced = empty_project(t.path(), "Synced");
+    let elsewhere = format!("{}-OFFICE-PC", host_name());
+    let record = LockInfo {
+        pid: 4182,
+        host: elsewhere.clone(),
+        started: 1_767_225_600,
+    };
+    std::fs::write(
+        synced.join(".cutweave/lock"),
+        serde_json::to_string(&record).unwrap(),
+    )
+    .unwrap();
+    let wire = refusal("project.open", &synced);
+    assert_eq!(wire["reason"], "project.locked_elsewhere");
+    assert_eq!(quoted(&wire), [("name".to_owned(), elsewhere.clone())]);
+    let message = wire["message"].as_str().unwrap();
+    for leaked in [elsewhere.as_str(), "4182", "1767225600", "take over"] {
+        assert!(!message.contains(leaked), "{leaked} in {message}");
+    }
+
+    // Nothing to open, and two documents to choose from.
+    let nothing = t.path().join("Nothing");
+    std::fs::create_dir_all(&nothing).unwrap();
+    let wire = refusal("project.open", &nothing);
+    assert_eq!(wire["reason"], "project.not_found");
+    quotes_path(&wire, &nothing);
+    assert!(
+        !wire["message"].as_str().unwrap().contains("Nothing"),
+        "{wire}"
+    );
+    let missing = t.path().join("Gone");
+    let wire = refusal("project.open", &missing);
+    assert_eq!(wire["reason"], "project.not_found");
+    quotes_path(&wire, &missing);
+    let two = t.path().join("Two");
+    std::fs::create_dir_all(&two).unwrap();
+    for name in ["a.cutweave", "b.cutweave"] {
+        std::fs::write(two.join(name), "{}").unwrap();
+    }
+    let wire = refusal("project.open", &two);
+    assert_eq!(wire["reason"], "project.ambiguous");
+    quotes_path(&wire, &two);
+
+    // Saving as over a project that is already there.
+    new_document(&conn, "Mine");
+    let taken = empty_project(t.path(), "Taken");
+    let wire = refusal("project.save_as", &taken);
+    assert_eq!(wire["reason"], "project.exists");
+    quotes_path(&wire, &taken.join("Taken.cutweave"));
+    assert!(
+        !wire["message"].as_str().unwrap().contains("Taken"),
+        "{wire}"
+    );
+    engine.shutdown();
+}
+
 /// `<dir>/<name>`: a project whose document breaks an invariant (two top-level folders whose
 /// names differ only in case) and one more of each kind in `extra` folders whose parents are
 /// gone. Written unchecked, as a hand-made or generated document reaches the disk.

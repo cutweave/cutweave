@@ -16,7 +16,6 @@ use std::sync::Arc;
 use super::decode::{self, Source};
 use super::hwdec;
 use crate::backend::{DecodeOpts, VideoDecoder};
-use crate::path::display as shown;
 use crate::sequence::{Segment, SequenceDecoder, SequenceSource, segments_of};
 use crate::{FrameIndex, MediaError};
 
@@ -33,10 +32,7 @@ pub(super) fn open(
     };
     if index.frame_count() != run.run.count as usize || Some(index.time_base()) != run.time_base() {
         return Err(MediaError::Invalid {
-            message: format!(
-                "the frame index passed for `{}` is another file's",
-                shown(&run.locator())
-            ),
+            message: "the frame index passed for this image sequence is another file's".to_owned(),
         });
     }
     let segments = segments_of(&run.run);

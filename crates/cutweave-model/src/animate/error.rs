@@ -58,8 +58,11 @@ pub enum KeyframeError {
         rule: KeyframeRule,
         /// Where, as a JSON pointer relative to the animatable.
         path: String,
-        /// What is wrong.
+        /// What is wrong, in the engine's own words: never the name below (#368).
         msg: String,
+        /// The name the rule is about (a preset hint), which `msg` does not quote: text from
+        /// outside the engine, for a command error's `quoted` (#347, #368). Usually none.
+        name: Option<String>,
     },
     /// The property is not animated, or no key sits at an addressed time.
     #[error("{0}")]
@@ -79,7 +82,17 @@ impl KeyframeError {
             rule,
             path: path.into(),
             msg: msg.into(),
+            name: None,
         }
+    }
+
+    /// The same error about the name `text`, which its message does not quote.
+    #[must_use]
+    pub(crate) fn naming(mut self, text: &str) -> Self {
+        if let KeyframeError::Invariant { name, .. } = &mut self {
+            *name = Some(text.to_owned());
+        }
+        self
     }
 
     /// The error's code in the test vectors: the invariant (`"KF-4"`), `"NotFound"` or
@@ -97,10 +110,16 @@ impl KeyframeError {
     #[must_use]
     pub(crate) fn under(self, prefix: &str) -> Self {
         match self {
-            KeyframeError::Invariant { rule, path, msg } => KeyframeError::Invariant {
+            KeyframeError::Invariant {
+                rule,
+                path,
+                msg,
+                name,
+            } => KeyframeError::Invariant {
                 rule,
                 path: format!("{prefix}{path}"),
                 msg,
+                name,
             },
             other => other,
         }

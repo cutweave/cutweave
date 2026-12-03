@@ -289,6 +289,8 @@ impl std::fmt::Debug for BackendProbe {
     }
 }
 
+/// The path is the probe's own field; the reason is the media error's words without it, so a
+/// command error can quote the path instead of carrying it twice in its message (#368).
 fn probe_error(path: &str, e: MediaError) -> ProbeError {
     match e {
         MediaError::NotFound { .. } => ProbeError::NotFound(path.to_owned()),
@@ -298,7 +300,7 @@ fn probe_error(path: &str, e: MediaError) -> ProbeError {
         },
         other => ProbeError::Unsupported {
             path: path.to_owned(),
-            reason: other.to_string(),
+            reason: other.reason(),
         },
     }
 }

@@ -51,7 +51,7 @@
 
 use std::collections::BTreeSet;
 
-use cutweave_commands::{CmdError, Command, QueryCtx, Tx, command, wire};
+use cutweave_commands::{CmdError, Command, QueryCtx, QuotedText, Tx, command, wire};
 use cutweave_model::{
     AnimValue, Animatable, AudioProps, Clip, Custom, Duration, Extra, FrameRate, Freeze, Item,
     ItemId, MediaKind, Project, PropId, PropMut, Rounding, SequenceId, SourceMap, Speed, Time,
@@ -96,7 +96,14 @@ impl SpeedInput {
             SpeedInput::Text(t) => Speed::parse(t),
             SpeedInput::Fraction(s) => Ok(*s),
         }
-        .map_err(|e| CmdError::invalid(pointer, e.to_string()))
+        .map_err(|e| {
+            // Text that is not a speed came from the caller: labelled, not in the message (#368).
+            let error = CmdError::invalid(pointer, e.to_string());
+            match e.text() {
+                Some(text) => error.quoting(QuotedText::name(text)),
+                None => error,
+            }
+        })
     }
 }
 

@@ -194,7 +194,23 @@ fn what_is_not_a_run_is_invalid_and_changes_nothing() {
     let clips = FakeProbe::new()
         .with("/v/take1.mp4", FakeProbe::video("/v/take1.mp4", 3, false))
         .with("/v/take2.mp4", FakeProbe::video("/v/take2.mp4", 3, false));
-    assert_invalid(import(&h, clips, json!({"path": "/v/take1.mp4"})), "/path");
+    // The probe's refusal names its file in `quoted`, not in the message (#368).
+    match import(&h, clips, json!({"path": "/v/take1.mp4"})) {
+        Err(CmdError::Invalid {
+            path, msg, quoted, ..
+        }) => {
+            assert_eq!(path, "/path");
+            assert!(
+                msg.contains("made of pictures") && !msg.contains("take1"),
+                "{msg}"
+            );
+            assert_eq!(
+                quoted,
+                [cutweave_commands::QuotedText::path("/v/take1.mp4")]
+            );
+        }
+        other => panic!("{other:?}"),
+    }
     // An unknown bin folder.
     let unknown = import(
         &h,
