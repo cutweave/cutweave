@@ -286,7 +286,7 @@ impl Rig {
             step: 1,
             count: 8,
             quality: next.quality,
-            request: *next,
+            request: Some(*next),
         });
         section.exit_by_scope()
     }

@@ -519,10 +519,11 @@ fn ten_seconds_at_30_fps_deliver_exactly_300_frames_in_sync() {
     // ahead), here always on time.
     let requests = h.requests.lock().unwrap();
     for (i, hint) in hints.iter().enumerate().take(299) {
-        assert_eq!(hint.request, requests[i + 1], "hint after frame {i}");
+        assert_eq!(hint.request, Some(requests[i + 1]), "hint after frame {i}");
     }
-    assert_eq!(hints[10].request.t.flicks(), 11 * FRAME_30);
-    assert_eq!(hints[10].request.purpose, RenderPurpose::Playback);
+    let next = hints[10].request.unwrap();
+    assert_eq!(next.t.flicks(), 11 * FRAME_30);
+    assert_eq!(next.purpose, RenderPurpose::Playback);
 }
 
 #[test]
@@ -563,6 +564,16 @@ fn a_render_three_times_slower_than_real_time_drops_frames_but_never_stalls_audi
     // Audio was never paused or re-seeked to wait for video.
     let calls = h.audio.calls();
     assert_eq!((calls.seek, calls.play, calls.pause), (1, 1, 1));
+    // Issue #311: behind, the hints name no next request (it will skip that frame), so a
+    // source does not render ahead for nothing; the frames hinted are still listed.
+    {
+        let hints = h.hints.lock().unwrap();
+        assert!(hints.len() >= 90);
+        assert!(
+            hints.iter().skip(2).all(|hint| hint.request.is_none()),
+            "no request is promised while playback is behind"
+        );
+    }
     // Once the render-time prediction has settled, frames arrive when they are due (until the
     // playhead runs past the end of the content).
     let end = Time::from_secs(10).unwrap();

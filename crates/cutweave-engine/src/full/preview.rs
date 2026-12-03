@@ -687,20 +687,23 @@ impl FrameSource for PreviewSource {
     /// waiting for the pixels, so the GPU runs while the thread waits. The render that asks for
     /// exactly this frame on the same document collects it (`take_ahead`); any other lets it go.
     /// Same graph, same compositor, same pixels: only earlier. Stops with the token of the last
-    /// playback render.
+    /// playback render. Nothing is rendered ahead while playback is behind (the hint names no
+    /// request: the next one skips that frame).
     fn prefetch(&mut self, hint: &PrefetchHint) {
-        let request = hint.request;
-        let Some(cancel) = self.playing.clone() else {
-            return;
-        };
-        if request.purpose != RenderPurpose::Playback || cancel.is_cancelled() {
-            return;
-        }
         if self.ahead.take().is_some()
             && let Renderer::Gpu(c) = self.compositor.renderer()
         {
             c.discard_readbacks();
             self.ahead_counts.1 += 1;
+        }
+        let Some(request) = hint.request else {
+            return;
+        };
+        let Some(cancel) = self.playing.clone() else {
+            return;
+        };
+        if request.purpose != RenderPurpose::Playback || cancel.is_cancelled() {
+            return;
         }
         if !matches!(self.compositor.renderer(), Renderer::Gpu(_)) {
             return;

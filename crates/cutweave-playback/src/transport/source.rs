@@ -175,10 +175,11 @@ pub struct PrefetchHint {
     pub count: u32,
     /// The quality they will be rendered at.
     pub quality: Quality,
-    /// The request playback makes next if it stays on time: `next_frame` at `quality`, in the
-    /// layout the sink gives that quality. A source may render it ahead (issue #311), and use
-    /// that frame only when the next request is exactly this one on the same document.
-    pub request: RenderRequest,
+    /// The request playback makes next: `next_frame` at `quality`, in the layout the sink
+    /// gives that quality, while playback keeps up (`None` when it is behind and the next
+    /// request will skip that frame). A source may render it ahead (issue #311), and use that
+    /// frame only when the next request is exactly this one on the same document.
+    pub request: Option<RenderRequest>,
 }
 
 impl PrefetchHint {
@@ -256,14 +257,14 @@ mod tests {
             step: -2,
             count: 3,
             quality: Quality::FULL,
-            request: RenderRequest {
+            request: Some(RenderRequest {
                 target: PlaybackTarget::Sequence,
                 frame: 10,
                 t: Time::ZERO,
                 quality: Quality::FULL,
                 layout: FrameLayout::aligned(16, 16, crate::shm::PixelFormat::Rgba8, 256).unwrap(),
                 purpose: RenderPurpose::Playback,
-            },
+            }),
         };
         assert_eq!(h.frames().collect::<Vec<_>>(), vec![10, 8, 6]);
     }
