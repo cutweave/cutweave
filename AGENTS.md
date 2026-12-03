@@ -2,7 +2,7 @@
 
 Cutweave is an open-source desktop video editor and agent-native video environment: a Rust headless engine, an Electron + React UI, full MCP control, a cloud-first AI gateway and plugins at every layer. Canonical file for Codex, Gemini CLI, Cursor, Claude Code and others (`CLAUDE.md` imports it).
 
-**Current stage: Phase 1 (walking skeleton).** Phase 0 is done with a provisional go ([M0](docs/milestones/M0-go-no-go.md)); the FFmpeg spike (S3) is still blocked. The model, command bus, project persistence, `view` commands, editor shell and timeline renderer are merged. Media, playback, export, the API server, MCP and the CLI are next, so several crates are still stubs. Spikes (`spikes/`) are reference only.
+**Current stage: Phase 3 (text, captions and transcript editing; M3 is the public alpha).** Phase 2 is done: M2 was signed off on 2026-12-03 with two waivers ([M2 review](docs/reviews/m2-exit.md)), and its open issues moved to Phase 3. M0 and M1 are in [docs/milestones/](docs/milestones/). Spikes (`spikes/`) are reference only.
 
 ## Read before working
 
