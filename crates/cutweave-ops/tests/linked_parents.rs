@@ -12,7 +12,7 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::{H, P, assert_invalid, clip_of, id, item_id};
+use common::{H, P, assert_invalid, clip_of, id, item_id, secs, track_of};
 use cutweave_model::{GroupId, ItemId, MediaId, TrackId};
 use serde_json::{Value, json};
 
@@ -218,6 +218,102 @@ fn a_range_cut_through_parent_and_partners_leaves_them_one_parent() {
         .map(|m| clip_of(&h, *m).attached_to)
         .collect();
     assert_eq!(parents[0], parents[1]);
+}
+
+/// `item.move` of the parent onto one partner's track (`placement.rs`, `follow` and
+/// `settle_children`). That partner is detached and stays (INV-38); its group gets the same edit
+/// (INV-35), so the other partner is detached and stays too, and the pair stays aligned.
+#[test]
+fn a_parent_moved_onto_a_partners_track_leaves_both_partners_where_they_are() {
+    let (mut h, p, _, parent, picture, sound) = attached_pair();
+    let group = clip_of(&h, picture).linked_group;
+    let out = h.ok(
+        "item.move",
+        json!({"item": parent, "to_track": p.video, "start": "20s"}),
+    );
+    for partner in [picture, sound] {
+        let clip = clip_of(&h, partner);
+        assert_eq!(clip.attached_to, None);
+        assert_eq!(clip.start, secs(2));
+        assert_eq!(clip.linked_group, group);
+    }
+    assert_eq!(clip_of(&h, parent).start, secs(20));
+    let relinked: Vec<ItemId> = out["report"]["relinked"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| item_id(&r["item"]))
+        .collect();
+    assert!(
+        relinked.contains(&picture) && relinked.contains(&sound),
+        "{out}"
+    );
+    assert_partners_share_a_parent(&h);
+}
+
+/// The other ways a parent reaches a partner's track, or a partner the parent's: each placement
+/// mode at several times, with another item along, a duplicate of the parent or of the pair, and
+/// a paste of the pair with its rows starting on the parent's track. Whatever each does (or
+/// refuses), the document stays valid and partners share a parent.
+#[test]
+fn no_way_onto_a_partners_track_splits_partners() {
+    let modes = [None, Some("insert"), Some("overwrite"), Some("new_track")];
+    let mut applied = 0;
+    for mode in modes {
+        for start in ["0s", "1s", "2s", "3s", "5s", "6s", "8s", "20s"] {
+            // The parent alone, onto the picture's track.
+            let (mut h, p, _, parent, picture, _) = attached_pair();
+            let mut params = json!({"item": parent, "to_track": p.video, "start": start});
+            if let Some(m) = mode {
+                params["mode"] = json!(m);
+            }
+            eprintln!("case: parent moved, mode {mode:?}, start {start}");
+            applied += u32::from(h.run("item.move", params).is_ok());
+            assert_partners_share_a_parent(&h);
+
+            // The parent with another item of its track.
+            let (mut h2, p2, media2, parent2, _, _) = attached_pair();
+            let v2 = track_of(&h2, parent2);
+            let other = picture_at(&mut h2, p2, media2, v2, 30, 2);
+            let mut params =
+                json!({"items": [parent2, other], "to_track": p2.video, "start": start});
+            if let Some(m) = mode {
+                params["mode"] = json!(m);
+            }
+            eprintln!("case: two items moved, mode {mode:?}, start {start}");
+            applied += u32::from(h2.run("item.move", params).is_ok());
+            assert_partners_share_a_parent(&h2);
+
+            // A copy of the pair pasted with its rows starting on the parent's track.
+            let (mut h3, _, _, parent3, picture3, _) = attached_pair();
+            let v2 = track_of(&h3, parent3);
+            let pair = h3
+                .query("timeline.copy", json!({"items": [picture3]}))
+                .unwrap()["clipboard"]
+                .clone();
+            let mut params = json!({"payload": pair, "at": start, "track": v2});
+            if let Some(m) = mode {
+                params["mode"] = json!(m);
+            }
+            applied += u32::from(h3.run("timeline.paste", params).is_ok());
+            assert_partners_share_a_parent(&h3);
+
+            // Duplicates of the parent and of the pair.
+            for item in [parent, picture] {
+                let mut params = json!({"items": [item], "offset": start});
+                if let Some(m) = mode {
+                    params["mode"] = json!(m);
+                }
+                let (mut d, ..) = attached_pair();
+                applied += u32::from(d.run("item.duplicate", params).is_ok());
+                assert_partners_share_a_parent(&d);
+            }
+        }
+    }
+    assert!(
+        applied > 60,
+        "only {applied} edits ran: the table proves little"
+    );
 }
 
 /// `item.unlink` (`placement.rs`, `dissolve_orphans`: a group left with one member dissolves).
