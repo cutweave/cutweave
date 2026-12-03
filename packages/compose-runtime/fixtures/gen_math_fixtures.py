@@ -95,7 +95,8 @@ def in_out_of(f):
 
 
 def clamped(f):
-    return lambda t: f(clamp01(t))
+    """Inputs are clamped to 0..1 and the ends are exact."""
+    return lambda t: 0.0 if t <= 0.0 else 1.0 if t >= 1.0 else f(t)
 
 
 EASINGS = {
