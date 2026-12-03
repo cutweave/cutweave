@@ -38,8 +38,11 @@ fn main() {
         ),
     ];
     let rate = FrameRate::new(30, 1).expect("30 fps");
+    // Content, not speed: a machine busy with builds can deschedule a frame past the 50 ms
+    // watchdog. The fuel budget still bounds every frame.
     let limits = Limits {
         frame_cache: 0,
+        hard_time: std::time::Duration::from_secs(5),
         ..Limits::default()
     };
     for (name, source, props) in cases {
