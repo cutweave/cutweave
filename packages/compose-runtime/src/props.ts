@@ -143,7 +143,7 @@ class Prop {
     if (!fits(this.spec, value)) {
       throw new TypeError(
         this.spec.kind === "color"
-          ? `p.color(): default ${JSON.stringify(value)} is not a colour like "#7c5cff"`
+          ? `p.color(): default ${JSON.stringify(value)} is not a colour like "#rrggbb" or "#rrggbbaa"`
           : `p.${this.spec.kind}(): default ${JSON.stringify(value)} does not fit`,
       );
     }

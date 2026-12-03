@@ -116,7 +116,7 @@ export const jsxTypes = (): SceneChild => {
       <Rect
         w={10}
         h={10}
-        fill={{ kind: "linear", angle: 0, stops: [{ at: 0, color: "#000000" }] }}
+        fill={{ kind: "linear", angle: 0, stops: [{ at: 0, color: "#000000" }] }} // no-literals: allow
       />
       <Text font="Inter 700" size={20} anchor={{ x: 0.5, y: 0.5 }}>
         {"a"}
@@ -134,7 +134,7 @@ export const jsxTypes = (): SceneChild => {
   // @ts-expect-error a rectangle needs its size
   const noSize = <Rect w={1} />;
   // @ts-expect-error unknown props are errors (a typo is not silently ignored)
-  const typo = <Rect w={1} h={1} colour="#ffffff" />;
+  const typo = <Rect w={1} h={1} colour="white" />;
   const nested = (
     <Text>
       {/* @ts-expect-error <Text> holds text, not nodes */}

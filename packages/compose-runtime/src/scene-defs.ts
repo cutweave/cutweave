@@ -246,7 +246,8 @@ const anchor = {
 };
 
 const paint = {
-  fill: opt(ref("Paint", Paint, "How the inside is painted."), "#ffffff"),
+  // White by default; these colours are scene data, not UI colours (hence `no-literals: allow`).
+  fill: opt(ref("Paint", Paint, "How the inside is painted."), "#ffffff"), // no-literals: allow
   stroke: opt(ref("Paint", Paint, "How the outline is painted, centred on the edge."), "none"),
   strokeWidth: opt(number("Outline width in scene pixels."), 1),
 };
@@ -350,7 +351,7 @@ export const nodeDefs = {
         "Inter",
       ),
       size: opt(number("Font size in scene pixels."), 48),
-      fill: opt(ref("Paint", Paint, "How the glyphs are painted."), "#ffffff"),
+      fill: opt(ref("Paint", Paint, "How the glyphs are painted."), "#ffffff"), // no-literals: allow
       align: opt(
         oneOf(["left", "center", "right", "justify"], "How lines align in the box."),
         "left",
