@@ -111,6 +111,16 @@ fn headless_engine_opens_a_project_runs_a_command_and_shuts_down_cleanly() {
         ProjectStore::open(&folder),
         Err(ProjectIoError::Locked { .. })
     ));
+    // While it runs, the census sees the engine's threads, so an empty one later means they
+    // ended rather than that none was ever seen. It is taken before the edits: on Windows it
+    // takes seconds under load, longer than autosave's idle wait, which would then save the
+    // rename that this test expects to find only in the journal.
+    if let Some(running) = engine_threads() {
+        assert!(
+            running.iter().any(|n| n.starts_with("cutweave-")),
+            "{running:?}"
+        );
+    }
     new_document(&conn, "Lifecycle");
     let reply = conn
         .call(Call::new("project.rename", json!({ "name": "Renamed" })))
@@ -124,14 +134,6 @@ fn headless_engine_opens_a_project_runs_a_command_and_shuts_down_cleanly() {
     );
     assert_eq!(patched.payload()["actor"], "agent:cli");
     assert_eq!(patched.name(), "doc.patched");
-    // While it runs, the census sees the engine's threads, so an empty one later means they
-    // ended rather than that none was ever seen.
-    if let Some(running) = engine_threads() {
-        assert!(
-            running.iter().any(|n| n.starts_with("cutweave-")),
-            "{running:?}"
-        );
-    }
 
     drop(conn);
     engine.shutdown();
