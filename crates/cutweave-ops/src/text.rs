@@ -53,8 +53,13 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     Ok(())
 }
 
+/// A text model refusal: the name it is about, if any, is quoted beside the message (#368).
 fn text_error(prefix: &str, e: cutweave_model::text::TextError) -> CmdError {
-    CmdError::invalid(format!("{prefix}{}", e.path), e.msg)
+    let error = CmdError::invalid(format!("{prefix}{}", e.path), e.msg);
+    match e.name {
+        Some(name) => error.quoting(QuotedText::name(name)),
+        None => error,
+    }
 }
 
 /// The text item `id` for an edit: `NotFound`, `Invalid` for a clip, `Locked` on a locked track.

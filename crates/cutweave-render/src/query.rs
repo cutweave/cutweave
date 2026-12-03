@@ -433,6 +433,7 @@ struct Shot {
     image: Image,
     visible: Vec<VisibleItem>,
     hidden: Vec<HiddenItem>,
+    /// Nothing at this time but the sequence background: no clip and no title.
     background_only: bool,
     missing: Vec<String>,
 }
@@ -468,7 +469,9 @@ fn shoot(
         image,
         visible,
         hidden,
-        background_only: scene.layers.is_empty(),
+        // A title is content too (#371): only a frame with neither layers nor texts is the
+        // sequence background alone.
+        background_only: scene.layers.is_empty() && scene.texts.is_empty(),
         missing,
     })
 }

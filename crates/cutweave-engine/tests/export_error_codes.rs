@@ -217,12 +217,14 @@ fn encoder_failures_are_told_apart_by_their_code() {
         ),
         (
             MediaError::Backend {
+                path: None,
                 message: "video: the encoder returned an error".into(),
             },
             "encoder_failed",
         ),
         (
             MediaError::Unsupported {
+                path: None,
                 message: "no encoder for `h264`".into(),
             },
             "encoder_failed",

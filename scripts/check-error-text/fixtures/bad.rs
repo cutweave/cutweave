@@ -49,6 +49,20 @@ fn in_the_way(seq: &Sequence, track: TrackId, item: &Item) -> String {
     )
 }
 
+/// A nested error's own text (#368): read as a crate with every `NESTED` type.
+fn a_path_in_a_media_error(path: String, message: String) -> MediaError {
+    MediaError::Unsupported {
+        path: None,
+        // expect: error-text
+        message: format!("`{path}`: {message}"),
+    }
+}
+
+fn a_name_in_a_model_error(name: &str) -> TextError {
+    // expect: error-text
+    TextError::new("/style/name", format!("unknown style `{name}`"))
+}
+
 fn _unused() -> CmdError {
     CmdError::internal("x")
 }

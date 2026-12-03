@@ -1954,7 +1954,9 @@
     },
     "reason": {
       "locked": "It is open in another Cutweave window. Close it there, then try again.",
+      "lockedElsewhere": "It is open on another computer, or was not closed there. Close it on that computer, then try again.",
       "missing": "Cutweave could not find that project. Choose the project folder or its .cutweave file.",
+      "ambiguous": "That folder holds more than one project. Choose the .cutweave file to open.",
       "exists": "That folder already holds a project. Choose another name or location.",
       "readOnly": "This project is read-only. Use Save as to keep an editable copy.",
       "other": "The engine said: {message}",

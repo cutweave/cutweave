@@ -40,6 +40,18 @@ fn a_marked_site(name: &str) -> CmdError {
     CmdError::unsupported(format!("`{name}` acts on engine state"))
 }
 
+/// A nested error keeps the path in its own field (#368), and a parameter's pointer is ours.
+fn a_media_error_with_its_path_in_a_field(path: String, e: Error) -> MediaError {
+    MediaError::Backend {
+        path: Some(path),
+        message: format!("writing the file failed: {e}"),
+    }
+}
+
+fn a_keyframe_rule_at_a_pointer(pointer: &str) -> KeyframeError {
+    KeyframeError::rule(KeyframeRule::Kf3, format!("{pointer}/t"), "not an integer flick time")
+}
+
 /// A `-> String` helper that builds a path rather than a message: the lint reads it (its file
 /// builds errors), so it carries a marker, exactly as the real path builders do.
 fn not_an_error_at_all(dir: &str, name: &str) -> String {

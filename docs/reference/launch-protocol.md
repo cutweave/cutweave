@@ -62,7 +62,7 @@ cutweave engine [--headless] --port N [--token-stdin] [--project P] [--run-dir D
 Stdout carries JSON lines only. A failed start prints one error line before exiting:
 
 ```json
-{"event":"error","code":"project_locked","exit_code":10,"message":"the project is already open in another Cutweave process (pid 4242 on HOST, since unix time 1763900000)","holder":{"pid":4242,"host":"HOST","started":1763900000}}
+{"event":"error","code":"project_locked","exit_code":10,"message":"the project is already open in another Cutweave process; close it there, then open it again","holder":{"pid":4242,"host":"HOST","started":1763900000}}
 ```
 
 Human-readable diagnostics go to stderr; structured logs go to the log file. The log records where each start spent its time (`launch phases`, `engine start phases` and `subsystem start phases`, as `name=ms` pairs; `launch phases` also gives `run_at_unix_ms`, when the engine's own code began, so the process load is that minus the spawn time), how long the GPU took (`GPU device and compositors open`, or `the GPU did not open`, with milliseconds) and the capabilities probe (`media capabilities probed`).
