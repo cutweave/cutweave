@@ -20,8 +20,9 @@
 //!    should also abandon pending decodes. Return the document `rev` that was rendered.
 //! 2. `cached`: look the frame up in the preview frame cache (`cutweave-cache`, keyed by the
 //!    graph's cache key and `t`); never decode or render there.
-//! 3. `prefetch`: evaluate the hinted times and queue decodes of the active clips' next frames
-//!    in the decoder pool (arch §7), so playback finds them decoded.
+//! 3. `prefetch`: prepare the hinted frames: the media layer decodes ahead on its own (issue
+//!    #311), and the engine's source renders [`PrefetchHint::request`] ahead on the GPU, so the
+//!    next render only collects its pixels.
 //!
 //! The render thread must not allocate per frame (arch §10 "Threads"). The engine's source keeps
 //! its sequence index, scene, render graph and GPU objects across frames, and copies the mapped
@@ -174,6 +175,10 @@ pub struct PrefetchHint {
     pub count: u32,
     /// The quality they will be rendered at.
     pub quality: Quality,
+    /// The request playback makes next if it stays on time: `next_frame` at `quality`, in the
+    /// layout the sink gives that quality. A source may render it ahead (issue #311), and use
+    /// that frame only when the next request is exactly this one on the same document.
+    pub request: RenderRequest,
 }
 
 impl PrefetchHint {
@@ -251,6 +256,14 @@ mod tests {
             step: -2,
             count: 3,
             quality: Quality::FULL,
+            request: RenderRequest {
+                target: PlaybackTarget::Sequence,
+                frame: 10,
+                t: Time::ZERO,
+                quality: Quality::FULL,
+                layout: FrameLayout::aligned(16, 16, crate::shm::PixelFormat::Rgba8, 256).unwrap(),
+                purpose: RenderPurpose::Playback,
+            },
         };
         assert_eq!(h.frames().collect::<Vec<_>>(), vec![10, 8, 6]);
     }

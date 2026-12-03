@@ -524,18 +524,41 @@ impl RenderLoop {
                 let next = ema + (i128::from(elapsed_ns) - ema) / 4;
                 self.render_ema_ns = u64::try_from(next.max(0)).unwrap_or(0);
                 let step = i64::from(speed) * if rate.is_reverse() { -1 } else { 1 };
-                self.source.prefetch(&PrefetchHint {
-                    next_frame: target.saturating_add(step),
-                    step,
-                    count: self.config.prefetch_frames,
-                    quality: self.playing_quality(),
-                });
+                if let Some(hint) = self.hint(snap, target, step) {
+                    self.source.prefetch(&hint);
+                }
             }
             // Skip a frame that cannot be rendered instead of retrying it in a hot loop.
             Outcome::Failed => self.progress.last_frame = Some(target),
             Outcome::Cancelled | Outcome::Miss => {}
         }
         Tick::Busy
+    }
+
+    /// What playback asks for after `target` if it stays on time (`step` frames on): the
+    /// hint's frames and the exact next request (`None` without a layout for the quality).
+    fn hint(&self, snap: &Snapshot, target: i64, step: i64) -> Option<PrefetchHint> {
+        let next_frame = target.saturating_add(step);
+        let quality = self.playing_quality();
+        let layout = self.sink.layout(quality.scale).ok()?;
+        Some(PrefetchHint {
+            next_frame,
+            step,
+            count: self.config.prefetch_frames,
+            quality,
+            request: RenderRequest {
+                target: snap.target,
+                frame: next_frame,
+                t: snap.timing().frame_start(next_frame),
+                // The proxy toggle as `produce` reads it.
+                quality: Quality::new(
+                    quality.scale,
+                    self.shared.use_proxies.load(Ordering::Relaxed),
+                ),
+                layout,
+                purpose: RenderPurpose::Playback,
+            },
+        })
     }
 
     /// Host time at which the playhead reaches the next frame boundary.
