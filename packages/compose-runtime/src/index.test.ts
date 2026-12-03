@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { packageName } from "./index.ts";
 
-describe("@cutweave/compose-runtime", () => {
+describe("@cutweave/compose", () => {
   it("exports its package name", () => {
-    expect(packageName).toBe("@cutweave/compose-runtime");
+    expect(packageName).toBe("@cutweave/compose");
   });
 });
