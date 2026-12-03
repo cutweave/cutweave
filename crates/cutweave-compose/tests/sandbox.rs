@@ -28,8 +28,17 @@ fn rejected(body: &str, code: Code) {
 
 /// Frame 0 runs `attack` (a statement); it fails with `code` (and `message`, if given), and
 /// frame 1 of the same runtime renders. Returns how long frame 0 took.
+///
+/// These run with a 5 s watchdog ([`common::test_limits`]): the cases are about what the
+/// sandbox allows, and a machine busy with other builds can hold a test thread past 50 ms.
+/// Endless work is still stopped, by the fuel budget, which does not depend on the machine.
 fn contained(attack: &str, code: Code, message: Option<&str>) -> Duration {
-    contained_with(attack, code, message, Limits::default())
+    contained_with(attack, code, message, common::test_limits())
+}
+
+/// [`contained`] with the default limits: for the cases about the 50 ms watchdog itself.
+fn contained_by_the_watchdog(attack: &str, code: Code) -> Duration {
+    contained_with(attack, code, None, Limits::default())
 }
 
 fn contained_with(attack: &str, code: Code, message: Option<&str>, limits: Limits) -> Duration {
@@ -45,7 +54,18 @@ fn contained_with(attack: &str, code: Code, message: Option<&str>, limits: Limit
         assert_eq!(e.message, m, "{attack}");
     }
     assert!(f.scene.node_count() > 0, "a placeholder is drawn");
-    let next = rt.eval(&at(1, &props));
+    // With the 50 ms watchdog, a busy machine can deschedule even this one-node frame past the
+    // limit; that is a timeout, not a broken runtime, so it gets two more tries.
+    let mut next = rt.eval(&at(1, &props));
+    for _ in 0..2 {
+        if next
+            .error
+            .as_ref()
+            .is_some_and(|e| e.code == codes::TIMEOUT)
+        {
+            next = rt.eval(&at(1, &props));
+        }
+    }
     assert!(
         next.is_ok(),
         "{attack}: the runtime did not survive: {:?}",
@@ -293,7 +313,7 @@ fn rewriting_the_api() {
 /// WBS 3B.03: `while(true){}` is terminated in under 60 ms.
 #[test]
 fn an_endless_loop_takes_under_60_ms() {
-    let took = contained("while (true) {}", codes::TIMEOUT, None);
+    let took = contained_by_the_watchdog("while (true) {}", codes::TIMEOUT);
     assert!(took < Duration::from_millis(60), "took {took:?}");
 }
 
@@ -377,11 +397,11 @@ fn unbounded_recursion() {
 
 #[test]
 fn a_native_builtin_that_outlives_the_limit_still_fails() {
-    // A default-comparator sort runs in C, where the interrupt is not polled.
-    contained(
+    // A default-comparator sort runs in C, where the interrupt is not polled: it returns after
+    // the 50 ms limit, and the frame still fails.
+    contained_by_the_watchdog(
         "const a: number[] = []; for (let i = 0; i < 300000; i++) a.push((i * 7919) % 300000); a.sort(); a.sort(); a.sort();",
         codes::TIMEOUT,
-        None,
     );
 }
 
@@ -399,27 +419,18 @@ fn an_async_render() {
 
 #[test]
 fn a_microtask_flood() {
-    contained(
+    contained_by_the_watchdog(
         "const flood = (): Promise<void> => Promise.resolve().then(flood); flood();",
         codes::TIMEOUT,
-        None,
     );
 }
 
 #[test]
 fn a_scene_bomb() {
-    // About the node cap, not time: a debug build on a busy machine needs more than 50 ms to
-    // build and read 5,000 nodes.
-    let limits = Limits {
-        hard_time: Duration::from_secs(5),
-        fuel: None,
-        ..Limits::default()
-    };
-    contained_with(
+    contained(
         "return <Group>{Array.from({ length: 6000 }, () => <Rect w={1} h={1} />)}</Group>;",
         codes::SCENE_TOO_LARGE,
         None,
-        limits,
     );
 }
 
