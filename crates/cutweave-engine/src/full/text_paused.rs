@@ -20,7 +20,7 @@
 //! The engine's preview ring cannot be read from here, so a test-only [`Tap`] keeps a copy of
 //! the last frame the preview delivered to it.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, mpsc};
@@ -112,8 +112,7 @@ const WAIT: StdDuration = StdDuration::from_secs(60);
 
 fn call(conn: &Connection, name: &str, params: Value) -> Value {
     conn.call(Call::new(name, params))
-        .map(|r| r.output)
-        .unwrap_or_else(|e| panic!("{name}: {e:?}"))
+        .map_or_else(|e| panic!("{name}: {e:?}"), |r| r.output)
 }
 
 fn eventually<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
