@@ -22,7 +22,10 @@ use std::{
 use common::{H, assert_invalid};
 use cutweave_commands::{Access, CmdError, McpExposure};
 use cutweave_jobs::{JobError, JobState};
-use cutweave_model::{Extra, FrameRate, ImageSequence, MediaAsset, MediaId, Project};
+use cutweave_model::{
+    Extra, FontAsset, FontEmbedding, FontStyleKind, FrameRate, ImageSequence, MediaAsset, MediaId,
+    Project,
+};
 use cutweave_ops::{
     media::{AllowedRoots, FakeProbe},
     project::collect::{
@@ -829,4 +832,220 @@ fn the_estimate_counts_every_picture_and_a_run_with_pictures_gone_is_refused() {
     let of = |id: MediaId| missing.iter().find(|m| m["media_id"] == json!(id)).unwrap();
     assert_eq!(of(run)["missing_frames"], 3);
     assert_eq!(of(clip)["missing_frames"], Value::Null);
+}
+
+// ----- what may be copied (ADR-0058, #392) --------------------------------------------------
+
+/// The refusal of a collect whose sources lie outside the caller's folders: its pointer, the
+/// paths it quotes, and its message.
+fn refused_sources(r: Result<Value, CmdError>) -> (String, BTreeSet<String>, String) {
+    match r {
+        Err(CmdError::Invalid {
+            path, quoted, msg, ..
+        }) => (path, quoted.into_iter().map(|q| q.text).collect(), msg),
+        other => panic!("expected Invalid, got {other:?}"),
+    }
+}
+
+/// A font asset (hash `digit` x 64) at `path_abs` and `path_rel`.
+fn font(digit: char, path_abs: Option<String>, path_rel: Option<&str>) -> FontAsset {
+    FontAsset {
+        hash: digit.to_string().repeat(64),
+        family: format!("Family {digit}"),
+        style: FontStyleKind::Normal,
+        weight: 400,
+        weight_min: 400,
+        weight_max: 400,
+        variable: false,
+        file_name: "font.ttf".to_owned(),
+        size: 4,
+        path_abs,
+        path_rel: path_rel.map(str::to_owned),
+        license: None,
+        embedding: FontEmbedding::Installable,
+    }
+}
+
+/// The media call site: an agent (a caller with `allowed_roots`) collects only media inside the
+/// project's folder or its own folders. The others refuse the collect and its estimate, each
+/// named in `quoted`, and nothing is written; allowing their folders lets it run, and the file
+/// inside the project needed no folder of its own.
+#[test]
+fn an_agent_collects_media_only_from_the_project_or_its_folders() {
+    let f = fixture("roots-media");
+    let host = Host::new(None);
+    let dest = f.t.path("Allowed/Out");
+    let restricted = |roots: &[PathBuf]| {
+        let mut ctx = f.ctx(&host);
+        ctx.allowed_roots = Some(AllowedRoots::new(roots.iter().cloned()));
+        ctx
+    };
+    let outside = BTreeSet::from(
+        [
+            "Footage/day1/clip.mp4",
+            "Footage/day2/clip.mp4",
+            "Sounds/rain.wav",
+        ]
+        .map(|rel| s(&f.t.path(rel))),
+    );
+    for name in ["project.collect_estimate", "project.collect"] {
+        let r = f.call(
+            name,
+            &mut restricted(&[f.t.path("Allowed")]),
+            json!({"dest": s(&dest)}),
+        );
+        let (pointer, quoted, msg) = refused_sources(r);
+        assert_eq!(pointer, "/media", "{name}");
+        assert_eq!(quoted, outside, "{name}: every source outside is named");
+        assert!(msg.contains("and 2 more files"), "{name}: {msg}");
+        assert!(
+            !msg.contains("Footage") && !msg.contains("rain"),
+            "{name}: paths go in `quoted`, not the message: {msg}"
+        );
+    }
+    assert!(!dest.exists(), "nothing was copied");
+
+    let mut ctx = restricted(&[f.t.path("Allowed"), f.t.path("Footage"), f.t.path("Sounds")]);
+    let jobs = ctx.jobs.clone();
+    let out = f
+        .call("project.collect", &mut ctx, json!({"dest": s(&dest)}))
+        .unwrap();
+    let id = serde_json::from_value(out["job_id"].clone()).unwrap();
+    let done = jobs.wait(id, Duration::from_secs(30)).unwrap();
+    assert_eq!(done.state, JobState::Succeeded, "{done:?}");
+    assert!(dest.join("media").join("assets").join("logo.mp4").exists());
+
+    // The editor (no `allowed_roots`) is not asked yet: #393.
+    let plan = f
+        .call(
+            "project.collect_estimate",
+            &mut f.ctx(&host),
+            json!({"dest": s(&f.t.path("Elsewhere"))}),
+        )
+        .unwrap();
+    assert_eq!(plan["files"], 4);
+}
+
+/// A link inside the project's folder that leads out of it is not inside the project: where a
+/// file really is decides, as for the folders an agent may use.
+#[test]
+fn a_link_out_of_the_project_folder_is_not_inside_it() {
+    let mut f = fixture("roots-link");
+    let secret = f.t.write("Secret/key.mp4", b"secret");
+    let link = f.t.path("Promo/linked");
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(f.t.path("Secret"), &link).is_ok();
+    // Symlinks need a privilege on Windows; a junction (resolved the same way) does not.
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_dir(f.t.path("Secret"), &link).is_ok()
+        || std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(&link)
+            .arg(f.t.path("Secret"))
+            .output()
+            .is_ok_and(|o| o.status.success());
+    #[cfg(not(any(unix, windows)))]
+    let linked = false;
+    assert!(
+        linked || !cfg!(any(unix, windows)),
+        "could not create a link"
+    );
+    if !linked {
+        return;
+    }
+    let through = s(&link.join("key.mp4"));
+    assert_ne!(through, secret);
+    f.h.add_video(&through, 2, false);
+    let host = Host::new(None);
+    let mut ctx = f.ctx(&host);
+    ctx.allowed_roots = Some(AllowedRoots::new([
+        f.t.path("Allowed"),
+        f.t.path("Footage"),
+        f.t.path("Sounds"),
+    ]));
+    let (pointer, quoted, _) = refused_sources(f.call(
+        "project.collect_estimate",
+        &mut ctx,
+        json!({"dest": s(&f.t.path("Allowed/Out"))}),
+    ));
+    assert_eq!(pointer, "/media");
+    assert_eq!(quoted, BTreeSet::from([through]));
+}
+
+/// The font call site: a font's `path_abs` is checked like a media file's, and its `path_rel`
+/// is resolved through `inside`, so one that leaves the project's folder names no file, for the
+/// editor too. A font with a copy inside the project is taken from there.
+#[test]
+fn an_agent_collects_fonts_only_from_the_project_or_its_folders() {
+    let f = fixture("roots-font");
+    let host = Host::new(None);
+    let dest = f.t.path("Allowed/Out");
+    let licensed = f.t.write("System/Fonts/paid.ttf", b"paid");
+    let escaped = f.t.write("Secret/key.ttf", b"key!");
+    f.t.write("Promo/fonts/kept.ttf", b"kept");
+    let media = [f.t.path("Allowed"), f.t.path("Footage"), f.t.path("Sounds")];
+    let ctx_with = |fonts: &[FontAsset], roots: Option<&[PathBuf]>| {
+        let mut ctx = f.ctx(&host);
+        for font in fonts {
+            ctx.doc.assets.fonts.insert(font.hash.clone(), font.clone());
+        }
+        ctx.allowed_roots = roots.map(|r| AllowedRoots::new(r.iter().cloned()));
+        ctx
+    };
+    let estimate =
+        |ctx: &mut CollectCtx| f.call("project.collect_estimate", ctx, json!({"dest": s(&dest)}));
+
+    // A font file elsewhere on the disk (a licensed one, say) needs the user's say.
+    let paid = font('a', Some(licensed.clone()), None);
+    let (pointer, quoted, _) = refused_sources(estimate(&mut ctx_with(
+        std::slice::from_ref(&paid),
+        Some(&media),
+    )));
+    assert_eq!(pointer, "/fonts");
+    assert_eq!(quoted, BTreeSet::from([licensed.clone()]));
+
+    // `path_rel` that climbs out of the project is not followed, for the editor either: the
+    // font is left as it is, like a font whose file is gone.
+    let climbing = font('b', None, Some("../Secret/key.ttf"));
+    let doc = ctx_with(std::slice::from_ref(&climbing), None).doc;
+    let plan = plan_collect(&doc, Some(&f.root()), &options(&dest));
+    assert!(
+        plan.files
+            .iter()
+            .all(|p| p.from.as_path() != Path::new(&escaped)),
+        "{:?}",
+        plan.files
+    );
+    assert_eq!(plan.doc.assets.fonts[&climbing.hash], climbing);
+    assert_eq!(
+        estimate(&mut ctx_with(std::slice::from_ref(&climbing), Some(&media))).unwrap()["files"],
+        4
+    );
+
+    // The project's own copy is taken before `path_abs`, which then needs nobody's say.
+    let kept = font('c', Some(licensed), Some("fonts/kept.ttf"));
+    let out = estimate(&mut ctx_with(std::slice::from_ref(&kept), Some(&media))).unwrap();
+    assert_eq!(out["files"], 5);
+    let plan = plan_collect(
+        &ctx_with(std::slice::from_ref(&kept), None).doc,
+        Some(&f.root()),
+        &options(&dest),
+    );
+    assert!(
+        plan.files
+            .iter()
+            .any(|p| p.from == f.t.path("Promo/fonts/kept.ttf")),
+        "{:?}",
+        plan.files
+    );
+
+    // Allowing the folder lets the licensed font go in.
+    let mut allowed = media.to_vec();
+    allowed.push(f.t.path("System"));
+    assert_eq!(
+        estimate(&mut ctx_with(std::slice::from_ref(&paid), Some(&allowed))).unwrap()["files"],
+        5
+    );
 }

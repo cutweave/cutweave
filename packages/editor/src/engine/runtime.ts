@@ -475,8 +475,10 @@ export function startEngineRuntime(
         rpc.on("project.closed", () => stores.takes?.getState().clear()),
         rpc.on("project.connection_opened", (c) => stores.agents?.getState().opened(c)),
         rpc.on("project.connection_closed", (c) => stores.agents?.getState().closed(c)),
+        // The newest on the next task: a page slower than 30 renders a second must not queue
+        // them up behind the answer of a pause (issue #271).
         rpc.onUntyped("playback.state", (payload) =>
-          stores.playback.getState().applyState(payload),
+          stores.playback.getState().applyEvent(payload),
         ),
         // The mixer's meters (WP-2E.05): a bus of their own, not a store the timeline reads.
         connectMeters(rpc, stores.playback),

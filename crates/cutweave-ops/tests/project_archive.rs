@@ -593,6 +593,11 @@ fn archive_refuses_what_cannot_be_archived() {
     ctx.allowed_roots = Some(AllowedRoots::new([f.t.path("Allowed")]));
     assert_invalid(run(zip(&f.t.path("Out/B.zip")), &mut ctx), "/dest");
     assert_invalid(run(folder(&f.t.path("Out/B")), &mut ctx), "/dest");
+    // Into an allowed folder, but with media from elsewhere: those need the user's say
+    // (ADR-0058, #392), and nothing is written.
+    assert_invalid(run(zip(&f.t.path("Allowed/B.zip")), &mut ctx), "/media");
+    assert_invalid(run(folder(&f.t.path("Allowed/B")), &mut ctx), "/media");
+    assert!(!f.t.path("Allowed").exists());
     // A missing media file.
     fs::remove_file(f.t.path("Sounds/rain.wav")).unwrap();
     assert_invalid(run(folder(&f.t.path("Out/C")), &mut f.ctx(&host)), "/media");

@@ -96,6 +96,13 @@ pub struct DecodeOpts {
     /// `None` makes the decoder build it on open, which reads the whole file: pass it whenever
     /// it is known ([`DecoderPool`](crate::DecoderPool) does after its first decoder).
     pub index: Option<Arc<FrameIndex>>,
+    /// Frames a pooled decoder decodes ahead of its caller on its own thread, between calls
+    /// (0: none, the default). Only [`DecoderPool`](crate::DecoderPool) reads it, per call: a
+    /// lease checked out with it keeps that many frames after the last one it returned decoded
+    /// and waiting, so a reader in presentation order (playback) finds them ready (issue #311).
+    /// It is the caller's choice, not the decoder's, so [`same_decoder`](Self::same_decoder)
+    /// ignores it.
+    pub read_ahead: u8,
 }
 
 impl DecodeOpts {
@@ -134,8 +141,16 @@ impl DecodeOpts {
         self
     }
 
+    /// The same options asking a pooled decoder to keep `frames` decoded ahead
+    /// ([`read_ahead`](Self::read_ahead)).
+    #[must_use]
+    pub fn with_read_ahead(mut self, frames: u8) -> DecodeOpts {
+        self.read_ahead = frames;
+        self
+    }
+
     /// Whether decoders opened with `self` and with `other` behave the same (everything but the
-    /// index, which only saves the scan).
+    /// index, which only saves the scan, and the read-ahead, which is the caller's).
     #[must_use]
     pub fn same_decoder(&self, other: &DecodeOpts) -> bool {
         (

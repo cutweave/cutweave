@@ -40,6 +40,9 @@ pub const SEC: i64 = 705_600_000;
 pub struct Setup {
     /// Tiny synthetic media, the software renderer, seconds instead of minutes.
     pub smoke: bool,
+    /// Play through the system's audio output device instead of the null output
+    /// (`--audio device`).
+    pub device_audio: bool,
 }
 
 /// A source file a benchmark plays.
@@ -397,8 +400,13 @@ impl Rig {
         } else {
             GpuConfig::Auto
         };
-        // The null clock: no sound card, no dependence on what else is playing on the machine.
-        engine_config.audio = AudioConfig::Null;
+        // The null clock: no sound card, no dependence on what else is playing on the machine;
+        // the device only when a probe times what the device adds (`--audio device`).
+        engine_config.audio = if setup.device_audio {
+            AudioConfig::Default
+        } else {
+            AudioConfig::Null
+        };
         engine_config.subsystems = Some(Box::new(full));
         engine_config.port = Some(0);
         engine_config.api.run_dir = Some(scratch.join("run"));
@@ -592,6 +600,22 @@ fn sweep(secs: u32, step: u32, a: &Value, b: &Value) -> Vec<Value> {
     keys
 }
 
+/// How far video layer `n` of the playback scene swings from the canvas centre, in canvas
+/// units (x of the width, y of the height): a 24th and a 30th of the canvas per layer.
+#[must_use]
+pub fn layer_swing(n: u32) -> (f64, f64) {
+    let k = f64::from(n + 1);
+    (k / 24.0, k / 30.0)
+}
+
+/// How far the caption swings sideways from the centre, in canvas widths.
+pub const CAPTION_SWING: f64 = 1.0 / 8.0;
+/// The caption's offset below the centre, in canvas heights.
+pub const CAPTION_Y: f64 = 1.0 / 3.0;
+// On the canvas: within half a canvas of the centre (issue #311).
+const _: () = assert!(CAPTION_SWING > 0.0 && CAPTION_SWING < 0.5);
+const _: () = assert!(CAPTION_Y > 0.0 && CAPTION_Y < 0.5);
+
 /// The playback benchmark's project: three video layers of `secs` seconds with transform
 /// animation, the top two blended with Screen and Multiply (the stand-ins for two effects until
 /// the effects of P4 exist), and an animated caption on top. Layer 0 carries the sound.
@@ -630,8 +654,6 @@ pub fn build_layers(
         )?;
         items.push(out["clips"][0].clone());
     }
-    let w = f64::from(width);
-    let h = f64::from(height);
     // Layers 1 and 2 are the "effects": a blend mode each, at a opacity that keeps both visible.
     for (item, mode) in items[1..].iter().zip(["screen", "multiply"]) {
         rig.call(
@@ -640,10 +662,12 @@ pub fn build_layers(
         )?;
     }
     // Every layer moves, scales and turns for the whole length, so the compositor has a new
-    // transform to build on every frame.
+    // transform to build on every frame. Positions are in canvas units (1.0 = the canvas width
+    // or height, arch §4.2), so every layer stays on the canvas and is composited (#311: they
+    // were given in pixels, which put them hundreds of canvases away, so the compositor culled
+    // all three and only decoded them).
     for (n, item) in (0_u32..).zip(items.iter()) {
-        let swing = w / 24.0 * f64::from(n + 1);
-        let ys = h / 30.0 * f64::from(n + 1);
+        let (swing, ys) = layer_swing(n);
         let keys = |prop: &str, a: Value, b: Value| {
             rig.call(
                 "keyframe.set",
@@ -677,8 +701,8 @@ pub fn build_layers(
     rig.call(
         "keyframe.set",
         json!({"item": caption, "prop": "transform.position",
-               "keys": sweep(secs, 3, &json!({"x": -w / 8.0, "y": h / 3.0}),
-                             &json!({"x": w / 8.0, "y": h / 3.0}))}),
+               "keys": sweep(secs, 3, &json!({"x": -CAPTION_SWING, "y": CAPTION_Y}),
+                             &json!({"x": CAPTION_SWING, "y": CAPTION_Y}))}),
     )?;
     items.push(caption);
     Ok(Built {
@@ -772,4 +796,23 @@ pub fn build_single(
         fps,
         secs,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Issue #311: positions are in canvas units, so the scene's layers and caption must stay
+    /// within half a canvas of the centre to be on screen (layers scale by at most 1.15).
+    #[test]
+    fn the_playback_scene_stays_on_the_canvas() {
+        for n in 0..3 {
+            let (x, y) = layer_swing(n);
+            assert!(
+                x > 0.0 && x <= 0.5 && y > 0.0 && y <= 0.5,
+                "layer {n}: {x}, {y}"
+            );
+        }
+        // The caption's offsets are checked where they are declared (`const` assertions).
+    }
 }

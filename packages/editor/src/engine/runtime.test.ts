@@ -6,7 +6,7 @@ import {
   ManualTimers,
   type SentMessage,
 } from "@cutweave/protocol/test-support/fake-socket";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPrefsStore } from "../prefs/prefsStore.ts";
 import { createDocStore } from "../state/docStore.ts";
 import { createJobStore } from "../state/jobStore.ts";
@@ -146,7 +146,10 @@ describe("startEngineRuntime", () => {
     engine.last.emit("playback.state", { state: "playing", rate: 1, playhead: 99 });
     expect(stores.doc.getState().project?.meta.name).toBe("two");
     expect(stores.jobs.getState().jobs["job_1" as never]?.state).toBe("running");
-    expect(stores.playback.getState()).toMatchObject({ mode: "playing", playhead: 99 });
+    // Playback events are applied on the next task, the newest of them (issue #271).
+    await vi.waitFor(() =>
+      expect(stores.playback.getState()).toMatchObject({ mode: "playing", playhead: 99 }),
+    );
     await runtime.stop();
   });
 
