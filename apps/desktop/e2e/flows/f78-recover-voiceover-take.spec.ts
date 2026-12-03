@@ -3,9 +3,11 @@
 // project with a clip, then the record button, and while the take records the engine dies (fault
 // injection, `killEngine`, as in F11). The supervisor restarts it and reopens the project, which
 // finds the take in `generated/recordings/` that no asset refers to, repairs its header and says
-// so: a warning notice with Import and Not now. Not now leaves the file and nothing in the bin,
-// and the next time the project opens the take is offered again; Import puts it in the media bin
-// like any import, and once that is saved the project offers nothing more.
+// so: a warning notice with Import and Not now. The editor forgets the take that died with the
+// engine, so its toolbar offers a new one, and says the recording stopped (#419). Not now leaves
+// the file and nothing in the bin, and the next time the project opens the take is offered
+// again; Import puts it in the media bin like any import, and once that is saved the project
+// offers nothing more.
 //
 // Like F72 this needs the full engine (`realMedia: true`): recording is the audio subsystem's, so
 // the flow skips without the corpus or an engine built with FFmpeg. No microphone is involved:
@@ -133,6 +135,13 @@ test.describe("F78 a voiceover take a crash left behind", () => {
         await killEngine(app);
         await expect(engineChip(page)).toHaveText("Reconnecting");
         await expect(engineChip(page)).toHaveText("Engine connected", BOUND);
+        // #419: the take ended with the engine that recorded it. The toolbar offers a new take
+        // again, and the person is told why the recording stopped.
+        await expect(page.getByRole("button", { name: "Stop recording" })).toHaveCount(0);
+        await expect(recordButton(page)).toBeEnabled();
+        await expect(toast(page, "Recording stopped")).toContainText(
+          "The engine restarted during the take.",
+        );
 
         // 3. It found the take the crash left behind and says so, waiting for an answer.
         await expect(offer(page)).toBeVisible(BOUND);

@@ -7909,6 +7909,14 @@
     "message": "The microphone stopped",
     "args": []
   },
+  "timeline.recordInterruptedTitle": {
+    "message": "Recording stopped",
+    "args": []
+  },
+  "timeline.recordInterrupted": {
+    "message": "The engine restarted during the take. The audio recorded until then stays in the project folder, and the project offers it for import.",
+    "args": []
+  },
   "timeline.history.move": {
     "message": "Move clip",
     "args": []

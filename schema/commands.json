@@ -19259,7 +19259,9 @@
                     "x-ui": {
                       "advanced": true,
                       "keyframeable": true,
-                      "step": 1.0,
+                      "scale": 100.0,
+                      "step": 0.01,
+                      "unit": "%",
                       "widget": "vec2"
                     }
                   },
@@ -19288,8 +19290,9 @@
                     ],
                     "x-ui": {
                       "keyframeable": true,
-                      "step": 1.0,
-                      "unit": "px",
+                      "scale": 100.0,
+                      "step": 0.01,
+                      "unit": "%",
                       "widget": "vec2"
                     }
                   },
