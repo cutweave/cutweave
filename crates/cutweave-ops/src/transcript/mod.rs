@@ -101,8 +101,8 @@ fn update(
         f(&mut transcript)?;
         if let Some(problem) = transcript.problem() {
             return Err(CmdError::internal(format!(
-                "a transcript command left transcript `{id}` invalid at {}: {}",
-                problem.path, problem.msg
+                "a transcript command left transcript `{id}` invalid: {}",
+                problem.msg
             )));
         }
         doc.transcripts.insert(id, transcript);
@@ -453,8 +453,8 @@ impl Command for TranscriptImport {
         };
         if let Some(problem) = transcript.problem() {
             return Err(CmdError::internal(format!(
-                "an imported transcript is invalid at {}: {}",
-                problem.path, problem.msg
+                "an imported transcript is invalid: {}",
+                problem.msg
             )));
         }
         tx.update(|doc| {
