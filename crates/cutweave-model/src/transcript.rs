@@ -41,8 +41,6 @@ pub const MAX_WORD_CHARS: usize = 200;
 pub const MAX_SPEAKERS: usize = 64;
 /// Longest speaker label, in characters.
 pub const MAX_SPEAKER_LABEL_CHARS: usize = 80;
-/// Longest transcript name, in characters.
-pub const MAX_TRANSCRIPT_NAME_CHARS: usize = 255;
 /// Most segments in one transcript.
 pub const MAX_SEGMENTS: usize = 200_000;
 /// Longest text of a provenance field (provider, model, format), in characters.
@@ -278,9 +276,6 @@ pub struct Provenance {
 pub struct Transcript {
     /// The transcript id (also its key in `Project::transcripts`).
     pub id: TranscriptId,
-    /// A name for lists: 1 to 255 characters without control characters. Absent: the source's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
     /// What it was made from.
     pub source: TranscriptSource,
     /// The language of the speech, as a BCP 47 tag (`en`, `pt-BR`). Absent when unknown.
@@ -353,20 +348,6 @@ pub fn speaker_label_problem(label: &str) -> Option<&'static str> {
     }
 }
 
-/// Why `name` cannot be a transcript's name, or `None` if it can.
-#[must_use]
-pub fn transcript_name_problem(name: &str) -> Option<&'static str> {
-    if name.trim().is_empty() {
-        Some("a transcript name must not be empty")
-    } else if name.chars().count() > MAX_TRANSCRIPT_NAME_CHARS {
-        Some("a transcript name must be at most 255 characters")
-    } else if name.chars().any(char::is_control) {
-        Some("a transcript name must not contain control characters")
-    } else {
-        None
-    }
-}
-
 /// Why `tag` cannot be a transcript's language, or `None` if it can: a BCP 47 shape (`en`,
 /// `pt-BR`, `zh-Hant-TW`): a 2 to 3 letter language, then parts of 1 to 8 letters or digits.
 #[must_use]
@@ -400,7 +381,6 @@ impl Transcript {
     pub fn new(id: TranscriptId, source: TranscriptSource) -> Transcript {
         Transcript {
             id,
-            name: None,
             source,
             language: None,
             words: Vec::new(),
@@ -418,7 +398,6 @@ impl Transcript {
     pub fn without_words(&self) -> Transcript {
         Transcript {
             id: self.id,
-            name: self.name.clone(),
             source: self.source.clone(),
             language: self.language.clone(),
             words: Vec::new(),
@@ -454,12 +433,6 @@ impl Transcript {
         Some((self.words.first()?.start, self.words.last()?.end))
     }
 
-    /// The name shown: the stored one, else `None`.
-    #[must_use]
-    pub fn display_name(&self) -> Option<&str> {
-        self.name.as_deref()
-    }
-
     /// The first thing wrong with the transcript, or `None` if it is valid: the rules of the
     /// [module](self). The same check backs every command and `Project::validate`.
     #[must_use]
@@ -482,9 +455,6 @@ impl Transcript {
     }
 
     fn check_header(&self, found: &mut Problems) {
-        if let Some(m) = self.name.as_deref().and_then(transcript_name_problem) {
-            found.add("/name", m);
-        }
         if let Some(m) = self.language.as_deref().and_then(language_problem) {
             found.add("/language", m);
         }

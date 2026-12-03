@@ -128,10 +128,9 @@ pub use time::{
 pub use timecode::{TIME_INPUT_PATTERN, TimeInput, Timecode};
 pub use transcript::{
     MAX_LANGUAGE_CHARS, MAX_PROVENANCE_CHARS, MAX_SEGMENTS, MAX_SPEAKER_LABEL_CHARS, MAX_SPEAKERS,
-    MAX_TRANSCRIPT_NAME_CHARS, MAX_TRANSCRIPT_WORDS, MAX_TRANSCRIPTS, MAX_WORD_CHARS, Provenance,
-    ProvenanceOrigin, Segment, SourceRange, Speaker, Transcript, TranscriptError, TranscriptSource,
-    Word, WordFlag, WordKind, language_problem, speaker_label_problem, transcript_name_problem,
-    word_text_problem,
+    MAX_TRANSCRIPT_WORDS, MAX_TRANSCRIPTS, MAX_WORD_CHARS, Provenance, ProvenanceOrigin, Segment,
+    SourceRange, Speaker, Transcript, TranscriptError, TranscriptSource, Word, WordFlag, WordKind,
+    language_problem, speaker_label_problem, word_text_problem,
 };
 pub use validate::{
     Invariant, MAX_CANVAS_SIDE, MAX_SEQUENCE_FPS, SEQUENCE_SAMPLE_RATES, TRACK_HEIGHTS,

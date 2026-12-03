@@ -354,6 +354,10 @@ name = "track"
 purpose = "add, remove, reorder tracks; mute, solo, lock, hide"
 
 [[namespace]]
+name = "transcript"
+purpose = "the words of a recording with times: import words or subtitles, read, search, fix a word, name the speakers"
+
+[[namespace]]
 name = "view"
 purpose = "what the user sees in the app: playhead, selection, zoom"
 
@@ -430,4 +434,12 @@ purpose = "what the user sees in the app: playhead, selection, zoom"
 "track.add" = ["layer", "new"]
 "track.set" = ["silence", "unmute", "unlock", "show", "volume", "rename"]
 "track.set_gain" = ["fader", "automation", "mix", "duck"]
+"transcript.delete" = ["remove", "discard", "words", "captions", "speech"]
+"transcript.edit_word" = ["fix", "correct", "typo", "misheard", "spelling", "word", "retype", "change"]
+"transcript.get" = ["words", "read", "speech", "said", "dialogue", "script", "who spoke", "speakers"]
+"transcript.import" = ["srt", "subtitles", "words", "script", "dialogue", "captions", "paste", "speech"]
+"transcript.list" = ["speech", "words", "dialogue", "script", "subtitles"]
+"transcript.rename_speaker" = ["speaker", "name", "label", "who", "person", "host", "guest"]
+"transcript.search" = ["find", "said", "mention", "phrase", "word", "quote", "keyword", "grep", "dialogue", "speech"]
+"transcript.set_speaker" = ["speaker", "who", "diarize", "person", "host", "guest", "attribute"]
 "view.set_playhead" = ["seek", "jump", "go", "scrub"]

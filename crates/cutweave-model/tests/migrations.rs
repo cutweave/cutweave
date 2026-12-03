@@ -663,7 +663,6 @@ fn expected_transcripts() -> Project {
             }),
         },
     );
-    spoken.name = Some("Interview".into());
     spoken.language = Some("en".into());
     spoken.provenance = Provenance {
         origin: ProvenanceOrigin::Ai,
