@@ -1,0 +1,90 @@
+<!-- @dsCard group="Text" height=560 -->
+<div class="cw-demo" style="align-items:flex-start;gap:var(--space-4)">
+  <div class="cw-tinsp" style="width:calc(var(--field-width) + var(--space-12) * 2 + var(--space-4));gap:var(--space-2)">
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Family</span>
+      <button class="cw-select cw-select--sm" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Font family Inter"><span class="cw-select__value">Inter</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Family</span>
+      <button class="cw-select cw-select--sm" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Font family Inter"><span class="cw-select__value">Inter</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Family</span>
+      <button class="cw-select cw-select--sm" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Font family, mixed"><span class="cw-select__value" style="color:var(--text-muted)">Mixed</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Family</span>
+      <button class="cw-select cw-select--sm" type="button" data-state="missing" aria-haspopup="dialog" aria-expanded="false" aria-label="Font family Gotham, missing" aria-describedby="fp-missing-note"><svg class="cw-icon cw-icon--sm cw-select__warn" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span class="cw-select__value">Gotham</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <p id="fp-missing-note" class="cw-tinsp__note cw-tinsp__note--warning caption">Not on this computer. Shows in Inter.</p>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Weight</span>
+      <button class="cw-select cw-select--sm" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Font weight Extra bold"><span class="cw-select__value">Extra bold</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label" style="color:var(--text-disabled)">Family</span>
+      <button class="cw-select cw-select--sm" type="button" disabled aria-label="Font family Inter, track locked"><span class="cw-select__value">Inter</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <span class="cw-demo__cap">Trigger: default, open, mixed, missing (with its note), the Weight row under it, locked</span>
+  </div>
+
+  <div class="cw-fontpicker" role="dialog" aria-label="Font family">
+    <div class="cw-fontpicker__head">
+      <div class="cw-search"><svg class="cw-icon cw-search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="cw-field cw-search__input body" type="search" placeholder="Search fonts" aria-label="Search fonts" role="combobox" aria-expanded="true" aria-controls="fp-list-a" aria-activedescendant="fp-a-bebas"></div>
+      <button class="cw-select cw-select--sm cw-select--fill" type="button" aria-haspopup="menu" aria-label="Font category All fonts"><span class="cw-select__value">All fonts</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="cw-fontpicker__list" id="fp-list-a" role="listbox" aria-label="Fonts">
+      <p class="cw-fontpicker__heading label">Recent</p>
+      <div class="cw-fontpicker__item" role="option" aria-selected="true"><span class="cw-fontpicker__check"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cw-fontpicker__face title" style="font-family:'Inter',var(--font-ui)">Inter</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+      <div class="cw-fontpicker__item" id="fp-a-bebas" role="option" aria-selected="false" data-active="true"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bebas Neue',fantasy">Bebas Neue</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Playfair Display',serif">Playfair Display</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+      <p class="cw-fontpicker__heading label">All fonts</p>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Anton',fantasy">Anton</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bangers',fantasy">Bangers</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bebas Neue',fantasy">Bebas Neue</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Cascadia Mono',var(--font-mono)">Cascadia Mono</span><span class="cw-fontpicker__meta caption" title="Installed on this computer. Other computers may not have it."><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-label="Only on this computer"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Variable</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Caveat',cursive">Caveat</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="true"><span class="cw-fontpicker__check"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cw-fontpicker__face title" style="font-family:'Inter',var(--font-ui)">Inter</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'JetBrains Mono',var(--font-mono)">JetBrains Mono</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Lobster',cursive">Lobster</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Lora',serif">Lora</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Montserrat',var(--font-display)">Montserrat</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+    </div>
+    <div class="cw-fontpicker__foot">
+      <button class="cw-btn cw-btn--ghost cw-btn--sm" type="button"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Add font file…</button>
+      <span class="cw-fontpicker__status caption" role="status"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Finding fonts…</span>
+    </div>
+  </div>
+
+  <div class="cw-fontpicker" role="dialog" aria-label="Font family">
+    <div class="cw-fontpicker__notice body" role="status">
+      <svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div class="cw-fontpicker__notice-text"><span>Gotham is not on this computer. The text shows in Inter until you pick another font or find the file.</span><button class="cw-btn cw-btn--sm" type="button">Find font file…</button></div>
+    </div>
+    <div class="cw-fontpicker__head">
+      <div class="cw-search"><svg class="cw-icon cw-search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="cw-field cw-search__input body" type="search" placeholder="Search fonts" aria-label="Search fonts" role="combobox" aria-expanded="true" aria-controls="fp-list-b"></div>
+      <button class="cw-select cw-select--sm cw-select--fill" type="button" aria-haspopup="menu" aria-label="Font category Display"><span class="cw-select__value">Display</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="cw-fontpicker__list" id="fp-list-b" role="listbox" aria-label="Fonts">
+      <p class="cw-fontpicker__heading label">In this project</p>
+      <div class="cw-fontpicker__item" role="option" aria-selected="true" aria-disabled="true" data-state="missing"><span class="cw-fontpicker__check"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cw-fontpicker__face title">Gotham</span><span class="cw-fontpicker__meta caption"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Missing</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Brand Sans',var(--font-display)">Brand Sans</span><span class="cw-fontpicker__meta caption">2 styles</span></div>
+      <p class="cw-fontpicker__heading label">Display</p>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Anton',fantasy">Anton</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bangers',fantasy">Bangers</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bebas Neue',fantasy">Bebas Neue</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Lobster',cursive">Lobster</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+      <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Oswald',fantasy">Oswald</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+    </div>
+    <div class="cw-fontpicker__foot">
+      <button class="cw-btn cw-btn--ghost cw-btn--sm" type="button"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Add font file…</button>
+    </div>
+  </div>
+</div>

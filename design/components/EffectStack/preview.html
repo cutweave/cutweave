@@ -1,0 +1,161 @@
+<!-- @dsCard group="Text" height=470 -->
+<div class="cw-demo" style="align-items:flex-start;gap:var(--space-6)">
+  <div class="cw-tinsp" style="width:calc(var(--layer-width-sm) + var(--space-12) + var(--space-6))">
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Outline</button>
+        <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add outline"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div>
+      <div class="cw-section__body">
+        <ul class="cw-fx" aria-label="Outlines, front first">
+          <li class="cw-fx__item">
+            <div class="cw-fx__row">
+              <span class="cw-fx__grip" role="button" tabindex="0" aria-label="Reorder outline 1"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></span>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Hide outline 1"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button class="cw-fx__summary" type="button" aria-expanded="false" aria-label="Outline 1, 4 px, round, behind"><span class="cw-fx__chip" data-theme="dark" style="--swatch:var(--surface-0)"></span><span class="cw-fx__text label">4&#8239;px · Round · Behind</span><svg class="cw-icon cw-icon--sm cw-fx__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove outline 1"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            </div>
+          </li>
+          <li class="cw-fx__item">
+            <div class="cw-fx__row">
+              <span class="cw-fx__grip" role="button" tabindex="0" aria-label="Reorder outline 2"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></span>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Hide outline 2"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button class="cw-fx__summary" type="button" aria-expanded="true" aria-controls="fx-o2" aria-label="Outline 2, 12 px, round, behind"><span class="cw-fx__chip" style="--swatch:var(--label-orange)"></span><span class="cw-fx__text label">12&#8239;px · Round · Behind</span><svg class="cw-icon cw-icon--sm cw-fx__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove outline 2"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            </div>
+            <div class="cw-fx__body" id="fx-o2">
+              <div class="cw-row cw-sf-row" data-modified="true">
+                <span class="cw-row__label label">Color</span>
+                <span class="cw-colorfield"><button class="cw-colorwell" type="button" aria-haspopup="dialog" aria-label="Outline 2 color #E8833A"><span class="cw-colorwell__swatch" style="--swatch:var(--label-orange)"></span></button><input class="cw-field numeric" type="text" value="#E8833A" aria-label="Outline 2 color hex"></span>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row" data-modified="true">
+                <span class="cw-row__label label">Width</span>
+                <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Outline 2 width" aria-valuenow="12"><span class="cw-num__value numeric">12</span><span class="cw-num__unit numeric">px</span></div>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Corners</span>
+                <div class="cw-seg" role="radiogroup" aria-label="Outline 2 corners"><button class="cw-seg__item label" type="button" role="radio" aria-checked="false">Miter</button><button class="cw-seg__item label" type="button" role="radio" aria-checked="true">Round</button><button class="cw-seg__item label" type="button" role="radio" aria-checked="false">Bevel</button></div>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Position</span>
+                <div class="cw-seg" role="radiogroup" aria-label="Outline 2 position"><button class="cw-seg__item label" type="button" role="radio" aria-checked="true">Behind</button><button class="cw-seg__item label" type="button" role="radio" aria-checked="false">Over</button></div>
+                <span class="cw-sf-trail"></span>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Glow</button>
+        <button class="cw-iconbtn cw-iconbtn--sm cw-section__add" type="button" aria-label="Add glow" hidden><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div>
+      <div class="cw-section__body">
+        <ul class="cw-fx" aria-label="Glow">
+          <li class="cw-fx__item">
+            <div class="cw-fx__row">
+              <span class="cw-fx__grip" aria-hidden="true"></span>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Hide glow"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button class="cw-fx__summary" type="button" aria-expanded="true" aria-controls="fx-g" aria-label="Glow, radius 24 px, 100%, clamped"><span class="cw-fx__chip" style="--swatch:var(--label-teal)"></span><span class="cw-fx__text label">Radius 24&#8239;px · 100%</span><span class="cw-fx__warn" title="Drawn at 15.7 px, the most this size allows"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><svg class="cw-icon cw-icon--sm cw-fx__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove glow"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            </div>
+            <div class="cw-fx__body" id="fx-g">
+              <div class="cw-row cw-sf-row" data-modified="true">
+                <span class="cw-row__label label">Color</span>
+                <span class="cw-colorfield"><button class="cw-colorwell" type="button" aria-haspopup="dialog" aria-label="Glow color #2AA7A0"><span class="cw-colorwell__swatch" style="--swatch:var(--label-teal)"></span></button><input class="cw-field numeric" type="text" value="#2AA7A0" aria-label="Glow color hex"></span>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row" data-modified="true">
+                <span class="cw-row__label label">Radius</span>
+                <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Glow radius" aria-valuenow="24" aria-describedby="fx-g-note"><span class="cw-num__value numeric">24</span><span class="cw-num__unit numeric">px</span></div>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <p id="fx-g-note" class="cw-tinsp__note cw-tinsp__note--warning caption"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Drawn at 15.7&#8239;px, the most this size allows.</p>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Intensity</span>
+                <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Glow intensity" aria-valuenow="100"><span class="cw-num__value numeric">100%</span></div>
+                <span class="cw-sf-trail"></span>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="cw-tinsp" style="width:calc(var(--layer-width-sm) + var(--space-12) + var(--space-6))">
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Shadow</button>
+        <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add shadow"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div>
+      <div class="cw-section__body">
+        <ul class="cw-fx" aria-label="Shadows, front first">
+          <li class="cw-fx__drop" aria-hidden="true"></li>
+          <li class="cw-fx__item" data-hidden="true">
+            <div class="cw-fx__row">
+              <span class="cw-fx__grip" role="button" tabindex="0" aria-label="Reorder shadow 1"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></span>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Show shadow 1"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></button>
+              <button class="cw-fx__summary" type="button" aria-expanded="false" aria-label="Shadow 1, hidden, 4 px at 90 degrees, blur 8 px"><span class="cw-fx__chip" style="--swatch:var(--overlay-guide-shadow)"></span><span class="cw-fx__text label">4&#8239;px at 90° · Blur 8&#8239;px</span><svg class="cw-icon cw-icon--sm cw-fx__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove shadow 1"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            </div>
+          </li>
+          <li class="cw-fx__item" data-dragging="true">
+            <div class="cw-fx__row">
+              <span class="cw-fx__grip" role="button" tabindex="0" aria-label="Reorder shadow 2"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></span>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Hide shadow 2"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button class="cw-fx__summary" type="button" aria-expanded="false" aria-label="Shadow 2, 14 px at 45 degrees, no blur"><span class="cw-fx__chip" style="--swatch:var(--label-pink)"></span><span class="cw-fx__text label">14&#8239;px at 45° · No blur</span><svg class="cw-icon cw-icon--sm cw-fx__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove shadow 2"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+    <span class="cw-demo__cap">The first shadow is hidden; the second is being dragged to the top.</span>
+
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Shadow</button>
+        <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add shadow"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div>
+      <div class="cw-section__body">
+        <div class="cw-row cw-sf-row" data-modified="true">
+          <span class="cw-row__label label">Angle</span>
+          <span class="cw-sf-angle"><div class="cw-sf-dial" role="slider" tabindex="0" aria-label="Shadow 1 angle dial" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="45" aria-valuetext="45°"><span class="cw-sf-dial__needle" style="transform:rotate(135deg)"></span></div><div class="cw-num" role="spinbutton" tabindex="0" aria-label="Shadow 1 angle" aria-valuenow="45"><span class="cw-num__value numeric">45°</span></div></span>
+          <span class="cw-sf-trail"></span>
+        </div>
+        <div class="cw-row cw-sf-row" data-modified="true">
+          <span class="cw-row__label label">Distance</span>
+          <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Shadow 1 distance" aria-valuenow="14"><span class="cw-num__value numeric">14</span><span class="cw-num__unit numeric">px</span></div>
+          <span class="cw-sf-trail"></span>
+        </div>
+        <div class="cw-row cw-sf-row">
+          <span class="cw-row__label label">Blur</span>
+          <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Shadow 1 blur" aria-valuenow="0"><span class="cw-num__value numeric">0</span><span class="cw-num__unit numeric">px</span></div>
+          <span class="cw-sf-trail"></span>
+        </div>
+      </div>
+    </section>
+    <span class="cw-demo__cap">A shadow's own rows: angle and distance are stored as an x, y offset.</span>
+
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Outline</button>
+        <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add outline to all 3 texts"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div>
+      <div class="cw-section__body"><p class="cw-fx__mixed caption">Different on each text. Add replaces them with one new outline.</p></div>
+    </section>
+    <section class="cw-section">
+      <div class="cw-section__head">
+        <button class="cw-section__toggle" type="button" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Glow</button>
+        <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add glow"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      </div>
+    </section>
+    <span class="cw-demo__cap">Mixed (three texts selected), and an empty section</span>
+  </div>
+</div>

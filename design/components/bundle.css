@@ -844,6 +844,7 @@ body{margin:0;background:var(--surface-1);color:var(--text-primary);font-family:
 .cw-fontpicker__foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--control-lg);padding:0 var(--space-2);border-top:var(--border-thin) solid var(--border-subtle);color:var(--text-muted)}
 .cw-fontpicker__status{display:inline-flex;align-items:center;gap:var(--space-1)}
 .cw-select__warn{flex:none;color:var(--warning)}
+.cw-select[data-state="missing"] .cw-select__value{color:var(--text-secondary)}
 
 /* ---------- EffectStack (outlines, shadows, glow) ---------- */
 .cw-fx{display:flex;flex-direction:column;gap:var(--space-1);margin:0;padding:0;list-style:none}
