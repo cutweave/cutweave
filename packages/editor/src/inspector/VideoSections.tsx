@@ -11,6 +11,7 @@ import {
   type JsonSchema,
   mergeSelection,
   SchemaForm,
+  setPath,
   type UiHints,
 } from "@cutweave/ui";
 import { type ReactNode, useCallback, useMemo } from "react";
@@ -19,11 +20,13 @@ import { useStore } from "zustand";
 import { ContextSurface } from "../menus/host.tsx";
 import type { RowData } from "../menus/surfaces/inspector.ts";
 import { commandCatalog } from "../palette/catalog.ts";
+import { useDocStore } from "../state/docStore.ts";
 import { useViewStore } from "../state/viewStore.ts";
 import { transportController } from "../transport/useTransport.ts";
 import type { InspectorEditor, PropEdit } from "./editor.ts";
 import type { SelectedClip } from "./fields.ts";
 import { GROUP_LABELS, PROP_LABELS, PROP_NAMES } from "./labels.ts";
+import { fromPixels, PIXEL_HINT, PIXEL_PATHS, toPixels, usableCanvas } from "./pixels.ts";
 import { Section } from "./Section.tsx";
 import { useEvaluated } from "./useEvaluated.ts";
 import {
@@ -147,9 +150,45 @@ export function VideoSectionView({
     [t],
   );
 
+  // The canvas of the clips' sequence: position is shown in its pixels (issue #362).
+  const sequence = clips[0]?.sequence;
+  const canvasWidth = useDocStore((s) =>
+    sequence === undefined ? 0 : (s.project?.sequences[sequence]?.format.width ?? 0),
+  );
+  const canvasHeight = useDocStore((s) =>
+    sequence === undefined ? 0 : (s.project?.sequences[sequence]?.format.height ?? 0),
+  );
+  const canvas = useMemo(
+    () => usableCanvas({ width: canvasWidth, height: canvasHeight }),
+    [canvasWidth, canvasHeight],
+  );
+  /** The form's paths shown in pixels; none without a canvas (the schema's hint then applies). */
+  const pixelPaths = useMemo(
+    () =>
+      canvas === null
+        ? []
+        : Object.keys(section.schema.properties ?? {}).filter((path) =>
+            PIXEL_PATHS.has(fullPath(section, path)),
+          ),
+    [canvas, section],
+  );
+  /** What the form shows for `value`: pixel paths in pixels, the rest as they are. */
+  const shown = useCallback(
+    (v: unknown): unknown => {
+      if (canvas === null) return v;
+      let out = v;
+      for (const path of pixelPaths) {
+        const at = getPath(out, path);
+        if (at !== undefined) out = setPath(out, path, toPixels(at, canvas));
+      }
+      return out;
+    },
+    [canvas, pixelPaths],
+  );
+
   const local = useMemo(
-    () => (section.prefix === "" ? value : getPath(value, section.prefix)),
-    [section.prefix, value],
+    () => shown(section.prefix === "" ? value : getPath(value, section.prefix)),
+    [section.prefix, value, shown],
   );
   const localMixed = useMemo(
     () =>
@@ -160,7 +199,10 @@ export function VideoSectionView({
             .map((p) => (p === section.prefix ? "" : p.slice(section.prefix.length + 1))),
     [section.prefix, mixed],
   );
-  const defaults = useMemo(() => sectionDefaults(section), [section]);
+  const defaults = useMemo(
+    () => shown(sectionDefaults(section)) as Record<string, unknown>,
+    [section, shown],
+  );
   const hints = useMemo(() => {
     const out: Record<string, UiHints> = {};
     for (const path of new Set([
@@ -168,10 +210,12 @@ export function VideoSectionView({
       ...Object.keys(section.schema.properties ?? {}),
     ])) {
       const key = PROP_LABELS[fullPath(section, path)];
-      if (key !== undefined) out[path] = { label: t(key) };
+      const pixels = pixelPaths.includes(path) ? PIXEL_HINT : {};
+      if (key !== undefined) out[path] = { ...pixels, label: t(key) };
+      else if (pixelPaths.includes(path)) out[path] = pixels;
     }
     return out;
-  }, [defaults, section, t]);
+  }, [defaults, section, t, pixelPaths]);
 
   const edit = useCallback(
     (path: string, next: unknown): PropEdit => {
@@ -191,12 +235,14 @@ export function VideoSectionView({
 
   const onChange = useCallback(
     (path: string, next: unknown, meta: { gesture?: "start" | "update" | "end" | undefined }) => {
-      const e = edit(path, next);
+      // Pixels go back to canvas units, which is what the engine keeps.
+      const value = canvas !== null && pixelPaths.includes(path) ? fromPixels(next, canvas) : next;
+      const e = edit(path, value);
       if (meta.gesture === "start" || meta.gesture === "update") editor.liveProp(e);
       else if (meta.gesture === "end") void editor.commitProp(e);
       else void editor.applyProp(e);
     },
-    [edit, editor],
+    [edit, editor, canvas, pixelPaths],
   );
 
   const onReset = useCallback(
@@ -207,10 +253,11 @@ export function VideoSectionView({
       } else {
         // Not animatable (the blend mode): it is set back like any value.
         const def = defaults[path];
-        if (def !== undefined) void editor.applyProp({ ...edit(path, def) });
+        const value = canvas !== null && pixelPaths.includes(path) ? fromPixels(def, canvas) : def;
+        if (value !== undefined) void editor.applyProp({ ...edit(path, value) });
       }
     },
-    [section, clips, editor, propName, defaults, edit],
+    [section, clips, editor, propName, defaults, edit, canvas, pixelPaths],
   );
 
   const keyframes = useMemo(() => {

@@ -197,7 +197,15 @@ pub(crate) fn unlink_orphans(
 pub struct TransformPatch {
     /// Offset of the anchor from the canvas center, in canvas units, not pixels: 0 is the
     /// center, x = 1.0 is one canvas width and y = 1.0 one canvas height (+y is down).
-    #[ui(widget = "vec2", unit = "px", step = 1.0, keyframeable = true)]
+    // Shown as a share of the canvas, 1% a step (issue #362). The Inspector knows the canvas and
+    // shows pixels instead, 1 px a step (`packages/editor/src/inspector/pixels.ts`).
+    #[ui(
+        widget = "vec2",
+        unit = "%",
+        scale = 100.0,
+        step = 0.01,
+        keyframeable = true
+    )]
     pub position: Option<Vec2>,
     /// Size multiplier per axis (1.0 = aspect-fit); finite and `>= 0`.
     #[ui(
@@ -214,7 +222,16 @@ pub struct TransformPatch {
     #[ui(widget = "number", unit = "°", step = 1.0, keyframeable = true)]
     pub rotation: Option<f64>,
     /// The item point `position` places and rotation turns around, in item units.
-    #[ui(widget = "vec2", step = 1.0, keyframeable = true, advanced = true)]
+    // Item units run 0..1 across the item, so it is shown as a share of the item, 1% a step: a
+    // step of 1.0 moved the anchor a whole item (#362).
+    #[ui(
+        widget = "vec2",
+        unit = "%",
+        scale = 100.0,
+        step = 0.01,
+        keyframeable = true,
+        advanced = true
+    )]
     pub anchor: Option<Vec2>,
 }
 

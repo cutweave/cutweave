@@ -154,6 +154,7 @@ describe("the Video sections", () => {
       name: "Remove keyframe at playhead for Position",
     });
     expect(on.getAttribute("aria-pressed")).toBe("true");
+    // Shown in pixels of the 1920 x 1080 canvas (issue #362): 5 canvas widths.
     await waitFor(() =>
       expect(
         within(screen.getByRole("group", { name: "Transform" }))
@@ -161,7 +162,7 @@ describe("the Video sections", () => {
             name: "Position X",
           })
           .getAttribute("aria-valuenow"),
-      ).toBe("5"),
+      ).toBe(String(5 * 1920)),
     );
     await act(async () => {
       on.click();
@@ -171,6 +172,51 @@ describe("the Video sections", () => {
       item: "itm_v",
       keys: [{ prop: "transform.position", t: sec(1) }],
     });
+  });
+
+  it("shows position in pixels of the canvas, a step moving it one pixel (#362)", async () => {
+    // A quarter of the 1920 x 1080 canvas right of the centre, half of it up: (480, -540) px.
+    const placed = {
+      visual: {
+        transform: {
+          position: { x: 0.25, y: -0.5 },
+          scale: { x: 1, y: 1 },
+          rotation: 0,
+          anchor: { x: 0.5, y: 0.5 },
+        },
+        opacity: 1,
+      },
+    };
+    docStore.setState({ project: sampleProject({ itm_v: placed }), status: "ready" } as never);
+    viewStore.setState({ selection: [{ kind: "item", id: "itm_v" }], playhead: sec(2) } as never);
+    view();
+    const transform = screen.getByRole("group", { name: "Transform" });
+    const x = within(transform).getByRole("spinbutton", { name: "Position X" });
+    const y = within(transform).getByRole("spinbutton", { name: "Position Y" });
+    expect(x.getAttribute("aria-valuenow")).toBe("480");
+    expect(x.getAttribute("aria-valuetext")).toBe("480 px");
+    expect(y.getAttribute("aria-valuenow")).toBe("-540");
+    // Scale, rotation and anchor keep their own units.
+    expect(
+      within(transform).getByRole("spinbutton", { name: "Scale X" }).getAttribute("aria-valuetext"),
+    ).toBe("100%");
+    const user = userEvent.setup();
+    // One step: one pixel, which the engine gets back in canvas units.
+    x.focus();
+    await user.keyboard("{ArrowUp}");
+    await waitFor(() => expect(calls("item.set_props")).toHaveLength(1));
+    const [stepped] = calls("item.set_props") as Array<{
+      props: { transform: { position: { x: number; y: number } } };
+    }>;
+    expect(stepped?.props.transform.position).toEqual({ x: 481 / 1920, y: -0.5 });
+    // A typed value is pixels too.
+    await user.dblClick(y);
+    await user.keyboard("{Control>}a{/Control}120{Enter}");
+    await waitFor(() => expect(calls("item.set_props")).toHaveLength(2));
+    const typed = calls("item.set_props")[1] as {
+      props: { transform: { position: { x: number; y: number } } };
+    };
+    expect(typed.props.transform.position.y).toBe(120 / 1080);
   });
 
   it("gives a property the schema adds a control, with no UI code change", () => {
