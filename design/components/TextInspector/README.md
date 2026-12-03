@@ -98,7 +98,7 @@ TextInspector is the Inspector for a text item: its words first, then its look f
 | Font, Case, Alignment (not Box), Fill, Outline, Shadow, Glow, Background | `text.set_style{item, patch}`: a merge patch; lists replace |
 | Family, Weight, a solid Color and Case, with characters selected | `text.set_run_style{item, start, end, patch}` |
 | Size, Letter spacing, Line height | `item.set_props` on `text.size`, `text.letter_spacing` and `text.line_height`, like a clip's transform: a keyed row edits the key at the playhead. The KeyframeToggle runs the `keyframe.*` commands. |
-| Box | `text.set_box{item, box}` |
+| Box | `text.set_box{item, box:{width, height}}`, always with both sides: a side left out becomes automatic |
 | Transform, Compositing, Timing, Track | As for clips |
 
 - A drag is one `gesture` transaction, one undo step named for its row ("Change font size"). A typed value is one `batch`. Several items are edited in one transaction, one `text.set_style` per item, because the text commands take one item.

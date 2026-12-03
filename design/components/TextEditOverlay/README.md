@@ -69,7 +69,7 @@ Everything is DOM in the Preview frame's overlay layer, like the TransformOverla
 - **Typing:** one `gesture` transaction for the whole editing session. Each change sends `text.set_content{item, runs}` with `_meta.replace`, and the frame redraws. Stopping commits it as one undo step, "Edit text". Once the item has run overrides, the edit is applied inside the runs and sent as `runs`, never as plain `text`, so the overrides survive.
 - **Keeping the session alive:** a gesture is cancelled after 30 s without an update, so the overlay sends its last update again while you pause. It commits before a save, when the window loses focus and when playback starts.
 - **Caret and selection:** `text.layout{item}` after each update, at most once per frame. The last layout stays on screen until the next one arrives.
-- **Handles:** corners send `item.set_props` (`transform.scale`); the side bars `text.set_box{box:{width}}`; the top and bottom bars `text.set_box{box:{height}}`; rotate and move `item.set_props`, as for clips. Each drag is one `gesture`, so one undo step.
+- **Handles:** corners send `item.set_props` (`transform.scale`); the side bars and the top and bottom bars send `text.set_box{item, box:{width, height}}` with **both** sides, because a side left out becomes automatic; rotate and move send `item.set_props`, as for clips. Each drag is one `gesture`, so one undo step.
 - **Edit text, Copy style, Paste style:** the text item's context menu (WP-2H.12), in the Preview and on the timeline.
 
 **Do**

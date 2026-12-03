@@ -24,7 +24,7 @@ EffectStack edits a list of stacked effects on text: its outlines, its shadows a
 
 **New layers**
 - An outline: 6 px, round, black, behind.
-- A shadow: 4 px at 90°, blur 8 px, black at 60%, like the built-in styles' shadow.
+- A shadow: 2 px at 90°, blur 8 px, black at 60%, the built-in styles' own shadow.
 - The glow: radius 16 px, white, 100%.
 
 **Order**
