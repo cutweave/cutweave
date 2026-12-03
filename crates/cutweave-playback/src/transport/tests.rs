@@ -374,7 +374,7 @@ impl Harness {
     /// Ticks until the render loop has nothing to do at this instant.
     fn settle(&mut self) {
         for _ in 0..100_000 {
-            if let Tick::Idle { wake_at_ns } = self.render.tick() {
+            if let Tick::Idle { wake_at_ns, .. } = self.render.tick() {
                 assert!(
                     wake_at_ns > self.host.now_ns(),
                     "idle deadlines are in the future"
@@ -2143,4 +2143,133 @@ fn the_paused_frame_is_full_or_stays_at_the_playing_quality() {
         (PlayingQuality::Quarter, PausedQuality::Full)
     );
     assert_never_stale(&h.records());
+}
+
+/// The idle tick right now (ticking through any work first).
+fn idle_tick(h: &mut Harness) -> (u64, bool) {
+    for _ in 0..100_000 {
+        if let Tick::Idle {
+            wake_at_ns,
+            precise,
+        } = h.render.tick()
+        {
+            return (wake_at_ns, precise);
+        }
+    }
+    panic!("the render loop never idles");
+}
+
+/// Issue #311: a playing render thread waits for its next frame's deadline precisely (not on
+/// the OS timer's next tick, 15.6 ms late on Windows), and only then: stopped, its deadlines
+/// (the heartbeat, the scrub refine) wait the cheap way.
+#[test]
+fn only_playback_frame_deadlines_ask_for_a_precise_wake() {
+    let mut h = Harness::new(Setup::default());
+    let (_, precise) = idle_tick(&mut h);
+    assert!(!precise, "stopped: the heartbeat");
+    h.transport.play();
+    h.run_ms(100);
+    for _ in 0..20 {
+        let (wake, precise) = idle_tick(&mut h);
+        assert!(precise, "playing: the next frame's deadline");
+        assert!(
+            wake - h.host.now_ns() <= 34 * MS,
+            "at most a frame (33.3 ms) ahead"
+        );
+        h.run_ms(3);
+    }
+    h.transport.pause();
+    h.run_ms(10);
+    let (_, precise) = idle_tick(&mut h);
+    assert!(!precise, "paused");
+    h.transport.seek(t(5 * FRAME_30));
+    h.settle();
+    let (_, precise) = idle_tick(&mut h);
+    assert!(!precise, "scrubbing: the refine after 100 ms");
+}
+
+/// The diagnostics of issue #311: how long playback frames take and how late the thread starts
+/// them. In virtual time the harness wakes the loop within the millisecond of each deadline.
+#[test]
+fn playback_timing_counts_render_time_and_how_late_frames_start() {
+    let mut h = Harness::new(Setup {
+        cost_ns: [6 * MS, 3 * MS, 2 * MS],
+        ..Setup::default()
+    });
+    assert_eq!(h.transport.stats().timing, PlaybackTiming::default());
+    h.transport.play();
+    h.run_ms(1_000);
+    let timing = h.transport.stats().timing;
+    let delivered = h.transport.stats().delivered;
+    assert!(
+        timing.frames >= 28 && timing.frames <= delivered,
+        "{timing:?}"
+    );
+    // Every playback frame took the render's 6 ms (the sink costs nothing here).
+    assert_eq!(timing.render_ns, timing.frames * 6 * MS);
+    assert_eq!(timing.render_max_ns, 6 * MS);
+    // Each frame after the first started within the millisecond its deadline fell in.
+    assert!(timing.waits + 2 >= timing.frames, "{timing:?}");
+    assert!(timing.late_max_ns < MS, "{timing:?}");
+    // Stopped, nothing more is counted.
+    h.transport.pause();
+    h.run_ms(500);
+    assert_eq!(h.transport.stats().timing.frames, timing.frames);
+}
+
+#[test]
+fn a_precise_wait_parks_while_far_off_and_sleeps_in_short_slices_near_the_deadline() {
+    use super::engine::{PRECISE_SLICE, Wait, precise_step};
+    let ms = StdDuration::from_millis;
+    // Windows' park overshoots by up to a timer tick: park until a tick before, then slices.
+    let tick = ms(16);
+    assert_eq!(precise_step(ms(100), tick), Wait::Park(ms(84)));
+    assert_eq!(precise_step(ms(17) + ms(1), tick), Wait::Park(ms(2)));
+    assert_eq!(precise_step(ms(17), tick), Wait::Sleep(PRECISE_SLICE));
+    assert_eq!(precise_step(ms(5), tick), Wait::Sleep(PRECISE_SLICE));
+    assert_eq!(
+        precise_step(StdDuration::from_micros(300), tick),
+        Wait::Sleep(StdDuration::from_micros(300))
+    );
+    // Where parks are precise, a wait is one park.
+    assert_eq!(precise_step(ms(5), StdDuration::ZERO), Wait::Park(ms(5)));
+    assert_eq!(
+        precise_step(StdDuration::from_micros(800), StdDuration::ZERO),
+        Wait::Sleep(StdDuration::from_micros(800))
+    );
+}
+
+/// The real thing, on this machine's timer: a 5 ms wait for a frame deadline ends within a
+/// couple of milliseconds of it at the median, where a plain `park_timeout` may end up to a
+/// timer tick (15.6 ms on Windows) late. Lenient bounds: a busy machine stretches sleeps.
+#[test]
+fn a_precise_wait_wakes_close_to_its_deadline() {
+    use super::engine::{PARK_GRANULARITY, PRECISE_SLICE, Wait, precise_step};
+    let host = SystemClock;
+    let mut late = Vec::new();
+    for _ in 0..30 {
+        let deadline = host.now_ns() + 5 * MS;
+        loop {
+            let now = host.now_ns();
+            if now >= deadline {
+                late.push(now - deadline);
+                break;
+            }
+            match precise_step(StdDuration::from_nanos(deadline - now), PARK_GRANULARITY) {
+                Wait::Park(d) => std::thread::park_timeout(d),
+                Wait::Sleep(d) => {
+                    assert!(d <= PRECISE_SLICE);
+                    std::thread::sleep(d);
+                }
+            }
+        }
+    }
+    late.sort_unstable();
+    let median = late[late.len() / 2];
+    println!(
+        "precise 5 ms waits: late by median {:.2} ms, max {:.2} ms",
+        median as f64 / MS as f64,
+        late[late.len() - 1] as f64 / MS as f64
+    );
+    assert!(median < 4 * MS, "median lateness {median} ns");
 }
