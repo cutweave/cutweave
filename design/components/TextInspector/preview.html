@@ -1,0 +1,458 @@
+<!-- @dsCard group="Text" height=900 -->
+<!-- Full-screen mock for the owner's review (WP-3A.07). Opened straight from the repo, the doctype, charset and two links make it a page of its own; the design-system host ignores them and already has the styles. -->
+<!doctype html>
+<meta charset="utf-8">
+<title>Text editing mock</title>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<div class="tim" id="tim" data-theme="dark" data-state="font">
+  <style>
+    /* Mock-only shell: the editor around the text components. Footage, words and font faces are stand-ins. */
+    .tim{--sec:calc(var(--space-12) + var(--space-8));display:grid;grid-template-rows:var(--panel-header) var(--toolbar) minmax(0,1fr);box-sizing:border-box;width:100%;min-width:calc(var(--layer-width-lg) * 2);height:100vh;min-height:calc(var(--space-12) * 14);overflow:hidden;background:var(--surface-0);color:var(--text-primary);font-family:var(--font-ui);user-select:none}
+    .tim[data-state="font"] [data-when]:not([data-when~="font"]),.tim[data-state="gradient"] [data-when]:not([data-when~="gradient"]),.tim[data-state="mixed"] [data-when]:not([data-when~="mixed"]){display:none !important}
+    .tim-mock{display:flex;align-items:center;gap:var(--space-4);padding:0 var(--space-3);border-bottom:var(--border-thin) dashed var(--border-default);color:var(--text-muted)}
+    .tim-mock__title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .tim-mock__title b{color:var(--text-secondary);font-weight:600}
+    .tim-top{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:var(--space-3);padding:0 var(--space-2);border-bottom:var(--border-thin) solid var(--border-subtle)}
+    .tim-group{display:flex;align-items:center;gap:var(--space-1);min-width:0}
+    .tim-group--end{justify-content:flex-end;gap:var(--space-2)}
+    .tim-brand{padding:0 var(--space-2);font-family:var(--font-display);font-weight:700}
+    .tim-dock{display:grid;grid-template-columns:calc(var(--layer-width-sm) + var(--space-4)) minmax(0,1fr) calc(var(--layer-width-sm) + var(--space-12) * 2);grid-template-rows:minmax(0,1fr) calc(var(--space-12) * 5);gap:var(--space-1);min-height:0;padding:var(--space-1)}
+    .tim-panel{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--surface-1);border:var(--border-thin) solid var(--border-subtle);border-radius:var(--radius-md)}
+    .tim-panel > .cw-panel__header{flex:none;padding:0 var(--space-2)}
+    .tim-panel .cw-tabs{height:100%;border-bottom:0;scrollbar-width:none}
+    .tim-left__body{display:flex;flex:1;flex-direction:column;gap:var(--space-4);min-height:0;overflow:auto;padding:var(--space-3)}
+    .tim-reserved{display:flex;flex-direction:column;gap:var(--space-1);margin:0;padding:var(--space-3);border:var(--border-thin) dashed var(--border-default);border-radius:var(--radius-md);color:var(--text-muted)}
+    .tim-preview{overflow:hidden}
+    .tim-stage{display:flex;flex:1;align-items:center;justify-content:center;min-height:0;padding:var(--space-4);background:var(--surface-preview);container-type:size}
+    .tim-frame{--ref:calc(100cqmin / 1080);container-type:size;position:relative;flex:none;height:min(100cqh,calc(100cqw * 16 / 9));aspect-ratio:9 / 16;border-radius:var(--radius-sm);outline:var(--border-thin) solid var(--border-default);background:radial-gradient(ellipse 60% 35% at 80% 16%,color-mix(in srgb,var(--label-orange) 40%,transparent),transparent 70%),radial-gradient(ellipse 70% 45% at 18% 30%,var(--clip-captions-body),transparent 72%),linear-gradient(to bottom,var(--clip-media-body),var(--surface-1) 60%,var(--surface-0))}
+    .tim-desk{position:absolute;left:0;right:0;bottom:0;height:24%;border-radius:0 0 var(--radius-sm) var(--radius-sm);background:linear-gradient(to bottom,var(--surface-3),var(--surface-0) 30%)}
+    .tim-screen{position:absolute;left:20%;width:60%;top:57%;height:17%;border-radius:var(--radius-xs);background:linear-gradient(135deg,var(--clip-media),var(--clip-media-body) 70%);box-shadow:0 0 calc(60 * var(--ref)) color-mix(in srgb,var(--clip-media) 45%,transparent);opacity:0.75}
+    .tim-item{position:absolute;left:7.5%;width:85%}
+    .tim-ink{color:var(--text-primary);font-family:"Inter",var(--font-ui);text-align:center;line-height:1.2;text-shadow:0 calc(2 * var(--ref)) calc(8 * var(--ref)) var(--overlay-guide-shadow)}
+    .tim-title{font-size:calc(96 * var(--ref));font-weight:800}
+    .tim-sub{font-size:calc(56 * var(--ref));font-weight:600}
+    .tim[data-state="font"] .tim-title{font-family:"Bebas Neue",fantasy;font-weight:400}
+    .tim[data-state="gradient"] .tim-title{color:transparent;background-image:linear-gradient(180deg,var(--label-orange),var(--label-pink) 50%,var(--label-purple));-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(0 calc(2 * var(--ref)) calc(4 * var(--ref)) var(--overlay-guide-shadow))}
+    .tim-caret{display:inline-block;width:var(--border-thick);height:1em;margin:0 calc(var(--border-thin) * -1);vertical-align:-0.1em;background:var(--marigold);box-shadow:0 0 0 var(--border-thin) var(--overlay-guide-shadow)}
+    .tim-bounds{position:absolute;left:5%;width:90%;top:18.5%;height:28%;box-sizing:border-box;border:var(--border-thin) dashed var(--marigold);box-shadow:0 0 0 var(--border-thin) var(--overlay-guide-shadow)}
+    .tim-transport{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;flex:none;height:var(--toolbar);padding:0 var(--space-3);border-top:var(--border-thin) solid var(--border-subtle)}
+    .tim-transport > :last-child{justify-self:end}
+    .tim-scroll{position:relative;flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;padding:var(--space-3)}
+    .tim-pop{position:absolute;right:var(--space-3);top:0}
+    .tim-tl{display:grid;flex:1;grid-template-columns:var(--track-header) minmax(0,1fr);min-height:0;overflow:hidden}
+    .tim-heads{display:flex;flex-direction:column;border-right:var(--border-thin) solid var(--border-subtle)}
+    .tim-heads__ruler{flex:none;height:var(--control-md);border-bottom:var(--border-thin) solid var(--border-subtle)}
+    .tim .cw-track{height:calc(var(--track-sm) + var(--space-1))}
+    .tim-lanes{position:relative;min-width:0;overflow:hidden}
+    .tim .cw-lane{height:calc(var(--track-sm) + var(--space-1))}
+    .tim .cw-lane > .cw-clip{top:var(--space-0-5);height:var(--track-sm)}
+    .tim[data-state="mixed"] .tim-clip-sub{outline:var(--border-thick) solid var(--marigold);outline-offset:0}
+    .tim-inuse{top:var(--space-0-5);height:var(--track-sm)}
+  </style>
+
+  <div class="tim-mock">
+    <span class="tim-mock__title caption"><b>Mock for review</b> · Text editing, WP-3A.07 · not built yet · fonts, footage and words are stand-ins</span>
+    <div class="cw-seg" role="radiogroup" aria-label="Mock state">
+      <button class="cw-seg__item label" type="button" role="radio" aria-checked="true" data-set-state="font">Font picker</button>
+      <button class="cw-seg__item label" type="button" role="radio" aria-checked="false" data-set-state="gradient">Gradient</button>
+      <button class="cw-seg__item label" type="button" role="radio" aria-checked="false" data-set-state="mixed">Two selected</button>
+    </div>
+  </div>
+
+  <header class="tim-top">
+    <div class="tim-group">
+      <span class="tim-brand heading">Cutweave</span>
+      <nav class="cw-menubar" aria-label="Application menu"><span class="cw-menubar__trigger label">File</span><span class="cw-menubar__trigger label">Edit</span><span class="cw-menubar__trigger label">Timeline</span><span class="cw-menubar__trigger label">Clip</span><span class="cw-menubar__trigger label">History</span><span class="cw-menubar__trigger label">View</span><span class="cw-menubar__trigger label">Help</span></nav>
+      <button class="cw-iconbtn" type="button" aria-label="Undo Change font size" title="Undo Change font size"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+      <button class="cw-iconbtn" type="button" disabled aria-label="Redo" title="Redo"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg></button>
+    </div>
+    <div class="tim-group">
+      <div class="cw-seg" role="radiogroup" aria-label="Workspace">
+        <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="true" aria-label="Short form" title="Short form"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></button>
+        <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="false" aria-label="Long form" title="Long form"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+      </div>
+    </div>
+    <div class="tim-group tim-group--end">
+      <span class="cw-status label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Saved</span>
+      <button class="cw-btn cw-btn--primary" type="button" title="Export (Ctrl+M)"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Export</button>
+    </div>
+  </header>
+
+  <div class="tim-dock">
+    <section class="tim-panel" aria-label="Assets">
+      <div class="cw-panel__header">
+        <div class="cw-tabs" role="tablist" aria-label="Asset browser">
+          <button class="cw-tabs__tab" type="button" role="tab" aria-selected="false">Media</button>
+          <button class="cw-tabs__tab" type="button" role="tab" aria-selected="false">Audio</button>
+          <button class="cw-tabs__tab" type="button" role="tab" aria-selected="true">Text</button>
+          <button class="cw-tabs__tab" type="button" role="tab" aria-selected="false">Stickers</button>
+          <button class="cw-tabs__tab" type="button" role="tab" aria-selected="false">Effects</button>
+          <button class="cw-tabs__tab" type="button" role="tab" aria-selected="false">Transitions</button>
+          <button class="cw-tabs__tab" type="button" role="tab" aria-selected="false">Filters</button>
+        </div>
+      </div>
+      <div class="tim-left__body">
+        <div class="cw-addtext">
+          <div class="cw-addtext__head"><span class="label">Add text</span></div>
+          <button class="cw-addtext__card" type="button" aria-label="Add title at the playhead">
+            <span class="cw-addtext__sample" data-theme="dark"><span class="display-l" style="font-family:'Inter',var(--font-ui);font-weight:800">Title</span></span>
+            <span class="cw-addtext__meta"><span class="cw-addtext__name label">Title</span><span class="cw-addtext__detail caption">Inter · 96&#8239;px</span><span class="cw-addtext__plus"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></span>
+          </button>
+          <button class="cw-addtext__card" type="button" aria-label="Add subtitle at the playhead" style="background:var(--surface-3)">
+            <span class="cw-addtext__sample" data-theme="dark"><span class="title" style="font-family:'Inter',var(--font-ui);font-weight:600">Subtitle</span></span>
+            <span class="cw-addtext__meta"><span class="cw-addtext__name label">Subtitle</span><span class="cw-addtext__detail caption">Inter · 56&#8239;px</span><span class="cw-addtext__plus" style="visibility:visible"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></span>
+          </button>
+          <button class="cw-addtext__card" type="button" aria-label="Add body text at the playhead">
+            <span class="cw-addtext__sample" data-theme="dark"><span class="body" style="font-family:'Inter',var(--font-ui)">Body text for a few lines</span></span>
+            <span class="cw-addtext__meta"><span class="cw-addtext__name label">Body</span><span class="cw-addtext__detail caption">Inter · 40&#8239;px</span><span class="cw-addtext__plus"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span></span>
+          </button>
+        </div>
+        <p class="tim-reserved caption"><span class="label">Later in this tab</span>Text presets (WP-3C.05) and text animations (WP-3C.02) join here as their own groups.</p>
+      </div>
+    </section>
+
+    <section class="tim-panel tim-preview" aria-label="Preview">
+      <div class="cw-panel__header"><div class="cw-tabs" role="tablist"><button class="cw-tabs__tab" type="button" role="tab" aria-selected="true">Preview</button></div></div>
+      <div class="tim-stage">
+        <div class="tim-frame" data-theme="dark" role="img" aria-label="Preview frame, 9:16">
+          <div class="tim-screen"></div>
+          <div class="tim-desk"></div>
+          <div class="tim-item" style="top:20%">
+            <div class="tim-ink tim-title">How I edit<span class="tim-caret" data-when="font"></span> in 5 minutes</div>
+            <div class="cw-textedit__box" data-mode="editing" data-when="font" style="--x:0;--y:0;--w:100%;--h:100%"></div>
+            <div class="cw-textedit__box" data-when="gradient" style="--x:0;--y:0;--w:100%;--h:100%">
+              <span class="cw-textedit__stalk"></span>
+              <span class="cw-textedit__handle" data-handle="rotate"></span>
+              <span class="cw-textedit__handle" data-handle="tl"></span><span class="cw-textedit__handle" data-handle="tr"></span>
+              <span class="cw-textedit__handle" data-handle="bl"></span><span class="cw-textedit__handle" data-handle="br"></span>
+              <span class="cw-textedit__handle" data-handle="l"></span><span class="cw-textedit__handle" data-handle="r"></span>
+              <span class="cw-textedit__handle" data-handle="t"></span><span class="cw-textedit__handle" data-handle="b"></span>
+            </div>
+            <div class="cw-textedit__box" data-mode="editing" data-when="mixed" style="--x:0;--y:0;--w:100%;--h:100%"></div>
+          </div>
+          <div class="tim-item" style="top:39%">
+            <div class="tim-ink tim-sub" data-when="font">Part 1 · my desk setup</div>
+            <div class="tim-ink tim-sub" data-when="gradient mixed">Part 1 · the setup</div>
+            <div class="cw-textedit__inuse" data-when="font" style="--x:calc(var(--space-1) * -1);--y:calc(var(--space-1) * -1);--w:calc(100% + var(--space-2));--h:calc(100% + var(--space-2))">
+              <span class="cw-textedit__inuse-badge" role="img" aria-label="In use by Copilot" title="In use by Copilot"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            </div>
+            <div class="cw-textedit__box" data-mode="editing" data-when="mixed" style="--x:0;--y:0;--w:100%;--h:100%"></div>
+          </div>
+          <div class="tim-bounds" data-when="mixed"></div>
+        </div>
+      </div>
+      <div class="tim-transport">
+        <span class="cw-timecode cw-timecode--sm"><span class="cw-timecode__current">00:00:02:18</span><span class="cw-timecode__sep">/</span><span class="cw-timecode__total">00:00:15:00</span></span>
+        <div class="tim-group">
+          <button class="cw-iconbtn" type="button" aria-label="Go to start" title="Go to start"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/></svg></button>
+          <button class="cw-iconbtn" type="button" aria-label="Play (Space)" title="Play (Space)"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 20 12 6 21z"/></svg></button>
+          <button class="cw-iconbtn" type="button" aria-label="Go to end" title="Go to end"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></svg></button>
+        </div>
+        <button class="cw-select cw-select--sm" type="button" aria-haspopup="menu" aria-label="Preview zoom Fit"><span class="cw-select__value">Fit</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+    </section>
+
+    <section class="tim-panel" aria-label="Inspector">
+      <div class="cw-panel__header"><div class="cw-tabs" role="tablist"><button class="cw-tabs__tab" type="button" role="tab" aria-selected="true">Inspector</button></div></div>
+      <div class="tim-scroll" id="tim-scroll">
+        <div class="cw-tinsp">
+          <div class="cw-tinsp__head">
+            <svg class="cw-icon cw-tinsp__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></svg>
+            <span class="cw-tinsp__name heading" data-when="font gradient">How I edit in 5 minutes</span>
+            <span class="cw-tinsp__name heading" data-when="mixed">2 texts</span>
+            <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="More: Edit text, Copy style, Paste style, Reset to Title style" title="More"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+          </div>
+          <p class="cw-tinsp__scope label" data-when="mixed">2 texts selected. Mixed values stay as they are until you change them.</p>
+
+          <section class="cw-section">
+            <div class="cw-section__head"><button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Text</button></div>
+            <div class="cw-section__body">
+              <div class="cw-row cw-sf-row" data-layout="stack" data-when="font gradient"><textarea class="cw-field cw-field--multiline body" rows="2" aria-label="Words of How I edit in 5 minutes">How I edit in 5 minutes</textarea></div>
+              <div class="cw-row cw-sf-row" data-layout="stack" data-when="mixed"><textarea class="cw-field cw-field--multiline body" rows="2" disabled placeholder="2 texts. Select one to edit its words." aria-label="Words, 2 texts selected"></textarea></div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Style</span>
+                <button class="cw-select cw-select--sm" type="button" aria-haspopup="menu" aria-label="Text style"><span class="cw-select__value" data-when="font">Custom</span><span class="cw-select__value" data-when="gradient">Custom</span><span class="cw-select__value" data-when="mixed" style="color:var(--text-muted)">Mixed</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <span class="cw-sf-trail"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="cw-section">
+            <div class="cw-section__head"><button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Font</button></div>
+            <div class="cw-section__body">
+              <div class="cw-row cw-sf-row" data-modified="true" data-when="font">
+                <span class="cw-row__label label">Family</span>
+                <button id="tim-family" class="cw-select cw-select--sm" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Font family Bebas Neue, previewing"><span class="cw-select__value">Bebas Neue</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row" data-when="gradient mixed">
+                <span class="cw-row__label label">Family</span>
+                <button class="cw-select cw-select--sm" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Font family Inter"><span class="cw-select__value">Inter</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Weight</span>
+                <button class="cw-select cw-select--sm" type="button" aria-haspopup="menu" aria-label="Font weight"><span class="cw-select__value" data-when="font">Regular</span><span class="cw-select__value" data-when="gradient">Extra bold</span><span class="cw-select__value" data-when="mixed" style="color:var(--text-muted)">Mixed</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Case</span>
+                <button class="cw-select cw-select--sm" type="button" aria-haspopup="menu" aria-label="Letter case As typed"><span class="cw-select__value">As typed</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <span class="cw-sf-trail"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="cw-section">
+            <div class="cw-section__head"><button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Size and spacing</button></div>
+            <div class="cw-section__body">
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Size</span>
+                <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Font size" data-when="font gradient"><span class="cw-num__value numeric">96</span><span class="cw-num__unit numeric">px</span></div>
+                <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Font size, mixed" data-state="mixed" data-when="mixed"><span class="cw-num__value numeric">&#8212;</span><span class="cw-num__unit numeric">px</span></div>
+                <span class="cw-sf-trail"><button class="cw-kf" type="button" data-state="off" aria-pressed="false" aria-label="Add keyframe for Size" title="Add keyframe for Size"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg></button></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Letter spacing</span>
+                <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Letter spacing"><span class="cw-num__value numeric">0%</span></div>
+                <span class="cw-sf-trail"><button class="cw-kf" type="button" data-state="off" aria-pressed="false" aria-label="Add keyframe for Letter spacing" title="Add keyframe for Letter spacing"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg></button></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Line height</span>
+                <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Line height"><span class="cw-num__value numeric">120%</span></div>
+                <span class="cw-sf-trail"><button class="cw-kf" type="button" data-state="off" aria-pressed="false" aria-label="Add keyframe for Line height" title="Add keyframe for Line height"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/></svg></button></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="cw-section">
+            <div class="cw-section__head"><button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Alignment</button></div>
+            <div class="cw-section__body">
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Align</span>
+                <div class="cw-seg" role="radiogroup" aria-label="Align">
+                  <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="false" aria-label="Align left" title="Align left"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/></svg></button>
+                  <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="true" aria-label="Align center" title="Align center"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6H3"/><path d="M17 12H7"/><path d="M19 18H5"/></svg></button>
+                  <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="false" aria-label="Align right" title="Align right"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6H3"/><path d="M21 12H9"/><path d="M21 18H7"/></svg></button>
+                  <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="false" aria-label="Justify" title="Justify"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg></button>
+                </div>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Vertical</span>
+                <div class="cw-seg" role="radiogroup" aria-label="Vertical alignment" title="Set a box height to align vertically">
+                  <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="false" disabled aria-label="Align top"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="6" x="5" y="16" rx="2"/><rect width="10" height="6" x="7" y="6" rx="2"/><path d="M2 2h20"/></svg></button>
+                  <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="false" disabled aria-label="Align middle"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="6" x="5" y="16" rx="2"/><rect width="10" height="6" x="7" y="2" rx="2"/><path d="M2 12h20"/></svg></button>
+                  <button class="cw-seg__item cw-seg__item--icon" type="button" role="radio" aria-checked="false" disabled aria-label="Align bottom"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="6" x="5" y="12" rx="2"/><rect width="10" height="6" x="7" y="2" rx="2"/><path d="M2 22h20"/></svg></button>
+                </div>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row" data-modified="true">
+                <span class="cw-row__label label">Box</span>
+                <span class="cw-sf-vec2" role="group" aria-label="Box">
+                  <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Box width, 85% of the canvas"><span class="cw-num__label label">W</span><span class="cw-num__value numeric">85%</span></div>
+                  <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Box height, automatic" data-state="auto"><span class="cw-num__label label">H</span><span class="cw-num__value numeric">Auto</span></div>
+                </span>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Auto-fit</span>
+                <button class="cw-select cw-select--sm" type="button" aria-haspopup="menu" aria-label="Auto-fit Off"><span class="cw-select__value">Off</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Direction</span>
+                <button class="cw-select cw-select--sm" type="button" aria-haspopup="menu" aria-label="Text direction Auto"><span class="cw-select__value">Auto</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <span class="cw-sf-trail"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="cw-section" id="tim-fill">
+            <div class="cw-section__head"><button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Fill</button></div>
+            <div class="cw-section__body">
+              <div class="cw-row cw-sf-row">
+                <span class="cw-row__label label">Type</span>
+                <div class="cw-seg" role="radiogroup" aria-label="Fill type">
+                  <button class="cw-seg__item label" type="button" role="radio" aria-checked="true" data-when="font mixed">Solid</button><button class="cw-seg__item label" type="button" role="radio" aria-checked="false" data-when="gradient">Solid</button>
+                  <button class="cw-seg__item label" type="button" role="radio" aria-checked="false" data-when="font mixed">Linear</button><button class="cw-seg__item label" type="button" role="radio" aria-checked="true" data-when="gradient">Linear</button>
+                  <button class="cw-seg__item label" type="button" role="radio" aria-checked="false">Radial</button>
+                </div>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row" data-when="font mixed">
+                <span class="cw-row__label label">Color</span>
+                <span class="cw-colorfield"><button class="cw-colorwell" type="button" aria-haspopup="dialog" aria-label="Fill color #FFFFFF"><span class="cw-colorwell__swatch" style="--swatch:var(--text-primary)"></span></button><input class="cw-field numeric" type="text" value="#FFFFFF" aria-label="Fill color hex"></span>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row" data-modified="true" data-when="gradient">
+                <span class="cw-row__label label">Colors</span>
+                <span class="cw-colorfield"><button id="tim-colors" class="cw-colorwell cw-colorwell--gradient" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Fill colors, linear gradient, 3 stops"><span class="cw-colorwell__swatch" style="--swatch-image:linear-gradient(90deg,var(--label-orange),var(--label-pink),var(--label-purple))"></span></button></span>
+                <span class="cw-sf-trail"></span>
+              </div>
+              <div class="cw-row cw-sf-row" data-modified="true" data-when="gradient">
+                <span class="cw-row__label label">Angle</span>
+                <span class="cw-sf-angle"><div class="cw-sf-dial" role="slider" tabindex="0" aria-label="Gradient angle dial" aria-valuemin="-360" aria-valuemax="360" aria-valuenow="90" aria-valuetext="90°"><span class="cw-sf-dial__needle" style="transform:rotate(180deg)"></span></div><div class="cw-num" role="spinbutton" tabindex="0" aria-label="Gradient angle"><span class="cw-num__value numeric">90°</span></div></span>
+                <span class="cw-sf-trail"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="cw-section">
+            <div class="cw-section__head">
+              <button class="cw-section__toggle" type="button" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Outline</button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add outline" title="Add outline"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+            </div>
+          </section>
+
+          <section class="cw-section">
+            <div class="cw-section__head">
+              <button class="cw-section__toggle" type="button" aria-expanded="true"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Shadow</button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add shadow" title="Add shadow"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+            </div>
+            <div class="cw-section__body">
+              <ul class="cw-fx" aria-label="Shadows, front first">
+                <li class="cw-fx__item">
+                  <div class="cw-fx__row">
+                    <span class="cw-fx__grip" role="button" tabindex="0" aria-label="Reorder shadow 1"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg></span>
+                    <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Hide shadow 1" title="Hide shadow 1"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+                    <button class="cw-fx__summary" type="button" aria-expanded="false" aria-label="Shadow 1, 2 px at 90 degrees, blur 8 px"><span class="cw-fx__chip" style="--swatch:var(--overlay-guide-shadow)"></span><span class="cw-fx__text label">2&#8239;px at 90° · Blur 8&#8239;px</span><svg class="cw-icon cw-icon--sm cw-fx__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                    <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove shadow 1" title="Remove shadow 1"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="cw-section">
+            <div class="cw-section__head">
+              <button class="cw-section__toggle" type="button" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Glow</button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add glow" title="Add glow"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+            </div>
+          </section>
+          <section class="cw-section">
+            <div class="cw-section__head">
+              <button class="cw-section__toggle" type="button" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Background</button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Add background box" title="Add background box"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+            </div>
+          </section>
+          <section class="cw-section">
+            <div class="cw-section__head">
+              <button class="cw-section__toggle" type="button" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Transform</button>
+              <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Reset Transform" title="Reset Transform"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+            </div>
+          </section>
+          <section class="cw-section"><div class="cw-section__head"><button class="cw-section__toggle" type="button" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Compositing</button></div></section>
+          <section class="cw-section"><div class="cw-section__head"><button class="cw-section__toggle" type="button" aria-expanded="false"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Timing</button></div></section>
+        </div>
+      </div>
+
+      <div class="cw-fontpicker tim-pop" role="dialog" aria-label="Font family" data-when="font" data-anchor="tim-family">
+        <div class="cw-fontpicker__head">
+          <div class="cw-search"><svg class="cw-icon cw-search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="cw-field cw-search__input body" type="search" placeholder="Search fonts" aria-label="Search fonts" role="combobox" aria-expanded="true" aria-controls="tim-fonts" aria-activedescendant="tim-f-bebas"></div>
+          <button class="cw-select cw-select--sm cw-select--fill" type="button" aria-haspopup="menu" aria-label="Font category All fonts"><span class="cw-select__value">All fonts</span><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
+        <div class="cw-fontpicker__list" id="tim-fonts" role="listbox" aria-label="Fonts">
+          <p class="cw-fontpicker__heading label">Recent</p>
+          <div class="cw-fontpicker__item" role="option" aria-selected="true"><span class="cw-fontpicker__check"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cw-fontpicker__face title" style="font-family:'Inter',var(--font-ui)">Inter</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+          <div class="cw-fontpicker__item" id="tim-f-bebas" role="option" aria-selected="false" data-active="true"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bebas Neue',fantasy">Bebas Neue</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Playfair Display',serif">Playfair Display</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+          <p class="cw-fontpicker__heading label">All fonts</p>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Anton',fantasy">Anton</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bangers',fantasy">Bangers</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Bebas Neue',fantasy">Bebas Neue</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Cascadia Mono',var(--font-mono)">Cascadia Mono</span><span class="cw-fontpicker__meta caption" title="Installed on this computer. Other computers may not have it."><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-label="Only on this computer"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Variable</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Caveat',cursive">Caveat</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="true"><span class="cw-fontpicker__check"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="cw-fontpicker__face title" style="font-family:'Inter',var(--font-ui)">Inter</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'JetBrains Mono',var(--font-mono)">JetBrains Mono</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Lobster',cursive">Lobster</span><span class="cw-fontpicker__meta caption">1 style</span></div>
+          <div class="cw-fontpicker__item" role="option" aria-selected="false"><span class="cw-fontpicker__check"></span><span class="cw-fontpicker__face title" style="font-family:'Lora',serif">Lora</span><span class="cw-fontpicker__meta caption">Variable</span></div>
+        </div>
+        <div class="cw-fontpicker__foot">
+          <button class="cw-btn cw-btn--ghost cw-btn--sm" type="button"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Add font file…</button>
+          <span class="cw-fontpicker__status caption">↑ ↓ preview · Enter applies</span>
+        </div>
+      </div>
+
+      <div class="cw-colorpicker tim-pop" role="dialog" aria-label="Fill colors, linear gradient" data-when="gradient" data-anchor="tim-colors">
+        <div class="cw-colorpicker__stops">
+          <div class="cw-colorpicker__ramp" style="--ramp:linear-gradient(90deg,var(--label-orange),var(--label-pink) 50%,var(--label-purple))" role="group" aria-label="Gradient stops. Click to add a stop."></div>
+          <button class="cw-colorpicker__stop" type="button" style="--at:0%;--swatch:var(--label-orange)" aria-pressed="false" aria-label="Stop 1 of 3, 0%, #E8833A"></button>
+          <button class="cw-colorpicker__stop" type="button" style="--at:50%;--swatch:var(--label-pink)" aria-pressed="true" aria-label="Stop 2 of 3, 50%, #E06AA0"></button>
+          <button class="cw-colorpicker__stop" type="button" style="--at:100%;--swatch:var(--label-purple)" aria-pressed="false" aria-label="Stop 3 of 3, 100%, #9A6FE0"></button>
+        </div>
+        <div class="cw-colorpicker__stoprow">
+          <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Stop location"><span class="cw-num__label label">Location</span><span class="cw-num__value numeric">50%</span></div>
+          <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Reverse stops" title="Reverse stops"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
+          <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove stop" title="Remove stop"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        </div>
+        <div class="cw-colorpicker__area" style="--hue:var(--label-pink)" role="slider" tabindex="0" aria-label="Saturation and brightness" aria-valuetext="Saturation 53%, brightness 88%"><span class="cw-colorpicker__thumb" style="--x:53%;--y:12%"></span></div>
+        <div class="cw-colorpicker__bar cw-colorpicker__bar--hue" role="slider" tabindex="0" aria-label="Hue" aria-valuenow="331" aria-valuetext="331°"><span class="cw-colorpicker__knob" style="--at:88%"></span></div>
+        <div class="cw-colorpicker__bar cw-colorpicker__bar--alpha" style="--swatch:var(--label-pink)" role="slider" tabindex="0" aria-label="Opacity" aria-valuenow="100" aria-valuetext="100%"><span class="cw-colorpicker__knob" style="--at:100%"></span></div>
+        <div class="cw-colorpicker__fields">
+          <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Pick a color from the screen" title="Pick a color from the screen"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button>
+          <input class="cw-field numeric" type="text" value="#E06AA0" aria-label="Hex of stop 2">
+          <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Opacity of stop 2"><span class="cw-num__value numeric">100%</span></div>
+        </div>
+        <div class="cw-colorpicker__group">
+          <p class="cw-colorpicker__label caption">Recent</p>
+          <ul class="cw-colorpicker__swatches" aria-label="Recent colors">
+            <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-purple)" aria-label="#9A6FE0"></button></li>
+            <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-orange)" aria-label="#E8833A"></button></li>
+            <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--text-primary)" aria-label="#FFFFFF"></button></li>
+            <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-teal)" aria-label="#2AA7A0"></button></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="tim-panel" aria-label="Timeline" style="grid-column:1 / -1">
+      <div class="cw-panel__header"><div class="cw-tabs" role="tablist"><button class="cw-tabs__tab" type="button" role="tab" aria-selected="true">Timeline</button></div></div>
+      <div class="tim-tl">
+        <div class="tim-heads">
+          <div class="tim-heads__ruler"></div>
+          <div class="cw-track" style="--clip-color:var(--clip-graphics)"><svg class="cw-icon cw-icon--sm cw-track__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></svg><span class="cw-track__name">Text 2</span></div>
+          <div class="cw-track" style="--clip-color:var(--clip-graphics)"><svg class="cw-icon cw-icon--sm cw-track__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></svg><span class="cw-track__name">Text 1</span></div>
+          <div class="cw-track" data-main="true" style="--clip-color:var(--clip-media)"><svg class="cw-icon cw-icon--sm cw-track__icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg><span class="cw-track__name">Video 1</span></div>
+          <div class="cw-track" style="--clip-color:var(--clip-audio)"><svg class="cw-icon cw-icon--sm cw-track__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/></svg><span class="cw-track__name">Audio 1</span></div>
+        </div>
+        <div class="tim-lanes cw-timeline">
+          <div class="cw-ruler" aria-hidden="true">
+            <span class="cw-ruler__tick cw-ruler__tick--major" style="--x:calc(var(--sec) * 0)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 1)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 2)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 3)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 4)"></span>
+            <span class="cw-ruler__tick cw-ruler__tick--major" style="--x:calc(var(--sec) * 5)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 6)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 7)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 8)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 9)"></span>
+            <span class="cw-ruler__tick cw-ruler__tick--major" style="--x:calc(var(--sec) * 10)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 11)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 12)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 13)"></span><span class="cw-ruler__tick" style="--x:calc(var(--sec) * 14)"></span>
+            <span class="cw-ruler__tick cw-ruler__tick--major" style="--x:calc(var(--sec) * 15)"></span>
+            <span class="cw-ruler__label" style="--x:calc(var(--sec) * 0)">00:00:00:00</span><span class="cw-ruler__label" style="--x:calc(var(--sec) * 5)">00:00:05:00</span><span class="cw-ruler__label" style="--x:calc(var(--sec) * 10)">00:00:10:00</span><span class="cw-ruler__label" style="--x:calc(var(--sec) * 15)">00:00:15:00</span>
+          </div>
+          <div class="cw-lane cw-lane--alt">
+            <div class="cw-clip cw-clip--graphics tim-clip-sub" style="--x:calc(var(--sec) * 0.5);--w:calc(var(--sec) * 4.5)"><div class="cw-clip__header"></div><div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></svg><span data-when="font">Part 1 · my desk setup</span><span data-when="gradient mixed">Part 1 · the setup</span></div></div>
+            <div class="cw-timeline__in-use tim-inuse" data-when="font" style="left:calc(var(--sec) * 0.5);width:calc(var(--sec) * 4.5)"><span class="cw-timeline__in-use-badge" role="img" aria-label="In use by Copilot" title="In use by Copilot"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></div>
+          </div>
+          <div class="cw-lane">
+            <div class="cw-clip cw-clip--graphics" aria-selected="true" style="--x:calc(var(--sec) * 0);--w:calc(var(--sec) * 5)"><div class="cw-clip__header"></div><div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></svg>How I edit in 5 minutes</div></div>
+          </div>
+          <div class="cw-lane cw-lane--alt">
+            <div class="cw-clip cw-clip--media" style="--x:calc(var(--sec) * 0);--w:calc(var(--sec) * 6.2)"><div class="cw-clip__header"></div><div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M17 3v18M3 12h18"/></svg>desk_wide.mp4</div></div>
+            <div class="cw-clip cw-clip--media" style="--x:calc(var(--sec) * 6.2);--w:calc(var(--sec) * 4.8)"><div class="cw-clip__header"></div><div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M17 3v18M3 12h18"/></svg>hands_close.mp4</div></div>
+            <div class="cw-clip cw-clip--media" style="--x:calc(var(--sec) * 11);--w:calc(var(--sec) * 4)"><div class="cw-clip__header"></div><div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M17 3v18M3 12h18"/></svg>screen_rec.mp4</div></div>
+          </div>
+          <div class="cw-lane">
+            <div class="cw-clip cw-clip--audio" style="--x:calc(var(--sec) * 0);--w:calc(var(--sec) * 15)"><div class="cw-clip__header"></div><div class="cw-clip__label"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>lofi_beat.wav</div></div>
+          </div>
+          <div class="cw-playhead" style="--x:calc(var(--sec) * 2.6)"><span class="cw-playhead__flag">00:00:02:18</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+    (function () {
+      var root = document.getElementById("tim"), scroll = document.getElementById("tim-scroll");
+      function place() { root.querySelectorAll("[data-anchor]").forEach(function (pop) { var a = document.getElementById(pop.dataset.anchor); if (!a || !pop.offsetParent || !a.offsetParent) return; var box = pop.offsetParent.getBoundingClientRect(), r = a.getBoundingClientRect(); pop.style.top = (r.bottom - box.top + 4) + "px"; pop.style.right = (box.right - r.right) + "px"; }); }
+      function show(state) { root.dataset.state = state; root.querySelectorAll("[data-set-state]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.setState === state)); }); var fill = document.getElementById("tim-fill"); scroll.scrollTop = state === "gradient" ? fill.offsetTop - 8 : 0; place(); }
+      root.querySelectorAll("[data-set-state]").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.setState); }); });
+      window.addEventListener("resize", place);
+      show(root.dataset.state);
+    })();
+  </script>
+</div>

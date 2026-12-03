@@ -1,0 +1,82 @@
+<!-- @dsCard group="Text" height=470 -->
+<div class="cw-demo" style="align-items:flex-start;gap:var(--space-6);padding-top:var(--space-8)">
+  <style>
+    /* Stand-in frames: the words are HTML text in place of the engine's pixels; caret, selection and underline sit inline instead of being placed from text.layout. */
+    .teo-fig{display:flex;flex-direction:column;gap:var(--space-2);margin:0;width:calc(var(--space-12) * 4 + var(--space-2))}
+    .teo-fig figcaption{color:var(--text-muted)}
+    .teo-frame{--ref:calc(100cqmin / 1080);container-type:size;position:relative;width:100%;aspect-ratio:9 / 16;border-radius:var(--radius-sm);background:radial-gradient(ellipse at 30% 20%,var(--clip-captions-body),transparent 60%),radial-gradient(ellipse at 75% 85%,var(--clip-graphics-body),transparent 55%),linear-gradient(to bottom,var(--clip-media-body),var(--surface-0))}
+    .teo-item{position:absolute;left:7.5%;width:85%}
+    .teo-ink{color:var(--text-primary);font-family:"Inter",var(--font-ui);text-align:center;line-height:1.2;text-shadow:0 calc(2 * var(--ref)) calc(8 * var(--ref)) var(--overlay-guide-shadow)}
+    .teo-title{font-size:calc(96 * var(--ref));font-weight:800}
+    .teo-sub{font-size:calc(56 * var(--ref));font-weight:600}
+    .teo-caret{display:inline-block;width:var(--border-thick);height:1.1em;margin:0 calc(var(--border-thin) * -1);vertical-align:-0.15em;background:var(--marigold);box-shadow:0 0 0 var(--border-thin) var(--overlay-guide-shadow)}
+    .teo-sel{background:var(--marigold-subtle);box-shadow:inset 0 calc(var(--border-thick) * -1) 0 var(--marigold)}
+    .teo-ime{border-bottom:var(--border-thick) dotted var(--marigold)}
+    .teo-cand{position:absolute;left:30%;top:calc(100% + var(--space-2));min-width:0;width:calc(var(--space-12) * 2 + var(--space-4));z-index:var(--z-dropdown)}
+    .teo-cand .cw-menu__item{height:var(--control-sm)}
+  </style>
+
+  <figure class="teo-fig">
+    <div class="teo-frame" data-theme="dark" role="img" aria-label="A selected title with its box and handles">
+      <div class="teo-item" style="top:28%">
+        <div class="teo-ink teo-title">How I edit in 5 minutes</div>
+        <div class="cw-textedit__box" style="--x:0;--y:0;--w:100%;--h:100%">
+          <span class="cw-textedit__stalk"></span>
+          <span class="cw-textedit__handle" data-handle="rotate"></span>
+          <span class="cw-textedit__handle" data-handle="tl"></span><span class="cw-textedit__handle" data-handle="tr"></span>
+          <span class="cw-textedit__handle" data-handle="bl"></span><span class="cw-textedit__handle" data-handle="br"></span>
+          <span class="cw-textedit__handle" data-handle="l"></span><span class="cw-textedit__handle" data-handle="r"></span>
+          <span class="cw-textedit__handle" data-handle="t"></span><span class="cw-textedit__handle" data-handle="b"></span>
+        </div>
+      </div>
+      <div class="teo-item" style="top:50%"><div class="teo-ink teo-sub">Part 1 · the setup</div></div>
+    </div>
+    <figcaption class="caption">Selected. Corners scale; the side bars set the wrap width, the top and bottom bars the box height.</figcaption>
+  </figure>
+
+  <figure class="teo-fig">
+    <div class="teo-frame" data-theme="dark" role="img" aria-label="Editing the title, with 5 minutes selected">
+      <div class="teo-item" style="top:28%">
+        <div class="teo-ink teo-title">How I edit in <span class="teo-sel">5 minutes</span><span class="teo-caret"></span></div>
+        <div class="cw-textedit__box" data-mode="editing" style="--x:0;--y:0;--w:100%;--h:100%"></div>
+      </div>
+      <div class="teo-item" style="top:50%"><div class="teo-ink teo-sub">Part 1 · the setup</div></div>
+    </div>
+    <figcaption class="caption">Editing: a thin box, the caret and a selection, placed from the layout.</figcaption>
+  </figure>
+
+  <figure class="teo-fig">
+    <div class="teo-frame" data-theme="dark" role="img" aria-label="Composing Japanese with an input method">
+      <div class="teo-item" style="top:28%">
+        <div class="teo-ink teo-title">5分で<span class="teo-ime">へんしゅう</span><span class="teo-caret"></span></div>
+        <div class="cw-textedit__box" data-mode="editing" style="--x:0;--y:0;--w:100%;--h:100%"></div>
+        <div class="cw-menu teo-cand" role="presentation" data-theme="dark">
+          <div class="cw-menu__item caption" data-active="true">1 編集</div>
+          <div class="cw-menu__item caption">2 編修</div>
+          <div class="cw-menu__item caption">3 変種</div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="caption">Composing: dotted underline; the system's candidate window opens at the caret.</figcaption>
+  </figure>
+
+  <figure class="teo-fig">
+    <div class="teo-frame" data-theme="dark" role="img" aria-label="You edit the title while Copilot holds the subtitle and proposes a new text">
+      <div class="teo-item" style="top:28%">
+        <div class="teo-ink teo-title">How I edit<span class="teo-caret"></span> in 5 minutes</div>
+        <div class="cw-textedit__box" data-mode="editing" style="--x:0;--y:0;--w:100%;--h:100%"></div>
+      </div>
+      <div class="teo-item" style="top:50%">
+        <div class="teo-ink teo-sub">Part 1 · my desk setup</div>
+        <div class="cw-textedit__inuse" style="--x:calc(var(--space-1) * -1);--y:calc(var(--space-1) * -1);--w:calc(100% + var(--space-2));--h:calc(100% + var(--space-2))">
+          <span class="cw-textedit__inuse-badge" role="img" aria-label="In use by Copilot" title="In use by Copilot"><svg class="cw-icon cw-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        </div>
+      </div>
+      <div class="teo-item" style="top:80%">
+        <div class="teo-ink teo-sub">Follow for part 2</div>
+        <div class="cw-textedit__proposal" style="--x:calc(var(--space-1) * -1);--y:calc(var(--space-1) * -1);--w:calc(100% + var(--space-2));--h:calc(100% + var(--space-2))" role="img" aria-label="Proposed by Copilot"></div>
+      </div>
+    </div>
+    <figcaption class="caption">You type in the title; Copilot holds the subtitle (in use) and proposes a new text.</figcaption>
+  </figure>
+</div>
