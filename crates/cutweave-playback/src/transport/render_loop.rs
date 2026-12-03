@@ -17,6 +17,13 @@
 //! * **Stopped otherwise** (pause, step, refresh): the full-quality frame, unless that exact
 //!   frame is already on screen. With `paused: auto` (WP-2H.10) "full quality" here and after
 //!   a scrub is the playing size instead: the chosen one, or the ladder's last rung.
+//! * **Paused behind the clock** (issue #271). When playback runs late (a loaded machine, a
+//!   debug build) the frame on screen is behind the audio clock, and a pause stops on the
+//!   clock's frame, ahead of it. That frame is rendered first as playback renders its frames,
+//!   at the size on screen and from the decoders playback was streaming (`Playback`), so the
+//!   picture catches up with the sound at once; the full-quality still (`Still`, decoded with
+//!   a seek) refines it after. Without this the picture stayed behind until the still was
+//!   decoded from the keyframe, hundreds of milliseconds on a loaded machine.
 //!
 //! A new request (any transport change) starts a new epoch: renders of older epochs are told
 //! through their [`CancelToken`](crate::transport::CancelToken) and can never be delivered
@@ -105,7 +112,7 @@ struct Progress {
     epoch: u64,
     /// Playing: the newest delivered frame of this request.
     last_frame: Option<i64>,
-    /// Scrubbing: the low-resolution frame is out (or failed).
+    /// Scrubbing, or paused behind the clock: the quick frame is out (or failed).
     lowres_done: bool,
     /// Stopped: the full-quality frame is out (or failed); nothing more to do.
     still_done: bool,
@@ -166,6 +173,9 @@ pub struct RenderLoop {
     buf: Vec<u8>,
     progress: Progress,
     shown: Option<Shown>,
+    /// Whether the frame on screen is a playback frame (rendered while playing, as
+    /// [`RenderPurpose::Playback`]).
+    shown_by_playback: bool,
     /// Smoothed render time (ns) of playback frames: the prediction lead.
     render_ema_ns: u64,
     last_heartbeat_ns: u64,
@@ -210,6 +220,7 @@ impl RenderLoop {
             buf: vec![0; full.len()],
             progress: Progress::new(u64::MAX),
             shown: None,
+            shown_by_playback: false,
             render_ema_ns: 0,
             last_heartbeat_ns: now,
             waiting_for: None,
@@ -326,6 +337,8 @@ impl RenderLoop {
 
     fn finish_still(&mut self, epoch: u64) {
         self.progress.still_done = true;
+        // The stop that followed playback is served: a later step or seek is no catch-up.
+        self.shown_by_playback = false;
         self.shared
             .stats
             .refined_epoch
@@ -355,6 +368,26 @@ impl RenderLoop {
         }
         if !snap.scrub {
             self.auto.set_mode(PlaybackMode::Paused);
+            if !self.progress.lowres_done
+                && let Some(quick) = self.catch_up_quality(snap, frame)
+            {
+                // Paused behind the clock: the paused frame at once, from playback's decoders.
+                let lowres = quick.scale != still.scale;
+                let outcome = self.produce(
+                    snap,
+                    frame,
+                    quick,
+                    RenderPurpose::Playback,
+                    lowres,
+                    Produce::CacheThenRender,
+                );
+                match outcome {
+                    Outcome::Cancelled => {}
+                    _ if !lowres => self.finish_still(snap.epoch),
+                    _ => self.progress.lowres_done = true,
+                }
+                return Tick::Busy;
+            }
             let outcome = self.produce(
                 snap,
                 frame,
@@ -434,6 +467,17 @@ impl RenderLoop {
             self.finish_still(snap.epoch);
         }
         Tick::Busy
+    }
+
+    /// The size to show `frame` at first when playback stopped behind the clock: the frame on
+    /// screen is a playback frame of this content, forward of which `frame` lies (the clock ran
+    /// ahead of the picture). `None` otherwise: the frame is on screen already (at most a
+    /// refine), or the stop is not a pause during forward playback (a seek, a refresh, a step
+    /// back), which the still serves as before.
+    fn catch_up_quality(&self, snap: &Snapshot, frame: i64) -> Option<Quality> {
+        let shown = self.shown?;
+        (self.shown_by_playback && shown.content == snap.content && shown.frame < frame)
+            .then(|| Quality::new(shown.scale, false))
     }
 
     // ----- playing ----------------------------------------------------------------------------
@@ -660,6 +704,8 @@ impl RenderLoop {
                     content: snap.content,
                     scale: quality.scale,
                 });
+                self.shown_by_playback =
+                    purpose == RenderPurpose::Playback && snap.rate().is_some();
                 let end = self.now();
                 self.last_heartbeat_ns = end;
                 Outcome::Delivered {
