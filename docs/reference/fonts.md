@@ -30,7 +30,7 @@ Families: Inter, Roboto, Montserrat, Poppins, Oswald, Bebas Neue, Anton, Playfai
 1. A generic name is replaced: `sans-serif` and `system-ui` by Inter, `serif` by Lora, `monospace` by JetBrains Mono, `cursive` by Caveat, `fantasy` by Bangers.
 2. The candidates are the faces whose family name (or alias) equals the request, ignoring case and extra spaces.
 3. The best candidate minimises, in order: italic mismatch (oblique counts as italic); distance of the requested weight from the face's weight range (a variable font covers its whole `wght` axis, so distance 0); distance of its width from normal; source priority; then the face's place in the total order (a tie in weight goes to the lighter face).
-4. No candidate: the **fallback**. Inter answers (with the requested weight and slant), else Noto Sans, else the first face in the total order. `font.get` says `fallback: true`; `font.list` lists text that names a missing family under `warnings` (`font_fallback`). With no fonts at all there is no answer.
+4. No candidate: the **fallback**. Inter answers (with the requested weight and slant), else Noto Sans, else a sans-serif text face the system installs (Segoe UI, Helvetica Neue, Helvetica, Arial, DejaVu Sans, Liberation Sans, in that order; #405), else the first face in the total order. Without that middle step a machine lacking the bundled set drew every built-in style in whichever installed family sorts first by name (Aharoni Bold on Windows, whose digits stand at x-height). `font.get` says `fallback: true`; `font.list` lists text that names a missing family under `warnings` (`font_fallback`). With no fonts at all there is no answer.
 
 `FontId`s are positions in the total order (source, family, slant, weight, width, PostScript name, path, index): the same on every machine for the same set of fonts, and not stable when fonts are added. Because the order starts with the source, a face only moves when a face is added that sorts before it — one of a higher-priority source, or an earlier one of the same source. Adding **system** fonts, which the background scan does, therefore moves no project, bundled or pack id; adding a **project** font moves every other id.
 
@@ -42,8 +42,8 @@ A `FontId` never leaves the process: no command, project file or cache key carri
 
 | Script | Families |
 |---|---|
-| Latin | Inter, Noto Sans |
-| Cyrillic, Greek | Noto Sans, Inter |
+| Latin | Inter, Noto Sans, Segoe UI, Helvetica Neue, Helvetica, Arial, DejaVu Sans, Liberation Sans |
+| Cyrillic, Greek | Noto Sans, Inter, Segoe UI, Helvetica Neue, Helvetica, Arial, DejaVu Sans, Liberation Sans |
 | CJK | Noto Sans CJK SC / JP / KR / TC, Microsoft YaHei, Yu Gothic, Malgun Gothic, PingFang SC, Hiragino Sans, Apple SD Gothic Neo, Noto Sans |
 | Arabic | Noto Sans Arabic, Noto Naskh Arabic, Segoe UI, Geeza Pro, Noto Sans |
 | Devanagari | Noto Sans Devanagari, Nirmala UI, Kohinoor Devanagari, Noto Sans |
