@@ -68,9 +68,10 @@ pub const ATLAS_PARAMS: Params = Params {
 /// Most gradient stops.
 pub const MAX_STOPS: usize = 16;
 
-/// How far away [`TextPassInput::clip`] puts an edge the crop does not cut: far enough that its
-/// coverage is exactly 1 for any pixel the pass draws, so an uncropped title is drawn bit for
-/// bit as it was before crops were drawn.
+/// How far away [`TextPassInput::clip`] puts an edge the crop does not cut: far enough that the
+/// shader's crop coverage is exactly 1 for any pixel the pass draws, so the clip changes nothing
+/// where the crop cuts nothing (the text goldens recorded before crops were drawn still match
+/// bit for bit on `dx12-warp`).
 pub const NO_CLIP: f32 = 1.0e30;
 
 /// One glyph to draw, with the per-glyph transform the text animators write.
