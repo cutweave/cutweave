@@ -9,10 +9,14 @@ import {
   type Project,
   RpcClient,
 } from "@cutweave/protocol";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDocStore, docSink } from "./docStore.ts";
 import { createJobStore, isActive, selectActiveJobs } from "./jobStore.ts";
-import { createPlaybackStore, parsePlaybackState } from "./playbackStore.ts";
+import {
+  createPlaybackStore,
+  EVENT_TASK_PATIENCE_MS,
+  parsePlaybackState,
+} from "./playbackStore.ts";
 
 const project = (name: string): Project =>
   ({ meta: { name }, settings: {}, media: {}, sequences: {}, custom: {} }) as unknown as Project;
@@ -94,6 +98,62 @@ describe("docStore", () => {
 });
 
 describe("playbackStore", () => {
+  it("applies only the newest of the events that arrive before the next task (issue #271)", () => {
+    const tasks: (() => void)[] = [];
+    const store = createPlaybackStore(
+      () => 0,
+      (run) => tasks.push(run),
+    );
+    const seen: number[] = [];
+    store.subscribe((s) => seen.push(s.playhead));
+    for (const t of [1, 2, 3]) store.getState().applyEvent({ state: "playing", t });
+    expect(store.getState().playhead).toBe(0);
+    expect(tasks).toHaveLength(1);
+    tasks.shift()?.();
+    expect(store.getState()).toMatchObject({ playing: true, playhead: 3 });
+    expect(seen).toEqual([3]);
+    // The answer of a transport command is applied at once and is newer than any event
+    // still waiting: the waiting one is dropped, so a pause is never undone by an older event.
+    store.getState().applyEvent({ state: "playing", t: 4 });
+    store.getState().applyState({ state: "stopped", playing: false, t: 5 });
+    expect(store.getState()).toMatchObject({ playing: false, playhead: 5 });
+    tasks.shift()?.();
+    expect(store.getState()).toMatchObject({ playing: false, playhead: 5 });
+    expect(seen).toEqual([3, 5]);
+    // The next event is applied on a task of its own again.
+    store.getState().applyEvent({ state: "playing", playing: true, t: 6 });
+    expect(tasks).toHaveLength(1);
+    tasks.shift()?.();
+    expect(store.getState().playhead).toBe(6);
+  });
+
+  it("asks for another task when the one asked for has not come (issue #271)", () => {
+    let now = 0;
+    const tasks: (() => void)[] = [];
+    const store = createPlaybackStore(
+      () => now,
+      (run) => tasks.push(run),
+    );
+    store.getState().applyEvent({ state: "playing", t: 1 });
+    now = EVENT_TASK_PATIENCE_MS - 1;
+    store.getState().applyEvent({ state: "playing", t: 2 });
+    expect(tasks).toHaveLength(1);
+    // The first task is lost: the playback state must not stay frozen on it.
+    tasks.length = 0;
+    now = EVENT_TASK_PATIENCE_MS;
+    store.getState().applyEvent({ state: "playing", t: 3 });
+    expect(tasks).toHaveLength(1);
+    tasks.shift()?.();
+    expect(store.getState().playhead).toBe(3);
+  });
+
+  it("applies an event on a later task by default", async () => {
+    const store = createPlaybackStore();
+    store.getState().applyEvent({ state: "playing", t: 7 });
+    expect(store.getState().playhead).toBe(0);
+    await vi.waitFor(() => expect(store.getState().playhead).toBe(7));
+  });
+
   it("reads the fields of a playback.state payload it understands", () => {
     const store = createPlaybackStore();
     store.getState().applyState({ state: "playing", rate_milli: 2000, pts: 705_600_000 });

@@ -284,6 +284,110 @@ pub fn settle_threads(baseline: usize, tolerance: usize) -> usize {
     }
 }
 
+// ----- the threads the engine names (#370) -----------------------------------------------------
+
+/// Whether `name` is one the engine gives its threads: `cutweave-…` or `cw-…`. Both prefixes
+/// survive Linux cutting a thread's name to 15 bytes.
+pub fn is_engine_thread(name: &str) -> bool {
+    name.starts_with("cutweave-") || name.starts_with("cw-")
+}
+
+/// The names of this process's live threads that the engine names ([`is_engine_thread`]),
+/// sorted; `None` where thread names cannot be read. That is macOS: `ps` lists threads without
+/// their names, and reading them in-process takes unsafe code, which the tests do not use.
+pub fn engine_threads() -> Option<Vec<String>> {
+    let mut names: Vec<String> = thread_names()?
+        .into_iter()
+        .filter(|n| is_engine_thread(n))
+        .collect();
+    names.sort();
+    Some(names)
+}
+
+/// The engine's named threads that are still alive once they have had up to `wait` to end:
+/// empty as soon as none is left. `None` where names cannot be read ([`engine_threads`]).
+pub fn engine_threads_left(wait: Duration) -> Option<Vec<String>> {
+    let deadline = Instant::now() + wait;
+    loop {
+        let left = engine_threads()?;
+        if left.is_empty() || Instant::now() >= deadline {
+            return Some(left);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn thread_names() -> Option<Vec<String>> {
+    // A thread that ends between the listing and the read is skipped.
+    let tasks = fs::read_dir("/proc/self/task").ok()?;
+    Some(
+        tasks
+            .flatten()
+            .filter_map(|task| fs::read_to_string(task.path().join("comm")).ok())
+            .map(|name| name.trim_end().to_owned())
+            .collect(),
+    )
+}
+
+/// A thread's name (`GetThreadDescription`, which Rust's `std::thread::Builder::name` sets on
+/// Windows; empty when it has none or is gone), for PowerShell's `Add-Type`.
+#[cfg(windows)]
+const THREAD_NAME_CS: &str = r#"
+using System;
+using System.Runtime.InteropServices;
+public static class CutweaveThreadName {
+    [DllImport("kernel32.dll")] static extern IntPtr OpenThread(int access, bool inherit, int id);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+    [DllImport("kernel32.dll")] static extern int GetThreadDescription(
+        IntPtr thread, out IntPtr description);
+    public static string Of(int id) {
+        IntPtr thread = OpenThread(0x0800, false, id); // THREAD_QUERY_LIMITED_INFORMATION
+        if (thread == IntPtr.Zero) return "";
+        try {
+            IntPtr text;
+            if (GetThreadDescription(thread, out text) < 0 || text == IntPtr.Zero) return "";
+            try { return Marshal.PtrToStringUni(text) ?? ""; } finally { LocalFree(text); }
+        } finally { CloseHandle(thread); }
+    }
+}
+"#;
+
+// One signature on every platform: macOS returns `None`.
+#[cfg(windows)]
+#[allow(clippy::unnecessary_wraps)]
+fn thread_names() -> Option<Vec<String>> {
+    let script = format!(
+        "Add-Type -TypeDefinition $env:CUTWEAVE_THREAD_NAME_CS; \
+         foreach ($t in (Get-Process -Id {}).Threads) {{ [CutweaveThreadName]::Of($t.Id) }}",
+        std::process::id()
+    );
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .env("CUTWEAVE_THREAD_NAME_CS", THREAD_NAME_CS)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "cannot read the names of this process's threads: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Some(
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn thread_names() -> Option<Vec<String>> {
+    None
+}
+
 // ----- sockets ---------------------------------------------------------------------------------
 
 /// One socket owned by a process: protocol, local and remote address (`ip:port`) and state.

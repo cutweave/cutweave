@@ -50,6 +50,13 @@ pub struct PlaybackStats {
     pub last_frame: i64,
     /// Where a playback frame's time goes (diagnostics, issue #311).
     pub timing: PlaybackTiming,
+    /// The current request epoch ([`Transport::epoch`]): every transport change (play, pause,
+    /// seek, a loop's restart, a refresh) starts a new one, so two looks that read different
+    /// epochs have a transport event between them (diagnostics, issue #329).
+    pub epoch: u64,
+    /// The audio clock's generation: it moves when the clock takes up an audio seek (the seek
+    /// of a play, of a seek while playing, of a loop's restart; diagnostics, issue #329).
+    pub clock_generation: u64,
 }
 
 /// Where the time of playback frames went, summed since playback attached (host clock, ns).
@@ -870,6 +877,8 @@ impl Transport {
             last_seq: s.last_seq.load(Ordering::Relaxed),
             last_frame: s.last_frame.load(Ordering::Relaxed),
             timing: s.playback_timing(),
+            epoch: self.shared.gate.current(),
+            clock_generation: self.shared.clock.generation(),
         }
     }
 

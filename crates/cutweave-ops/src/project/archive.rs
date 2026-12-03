@@ -581,7 +581,8 @@ pub struct ProjectArchiveOutput {
 /// `Invalid` at `/dest` when the files do not fit on the drive, the folder already holds a
 /// project or the `.zip` already exists, and at `/media` when a media file is missing (relink
 /// it first). `project.collect_estimate` with the same folder says what would be bundled.
-/// Agents and headless callers may only archive into folders the user approved.
+/// Agents and headless callers may only archive into folders the user approved, and only
+/// bundle files inside the project's folder or those folders, as for `project.collect`.
 #[command(
     name = "project.archive",
     menu = "File/Archive",
@@ -646,7 +647,7 @@ impl EngineCommand for ProjectArchive {
                     ));
                 }
                 let options = zip_options(&zip, self.trim_unused, self.include_generated);
-                let (plan, mut estimate) = estimate(&options, ctx);
+                let (plan, mut estimate) = estimate(&options, ctx)?;
                 estimate.dest.clone_from(&self.dest);
                 check_ready(&estimate)?;
                 let job = ctx.jobs.submit(spec, move |job| {

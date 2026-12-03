@@ -66,8 +66,20 @@ export interface PlaybackState {
 }
 
 export interface PlaybackActions {
-  /** Takes a `playback.state` payload (unknown shape: unusable fields are ignored). */
+  /**
+   * Takes a `playback.state` payload (unknown shape: unusable fields are ignored) at once: the
+   * answer of a transport command. A `playback.state` event still waiting in
+   * {@link applyEvent} is older than the answer and is dropped.
+   */
   applyState(payload: unknown): void;
+  /**
+   * Takes a `playback.state` event on the next task, together with every event that arrived
+   * before it: only the newest is applied (issue #271). Each one the editor applies re-renders
+   * what follows the playhead; applying every one of 30 a second on a page that takes longer
+   * than that to render them queued them up, so a pause reached the timecode and the buttons
+   * hundreds of milliseconds after the engine had stopped.
+   */
+  applyEvent(payload: unknown): void;
   /** Moves the playhead ahead of the engine's answer (a seek the user just made). */
   setPlayhead(flicks: number): void;
   /** Moves the source's playhead ahead of the engine's answer (a seek in the Source view). */
@@ -168,11 +180,69 @@ export function parsePlaybackState(payload: unknown): Parsed {
   return out;
 }
 
-/** `now` stamps each playhead sample (the page's monotonic clock; tests pass a fake). */
-export function createPlaybackStore(now: () => number = () => performance.now()) {
+/** Runs `run` on a later task. */
+export type NextTask = (run: () => void) => void;
+
+/**
+ * The channel {@link nextTask} posts through, made on first use and kept: a port nobody holds
+ * may be collected with its message still on the way, and that task would never run.
+ */
+let channel: MessageChannel | null = null;
+/** What the channel's next messages run, oldest first (one message each). */
+const queued: (() => void)[] = [];
+
+/**
+ * The next task through a message port rather than a timer or an animation frame: Chromium
+ * throttles timers in a hidden window and stops its animation frames, and the main window may
+ * be minimized while a detached Preview plays (WP-2H.15).
+ */
+export const nextTask: NextTask = (run) => {
+  if (typeof MessageChannel === "undefined") {
+    globalThis.setTimeout(run, 0);
+    return;
+  }
+  if (channel === null) {
+    channel = new MessageChannel();
+    channel.port1.onmessage = () => queued.shift()?.();
+    // Node (the tests) keeps a process alive while a port listens; browsers have no `unref`.
+    (channel.port1 as { unref?: () => void }).unref?.();
+  }
+  queued.push(run);
+  channel.port2.postMessage(null);
+};
+
+/**
+ * How long an event may wait for its task before the next event asks for another: a task that
+ * never comes must not leave the playback state frozen.
+ */
+export const EVENT_TASK_PATIENCE_MS = 250;
+
+/**
+ * `now` stamps each playhead sample (the page's monotonic clock; tests pass a fake); `later`
+ * is where {@link PlaybackActions.applyEvent} applies the newest event.
+ */
+export function createPlaybackStore(
+  now: () => number = () => performance.now(),
+  later: NextTask = nextTask,
+) {
+  /** The newest event not applied yet; `undefined` when there is none. */
+  let pending: unknown;
+  /** When the task that applies `pending` was asked for; `null` when none is due. */
+  let askedAt: number | null = null;
   return createStore<PlaybackStore>()((set, get) => ({
     ...initialPlaybackState,
+    applyEvent: (payload) => {
+      pending = payload;
+      if (askedAt !== null && now() - askedAt < EVENT_TASK_PATIENCE_MS) return;
+      askedAt = now();
+      later(() => {
+        askedAt = null;
+        const newest = pending;
+        if (newest !== undefined) get().applyState(newest);
+      });
+    },
     applyState: (payload) => {
+      pending = undefined;
       const { playhead, ...rest } = parsePlaybackState(payload);
       // A payload without `source` describes what already plays.
       const source = rest.source !== undefined ? rest.source : get().source;

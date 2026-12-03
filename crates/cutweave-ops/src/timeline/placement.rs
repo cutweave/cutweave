@@ -33,7 +33,8 @@
 //! detaches children whose parent is gone (D16) or on their track, clamps children of a parent
 //! whose extent changed into its range, detaches children that ended up outside their parent
 //! for any other reason, and sends a child that overlaps an item of its track to a track
-//! created directly above it (INV-37).
+//! created directly above it (INV-37). Linked partners are treated alike: one that stays keeps
+//! its group with it, and one that is detached detaches its group (INV-9, #374).
 //!
 //! # IDs (INV-23)
 //!
@@ -790,6 +791,11 @@ impl<'d> Edit<'d> {
     /// INV-36: children of items translated in one phase by `deltas` translate with them,
     /// unless they are on a track the phase decided (`decided_tracks`), the phase moved them
     /// (`decided_items` or `deltas`), or their parent is now on their track.
+    ///
+    /// Linked partners translate together or not at all (INV-35, #374): when one member of a
+    /// group does not follow for any of those reasons, none does. The group then keeps its place
+    /// and stays aligned (INV-8), and `settle_children` detaches all of it if one member must
+    /// be (a parent moved onto a partner's track lands on one member's track only).
     pub(crate) fn follow(
         &mut self,
         deltas: &BTreeMap<ItemId, i64>,
@@ -799,11 +805,10 @@ impl<'d> Edit<'d> {
         if deltas.is_empty() {
             return;
         }
-        let mut moves: Vec<(ItemId, i64)> = Vec::new();
+        let mut moves: Vec<(ItemId, Option<GroupId>, i64)> = Vec::new();
+        let mut staying: BTreeSet<GroupId> = BTreeSet::new();
         for t in self.seq.tracks.values() {
-            if decided_tracks.contains(&t.id) {
-                continue;
-            }
+            let decided = decided_tracks.contains(&t.id);
             for (_, item) in t.items.iter_by_id() {
                 let Some(parent) = item.attached_to() else {
                     continue;
@@ -811,16 +816,24 @@ impl<'d> Edit<'d> {
                 let Some(&d) = deltas.get(&parent) else {
                     continue;
                 };
-                if d == 0 || decided_items.contains(&item.id()) || deltas.contains_key(&item.id()) {
+                if d == 0 {
                     continue;
                 }
-                if self.locate(parent).is_some_and(|(pt, _)| pt == t.id) {
-                    continue;
+                let stays = decided
+                    || decided_items.contains(&item.id())
+                    || deltas.contains_key(&item.id())
+                    || self.locate(parent).is_some_and(|(pt, _)| pt == t.id);
+                if stays {
+                    staying.extend(item.linked_group());
+                } else {
+                    moves.push((item.id(), item.linked_group(), d));
                 }
-                moves.push((item.id(), d));
             }
         }
-        for (id, d) in moves {
+        for (id, group, d) in moves {
+            if group.is_some_and(|g| staying.contains(&g)) {
+                continue;
+            }
             self.update(id, |i| {
                 let s = i.start().flicks();
                 i.set_start(time(s + d));
@@ -982,6 +995,9 @@ impl<'d> Edit<'d> {
         }
         let mut detach = Vec::new();
         let mut clamp = Vec::new();
+        // Linked partners keep one parent or none (INV-9, INV-272): a group that loses one
+        // member's parent loses it for all of them (#374).
+        let mut detached: BTreeSet<GroupId> = BTreeSet::new();
         for t in self.seq.tracks.values() {
             for (_, c) in t.items.iter_by_id() {
                 let Some(p) = c.attached_to() else {
@@ -989,10 +1005,12 @@ impl<'d> Edit<'d> {
                 };
                 let Some((pt, parent)) = self.locate(p) else {
                     detach.push(c.id());
+                    detached.extend(c.linked_group());
                     continue;
                 };
                 if pt == t.id {
                     detach.push(c.id());
+                    detached.extend(c.linked_group());
                     continue;
                 }
                 let (ps, pe) = span(parent);
@@ -1001,16 +1019,30 @@ impl<'d> Edit<'d> {
                     continue;
                 }
                 if self.retimed.contains(&p) && !self.moved.contains(&c.id()) {
-                    clamp.push((c.id(), s.clamp(ps, (pe - self.frame).max(ps))));
+                    let to = s.clamp(ps, (pe - self.frame).max(ps));
+                    clamp.push((c.id(), c.linked_group(), to));
                 } else {
                     detach.push(c.id());
+                    detached.extend(c.linked_group());
                 }
             }
+        }
+        if !detached.is_empty() {
+            detach.extend(
+                self.seq
+                    .tracks
+                    .values()
+                    .flat_map(|t| t.items.iter_by_id().map(|(_, i)| i))
+                    .filter(|i| i.attached_to().is_some())
+                    .filter(|i| i.linked_group().is_some_and(|g| detached.contains(&g)))
+                    .map(Item::id),
+            );
+            clamp.retain(|(_, group, _)| group.is_none_or(|g| !detached.contains(&g)));
         }
         for id in detach {
             self.update(id, |i| i.set_attached_to(None));
         }
-        for (id, s) in clamp {
+        for (id, _, s) in clamp {
             self.update(id, |i| i.set_start(time(s)));
             self.followers.insert(id);
         }

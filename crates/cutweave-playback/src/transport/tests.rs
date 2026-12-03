@@ -208,6 +208,8 @@ struct TestSource {
     hints: Arc<Mutex<Vec<PrefetchHint>>>,
     /// The playback requests rendered, in order.
     requests: Arc<Mutex<Vec<RenderRequest>>>,
+    /// Every render asked for: the frame, why, and at what size.
+    renders: Arc<Mutex<Vec<(i64, RenderPurpose, Scale)>>>,
 }
 
 impl TestSource {
@@ -234,6 +236,10 @@ impl FrameSource for TestSource {
         if request.purpose == RenderPurpose::Playback {
             self.requests.lock().unwrap().push(*request);
         }
+        self.renders
+            .lock()
+            .unwrap()
+            .push((request.frame, request.purpose, request.quality.scale));
         let cost = self.cost_ns[match request.quality.scale {
             Scale::Full => 0,
             Scale::Half => 1,
@@ -311,6 +317,7 @@ struct Harness {
     heartbeats: Arc<AtomicU64>,
     hints: Arc<Mutex<Vec<PrefetchHint>>>,
     requests: Arc<Mutex<Vec<RenderRequest>>>,
+    renders: Arc<Mutex<Vec<(i64, RenderPurpose, Scale)>>>,
     /// `playback.state` events with their host time.
     events: Vec<(u64, PlaybackState)>,
 }
@@ -326,6 +333,7 @@ impl Harness {
         let heartbeats = Arc::new(AtomicU64::new(0));
         let hints = Arc::new(Mutex::new(Vec::new()));
         let requests = Arc::new(Mutex::new(Vec::new()));
+        let renders = Arc::new(Mutex::new(Vec::new()));
         let source = TestSource {
             inner: SyntheticSource::new(timing(setup.secs)),
             host: host.clone(),
@@ -337,6 +345,7 @@ impl Harness {
             transport: Arc::clone(&cell),
             hints: Arc::clone(&hints),
             requests: Arc::clone(&requests),
+            renders: Arc::clone(&renders),
         };
         let sink = RecordingSink {
             preview: PreviewConfig {
@@ -376,6 +385,7 @@ impl Harness {
             heartbeats,
             hints,
             requests,
+            renders,
             events: Vec::new(),
         }
     }
@@ -919,6 +929,45 @@ fn a_scrub_shows_a_quarter_frame_at_once_and_refines_after_100_ms_idle() {
     assert_eq!(h.transport.stats().errors, 0);
 }
 
+/// Issue #329: the counters name the request epoch and the clock's generation, so an observer
+/// that reads them at every frame can tell a transport event (play, seek, pause) from steady
+/// playback, and an audio seek from a change that left the audio alone.
+#[test]
+fn the_counters_name_the_transport_epoch_and_the_clock_generation() {
+    let mut h = Harness::new(Setup::default());
+    let start = h.transport.stats();
+    assert_eq!(start.epoch, h.transport.epoch());
+    h.transport.play();
+    h.run_ms(100);
+    let playing = h.transport.stats();
+    assert!(playing.epoch > start.epoch, "a play is a transport event");
+    assert!(
+        playing.clock_generation > start.clock_generation,
+        "and it seeks the audio"
+    );
+    h.run_ms(300);
+    let steady = h.transport.stats();
+    assert!(steady.delivered > playing.delivered);
+    assert_eq!(
+        (steady.epoch, steady.clock_generation),
+        (playing.epoch, playing.clock_generation),
+        "steady playback is neither"
+    );
+    h.transport.seek(t(150 * FRAME_30));
+    h.run_ms(50);
+    let sought = h.transport.stats();
+    assert!(sought.epoch > steady.epoch);
+    assert!(sought.clock_generation > steady.clock_generation);
+    h.transport.pause();
+    let paused = h.transport.stats();
+    assert_eq!(paused.epoch, h.transport.epoch());
+    assert!(paused.epoch > sought.epoch, "a pause is a transport event");
+    assert_eq!(
+        paused.clock_generation, sought.clock_generation,
+        "that leaves the audio where it is"
+    );
+}
+
 #[test]
 fn seeking_while_playing_continues_from_the_new_position() {
     let mut h = Harness::new(Setup::default());
@@ -1439,11 +1488,20 @@ fn pausing_refines_a_reduced_playback_frame_and_keeps_a_full_one() {
     h.run_ms(600);
     assert!(!h.render.playback_quality().is_full());
     let before = h.last_seq();
+    h.renders.lock().unwrap().clear();
     let s = h.transport.pause();
     h.settle();
     let refine = h.records_after(before);
     assert_eq!(refine.len(), 1);
     assert!(refine[0].quality.is_full());
+    assert!(
+        h.renders
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|r| r.1 == RenderPurpose::Still),
+        "the frame on screen is the paused one: no catch-up"
+    );
     assert_eq!(refine[0].frame, h.transport.timing().frame_at(s.t));
     // Full-quality playback paused: the frame on screen is already final.
     let mut h = Harness::new(Setup::default());
@@ -1458,6 +1516,81 @@ fn pausing_refines_a_reduced_playback_frame_and_keeps_a_full_one() {
     h.run_ms(40);
     let resumed = h.records_after(before);
     assert_eq!(resumed[0].frame, h.records()[before as usize - 1].frame + 1);
+}
+
+/// Issue #271: when playback ran behind the clock (renders slower than the lead can hide), a
+/// pause stops on the clock's frame, ahead of the one on screen. That frame comes at once at
+/// the size on screen, from playback's own decoders (`Playback`), and only then as the
+/// full-quality still (`Still`); the playhead stays where the pause put it. A pause on the
+/// frame already on screen renders nothing new but the refine, and a step afterwards is no
+/// catch-up.
+#[test]
+fn a_pause_behind_the_clock_shows_the_paused_frame_at_the_playing_size_first() {
+    let mut h = Harness::new(Setup {
+        // Slower than a frame and than the lead's 100 ms cap: playback falls behind.
+        cost_ns: [150 * MS, 150 * MS, 150 * MS],
+        ..Setup::default()
+    });
+    view_call(
+        &h.transport,
+        "view.set_preview_quality",
+        json!({ "playing": "half" }),
+        Access::UI,
+    )
+    .unwrap();
+    h.transport.play();
+    // Each tick renders one frame, and each frame costs 150 ms of both clocks: a dozen of
+    // them is 1.8 s of playback that never caught up (a settle would run to the end).
+    for _ in 0..12 {
+        assert_eq!(h.render.tick(), Tick::Busy);
+    }
+    let shown = h.records().last().unwrap().clone();
+    assert_eq!(shown.quality.scale, Scale::Half);
+    let before = h.last_seq();
+    h.renders.lock().unwrap().clear();
+    let paused = h.transport.pause();
+    let frame = h.transport.timing().frame_at(paused.t);
+    assert!(
+        frame > shown.frame,
+        "playback ran behind: {frame} vs {}",
+        shown.frame
+    );
+    h.run_ms(1_000);
+    let after = h.records_after(before);
+    assert_eq!(
+        after.len(),
+        2,
+        "{after:?} {:?} shown {shown:?}",
+        h.renders.lock().unwrap()
+    );
+    assert_eq!(after[0].frame, frame);
+    assert_eq!(after[0].quality.scale, Scale::Half);
+    assert!(
+        after[0].lowres,
+        "a full-size frame of the same time follows"
+    );
+    assert_eq!(after[1].frame, frame);
+    assert!(after[1].quality.is_full() && !after[1].lowres);
+    assert_eq!(
+        *h.renders.lock().unwrap(),
+        vec![
+            (frame, RenderPurpose::Playback, Scale::Half),
+            (frame, RenderPurpose::Still, Scale::Full),
+        ]
+    );
+    assert_eq!(h.transport.state().t, paused.t, "the playhead stays");
+    assert_eq!(h.transport.state().state, TransportMode::Stopped);
+    // A step from there is an ordinary still.
+    let cut = h.last_seq();
+    h.renders.lock().unwrap().clear();
+    h.transport.step(1);
+    h.run_ms(1_000);
+    assert_eq!(h.records_after(cut).len(), 1);
+    assert_eq!(
+        *h.renders.lock().unwrap(),
+        vec![(frame + 1, RenderPurpose::Still, Scale::Full)]
+    );
+    assert_never_stale(&h.records());
 }
 
 #[test]

@@ -15,6 +15,7 @@
 //! | `scrub` | [`scrub`]: 200 random seeks, intra 1080p and 4K long-GOP | `scrub_proxy_p95_ms`, `scrub_4k_longgop_p95_ms` |
 //! | `sync` | [`sync`]: flash and click against the audio clock, 60 ms self-test, `--soak` | `av_sync_offset_ms`, `av_sync_drift_frames` |
 //! | `export` | [`export`]: 1080p H.264 export speed | `export_1080p_h264_realtime_x` |
+//! | `pause` | [`pause`]: a pause's time to the stopped transport, the last frame and silence (issue #271) | none: a diagnostic |
 //!
 //! # Variance
 //!
@@ -44,6 +45,7 @@ use crate::result::{BenchResult, Budgets, Metric, Verdict, table, verdict};
 pub mod count;
 pub mod drops;
 pub mod export;
+pub mod pause;
 pub mod rig;
 pub mod scrub;
 pub mod sim;
@@ -51,13 +53,15 @@ pub mod sync;
 
 use rig::Setup;
 
-/// Usage of the four commands.
-pub const USAGE: &str = "usage: cutweave-bench <playback|scrub|sync|export> [options]
+/// Usage of the five commands.
+pub const USAGE: &str = "usage: cutweave-bench <playback|scrub|sync|export|pause> [options]
   playback  1080p60, 3 video layers + 2 blend modes + an animated caption: dropped frames
             (--scene nested3: a 3-level compound nest at 1080p30)
   scrub     random seeks: time from the seek to the picture (intra 1080p and 4K long-GOP)
   sync      flash and click against the audio clock; detector self-test; --soak for drift
   export    1080p H.264 export speed as a multiple of the timeline's length
+  pause     a diagnostic (issue #271): how long a pause takes to stop the transport, to deliver
+            its last frame and to make the sound silent
   options:
     --smoke          tiny synthetic media and the software renderer: seconds, meaningless numbers
     --runs N         fresh engines to repeat the probe on (default 3; scrub 3, sync 3, export 3)
@@ -70,16 +74,21 @@ pub const USAGE: &str = "usage: cutweave-bench <playback|scrub|sync|export> [opt
                      diagnostic of how the GOP length limits the scrub (issue #311); the figure
                      is then reported under a name of its own (scrub_4k_gop{N}_p95_ms)
     --quality SIZE   playback: render frames at full (default), half or quarter size: a diagnostic
-                     of what limits playback; the figure is then reported under a name of its own
+                     of what limits playback; the figure is then reported under a name of its own.
+                     pause: the size while playing, auto (default, the quality ladder), full, half
+                     or quarter
     --scene NAME     playback: `layers` (default, the §19 scene) or `nested3` (a 3-level nest of
                      compound clips at 1080p30 for 30 s: WP-2B.04's criterion, issue #299)
+    --pauses N       pause: pauses per run (20)
+    --audio OUTPUT   pause: `null` (default) or `device`, the system's output device, whose
+                     latency is then in the time to silence
     --out FILE       the result file (default bench-results/{machine}/{date}.{command}.json)
   Needs the FFmpeg bundle (`. scripts/ffmpeg/env.sh`, build with `--features ffmpeg`) except with
   --smoke. Run it through `python scripts/gpu-lock.py -- ...` on a shared machine. Set
   CUTWEAVE_BENCH_MACHINE to the reference machine id (ref-win-igpu, ref-mac-m1) to have the rows
   scoped to those machines judged.";
 
-/// Parsed arguments of the four commands.
+/// Parsed arguments of the five commands.
 #[derive(Clone, Debug)]
 pub struct Args {
     /// Smoke or real.
@@ -92,6 +101,8 @@ pub struct Args {
     pub seeks: usize,
     /// Soak minutes (0: none).
     pub soak_minutes: u32,
+    /// `pause`: pauses per run.
+    pub pauses: usize,
     /// What `playback` plays.
     pub scene: Scene,
     /// `scrub`: only the case whose id contains this (`intra`, `4k`).
@@ -112,7 +123,10 @@ impl Args {
     /// Parses `args` (after the command name) for `command`.
     pub fn parse(command: &str, root: &Path, args: &[String]) -> Result<Args, BenchError> {
         let mut out = Args {
-            setup: Setup { smoke: false },
+            setup: Setup {
+                smoke: false,
+                device_audio: false,
+            },
             runs: 3,
             secs: match command {
                 "playback" => 60,
@@ -120,10 +134,11 @@ impl Args {
             },
             seeks: 200,
             soak_minutes: 0,
+            pauses: 20,
             scene: Scene::Layers,
             case: None,
             gop: None,
-            quality: "full".into(),
+            quality: if command == "pause" { "auto" } else { "full" }.into(),
             out: None,
             root: root.to_path_buf(),
         };
@@ -143,11 +158,24 @@ impl Args {
                 "--secs" => out.secs = number(value()?)?.max(1),
                 "--seeks" => out.seeks = number(value()?)?.max(1) as usize,
                 "--soak" => out.soak_minutes = number(value()?)?,
+                "--pauses" => out.pauses = number(value()?)?.max(1) as usize,
+                "--audio" => {
+                    out.setup.device_audio = match value()?.as_str() {
+                        "null" => false,
+                        "device" => true,
+                        other => {
+                            return Err(BenchError::Spec(format!(
+                                "--audio: `{other}` is not null or device"
+                            )));
+                        }
+                    };
+                }
                 "--case" => out.case = Some(value()?.clone()),
                 "--gop" => out.gop = Some(number(value()?)?.max(1)),
                 "--quality" => {
                     out.quality = match value()?.as_str() {
                         q @ ("full" | "half" | "quarter") => q.to_owned(),
+                        "auto" if command == "pause" => "auto".to_owned(),
                         other => {
                             return Err(BenchError::Spec(format!(
                                 "--quality: `{other}` is not full, half or quarter"
@@ -226,6 +254,9 @@ pub struct Probe {
     /// Where the numbers come from (`gpu`: the adapter the engine opened); goes to the result's
     /// `details`.
     pub details: serde_json::Map<String, serde_json::Value>,
+    /// Files written beside the result, as (extension, content): `("trace.csv", …)` next to
+    /// `2026-12-01.sync.json` is `2026-12-01.sync.trace.csv`.
+    pub attachments: Vec<(String, String)>,
 }
 
 impl Probe {
@@ -353,6 +384,11 @@ pub fn finish(
     }
     let _ = write!(report, "\n{}", table(&budgets, &result));
     let _ = writeln!(report, "result: {}", path.display());
+    for (extension, content) in &probe.attachments {
+        let beside = path.with_extension(extension);
+        std::fs::write(&beside, content).map_err(|e| BenchError::io("write", &beside, e))?;
+        let _ = writeln!(report, "{extension}: {}", beside.display());
+    }
     let mut passed = true;
     let mut issues = String::new();
     for m in &result.metrics {
@@ -390,7 +426,7 @@ pub fn finish(
     Ok((report, passed))
 }
 
-/// Runs one of the four commands; returns what to print and whether it passed.
+/// Runs one of the five commands; returns what to print and whether it passed.
 pub fn command(root: &Path, command: &str, args: &[String]) -> Result<(String, bool), BenchError> {
     let args = Args::parse(command, root, args)?;
     let probe = match command {
@@ -398,6 +434,7 @@ pub fn command(root: &Path, command: &str, args: &[String]) -> Result<(String, b
         "scrub" => scrub::run(&args)?,
         "sync" => sync::run(&args)?,
         "export" => export::run(&args)?,
+        "pause" => pause::run(&args)?,
         other => return Err(BenchError::Spec(format!("unknown command `{other}`"))),
     };
     finish(root, command, &probe, args.out.as_deref())
