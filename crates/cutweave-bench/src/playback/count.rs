@@ -263,6 +263,12 @@ pub struct Reading {
     pub late_ms: f64,
     /// Frames the transport counted as dropped since the reading before.
     pub dropped: u64,
+    /// The epoch changed since the reading before: a transport event happened between the two
+    /// looks, so this one's frame may have been delivered before it and its clock read after it
+    /// (a loop's restart in the observer's gap reads the last frame of a pass against the clock
+    /// of the next, a minute off). Such a reading says nothing about sync; the probe leaves it
+    /// out of its figures.
+    pub straddles_event: bool,
 }
 
 /// How long after a transport event (a play, a loop's restart, a seek) a reading still counts as
@@ -358,7 +364,9 @@ fn place_at(readings: &[Reading], index: usize, fps: i64, event_at: f64) -> Opti
     let since_event_secs = r.presented.at_secs - event_at;
     let half = offset.abs() / 2.0;
     let frame_ms = nan_zero(r.render_ms) + nan_zero(r.late_ms);
-    let cause = if r.look_ms >= half {
+    let cause = if r.straddles_event {
+        Cause::TransportEvent
+    } else if r.look_ms >= half {
         Cause::Instrument
     } else if since_event_secs < SETTLE_SECS {
         Cause::TransportEvent
@@ -458,7 +466,7 @@ pub fn trace_csv(
     if out.is_empty() {
         out.push_str(
             "run,at_ms,frame,clock_ms,offset_ms,epoch,clock_generation,look_ms,render_ms,late_ms,\
-             dropped,kept\n",
+             dropped,straddles_event,kept\n",
         );
     }
     for r in readings {
@@ -467,7 +475,7 @@ pub fn trace_csv(
         let clock_ms = p.clock_flicks as f64 / (FLICKS_PER_SECOND as f64 / 1000.0);
         let _ = writeln!(
             out,
-            "{run},{:.3},{},{clock_ms:.3},{:.3},{},{},{:.3},{:.3},{:.3},{},{}",
+            "{run},{:.3},{},{clock_ms:.3},{:.3},{},{},{:.3},{:.3},{:.3},{},{},{}",
             p.at_secs * 1000.0,
             p.frame,
             offset_ms(p, fps),
@@ -477,6 +485,7 @@ pub fn trace_csv(
             r.render_ms,
             r.late_ms,
             r.dropped,
+            u8::from(r.straddles_event),
             u8::from(keep(r)),
         );
     }
@@ -655,6 +664,7 @@ mod tests {
             render_ms: 5.0,
             late_ms: 0.1,
             dropped: 0,
+            straddles_event: false,
         }
     }
 
@@ -675,11 +685,15 @@ mod tests {
         v[420].render_ms = 110.0;
         // 8 s: the clock jumped 100 ms ahead of the host clock.
         v[480].presented = at(8.0, 480, start_ms(480) + 105.0);
-        // 9 s: the observer stalled 80 ms between the counters and the clock.
-        v[540].presented = at(9.0, 540, start_ms(540) + 85.0);
-        v[540].look_ms = 80.0;
+        // 2.5 s: the observer stalled 80 ms between the counters and the clock.
+        v[150].presented = at(2.5, 150, start_ms(150) + 85.0);
+        v[150].look_ms = 80.0;
         // 9.5 s: 5 frames behind with nothing to show why.
         v[570].presented.frame = 565;
+        // 9.9 s: a seek in the observer's gap; the frame from before it, the clock after it.
+        v[594].presented = at(9.9, 594, 300.0);
+        v[594].epoch = 3;
+        v[594].straddles_event = true;
         v
     }
 
@@ -697,22 +711,26 @@ mod tests {
         let jump = place(&v, 480, 60).unwrap();
         assert_eq!(jump.cause, Cause::ClockStep);
         assert!((jump.clock_step_ms - 100.0).abs() < 1e-6, "{jump:?}");
-        assert_eq!(place(&v, 540, 60).unwrap().cause, Cause::Instrument);
+        assert_eq!(place(&v, 150, 60).unwrap().cause, Cause::Instrument);
         let steady = place(&v, 570, 60).unwrap();
         assert_eq!(steady.cause, Cause::Steady);
         assert!((steady.since_event_secs - 5.5).abs() < 1e-9);
         assert!(steady.clock_step_ms.abs() < 1e-6);
+        let seek = place(&v, 594, 60).unwrap();
+        assert_eq!(seek.cause, Cause::TransportEvent);
+        assert!(seek.since_event_secs.abs() < 1e-9);
         assert!(place(&v, 600, 60).is_none());
     }
 
     #[test]
     fn the_worst_moments_are_listed_once_each_worst_first() {
         let v = scripted_soak();
-        let worst = worst_readings(&v, 60, |r| r.presented.frame > 60, 10, 1.0);
+        let keep = |r: &Reading| r.presented.frame > 60 && !r.straddles_event;
+        let worst = worst_readings(&v, 60, keep, 10, 1.0);
         let at: Vec<f64> = worst.iter().map(|p| v[p.index].presented.at_secs).collect();
         assert!(
             at.iter()
-                .zip([4.5, 7.0, 8.0, 9.5, 9.0])
+                .zip([4.5, 7.0, 8.0, 9.5, 2.5])
                 .all(|(a, b)| (a - b).abs() < 1e-9)
                 && at.len() > 5,
             "{at:?}"
@@ -721,9 +739,11 @@ mod tests {
             worst[5..].iter().all(|p| p.offset_ms.abs() < 6.0),
             "the rest are the steady 5 ms: {worst:?}"
         );
+        assert_eq!(causes_over(&v, 60, keep, 40.0), [1, 1, 1, 1, 1]);
         assert_eq!(
             causes_over(&v, 60, |r| r.presented.frame > 60, 40.0),
-            [1, 1, 1, 1, 1]
+            [1, 2, 1, 1, 1],
+            "the reading across the seek is counted at it when it is not left out"
         );
         // What the statistics leave out is never listed.
         assert!(

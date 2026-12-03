@@ -49,7 +49,10 @@
 //! `--soak MINUTES` (30 for the nightly) loops a one-minute clip for that long and reports the
 //! drift: the median offset of the last minute minus that of the first, in frames
 //! (`av_sync_drift_frames`, budget: below one). The first second after every loop restart is
-//! left out (the audio re-primes there).
+//! left out (the audio re-primes there), and so is a reading whose look spans a transport event
+//! (issue #329): the observer reads the frame first and the clock after it, so a loop's
+//! restart inside its gap paired the last frame of one pass with the clock of the next, a
+//! minute apart.
 //!
 //! # Where the worst offsets sit (issue #329)
 //!
@@ -174,6 +177,7 @@ fn observe(
                     t.waits.saturating_sub(p.waits),
                 ),
                 dropped: s.dropped.saturating_sub(prev.dropped),
+                straddles_event: s.epoch != prev.epoch,
             });
             prev = s;
         }
@@ -408,11 +412,13 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
         // In a loop the clock restarts at every pass: leave out the start of each. The
         // statistics leave out the start of the run.
         let fps = i64::from(clip.fps);
-        let in_stats =
-            |r: &Reading| (!soak || r.presented.frame > fps) && r.presented.at_secs >= SKIP_SECS;
+        // A look across a transport event pairs a frame from before it with the clock after it
+        // (issue #329): it is left out too.
+        let usable = |r: &Reading| (!soak || r.presented.frame > fps) && !r.straddles_event;
+        let in_stats = |r: &Reading| usable(r) && r.presented.at_secs >= SKIP_SECS;
         let kept: Vec<Presented> = readings
             .iter()
-            .filter(|r| !soak || r.presented.frame > fps)
+            .filter(|r| usable(r))
             .map(|r| r.presented)
             .collect();
         let stats = sync_stats(&kept, fps, SKIP_SECS);
