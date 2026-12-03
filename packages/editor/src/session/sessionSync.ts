@@ -81,6 +81,8 @@ export class SessionSync {
   readonly #options: SessionSyncOptions;
   #offs: (() => void)[] = [];
   #open: PendingOpen | null = null;
+  /** A `doc.reset` or a handshake came, and the mirror has not changed since. */
+  #awaitingDocument = false;
 
   constructor(options: SessionSyncOptions) {
     this.#options = options;
@@ -122,6 +124,7 @@ export class SessionSync {
       rpc.on("edit.history_changed", ({ latest }) => state().setStacks(stacksOf(latest))),
       rpc.on("doc.reset", () => {
         if (this.#open !== null) this.#open.reset = true;
+        this.#replaced();
         void this.refreshStacks();
       }),
     );
@@ -129,13 +132,33 @@ export class SessionSync {
     if (doc !== undefined) {
       this.#offs.push(
         doc.subscribe((next, prev) => {
+          if (next.project === prev.project) return;
+          if (this.#awaitingDocument) {
+            this.#awaitingDocument = false;
+            if (store.getState().staleDocument) store.getState().setDocumentCurrent();
+          }
           const open = this.#open;
-          if (open === null || !open.reset || next.project === prev.project) return;
+          if (open === null || !open.reset) return;
           open.docIn = true;
           this.#settleOpen();
         }),
       );
     }
+  }
+
+  /**
+   * `doc.reset` came, or a handshake: the next document in the mirror is the engine's current
+   * one, so a closed project's document stops being there (`staleDocument`, issue #366). A
+   * mirror change before that is still the old document's (a patch or a resync of it).
+   */
+  #replaced(): void {
+    if (this.#options.doc === undefined) {
+      if (this.#options.store.getState().staleDocument) {
+        this.#options.store.getState().setDocumentCurrent();
+      }
+      return;
+    }
+    this.#awaitingDocument = true;
   }
 
   /** The project status the engine reported in `rpc.hello` (every handshake). */
@@ -145,6 +168,8 @@ export class SessionSync {
     const store = this.#options.store.getState();
     if (store.opening !== null) store.setOpening(null);
     store.applyStatus(hello.project);
+    // The handshake reads the document again (`afterHandshake`).
+    this.#replaced();
   }
 
   /** Ends the open once `project.opened` came and its document is in the mirror. */
