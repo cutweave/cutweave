@@ -24,6 +24,8 @@ The two scripted agents that replay those edits now pass on all three systems on
 
 To be filled from the quiet-machine run (`cutweave-bench` playback, scrub, sync and export, the timeline probes and `perf:ui`), with each figure, its budget and the host jitter beside it.
 
+**How the two #311 rows are measured.** The 1080p60 scene used to place its video layers in pixels where positions are canvas units, so they sat off the canvas and were never composited; it now composites all of them, as the §19 row requires (#311). The 4K scrub budget applies, by §19's own wording, to keyframe intervals up to about 1.4 s with hardware decode; longer GOPs scrub through proxies. The probe's 4K file has 8.3 s GOPs, so the budget row is measured on an in-scope GOP and the 8.3 s figure is reported without a budget. This follows §19 rather than waiving it; the integrator decided it on 2026-12-03 for the product owner's review.
+
 | Budget (§19) | Windows | macOS, Linux |
 |---|---|---|
 | Timeline: ≥ 55 fps at 5,000 items; open < 2 s; command round trip p95 < 16 ms | pending | waived |
@@ -36,7 +38,9 @@ To be filled from the quiet-machine run (`cutweave-bench` playback, scrub, sync 
 
 ## 4. Open issues
 
-Being fixed before sign-off: #380 (a voiceover take left by a crash is never offered back), #420 (the CLI hangs right after the app quits; it parks one of F12's recovery cases), #271 (pausing stops a moment late), #329 (one 161 ms A/V outlier in a 30-minute soak) and #311 (1080p60 and 4K scrub budgets).
+Fixed since this review started: #380 (a voiceover take left by a crash is now offered back, main `391538ca`) and #420 (the CLI no longer hangs right after the app quits, so F12's recovery case runs again).
+
+Being fixed before sign-off: #271 (pausing stops a moment late), #329 (one 161 ms A/V outlier in a 30-minute soak) and #311 (the 1080p60 and 4K scrub budgets).
 
 ## Waivers
 
