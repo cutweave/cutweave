@@ -423,7 +423,7 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
             .collect();
         let stats = sync_stats(&kept, fps, SKIP_SECS);
         place_worst(&mut probe, run + 1, &readings, clip.fps, &in_stats);
-        trace_csv(&mut trace, run + 1, &readings, fps, &in_stats);
+        trace_csv(&mut trace, run + 1, &readings, fps, in_stats);
         let max_gap = gaps.iter().copied().fold(0.0, f64::max);
         max_gaps.push(max_gap);
         probe.notes.push(format!(

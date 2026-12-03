@@ -368,24 +368,7 @@ impl RenderLoop {
         }
         if !snap.scrub {
             self.auto.set_mode(PlaybackMode::Paused);
-            if !self.progress.lowres_done
-                && let Some(quick) = self.catch_up_quality(snap, frame)
-            {
-                // Paused behind the clock: the paused frame at once, from playback's decoders.
-                let lowres = quick.scale != still.scale;
-                let outcome = self.produce(
-                    snap,
-                    frame,
-                    quick,
-                    RenderPurpose::Playback,
-                    lowres,
-                    Produce::CacheThenRender,
-                );
-                match outcome {
-                    Outcome::Cancelled => {}
-                    _ if !lowres => self.finish_still(snap.epoch),
-                    _ => self.progress.lowres_done = true,
-                }
+            if self.catch_up(snap, frame, still) {
                 return Tick::Busy;
             }
             let outcome = self.produce(
@@ -478,6 +461,33 @@ impl RenderLoop {
         let shown = self.shown?;
         (self.shown_by_playback && shown.content == snap.content && shown.frame < frame)
             .then(|| Quality::new(shown.scale, false))
+    }
+
+    /// Paused behind the clock: renders the paused `frame` at once, from playback's decoders,
+    /// at the size on screen ([`catch_up_quality`](Self::catch_up_quality)); `still` refines it
+    /// after when that size is smaller. `false` when there is nothing to catch up.
+    fn catch_up(&mut self, snap: &Snapshot, frame: i64, still: Quality) -> bool {
+        if self.progress.lowres_done {
+            return false;
+        }
+        let Some(quick) = self.catch_up_quality(snap, frame) else {
+            return false;
+        };
+        let lowres = quick.scale != still.scale;
+        let outcome = self.produce(
+            snap,
+            frame,
+            quick,
+            RenderPurpose::Playback,
+            lowres,
+            Produce::CacheThenRender,
+        );
+        match outcome {
+            Outcome::Cancelled => {}
+            _ if !lowres => self.finish_still(snap.epoch),
+            _ => self.progress.lowres_done = true,
+        }
+        true
     }
 
     // ----- playing ----------------------------------------------------------------------------

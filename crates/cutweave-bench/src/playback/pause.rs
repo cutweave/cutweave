@@ -118,16 +118,16 @@ fn one_pause(rig: &Rig, settle: Duration) -> Result<PauseTimes, BenchError> {
         let mut paused_frame = last_frame;
         loop {
             let now = Instant::now();
-            let stats = handle.playback_stats().ok_or_else(detached)?;
-            if stats.delivered != delivered {
+            let counters = handle.playback_stats().ok_or_else(detached)?;
+            if counters.delivered != delivered {
                 if stop.is_some() {
-                    after_stop += stats.delivered - delivered;
-                    paused_frame = stats.last_frame;
+                    after_stop += counters.delivered - delivered;
+                    paused_frame = counters.last_frame;
                 } else {
-                    last_frame = stats.last_frame;
+                    last_frame = counters.last_frame;
                     paused_frame = last_frame;
                 }
-                delivered = stats.delivered;
+                delivered = counters.delivered;
                 last_delivery = Some(now);
             }
             match stop {
@@ -206,6 +206,46 @@ fn p95(v: &[f64]) -> f64 {
     percentile(&s, 0.95)
 }
 
+/// The lines of run `run`: one per pause, then its figures.
+fn notes(probe: &mut Probe, run: usize, times: &[PauseTimes]) {
+    for (i, t) in times.iter().enumerate() {
+        probe.notes.push(format!(
+            "run {} pause {}: stop {:.1} ms, picture final {:.1} ms ({}), silent by {:.1} ms, \
+             reply {:.1} ms; playing at {:?}",
+            run,
+            i + 1,
+            t.stop_ms,
+            t.picture_ms,
+            if t.after_stop == 0 {
+                "playback's last frame stays".to_owned()
+            } else {
+                format!(
+                    "paused frame rendered again, {:+} frames from playback's last",
+                    t.frame_step
+                )
+            },
+            t.silent_ms,
+            t.reply_ms,
+            t.playing_quality,
+        ));
+    }
+    let column = |f: fn(&PauseTimes) -> f64| times.iter().map(f).collect::<Vec<_>>();
+    probe.notes.push(format!(
+        "run {}: {} pauses; engine stop {}; picture final {}; audio silent by {}; reply {}; \
+         paused {} past the clock at the send; {} of them re-rendered the paused frame, {} \
+         showed another frame than playback's last",
+        run,
+        times.len(),
+        spread(&column(|t| t.stop_ms)),
+        spread(&column(|t| t.picture_ms)),
+        spread(&column(|t| t.silent_ms)),
+        spread(&column(|t| t.reply_ms)),
+        spread(&column(|t| t.overshoot_ms)),
+        times.iter().filter(|t| t.after_stop > 0).count(),
+        times.iter().filter(|t| t.frame_step != 0).count(),
+    ));
+}
+
 /// Runs the pause probe.
 pub fn run(args: &Args) -> Result<Probe, BenchError> {
     let setup = args.setup;
@@ -259,42 +299,7 @@ pub fn run(args: &Args) -> Result<Probe, BenchError> {
             times.push(one_pause(&rig, settle)?);
         }
         rig.shutdown();
-        for (i, t) in times.iter().enumerate() {
-            probe.notes.push(format!(
-                "run {} pause {}: stop {:.1} ms, picture final {:.1} ms ({}), silent by {:.1} ms, \
-                 reply {:.1} ms; playing at {:?}",
-                run + 1,
-                i + 1,
-                t.stop_ms,
-                t.picture_ms,
-                if t.after_stop == 0 {
-                    "playback's last frame stays".to_owned()
-                } else {
-                    format!(
-                        "paused frame rendered again, {:+} frames from playback's last",
-                        t.frame_step
-                    )
-                },
-                t.silent_ms,
-                t.reply_ms,
-                t.playing_quality,
-            ));
-        }
-        let column = |f: fn(&PauseTimes) -> f64| times.iter().map(f).collect::<Vec<_>>();
-        probe.notes.push(format!(
-            "run {}: {} pauses; engine stop {}; picture final {}; audio silent by {}; reply {}; \
-             paused {} past the clock at the send; {} of them re-rendered the paused frame, {} \
-             showed another frame than playback's last",
-            run + 1,
-            times.len(),
-            spread(&column(|t| t.stop_ms)),
-            spread(&column(|t| t.picture_ms)),
-            spread(&column(|t| t.silent_ms)),
-            spread(&column(|t| t.reply_ms)),
-            spread(&column(|t| t.overshoot_ms)),
-            times.iter().filter(|t| t.after_stop > 0).count(),
-            times.iter().filter(|t| t.frame_step != 0).count(),
-        ));
+        notes(&mut probe, run + 1, &times);
         all.extend(times);
     }
     let n = all.len().max(1);
