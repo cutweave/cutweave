@@ -893,9 +893,11 @@ pub(super) fn choices(hw: &HwEncode, codec: Codec) -> Result<Vec<Choice>, MediaE
                 .iter()
                 .find(|hw| hw.name.eq_ignore_ascii_case(name))
                 .map(|hw| vec![Choice::Hardware(*hw)])
+                // The asked-for name is the caller's text (#368): the known names are ours.
                 .ok_or_else(|| MediaError::HwUnavailable {
                     reason: format!(
-                        "`{name}` is not a hardware {} encoder on this system (known here: {})",
+                        "the encoder asked for is not a hardware {} encoder on this system \
+                         (known here: {})",
                         codec.id(),
                         if known.is_empty() {
                             "none".to_owned()

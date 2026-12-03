@@ -314,9 +314,53 @@ impl CompoundReason {
     }
 }
 
+/// Why a project cannot be opened or written where the request says: the second family of
+/// [`InvalidReason`] (ADR-0052, issues #400 and #401). Each code stands for one refusal of
+/// `project.open` or `project.save_as` at its `path`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ProjectReason {
+    /// Another Cutweave process has the project open (on this computer, or on a network share
+    /// whose locks reach this one). Closing it there frees it.
+    Locked,
+    /// The project carries a lock from another computer, which cannot be checked from here: it
+    /// may be open there, or that computer did not close it. Opening and closing it there frees
+    /// it.
+    LockedElsewhere,
+    /// There is no `.cutweave` project document at the path.
+    NotFound,
+    /// The folder holds several `.cutweave` documents and none is named after it.
+    Ambiguous,
+    /// A project already exists at the path.
+    Exists,
+}
+
+impl ProjectReason {
+    /// Every code, in a fixed order.
+    pub const ALL: [ProjectReason; 5] = [
+        ProjectReason::Locked,
+        ProjectReason::LockedElsewhere,
+        ProjectReason::NotFound,
+        ProjectReason::Ambiguous,
+        ProjectReason::Exists,
+    ];
+
+    /// The code without its family (`locked`, `not_found`, ...).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            ProjectReason::Locked => "locked",
+            ProjectReason::LockedElsewhere => "locked_elsewhere",
+            ProjectReason::NotFound => "not_found",
+            ProjectReason::Ambiguous => "ambiguous",
+            ProjectReason::Exists => "exists",
+        }
+    }
+}
+
 /// Machine-readable reason of a [`CmdError::Invalid`] (ADR-0052): a closed enum of families, each
 /// carrying its own closed enum of codes. On the wire it is one string, `"<family>.<code>"`,
-/// snake_case per segment (`compound.cycle`, `compound.too_deep`).
+/// snake_case per segment (`compound.cycle`, `project.locked_elsewhere`).
 ///
 /// A reason is optional: most `Invalid`s are a pointer and a message and nothing more. A client
 /// that meets a reason it does not know treats it as no reason and falls back to the message.
@@ -325,14 +369,17 @@ impl CompoundReason {
 pub enum InvalidReason {
     /// A compound clip refused (the first family).
     Compound(CompoundReason),
+    /// A project that cannot be opened or created at the path asked for.
+    Project(ProjectReason),
 }
 
 impl InvalidReason {
-    /// The family segment of the wire name (`compound`).
+    /// The family segment of the wire name (`compound`, `project`).
     #[must_use]
     pub const fn family(self) -> &'static str {
         match self {
             InvalidReason::Compound(_) => "compound",
+            InvalidReason::Project(_) => "project",
         }
     }
 
@@ -341,15 +388,17 @@ impl InvalidReason {
     pub const fn code(self) -> &'static str {
         match self {
             InvalidReason::Compound(code) => code.name(),
+            InvalidReason::Project(code) => code.name(),
         }
     }
 
-    /// Every reason there is, in a fixed order.
+    /// Every reason there is, in a fixed order: family by family.
     #[must_use]
     pub fn all() -> Vec<InvalidReason> {
         CompoundReason::ALL
             .into_iter()
             .map(InvalidReason::Compound)
+            .chain(ProjectReason::ALL.into_iter().map(InvalidReason::Project))
             .collect()
     }
 
@@ -362,6 +411,10 @@ impl InvalidReason {
                 .into_iter()
                 .find(|reason| reason.name() == code)
                 .map(InvalidReason::Compound),
+            "project" => ProjectReason::ALL
+                .into_iter()
+                .find(|reason| reason.name() == code)
+                .map(InvalidReason::Project),
             _ => None,
         }
     }
@@ -370,6 +423,12 @@ impl InvalidReason {
 impl From<CompoundReason> for InvalidReason {
     fn from(reason: CompoundReason) -> InvalidReason {
         InvalidReason::Compound(reason)
+    }
+}
+
+impl From<ProjectReason> for InvalidReason {
+    fn from(reason: ProjectReason) -> InvalidReason {
+        InvalidReason::Project(reason)
     }
 }
 
@@ -1299,12 +1358,14 @@ mod tests {
     }
 
     #[test]
-    fn every_compound_code_has_a_snake_case_wire_name_that_parses_back() {
+    fn every_code_has_a_snake_case_wire_name_that_parses_back() {
         let mut seen = std::collections::BTreeSet::new();
+        let mut families = std::collections::BTreeMap::<String, usize>::new();
         for reason in InvalidReason::all() {
             let name = reason.to_string();
             let (family, code) = name.split_once('.').unwrap();
-            assert_eq!(family, "compound");
+            assert_eq!(family, reason.family());
+            *families.entry(family.to_owned()).or_default() += 1;
             assert!(
                 code.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
                 "{name}"
@@ -1312,7 +1373,32 @@ mod tests {
             assert_eq!(InvalidReason::from_name(&name), Some(reason));
             assert!(seen.insert(name));
         }
-        assert_eq!(seen.len(), 14);
+        assert_eq!(families.get("compound"), Some(&14));
+        assert_eq!(families.get("project"), Some(&5));
+        assert_eq!(seen.len(), 19);
+    }
+
+    #[test]
+    fn the_project_family_is_the_five_codes_of_issue_400() {
+        let names: Vec<String> = ProjectReason::ALL
+            .into_iter()
+            .map(|code| InvalidReason::from(code).to_string())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "project.locked",
+                "project.locked_elsewhere",
+                "project.not_found",
+                "project.ambiguous",
+                "project.exists",
+            ]
+        );
+        let e = CmdError::invalid("/path", "locked").with_reason(ProjectReason::LockedElsewhere);
+        let wire = serde_json::to_value(&e).unwrap();
+        assert_eq!(wire["reason"], json!("project.locked_elsewhere"));
+        assert_eq!(wire.get("limit"), None);
+        assert_eq!(serde_json::from_value::<CmdError>(wire).unwrap(), e);
     }
 
     #[test]
@@ -1339,6 +1425,7 @@ mod tests {
     fn the_schema_lists_the_reasons() {
         let text = schemars::schema_for!(CmdError).to_value().to_string();
         assert!(text.contains("compound.too_wide"), "{text}");
+        assert!(text.contains("project.locked_elsewhere"), "{text}");
     }
 
     #[test]

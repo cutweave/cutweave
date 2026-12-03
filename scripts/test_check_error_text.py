@@ -109,5 +109,73 @@ class Reporting(unittest.TestCase):
         self.assertEqual(findings(src), ["track.name"])
 
 
+class NestedErrors(unittest.TestCase):
+    """#368: a crate's own error types that a `CmdError` carries one hop later."""
+
+    MEDIA = ("MediaError",)
+    MODEL = ("TextError", "SpeedError", "KeyframeError")
+
+    def nested(self, source: str, names: tuple[str, ...]) -> list[str]:
+        return [expr for _, expr, _ in lint.scan_text(source, names)]
+
+    def test_each_crate_names_its_own_types(self):
+        self.assertEqual(lint.nested_errors("crates/cutweave-media/src/ffmpeg/error.rs"), self.MEDIA)
+        self.assertEqual(lint.nested_errors("crates/cutweave-model/src/speed.rs"), self.MODEL)
+        self.assertEqual(lint.nested_errors("crates/cutweave-api/src/media/mod.rs"), ())
+
+    def test_a_path_in_a_struct_literal_of_a_media_error(self):
+        # The producer #368 found: `ffmpeg/error.rs` before the fix.
+        src = (
+            "_ => MediaError::Backend {\n"
+            '    message: format!("`{path}`: {message}"),\n'
+            "},"
+        )
+        self.assertEqual(self.nested(src, self.MEDIA), ["path"])
+        # The same text in another crate's own `MediaError` is that crate's business.
+        self.assertEqual(self.nested(src, ()), [])
+
+    def test_the_path_in_its_field_is_silent(self):
+        src = (
+            "_ => MediaError::Backend {\n"
+            "    path: Some(path),\n"
+            '    message: format!("writing the file failed: {e}"),\n'
+            "},"
+        )
+        self.assertEqual(self.nested(src, self.MEDIA), [])
+
+    def test_a_struct_literal_of_another_type_is_not_read(self):
+        src = 'Probe {\n    label: format!("{path}"),\n}'
+        self.assertEqual(self.nested(src, self.MEDIA), [])
+
+    def test_a_braced_format_string_does_not_end_the_literal(self):
+        src = (
+            "MediaError::Invalid {\n"
+            '    message: format!("{} and {}", a, b) + &format!("`{}`", display(path)),\n'
+            "}"
+        )
+        self.assertEqual(self.nested(src, self.MEDIA), ["display(path)"])
+
+    def test_the_model_constructors_named_by_the_issue(self):
+        cases = [
+            'return Err(TextError::new("/style/name", format!("unknown style `{name}`")));',
+            'let bad = || { SpeedError(format!("`{text}` is not a speed")) };',
+            'Err(KeyframeError::rule(KeyframeRule::Kf7, "/preset", '
+            'format!("preset hint `{name}` must match")))',
+        ]
+        for src in cases:
+            self.assertEqual(len(self.nested(src, self.MODEL)), 1, src)
+
+    def test_a_local_helper_that_returns_a_nested_error(self):
+        src = (
+            "let kf5 = |path: String, msg: String| KeyframeError::rule(KeyframeRule::Kf5, path, msg);\n"
+            'return Err(kf5("/kind".into(), format!("`{name}` is not a kind")));'
+        )
+        self.assertEqual(self.nested(src, self.MODEL), ["name"])
+
+    def test_a_pointer_is_still_engine_text(self):
+        src = 'Err(KeyframeError::rule(KeyframeRule::Kf3, format!("{pointer}/t"), "not a time"))'
+        self.assertEqual(self.nested(src, self.MODEL), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -538,6 +538,7 @@ pub trait MediaBackend: Send + Sync {
     fn concat(&self, spec: &ConcatSpec) -> Result<EncodeSummary, MediaError> {
         spec.validate()?;
         Err(MediaError::Unsupported {
+            path: None,
             message: "this media backend cannot join files".to_owned(),
         })
     }
