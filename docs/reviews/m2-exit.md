@@ -1,6 +1,6 @@
 # M2 — Phase 2 exit review (WP-2J.08)
 
-> **Status: ready for the product owner's decision.** Written by the integrator from 2026-12-02 to 2026-12-03. The go/no-go call and the signature are the product owner's (issue #293).
+> **Status: signed off: GO for M2** (product owner, 2026-12-03). Written by the integrator from 2026-12-02 to 2026-12-03. The go/no-go call and the signature are the product owner's (issue #293).
 > Verified on **Windows** (this machine: `ref-win-igpu` for budgets, [reference-machines.md](../reference-machines.md)). The macOS and Linux **reference-machine benches are waived**: no such machines exist yet (product owner, 2026-12-02). The crash harness and the scripted agents ran on all three systems on GitHub's hosted runners.
 
 The exit criteria are those of [P2-core-editor.md](../wbs/P2-core-editor.md#exit-criteria-copied-from-roadmap): two dogfood edits by Claude through MCP alone, the timeline, scrub and playback budgets met on the reference machines, and no data loss across 20 forced crashes; WP-2J.08 adds zero open P0 issues.
@@ -10,7 +10,7 @@ The exit criteria are those of [P2-core-editor.md](../wbs/P2-core-editor.md#exit
 | Exit criterion | Result |
 |---|---|
 | 1. Two dogfood edits by Claude through MCP alone | **pass**: edit A, a 10-minute YouTube video with B-roll ([p2-edit-a.md](../dogfood/p2-edit-a.md), #359), and edit B, a 9:16 short with manual reframe, music and fades ([p2-edit-b.md](../dogfood/p2-edit-b.md), #360; the reframe approved by the product owner on 2026-12-02) |
-| 2. Timeline, scrub and playback budgets on the reference machines | **pass with two waivers to decide**: on Windows, every budget but two passes. 1080p60 playback and 4K long-GOP scrub miss (#311) and are proposed as waivers. macOS and Linux are waived (below) |
+| 2. Timeline, scrub and playback budgets on the reference machines | **pass with two waivers**: on Windows, every budget but two passes. 1080p60 playback and 4K long-GOP scrub miss (#311); both waivers were accepted by the product owner on 2026-12-03. macOS and Linux are waived (below) |
 | 3. No data loss across 20 forced crashes | **pass** on Windows, macOS and Linux: the harness's self-test caught its planted loss, then 20 of 20 crashes recovered with nothing lost, three runs in a row on each system ([CI run 46899673037](https://github.com/cutweave/cutweave/actions/runs/46899673037), main `19a520a5`) |
 | 4. Zero open P0 issues | **pass**: the bugs found during the review are fixed (section 4); #426 is open but not counted as a P0 (see the review list) |
 
@@ -32,8 +32,8 @@ Measured on 2026-12-03 on a quiet `ref-win-igpu` (AMD Radeon integrated GPU, hos
 | Open a 1-hour project < 2 s | **pass**: 0.20 s in the app (27 ms in the engine) | waived |
 | Command round trip p95 < 16 ms | **pass**: 12.7 ms in the app (0.9 ms in the engine) | waived |
 | Scrub p95 < 80 ms, proxy or intra | **pass**: 21.7 ms | waived |
-| Scrub p95 < 150 ms, 4K long-GOP | **miss**: 182 ms on 1 s GOPs (#311; waiver below). 730 ms on 8.3 s GOPs, outside the row | waived |
-| 1080p60 with 0 dropped frames over 60 s | **miss**: 1,598 dropped in the worst of 3 runs, 1,350 in the median (#311; waiver below) | waived |
+| Scrub p95 < 150 ms, 4K long-GOP | **miss**: 182 ms on 1 s GOPs (#311; waiver accepted). 730 ms on 8.3 s GOPs, outside the row | waived |
+| 1080p60 with 0 dropped frames over 60 s | **miss**: 1,598 dropped in the worst of 3 runs, 1,350 in the median (#311; waiver accepted) | waived |
 | A/V offset < 40 ms | **pass**: p95 1.2 ms, worst 10.4 ms, no frame over 40 ms in 3 runs. The 30-minute soak (#329): no drift, p95 1.2 ms; 2 of 106,081 frames over 40 ms (worst 55 ms), both frames that rendered late, the cost #311 tracks | waived |
 | Also measured | app start 1.19 s (< 2.5 s), export 2.98× real time (≥ 2×), idle memory 644 MB (< 1.5 GB): all pass | |
 
@@ -57,15 +57,15 @@ Fixed since this review started:
 
 Settled by the quiet-machine run:
 - #329: the 161 ms A/V outlier. The quiet 30-minute soak has no drift and a worst offset of 55 ms. Every offset over 40 ms is a frame that rendered late, so what is left belongs to #311.
-- #311: two rounds landed (main `a6a3e131` and `4eed4e82`). It stays open: the 1080p60 and 4K scrub budgets still miss and are proposed as waivers.
+- #311: two rounds landed (main `a6a3e131` and `4eed4e82`). It stays open: the 1080p60 and 4K scrub budgets still miss; the product owner accepted both waivers on 2026-12-03, due at M3 exit.
 
 ## Waivers
 
 | Item | Owner | Due |
 |---|---|---|
 | macOS and Linux reference-machine benches (criterion 2) | product owner | M3 exit, or when the machines exist |
-| 1080p60 with 0 dropped frames, on the Windows iGPU (#311) | product owner, to accept or reject | M3 exit |
-| 4K long-GOP scrub p95 < 150 ms, on the Windows iGPU (#311) | product owner, to accept or reject | M3 exit |
+| 1080p60 with 0 dropped frames, on the Windows iGPU (#311) | product owner, accepted 2026-12-03 | M3 exit |
+| 4K long-GOP scrub p95 < 150 ms, on the Windows iGPU (#311) | product owner, accepted 2026-12-03 | M3 exit |
 
 ## For the product owner's review
 
@@ -77,4 +77,7 @@ Taken under the standing instruction of 2026-12-01 (take the recommended option)
 
 ## Sign-off
 
-- [ ] Go for M2, product owner, date:
+☑ **GO** ☐ GO with changes ☐ NO-GO: product owner, 2026-12-03.
+
+- Both #311 waivers are accepted (1080p60 playback and 4K long-GOP scrub on the Windows iGPU), due at M3 exit.
+- The decisions listed for review above stand as taken.

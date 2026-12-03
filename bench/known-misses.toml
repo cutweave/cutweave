@@ -20,7 +20,7 @@ issue = 311
 ceiling = 2000
 recorded = 1598
 review_by = "2027-01-31"
-note = "Three composited 1080p60 layers take about 25 ms a frame on the iGPU: decode runs ahead and the next frame renders early (#311), so what is left is GPU work (YUV conversion and compositing, 8-13 ms) on a GPU that shares its power budget with the CPU. Proposed as an M2 waiver; the product owner decides."
+note = "Three composited 1080p60 layers take about 25 ms a frame on the iGPU: decode runs ahead and the next frame renders early (#311), so what is left is GPU work (YUV conversion and compositing, 8-13 ms) on a GPU that shares its power budget with the CPU. Waived at M2 by the product owner (2026-12-03), due at M3 exit."
 
 [[known_miss]]
 id = "scrub_4k_longgop_p95_ms"
@@ -29,4 +29,4 @@ issue = 311
 ceiling = 250
 recorded = 182.3
 review_by = "2027-01-31"
-note = "Measured on 1 s GOPs since #311 (the 8.3 s GOP file is reported as scrub_4k_gop250_p95_ms, not judged). A seek is a hardware decode from the keyframe plus 35-55 ms of GPU work converting the whole 4K frame and its mips for a 480x270 picture. Proposed as an M2 waiver; the product owner decides."
+note = "Measured on 1 s GOPs since #311 (the 8.3 s GOP file is reported as scrub_4k_gop250_p95_ms, not judged). A seek is a hardware decode from the keyframe plus 35-55 ms of GPU work converting the whole 4K frame and its mips for a 480x270 picture. Waived at M2 by the product owner (2026-12-03), due at M3 exit."
