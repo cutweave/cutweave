@@ -554,17 +554,9 @@ impl<S: Source> Reader<'_, S> {
         let (mut d, mut dash, mut dash_offset) = (None, Vec::new(), 0.0);
         let (mut cap, mut join, mut fill_rule) =
             (LineCap::Butt, LineJoin::Miter, FillRule::Nonzero);
-        let (mut text, mut font, mut size, mut align, mut width) = (
-            None,
-            Font {
-                family: "Inter".into(),
-                weight: 400,
-                italic: false,
-            },
-            48.0,
-            TextAlign::Left,
-            None,
-        );
+        // The default font is built only for a text node that has none (it allocates).
+        let (mut text, mut font, mut size, mut align, mut width) =
+            (None, None, 48.0, TextAlign::Left, None);
         let (mut line_height, mut letter_spacing) = (1.2, 0.0);
         let (mut asset, mut fit, mut time) = (None, Fit::Contain, None);
         let (mut effect, mut params) = (None, serde_json::Map::new());
@@ -623,7 +615,7 @@ impl<S: Source> Reader<'_, S> {
                 Field::Font if kind == "text" => {
                     let s = self.string(value)?;
                     font = match Font::parse(&s) {
-                        Ok(f) => f,
+                        Ok(f) => Some(f),
                         Err(e) => return self.invalid(e),
                     };
                 }
@@ -724,7 +716,11 @@ impl<S: Source> Reader<'_, S> {
                 NodeKind::Text(Text {
                     anchor,
                     text: text.unwrap_or_default(),
-                    font,
+                    font: font.unwrap_or_else(|| Font {
+                        family: "Inter".into(),
+                        weight: 400,
+                        italic: false,
+                    }),
                     size,
                     fill,
                     align,
