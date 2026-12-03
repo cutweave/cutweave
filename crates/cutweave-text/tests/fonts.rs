@@ -10,10 +10,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use cutweave_text::fonts::scan::{IndexStore, MemoryStore, system_dirs};
+use cutweave_text::fonts::scan::{FontCatalog, IndexStore, MemoryStore, ScanReport, system_dirs};
 use cutweave_text::fonts::{
     BUNDLED_FAMILIES, Category, Embedding, FALLBACK_FAMILIES, FontDb, FontId, FontSource,
-    FontStyle, Script, generic_family, parse_meta,
+    FontStyle, SYSTEM_SANS, Script, generic_family, parse_meta,
 };
 
 const BEBAS: &[u8] = include_bytes!("fonts/BebasNeue-Regular.ttf");
@@ -260,8 +260,10 @@ fn a_project_font_beats_a_bundled_one_of_the_same_match_and_a_closer_weight_beat
 
 #[test]
 fn an_unknown_family_resolves_to_the_documented_fallback() {
-    // The first existing family of FALLBACK_FAMILIES, at the requested weight.
-    assert_eq!(FALLBACK_FAMILIES, ["Inter", "Noto Sans"]);
+    // The first existing family of FALLBACK_FAMILIES, at the requested weight: the bundled
+    // families, then the systems' own sans-serif faces (#405).
+    assert_eq!(FALLBACK_FAMILIES[..2], ["Inter", "Noto Sans"]);
+    assert_eq!(FALLBACK_FAMILIES[2..], *SYSTEM_SANS);
     let db = db_with(&[
         ("Noto Sans", 400, false, FontSource::Bundled),
         ("Inter", 400, false, FontSource::Bundled),
@@ -301,6 +303,47 @@ fn an_unknown_family_resolves_to_the_documented_fallback() {
         "the first face in the total order (family, case-folded)"
     );
     assert!(FontDb::new().resolve("Anything", 400, false).is_none());
+}
+
+/// #405: a machine without the bundled set used to draw every built-in style (Inter) in the
+/// installed family that sorts first by name, Aharoni Bold on Windows, whose digits stand at
+/// x-height. A system sans-serif answers instead, in the documented order, and the first face
+/// only when none of them is installed.
+#[test]
+fn without_the_bundled_set_a_missing_family_falls_back_to_a_system_sans() {
+    let system = |names: &[&str]| {
+        let fonts: Vec<(&str, u16, bool, FontSource)> = names
+            .iter()
+            .map(|n| (*n, 700, false, FontSource::System))
+            .collect();
+        db_with(&fonts)
+    };
+    let db = system(&["Aharoni", "Arial", "Zapfino"]);
+    assert_eq!(family_of(&db, FontId(0)), "Aharoni");
+    let r = db.resolve_detailed("Inter", 800, false).expect("r");
+    assert!(r.fallback);
+    assert_eq!(family_of(&db, r.id), "Arial");
+    // The documented order: Segoe UI before Helvetica before Arial.
+    let db = system(&["Aharoni", "Arial", "Helvetica", "Segoe UI"]);
+    assert_eq!(
+        family_of(&db, db.resolve("Inter", 600, false).expect("r")),
+        "Segoe UI"
+    );
+    let db = system(&["Aharoni", "Arial", "Helvetica"]);
+    assert_eq!(
+        family_of(&db, db.resolve("Inter", 600, false).expect("r")),
+        "Helvetica"
+    );
+    // The Latin chain a cluster falls back along has them too, after the bundled families.
+    let chain: Vec<String> = db
+        .fallback_chain(Script::Latin)
+        .into_iter()
+        .map(|id| family_of(&db, id))
+        .collect();
+    assert_eq!(chain, ["Helvetica", "Arial"]);
+    // None of them: the first face, as before.
+    let db = system(&["Aharoni", "Zapfino"]);
+    assert_eq!(db.resolve("Inter", 400, false), Some(FontId(0)));
 }
 
 #[test]
@@ -575,6 +618,48 @@ fn a_warm_scan_gives_the_same_database_and_reparses_only_what_changed() {
     assert!(db.best_in_family("Added", 400, false).is_some());
     assert!(db.best_in_family("Fam0000", 400, false).is_none());
     assert!(db.best_in_family("Fam0002", 400, false).is_none());
+}
+
+/// #429: an agent's frame and an export wait for the background scan instead of laying text out
+/// with whatever the scan has published so far, and the preview learns from the generation
+/// that the set grew.
+#[test]
+fn a_running_scan_can_be_waited_for_and_each_publish_moves_the_generation() {
+    let catalog = FontCatalog::new(None, None);
+    assert!(
+        catalog.wait_scanned(Duration::ZERO),
+        "no scan was started: nothing to wait for"
+    );
+    assert_eq!(catalog.generation(), 0);
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let scan = catalog.scan_with(move |db| {
+        let _ = held.recv();
+        db.add_data(variant("Arial", 400, false), FontSource::System)
+            .expect("a font");
+        ScanReport::default()
+    });
+    // Marked running before `scan_with` returns, so nobody sees the empty set as final.
+    assert!(catalog.is_scanning());
+    assert!(
+        !catalog.wait_scanned(Duration::from_millis(30)),
+        "the scan is held"
+    );
+    assert!(catalog.snapshot().is_empty());
+    assert_eq!(catalog.generation(), 0);
+    let waiter = {
+        let catalog = std::sync::Arc::clone(&catalog);
+        std::thread::spawn(move || catalog.wait_scanned(Duration::from_secs(60)))
+    };
+    release.send(()).expect("the scan is waiting");
+    assert!(waiter.join().expect("the waiter"), "woken by the publish");
+    scan.join().expect("the scan");
+    assert_eq!(catalog.generation(), 1);
+    assert_eq!(catalog.snapshot().len(), 1);
+    // A panicking scan still ends, and publishes the set it was given.
+    let _ = catalog.scan_with(|_| panic!("a broken font folder")).join();
+    assert!(catalog.wait_scanned(Duration::from_secs(60)));
+    assert_eq!(catalog.generation(), 2);
+    assert_eq!(catalog.snapshot().len(), 1);
 }
 
 #[test]

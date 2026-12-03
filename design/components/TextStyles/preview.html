@@ -1,0 +1,134 @@
+<!-- @dsCard group="Text" height=690 -->
+<div class="cw-demo cw-demo--col ts" style="gap:var(--space-4)">
+  <style>
+    /* Stand-in drawing of text styles (content, not chrome): sizes are the model's reference pixels, 1 = a 1080th of the frame's shorter side (cqmin), as #327 decided. */
+    .ts-top{display:flex;align-items:flex-start;gap:var(--space-6)}
+    .ts-fig{display:flex;flex-direction:column;gap:var(--space-1-5);margin:0}
+    .ts-fig figcaption,.ts-cell figcaption{color:var(--text-muted)}
+    .ts-frame{--ts-ref:calc(100cqmin / 1080);container-type:size;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border-radius:var(--radius-sm);background:radial-gradient(ellipse at 28% 22%,var(--clip-captions-body),transparent 62%),radial-gradient(ellipse at 80% 90%,var(--clip-graphics-body),transparent 55%),linear-gradient(to bottom,var(--clip-media-body),var(--surface-0))}
+    .ts-frame--wide{width:calc(var(--space-12) * 6 + var(--space-8));aspect-ratio:16 / 9}
+    .ts-frame--tall{width:calc(var(--space-12) * 3 + var(--space-8) + var(--space-1));aspect-ratio:9 / 16}
+    .ts-ink{color:var(--text-primary);font-family:"Inter",var(--font-ui);text-align:center;line-height:1.2;text-shadow:0 calc(2 * var(--ts-ref)) calc(8 * var(--ts-ref)) var(--overlay-guide-shadow)}
+    .ts-title{font-size:calc(96 * var(--ts-ref));font-weight:800}
+    .ts-sub{font-size:calc(56 * var(--ts-ref));font-weight:600;margin-top:calc(16 * var(--ts-ref))}
+    .ts-body{font-size:calc(40 * var(--ts-ref));font-weight:400;line-height:1.3;margin-top:calc(48 * var(--ts-ref))}
+    .ts-frame--wide .ts-ink{white-space:nowrap}
+    .ts-frame--tall .ts-ink{width:85%}
+    .ts-legend{display:grid;grid-template-columns:auto auto auto;align-content:start;gap:var(--space-1-5) var(--space-4);margin:0;padding-top:var(--space-1)}
+    .ts-legend dt{color:var(--text-primary)}
+    .ts-legend dd{margin:0;color:var(--text-secondary)}
+    .ts-legend p{grid-column:1 / -1;margin:var(--space-2) 0 0;color:var(--text-secondary);max-width:calc(var(--layer-width-sm) + var(--space-12))}
+    .ts-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-3) var(--space-2)}
+    .ts-cell{display:flex;flex-direction:column;gap:var(--space-1);margin:0;min-width:0}
+    .ts-well{width:100%;aspect-ratio:16 / 9}
+    .ts-word{font-size:calc(250 * var(--ts-ref));font-weight:800;line-height:1.2;white-space:nowrap}
+    .ts-word--shadow{text-shadow:calc(14 * var(--ts-ref)) calc(14 * var(--ts-ref)) 0 var(--label-pink)}
+    .ts-word--glow{text-shadow:0 0 calc(20 * var(--ts-ref)) var(--label-teal),0 0 calc(40 * var(--ts-ref)) var(--label-teal)}
+    .ts-word--linear,.ts-word--radial{color:transparent;-webkit-background-clip:text;background-clip:text;text-shadow:none}
+    .ts-word--linear{background-image:linear-gradient(180deg,var(--label-orange),var(--label-pink))}
+    .ts-word--radial{background-image:radial-gradient(circle at 50% 50%,var(--label-lime),var(--label-teal) 60%)}
+    .ts-word--box{display:inline-block;padding:0 calc(28 * var(--ts-ref));background:var(--overlay-guide-shadow);border-radius:calc(20 * var(--ts-ref));text-shadow:none}
+    .ts-pill{font-size:calc(150 * var(--ts-ref));font-weight:800;line-height:1.5;text-align:center;text-shadow:none;color:var(--surface-0)}
+    .ts-pill span{padding:calc(6 * var(--ts-ref)) calc(28 * var(--ts-ref));background:var(--label-orange);border-radius:calc(48 * var(--ts-ref));-webkit-box-decoration-break:clone;box-decoration-break:clone}
+    .ts-svg{display:block;width:100%;height:100%}
+    .ts-svgtext{font-family:"Inter",var(--font-ui);font-weight:800;text-anchor:middle;dominant-baseline:central}
+    .ts-fill{fill:var(--text-primary)}
+    .ts-stroke-orange{fill:none;stroke:var(--label-orange)}
+    .ts-stroke-dark{fill:none;stroke:var(--surface-0)}
+    .ts-stroke-blue{fill:none;stroke:var(--label-blue)}
+    .ts-stroke-pink{fill:none;stroke:var(--label-pink)}
+    .ts-svglabel{fill:var(--text-secondary);font-family:var(--font-ui);font-size:64px;font-weight:500;text-anchor:middle}
+  </style>
+
+  <div class="ts-top">
+    <figure class="ts-fig">
+      <div class="ts-frame ts-frame--wide" data-theme="dark" role="img" aria-label="Title, subtitle and body styles on a 16:9 canvas">
+        <div class="ts-ink ts-title">How I edit in 5 minutes</div>
+        <div class="ts-ink ts-sub">Part 1 · the setup</div>
+        <div class="ts-ink ts-body">Cut on the beat, keep it short,<br>and caption every word.</div>
+      </div>
+      <figcaption class="caption">16:9 · 1920&#8239;&#215;&#8239;1080 · scale 1</figcaption>
+    </figure>
+    <figure class="ts-fig">
+      <div class="ts-frame ts-frame--tall" data-theme="dark" role="img" aria-label="Title, subtitle and body styles on a 9:16 canvas">
+        <div class="ts-ink ts-title">How I edit in 5 minutes</div>
+        <div class="ts-ink ts-sub">Part 1 · the setup</div>
+        <div class="ts-ink ts-body">Cut on the beat, keep it short, and caption every word.</div>
+      </div>
+      <figcaption class="caption">9:16 · 1080&#8239;&#215;&#8239;1920 · scale 1</figcaption>
+    </figure>
+    <dl class="ts-legend">
+      <dt class="label">Title</dt><dd class="caption">Inter Extra bold</dd><dd class="caption numeric">96&#8239;px</dd>
+      <dt class="label">Subtitle</dt><dd class="caption">Inter Semibold</dd><dd class="caption numeric">56&#8239;px</dd>
+      <dt class="label">Body</dt><dd class="caption">Inter Regular, line height 1.3</dd><dd class="caption numeric">40&#8239;px</dd>
+      <p class="caption">All three: white fill, soft shadow (0, 2&#8239;px, blur 8&#8239;px, black 60%), centered. Sizes count on the shorter side, 1080 in both frames, so each style takes the same share of it in 16:9 and 9:16 (#327). On a 4K canvas the scale is 2.</p>
+    </dl>
+  </div>
+
+  <div class="ts-grid">
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="Solid fill with the default soft shadow"><span class="ts-ink ts-word">Title</span></div>
+      <figcaption class="caption">Fill · solid, soft shadow</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="Two outlines behind the fill, round corners">
+        <svg class="ts-svg" viewBox="0 0 1920 1080" aria-hidden="true">
+          <text class="ts-svgtext ts-stroke-orange" x="960" y="540" font-size="250" stroke-width="72" stroke-linejoin="round">Title</text>
+          <text class="ts-svgtext ts-stroke-dark" x="960" y="540" font-size="250" stroke-width="32" stroke-linejoin="round">Title</text>
+          <text class="ts-svgtext ts-fill" x="960" y="540" font-size="250">Title</text>
+        </svg>
+      </div>
+      <figcaption class="caption">Outline &#215;2 · round, behind</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="Outline corners: miter, round and bevel">
+        <svg class="ts-svg" viewBox="0 0 1920 1080" aria-hidden="true">
+          <text class="ts-svgtext ts-stroke-blue" x="400" y="480" font-size="380" stroke-width="44" stroke-linejoin="miter" stroke-miterlimit="1.2">W</text>
+          <text class="ts-svgtext ts-fill" x="400" y="480" font-size="380">W</text>
+          <text class="ts-svgtext ts-stroke-blue" x="960" y="480" font-size="380" stroke-width="44" stroke-linejoin="round">W</text>
+          <text class="ts-svgtext ts-fill" x="960" y="480" font-size="380">W</text>
+          <text class="ts-svgtext ts-stroke-blue" x="1520" y="480" font-size="380" stroke-width="44" stroke-linejoin="bevel">W</text>
+          <text class="ts-svgtext ts-fill" x="1520" y="480" font-size="380">W</text>
+          <text class="ts-svglabel" x="400" y="900">Miter</text>
+          <text class="ts-svglabel" x="960" y="900">Round</text>
+          <text class="ts-svglabel" x="1520" y="900">Bevel</text>
+        </svg>
+      </div>
+      <figcaption class="caption">Corners · miter cut past 90° (#382)</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="An outline over the fill">
+        <svg class="ts-svg" viewBox="0 0 1920 1080" aria-hidden="true">
+          <text class="ts-svgtext ts-fill" x="960" y="540" font-size="250">Title</text>
+          <text class="ts-svgtext ts-stroke-pink" x="960" y="540" font-size="250" stroke-width="18" stroke-linejoin="round">Title</text>
+        </svg>
+      </div>
+      <figcaption class="caption">Outline · over the fill</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="A hard shadow"><span class="ts-ink ts-word ts-word--shadow">Title</span></div>
+      <figcaption class="caption">Shadow · 14, 14&#8239;px, no blur</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="A glow"><span class="ts-ink ts-word ts-word--glow">Title</span></div>
+      <figcaption class="caption">Glow · 40&#8239;px, intensity 1</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="A linear gradient fill"><span class="ts-ink ts-word ts-word--linear">Title</span></div>
+      <figcaption class="caption">Linear · 90°, 2 stops</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="A radial gradient fill"><span class="ts-ink ts-word ts-word--radial">Title</span></div>
+      <figcaption class="caption">Radial · centered, 2 stops</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="A box behind the text"><span class="ts-ink ts-word ts-word--box">Title</span></div>
+      <figcaption class="caption">Box · one block</figcaption>
+    </figure>
+    <figure class="ts-cell">
+      <div class="ts-frame ts-well" data-theme="dark" role="img" aria-label="A box behind each line"><div class="ts-ink ts-pill"><span>Each line</span><br><span>gets a pill</span></div></div>
+      <figcaption class="caption">Box · per line</figcaption>
+    </figure>
+  </div>
+  <p class="cw-demo__cap" style="margin:0">Drawn with CSS and SVG as a close stand-in, not the engine's output. Outline width, blur and glow reach at most 0.163&#8239;em from the edge and are clamped beyond it (#378).</p>
+</div>

@@ -31,6 +31,7 @@ pub mod testing;
 pub mod text;
 pub mod timeline;
 pub mod track;
+pub mod transcript;
 mod util;
 pub mod view;
 pub mod visual;
@@ -51,6 +52,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     audio::register(registry)?;
     keyframe::register(registry)?;
     text::register(registry)?;
+    transcript::register(registry)?;
     font::register(registry)?;
     job::register(registry)?;
     export::register(registry)?;

@@ -419,10 +419,10 @@
     }
   },
   "custom": {},
-  "transcripts": {
-    "trn_0000000000017000800000000000f001": {
-      "language": "en",
-      "words": []
+  "reviews": {
+    "rvw_0000000000017000800000000000f001": {
+      "reviewer": "ana",
+      "notes": []
     }
   }
 }

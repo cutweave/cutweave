@@ -339,7 +339,13 @@ impl DecoderFrameSource {
             assets: assets(doc),
             streams: Mutex::new(HashMap::new()),
             offline: Mutex::new(HashSet::new()),
-            fonts: crate::doc_fonts::DocFonts::default().get(doc),
+            fonts: {
+                // The titles of an export never depend on when the system scan finished (#429).
+                if crate::doc_fonts::has_text(doc) {
+                    crate::doc_fonts::wait_for_system_fonts();
+                }
+                crate::doc_fonts::DocFonts::default().get(doc)
+            },
         }
     }
 

@@ -45,6 +45,8 @@ const LAYER_STRIDE: u64 = 512;
 const LAYER_BYTES: u64 = 400;
 /// Bytes before the first layer: the globals, padded to the offset alignment.
 const GLOBALS_BYTES: u64 = 256;
+/// Bytes of the globals themselves (`Globals` in `text.wgsl`: six `vec4`s).
+const GLOBALS_USED: u64 = 96;
 
 /// The pipelines of the pass.
 pub(super) struct TextPipes {
@@ -69,7 +71,7 @@ pub(super) fn create_pipes(device: &wgpu::Device) -> TextPipes {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: NonZeroU64::new(80),
+                    min_binding_size: NonZeroU64::new(GLOBALS_USED),
                 },
                 count: None,
             },
@@ -220,6 +222,16 @@ impl TextState {
     /// The atlas statistics (tests and benches).
     pub(super) fn stats(&self) -> Option<cutweave_text::msdf::AtlasStats> {
         self.atlas.as_ref().map(Atlas::stats)
+    }
+
+    /// Whether a missing glyph is waited for (`Export`) or drawn a frame later (`Preview`).
+    pub(super) fn set_mode(&mut self, mode: Mode) {
+        if self.mode != mode {
+            self.mode = mode;
+            if let Some(atlas) = self.atlas.as_mut() {
+                atlas.set_mode(mode);
+            }
+        }
     }
 
     /// The atlas over `fonts`. A font id is a position in one set, so a new set has to be told
@@ -548,6 +560,8 @@ impl Compositor {
         // atlas's `CellGeometry`), in em.
         let pad = (ATLAS_PARAMS.range_px.div_ceil(2) + 1) as f32 / ATLAS_PARAMS.em_px as f32;
         put(&mut uniforms, &[pad, 0.0, 0.0, 0.0]);
+        // What the crop leaves visible (#376).
+        put(&mut uniforms, &input.clip);
         uniforms.resize(GLOBALS_BYTES as usize, 0);
         for l in &draws {
             l.block.write(&mut uniforms);
@@ -610,7 +624,7 @@ impl Compositor {
                         resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                             buffer: &bufs.uniforms,
                             offset: 0,
-                            size: NonZeroU64::new(80),
+                            size: NonZeroU64::new(GLOBALS_USED),
                         }),
                     },
                     wgpu::BindGroupEntry {

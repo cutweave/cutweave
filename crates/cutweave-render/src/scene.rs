@@ -87,6 +87,12 @@ pub struct TextLayer {
     pub opacity: f64,
     /// How the text combines with what is below.
     pub blend: BlendMode,
+    /// Crop of the text's picture, evaluated at `time` (#376): fractions removed from each edge
+    /// of everything the item draws, before any flip ([`crate::text`] says what the picture is).
+    pub crop: Crop,
+    /// Mirroring of the item about the centre of its text box, crop included, evaluated at
+    /// `time` (#376).
+    pub flip: Flip,
 }
 
 /// The background fill of a scene (the rules are in [`crate::backdrop`]).

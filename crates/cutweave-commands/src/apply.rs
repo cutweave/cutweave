@@ -13,7 +13,7 @@ use std::str::FromStr;
 
 use cutweave_model::{
     EntityId, Item, ItemId, Marker, MarkerId, Markers, MediaAsset, MediaId, Project, Sequence,
-    SequenceId, Time, Track, TrackId, TrackItems,
+    SequenceId, Time, Track, TrackId, TrackItems, Transcript, TranscriptId, Word,
 };
 use imbl::OrdMap;
 use serde::{Serialize, de::DeserializeOwned};
@@ -49,6 +49,13 @@ impl Keyed for Sequence {
 impl Keyed for Track {
     type Key = TrackId;
     fn key(&self) -> TrackId {
+        self.id
+    }
+}
+
+impl Keyed for Transcript {
+    type Key = TranscriptId;
+    fn key(&self) -> TranscriptId {
         self.id
     }
 }
@@ -187,21 +194,29 @@ fn edit_project(doc: &mut Project, segments: &[String], edit: Edit<'_>, path: &D
         Some((head, rest)) if head == "sequences" => {
             edit_keyed(&mut doc.sequences, rest, edit, path, edit_sequence)
         }
+        Some((head, rest)) if head == "transcripts" && rest.is_empty() => {
+            edit_transcripts_map(&mut doc.transcripts, edit, path)
+        }
+        Some((head, rest)) if head == "transcripts" => {
+            edit_keyed(&mut doc.transcripts, rest, edit, path, edit_transcript)
+        }
         Some(_) => edit_shallow(
             doc,
             segments,
             edit,
             path,
-            &["media", "sequences"],
+            &["media", "sequences", "transcripts"],
             |d| {
                 (
                     std::mem::take(&mut d.media),
                     std::mem::take(&mut d.sequences),
+                    std::mem::take(&mut d.transcripts),
                 )
             },
-            |d, (media, sequences)| {
+            |d, (media, sequences, transcripts)| {
                 d.media = media;
                 d.sequences = sequences;
+                d.transcripts = transcripts;
             },
         ),
     }
@@ -273,6 +288,134 @@ fn edit_leaf<V: Keyed>(entity: &mut V, rest: &[String], edit: Edit<'_>, path: &D
     let out = json::edit(&mut value, rest, edit, path)?;
     *entity = from_json(&value, path)?;
     Ok(out)
+}
+
+/// The whole `transcripts` map. It is left out of the document while empty, so it is added when
+/// there is none, replaced or removed when there is one (the ops `diff` emits when the first
+/// transcript appears and the last one goes).
+fn edit_transcripts_map(
+    map: &mut OrdMap<TranscriptId, Transcript>,
+    edit: Edit<'_>,
+    path: &DocPath,
+) -> Out {
+    let parse = |value: &Value| -> Result<OrdMap<TranscriptId, Transcript>, PatchError> {
+        let new: OrdMap<TranscriptId, Transcript> = from_json(value, path)?;
+        if new.is_empty() {
+            return Err(type_error(
+                path,
+                "an empty `transcripts` map is left out of the document",
+            ));
+        }
+        for (key, transcript) in &new {
+            check_key(*key, transcript, path)?;
+        }
+        Ok(new)
+    };
+    match edit {
+        Edit::Add(value) => {
+            if !map.is_empty() {
+                return Err(PatchError::AlreadyExists { path: path.clone() });
+            }
+            *map = parse(&value)?;
+            Ok(None)
+        }
+        Edit::Remove { expect } => {
+            if map.is_empty() {
+                return Err(not_found(path));
+            }
+            let old = to_json(&*map, path)?;
+            check_expect(&old, expect, path)?;
+            *map = OrdMap::new();
+            Ok(Some(old))
+        }
+        Edit::Replace { value, expect } => {
+            if map.is_empty() {
+                return Err(not_found(path));
+            }
+            let old = to_json(&*map, path)?;
+            check_expect(&old, expect, path)?;
+            *map = parse(&value)?;
+            Ok(Some(old))
+        }
+    }
+}
+
+/// Edits a path inside a transcript. A path into one word (`…/words/<place>` and below) goes
+/// through the JSON form of that word alone, so editing a word of a 10,000-word transcript does
+/// not put the other 9,999 into JSON and back (WP-3D.01); what it does to the word, and what it
+/// refuses, is the same as the general path: the same JSON edit and the same exact read-back.
+/// Anything else is an edit of the transcript without its words.
+fn edit_transcript(
+    transcript: &mut Transcript,
+    rest: &[String],
+    edit: Edit<'_>,
+    path: &DocPath,
+) -> Out {
+    match rest {
+        [head, ..] if head == "id" => Err(immutable(path)),
+        [head, place, tail @ ..] if head == "words" => {
+            edit_word(&mut transcript.words, place, tail, edit, path)
+        }
+        _ => edit_shallow(
+            transcript,
+            rest,
+            edit,
+            path,
+            &["words"],
+            |t| std::mem::take(&mut t.words),
+            |t, words| t.words = words,
+        ),
+    }
+}
+
+/// One word of a transcript by its place in the list: `Add` inserts at `0..=len`, `Remove` and
+/// `Replace` act on the word, and a deeper path edits a field of it.
+fn edit_word(
+    words: &mut Vec<Word>,
+    place: &str,
+    tail: &[String],
+    edit: Edit<'_>,
+    path: &DocPath,
+) -> Out {
+    let invalid = |msg: &str| PatchError::InvalidPath {
+        path: path.clone(),
+        msg: msg.to_owned(),
+    };
+    let digits = !place.is_empty() && place.bytes().all(|b| b.is_ascii_digit());
+    if !digits || (place.len() > 1 && place.starts_with('0')) {
+        return Err(invalid("array index must be a non-negative integer"));
+    }
+    let at: usize = place
+        .parse()
+        .map_err(|_| invalid("array index is out of range"))?;
+    if !tail.is_empty() {
+        let word = words.get_mut(at).ok_or_else(|| not_found(path))?;
+        let mut value = to_json(&*word, path)?;
+        let out = json::edit(&mut value, tail, edit, path)?;
+        *word = from_json(&value, path)?;
+        return Ok(out);
+    }
+    match edit {
+        Edit::Add(value) => {
+            if at > words.len() {
+                return Err(not_found(path));
+            }
+            words.insert(at, from_json(&value, path)?);
+            Ok(None)
+        }
+        Edit::Remove { expect } => {
+            let old = to_json(words.get(at).ok_or_else(|| not_found(path))?, path)?;
+            check_expect(&old, expect, path)?;
+            words.remove(at);
+            Ok(Some(old))
+        }
+        Edit::Replace { value, expect } => {
+            let old = to_json(words.get(at).ok_or_else(|| not_found(path))?, path)?;
+            check_expect(&old, expect, path)?;
+            words[at] = from_json(&value, path)?;
+            Ok(Some(old))
+        }
+    }
 }
 
 fn edit_sequence(seq: &mut Sequence, rest: &[String], edit: Edit<'_>, path: &DocPath) -> Out {
@@ -521,13 +664,22 @@ pub(crate) fn get(doc: &Project, path: &DocPath) -> Result<Value, PatchError> {
         Some((head, rest)) if head == "sequences" => {
             get_keyed(&doc.sequences, rest, path, get_sequence)
         }
+        Some((head, rest)) if head == "transcripts" => {
+            get_keyed(&doc.transcripts, rest, path, get_transcript)
+        }
         Some(_) => {
             let shallow = Project {
                 media: OrdMap::new(),
                 sequences: OrdMap::new(),
+                transcripts: OrdMap::new(),
                 ..doc.clone()
             };
-            get_shallow(&shallow, &segments, path, &["media", "sequences"])
+            get_shallow(
+                &shallow,
+                &segments,
+                path,
+                &["media", "sequences", "transcripts"],
+            )
         }
     }
 }
@@ -571,6 +723,37 @@ fn get_shallow<T: Serialize>(
     json::get(&value, segments)
         .cloned()
         .ok_or_else(|| not_found(path))
+}
+
+/// A value inside a transcript: one word (`words/<place>` and below) is read from that word's
+/// JSON alone.
+fn get_transcript(
+    transcript: &Transcript,
+    rest: &[String],
+    path: &DocPath,
+) -> Result<Value, PatchError> {
+    match rest {
+        [head, place, tail @ ..] if head == "words" => {
+            let at: usize = place.parse().map_err(|_| not_found(path))?;
+            let word = transcript.words.get(at).ok_or_else(|| not_found(path))?;
+            if tail.is_empty() {
+                to_json(word, path)
+            } else {
+                get_leaf(word, tail, path)
+            }
+        }
+        _ => {
+            // `words` itself needs them; any other member is read without them.
+            let value = if rest.first().is_some_and(|s| s == "words") {
+                to_json(transcript, path)?
+            } else {
+                to_json(&transcript.without_words(), path)?
+            };
+            json::get(&value, rest)
+                .cloned()
+                .ok_or_else(|| not_found(path))
+        }
+    }
 }
 
 fn get_sequence(seq: &Sequence, rest: &[String], path: &DocPath) -> Result<Value, PatchError> {

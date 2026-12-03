@@ -475,6 +475,19 @@ fn evaluate<'a>(
     Some(scene)
 }
 
+/// How the text pass treats a glyph the atlas has not generated yet (#429). A playback or scrub
+/// frame never waits for one: the glyph is drawn a frame or two later, by the frames that
+/// follow. A paused frame waits for it, as `render.frame` and exports do: no frame follows it,
+/// so a glyph skipped there stayed missing for as long as the preview was paused. The wait is
+/// the generation of the glyphs the still shows for the first time, on the atlas's threads
+/// (a few milliseconds for a title).
+fn text_mode(purpose: RenderPurpose) -> cutweave_text::msdf::Mode {
+    match purpose {
+        RenderPurpose::Playback | RenderPurpose::Scrub => cutweave_text::msdf::Mode::Preview,
+        RenderPurpose::Still => cutweave_text::msdf::Mode::Export,
+    }
+}
+
 /// Copies straight RGBA8 `pixels` (`width × height`, tightly packed rows) into `out` laid out
 /// as `layout` (RGBA8; other formats or sizes get an opaque black frame).
 fn copy_rgba(pixels: &[u8], (width, height): (u32, u32), layout: &FrameLayout, out: &mut [u8]) {
@@ -643,6 +656,7 @@ impl FrameSource for PreviewSource {
             let layout = &request.layout;
             match compositor.renderer() {
                 Renderer::Gpu(c) => {
+                    c.set_text_mode(text_mode(request.purpose));
                     match c.execute_with(&reused.graph, |pixels| {
                         copy_rgba(pixels, target.size(), layout, out);
                     }) {
@@ -742,7 +756,10 @@ impl FrameSource for PreviewSource {
         let submitted = built.is_ok()
             && !cancel.is_cancelled()
             && match compositor.renderer() {
-                Renderer::Gpu(c) => c.submit_graph(&reused.graph).is_ok(),
+                Renderer::Gpu(c) => {
+                    c.set_text_mode(text_mode(RenderPurpose::Playback));
+                    c.submit_graph(&reused.graph).is_ok()
+                }
                 Renderer::Cpu | Renderer::Pending => false,
             };
         alloc_scope::within(Scope::Media, || {

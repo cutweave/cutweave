@@ -32,6 +32,20 @@
 //! `range_px / 2 * size / em_px` pixels from the glyph; larger values are clamped
 //! ([`TextPassInput::reach`]). Per-run size, letter spacing, outline and shadow overrides are
 //! not drawn (the layout has one size; run fills are).
+//!
+//! # Crop and flip (#376)
+//!
+//! A text item's crop and flip mean what a picture's do (arch §8 "Compositing"): the crop masks
+//! without moving anything, the flip mirrors the item about its centre, crop included, before
+//! scale, rotation and position, and both animate. The item's *picture*, which crop fractions
+//! are of, is the rectangle holding the text box, the lines grown by the farthest an effect
+//! reaches (outline, shadow offset plus blur, glow) and the background boxes: so a crop of 0
+//! cuts nothing, 1 cuts everything, and a keyframed crop from one to the other wipes the whole
+//! title in. An edge with no crop cuts nothing at all ([`NO_CLIP`]), so an uncropped title is
+//! drawn bit for bit as before. The centre the flip mirrors about is the text box's, the box
+//! the anchor and position refer to, so a flipped title stays where it was. The crop is applied
+//! in local space before the flip, so `left` removes the start of the line as written; mirrored,
+//! that side is on the right, as a cropped and flipped picture's is.
 
 use std::sync::Arc;
 
@@ -41,7 +55,7 @@ use cutweave_text::layout::{LayoutBox, LayoutStyle, layout, reference_scale};
 use cutweave_text::msdf::{GlyphKey, Params};
 
 use crate::hash::Fnv;
-use crate::scene::TextLayer;
+use crate::scene::{Crop, Flip, TextLayer};
 
 /// The atlas parameters the pass is built for. The default atlas range (4 texels, so 2 on
 /// each side) is too narrow for outlines, shadows and glow, which are drawn from the same
@@ -53,6 +67,12 @@ pub const ATLAS_PARAMS: Params = Params {
 
 /// Most gradient stops.
 pub const MAX_STOPS: usize = 16;
+
+/// How far away [`TextPassInput::clip`] puts an edge the crop does not cut: far enough that the
+/// shader's crop coverage is exactly 1 for any pixel the pass draws, so the clip changes nothing
+/// where the crop cuts nothing (the text goldens recorded before crops were drawn still match
+/// bit for bit on `dx12-warp`).
+pub const NO_CLIP: f32 = 1.0e30;
 
 /// One glyph to draw, with the per-glyph transform the text animators write.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -204,8 +224,12 @@ pub struct TextPassInput {
     /// The text box `[x, y, width, height]` in local pixels (what gradients span).
     pub text_box: [f32; 4],
     /// Local pixels to output pixels: `[a, b, c, d, tx, ty]` with `x' = a x + c y + tx` and
-    /// `y' = b x + d y + ty`.
+    /// `y' = b x + d y + ty`. A flip is part of it (the mirror about the text box's centre
+    /// comes first).
     pub matrix: [f32; 6],
+    /// What the crop leaves visible, `[x0, y0, x1, y1]` in local pixels before the flip: an
+    /// edge the crop does not cut is [`NO_CLIP`] away (#376).
+    pub clip: [f32; 4],
     /// The output size in pixels.
     pub output: (u32, u32),
     /// What [`resolve`] hashed: the same value means the same pixels.
@@ -234,7 +258,7 @@ impl TextPassInput {
 
 /// The text of `layer` laid out with `fonts` and styled, for an `output`-sized frame of a
 /// `canvas`-sized sequence. `None` when there is nothing to draw (empty text, no face for it,
-/// a collapsed transform).
+/// a collapsed transform, a crop that leaves nothing).
 #[must_use]
 #[allow(
     clippy::cast_possible_truncation,
@@ -296,7 +320,7 @@ pub fn resolve(
     let reach = TextPassInput::reach(size);
     let s = scale as f32;
     let fill = fill_of(&style.fill, layer, text_box, s);
-    let strokes = style
+    let strokes: Vec<StrokeSpec> = style
         .strokes
         .iter()
         .filter(|st| st.width > 0.0 && st.color.a > 0)
@@ -307,7 +331,7 @@ pub fn resolve(
             over: st.order == StrokeOrder::Over,
         })
         .collect();
-    let shadows = style
+    let shadows: Vec<ShadowSpec> = style
         .shadows
         .iter()
         .filter(|sh| sh.color.a > 0)
@@ -362,6 +386,15 @@ pub fn resolve(
             }
         });
 
+    // The crop (#376), of the item's picture: the text box and everything drawn for the text.
+    let picture = picture_rect(
+        text_box,
+        out.bounds,
+        effect_reach(&strokes, &shadows, glow.as_ref()),
+        background.as_ref(),
+    );
+    let clip = clip_of(layer.crop, picture)?;
+
     // The item's placement: the anchor (in text-box units) lands at the canvas centre plus
     // `position`; scale and rotation act about it.
     let t = &layer.transform;
@@ -374,15 +407,15 @@ pub fn resolve(
         f64::from(output.0) / canvas_f.0,
         f64::from(output.1) / canvas_f.1,
     );
-    let matrix = [
+    let placed = [
         ox * cos * sx,
         oy * sin * sx,
         -ox * sin * sy,
         oy * cos * sy,
         ox * (px - cos * sx * ax + sin * sy * ay),
         oy * (py - sin * sx * ax - cos * sy * ay),
-    ]
-    .map(|v| v as f32);
+    ];
+    let matrix = flipped(placed, layer.flip, tb).map(|v| v as f32);
     if matrix.iter().any(|v| !v.is_finite())
         || (matrix[0] * matrix[3] - matrix[1] * matrix[2]) == 0.0
     {
@@ -398,11 +431,110 @@ pub fn resolve(
         background,
         text_box,
         matrix,
+        clip,
         output,
         hash: 0,
     };
     input.hash = hash_of(&input);
     Some(input)
+}
+
+/// `placed` (local to output pixels) after a mirror of local space about the text box's
+/// centre on the axes `flip` names: the item mirrors about its own centre before it is placed,
+/// as a picture does (arch §8 "Compositing"), so its anchor and position keep their meaning.
+fn flipped(placed: [f64; 6], flip: Flip, tb: cutweave_text::layout::Rect) -> [f64; 6] {
+    if !(flip.horizontal || flip.vertical) {
+        return placed;
+    }
+    let [a, b, c, d, tx, ty] = placed;
+    // x -> fx * x + gx, y -> fy * y + gy.
+    let (fx, gx) = if flip.horizontal {
+        (-1.0, 2.0 * tb.x + tb.width)
+    } else {
+        (1.0, 0.0)
+    };
+    let (fy, gy) = if flip.vertical {
+        (-1.0, 2.0 * tb.y + tb.height)
+    } else {
+        (1.0, 0.0)
+    };
+    [
+        a * fx,
+        b * fx,
+        c * fy,
+        d * fy,
+        a * gx + c * gy + tx,
+        b * gx + d * gy + ty,
+    ]
+}
+
+/// How far the style's effects reach beyond the glyphs' edges, in local pixels: the widest
+/// outline, the farthest shadow (its offset plus its blur) and the glow.
+fn effect_reach(strokes: &[StrokeSpec], shadows: &[ShadowSpec], glow: Option<&GlowSpec>) -> f32 {
+    let outline = strokes.iter().map(|s| s.width).fold(0.0, f32::max);
+    let shadow = shadows
+        .iter()
+        .map(|s| s.offset[0].abs().max(s.offset[1].abs()) + s.blur)
+        .fold(0.0, f32::max);
+    outline.max(shadow).max(glow.map_or(0.0, |g| g.radius))
+}
+
+/// The item's picture, `[x0, y0, x1, y1]` in local pixels: the text box, the lines' bounds
+/// grown by `reach`, and the background boxes. It is what a crop takes fractions of, so that
+/// no crop cuts nothing and a full one everything, as for a picture.
+fn picture_rect(
+    text_box: [f32; 4],
+    bounds: cutweave_text::layout::Rect,
+    reach: f32,
+    background: Option<&BoxSpec>,
+) -> [f32; 4] {
+    #[allow(clippy::cast_possible_truncation)]
+    let ink = [
+        bounds.x as f32 - reach,
+        bounds.y as f32 - reach,
+        (bounds.x + bounds.width) as f32 + reach,
+        (bounds.y + bounds.height) as f32 + reach,
+    ];
+    let mut p = [
+        text_box[0].min(ink[0]),
+        text_box[1].min(ink[1]),
+        (text_box[0] + text_box[2]).max(ink[2]),
+        (text_box[1] + text_box[3]).max(ink[3]),
+    ];
+    for r in background.map_or(&[][..], |b| &b.rects[..]) {
+        p = [
+            p[0].min(r[0]),
+            p[1].min(r[1]),
+            p[2].max(r[2]),
+            p[3].max(r[3]),
+        ];
+    }
+    p
+}
+
+/// What `crop` leaves of `picture` (`[x0, y0, x1, y1]`), with each edge it does not cut at
+/// [`NO_CLIP`]; `None` when it leaves nothing. Edges are clamped to `[0, 1]` and a non-finite one
+/// cuts nothing, as for a picture (`geometry::visible_rect`).
+fn clip_of(crop: Crop, picture: [f32; 4]) -> Option<[f32; 4]> {
+    #[allow(clippy::cast_possible_truncation)]
+    let edge = |v: f64| {
+        if v.is_finite() {
+            v.clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        }
+    };
+    let (w, h) = (picture[2] - picture[0], picture[3] - picture[1]);
+    let cut = |v: f32, at: f32| if v > 0.0 { Some(at) } else { None };
+    let (left, top) = (edge(crop.left), edge(crop.top));
+    let (right, bottom) = (edge(crop.right), edge(crop.bottom));
+    let clip = [
+        cut(left, picture[0] + left * w).unwrap_or(-NO_CLIP),
+        cut(top, picture[1] + top * h).unwrap_or(-NO_CLIP),
+        cut(right, picture[2] - right * w).unwrap_or(NO_CLIP),
+        cut(bottom, picture[3] - bottom * h).unwrap_or(NO_CLIP),
+    ];
+    (clip[0] < clip[2] && clip[1] < clip[3]).then_some(clip)
 }
 
 /// The fill of a style at the layer's time.
@@ -470,6 +602,7 @@ fn hash_of(i: &TextPassInput) -> u64 {
     };
     h.u32(i.output.0).u32(i.output.1);
     f(&mut h, &i.matrix);
+    f(&mut h, &i.clip);
     f(&mut h, &i.text_box);
     for g in &i.glyphs {
         h.u32(g.key.font.0)

@@ -192,7 +192,7 @@ fn the_base_of_the_corrupt_fixtures_is_valid() {
 #[test]
 fn validate_rejects_each_corrupt_fixture_with_the_expected_variant() {
     type Check = fn(&Invariant) -> bool;
-    let cases: [(&str, Check); 17] = [
+    let cases: [(&str, Check); 18] = [
         ("overlap", |v| matches!(v, Invariant::Overlap { .. })),
         ("dangling-reference", |v| {
             matches!(v, Invariant::DanglingReference { .. })
@@ -239,6 +239,11 @@ fn validate_rejects_each_corrupt_fixture_with_the_expected_variant() {
         }),
         ("duplicate-folder-name", |v| {
             matches!(v, Invariant::DuplicateFolderName { .. })
+        }),
+        // ADR-0061, ADR-0058: words that overlap in time are caught when the document opens.
+        ("transcript-overlap", |v| {
+            matches!(v, Invariant::InvalidValue { path, reason }
+                if path.ends_with("/words/1/start") && reason.contains("overlap"))
         }),
     ];
     for (name, expected) in cases {

@@ -60,6 +60,9 @@ export const READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   "timeline.get",
   "timeline.list_markers",
   "track.list",
+  "transcript.get",
+  "transcript.list",
+  "transcript.search",
 ]);
 
 /** Whether a call to `method` must carry a `request_id`. */

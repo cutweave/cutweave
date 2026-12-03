@@ -12,6 +12,9 @@ struct Globals {
     size: vec4<f32>, // output width, height, 1 / width, 1 / height
     tbox: vec4<f32>, // text box x, y, w, h (local px)
     pad: vec4<f32>,  // x: the cell's margin around the outline, in em
+    // What the crop leaves visible: x0, y0, x1, y1 in local px before the flip (#376). An edge
+    // the crop does not cut is 1e30 away, where `clip_cov` is exactly 1.
+    clip: vec4<f32>,
 };
 
 struct Layer {
@@ -100,6 +103,15 @@ fn vs_glyph(
     o.tint = col;
     o.has_tint = fl.x;
     return o;
+}
+
+// Coverage of the crop at `local`: a picture's one-pixel soft edge (`geometry.rs`), measured in
+// output pixels (`k` of them per local pixel).
+fn clip_cov(local: vec2<f32>) -> f32 {
+    let k = G.m1.z;
+    let cx = clamp(min(local.x - G.clip.x, G.clip.z - local.x) * k + 0.5, 0.0, 1.0);
+    let cy = clamp(min(local.y - G.clip.y, G.clip.w - local.y) * k + 0.5, 0.0, 1.0);
+    return cx * cy;
 }
 
 fn median3(r: f32, g: f32, b: f32) -> f32 {
@@ -225,6 +237,7 @@ fn fs_glyph(in: Out) -> @location(0) vec4<f32> {
             cov = clamp(L.p.z * g * g, 0.0, 1.0);
         }
     }
+    cov = cov * clip_cov(in.local);
     if (cov <= 0.0) {
         discard;
     }
@@ -267,6 +280,6 @@ fn fs_box(in: BoxOut) -> @location(0) vec4<f32> {
     let r = min(in.radius, min(half_size.x, half_size.y));
     let q = abs(in.local - centre) - half_size + vec2<f32>(r);
     let d = length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
-    let cov = clamp(0.5 - d * G.m1.z, 0.0, 1.0);
+    let cov = clamp(0.5 - d * G.m1.z, 0.0, 1.0) * clip_cov(in.local);
     return L.color * cov;
 }

@@ -41,8 +41,8 @@ use cutweave_render::gpu::{AdapterChoice, Compositor, CompositorOptions, GpuCont
 use cutweave_render::graph::{GraphOptions, RenderGraph, Target, build};
 use cutweave_render::text::TextPassInput;
 use cutweave_render::{
-    BlendMode, FrameError, FrameRequest, FrameSource, LayerTransform, SceneDescription, TextLayer,
-    VideoFrame,
+    BlendMode, Crop, Flip, FrameError, FrameRequest, FrameSource, LayerTransform, SceneDescription,
+    TextLayer, VideoFrame,
 };
 use cutweave_text::fonts::{FontDb, FontSource};
 
@@ -102,6 +102,8 @@ fn scene(text: &str, style: TextStyle, text_box: TextBox) -> SceneDescription {
             },
             opacity: 1.0,
             blend: BlendMode::Normal,
+            crop: Crop::default(),
+            flip: Flip::default(),
         }],
         audio: Vec::new(),
     }

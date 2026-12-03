@@ -12,7 +12,8 @@ use std::{sync::Arc, time::Duration};
 use cutweave_jobs::{JobConfig, JobCtx, JobError, JobId, JobKind, JobManager, JobSpec};
 use cutweave_model::{
     CollectionId, EntityId, FolderId, FrameRate, ItemId, MarkerId, MediaId, MediaKind, ProbeInfo,
-    Project, SampleRate, SeededGen, SequenceId, TrackId, TrackKind, Vec2,
+    Project, SampleRate, SeededGen, SequenceId, SpeakerId, TrackId, TrackKind, TranscriptId, Vec2,
+    WordId,
 };
 use proptest::{
     collection::vec,
@@ -457,6 +458,10 @@ pub(super) struct Pools {
     /// Collections of media (ADR-0036), and the manual ones among them.
     collections: Vec<CollectionId>,
     manual_collections: Vec<CollectionId>,
+    /// Transcripts (ADR-0061), the speakers of them and the first words of each.
+    transcripts: Vec<TranscriptId>,
+    speakers: Vec<SpeakerId>,
+    words: Vec<WordId>,
 }
 
 impl Pools {
@@ -531,6 +536,17 @@ impl Pools {
             })
             .collect();
         pools.folders = doc.folders.keys().copied().collect();
+        pools.transcripts = doc.transcripts.keys().copied().collect();
+        pools.speakers = doc
+            .transcripts
+            .values()
+            .flat_map(|t| t.speakers.iter().map(|s| s.id))
+            .collect();
+        pools.words = doc
+            .transcripts
+            .values()
+            .flat_map(|t| t.words.iter().take(64).map(|w| w.id))
+            .collect();
         pools.collections = doc.collections.keys().copied().collect();
         pools.manual_collections = doc
             .collections
@@ -608,7 +624,8 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         | "media.list_folders"
         | "media.list_tags"
         | "media.list_collections"
-        | "text.list_styles" => (1, no_params()),
+        | "text.list_styles"
+        | "transcript.list" => (1, no_params()),
         "media.add_tags" => (if no_media { 1 } else { 3 }, media_tags(p)),
         "media.remove_tags" => (1, media_tags(p)),
         "media.rename_tag" => (1, media_rename_tag()),
@@ -770,6 +787,13 @@ pub(super) fn args_for(name: &str, p: &Pools) -> Option<(u32, BoxedStrategy<Valu
         "text.add_emoji" => (2, text_add_emoji(p)),
         "text.get" => (1, text_get(p)),
         "text.layout" => (2, text_layout(p)),
+        "transcript.import" => (if p.transcripts.is_empty() { 4 } else { 2 }, transcript_import(p)),
+        "transcript.edit_word" => (if p.words.is_empty() { 1 } else { 4 }, transcript_edit_word(p)),
+        "transcript.set_speaker" => (if p.words.is_empty() { 1 } else { 3 }, transcript_set_speaker(p)),
+        "transcript.rename_speaker" => (if p.speakers.is_empty() { 1 } else { 2 }, transcript_rename_speaker(p)),
+        "transcript.delete" => (1, transcript_delete(p)),
+        "transcript.get" => (2, transcript_get(p)),
+        "transcript.search" => (2, transcript_search(p)),
         "font.list" => (1, font_list()),
         "font.get" => (1, font_get()),
         "font.import" => (2, font_import()),
@@ -4070,6 +4094,173 @@ fn near_any(p: &Pools) -> BoxedStrategy<Value> {
             .prop_flat_map(|it| near_item(&it))
             .boxed(),
     }
+}
+
+// ----- transcript.* (WP-3D.01) -----------------------------------------------------------------
+
+/// Words of a transcript: lengths and gaps in milliseconds, which make them monotonic.
+fn transcript_words(with_speakers: bool) -> BoxedStrategy<Value> {
+    vec((0_i64..800, 0_i64..400, 0_u8..3, "[A-Za-z]{1,8}"), 1..16)
+        .prop_map(move |spec| {
+            let mut at = 0_i64;
+            let words: Vec<Value> = spec
+                .into_iter()
+                .map(|(len, gap, who, text)| {
+                    let start = at + gap;
+                    at = start + len;
+                    let mut w =
+                        json!({"text": text, "start": start * 705_600, "end": at * 705_600});
+                    if with_speakers && who > 0 {
+                        w["speaker"] = json!(format!("Speaker {who}"));
+                    }
+                    w
+                })
+                .collect();
+            Value::Array(words)
+        })
+        .boxed()
+}
+
+fn transcript_import(p: &Pools) -> BoxedStrategy<Value> {
+    let sound: Vec<MediaId> = p
+        .media
+        .iter()
+        .filter(|m| m.sound || m.kind == MediaKind::Audio)
+        .map(|m| m.id)
+        .collect();
+    let media = if sound.is_empty() {
+        Just(Value::Null).boxed()
+    } else {
+        prop_oneof![3 => Just(Value::Null), 1 => one_of(sound)].boxed()
+    };
+    let srt = Just(
+        "1\n00:00:01,000 --> 00:00:03,000\nHello there my friend\n\n2\n00:00:03,500 --> 00:00:04,500\nBye\n"
+            .to_owned(),
+    );
+    let valid = prop_oneof![
+        4 => (transcript_words(true), media.clone(), option::of(select(vec!["en", "pt-BR"])))
+            .prop_map(|(words, media, language)| {
+                json!({"words": words, "media": media, "language": language})
+            }),
+        1 => (srt, media).prop_map(|(srt, media)| json!({"srt": srt, "media": media})),
+    ]
+    .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"words": []})),
+        Just(json!({})),
+        Just(json!({"words": [{"text": "a", "start": 10, "end": 20}, {"text": "b", "start": 15, "end": 30}]})),
+        Just(json!({"words": [{"text": "a b", "start": 0, "end": 1, "conf": 5.0}]})),
+        Just(json!({"srt": "nothing"})),
+        Just(json!({"words": [{"text": "a", "start": 0, "end": 1}], "language": "klingon"})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
+fn transcript_edit_word(p: &Pools) -> BoxedStrategy<Value> {
+    let text = prop_oneof![
+        4 => "[A-Za-z]{1,10}".prop_map(String::from),
+        1 => Just("  padded ".to_owned()),
+        1 => Just("two\nlines".to_owned()),
+        1 => Just(String::new()),
+    ];
+    let valid = (one_of(p.words.clone()), text)
+        .prop_map(|(word, text)| json!({"word": word, "text": text}))
+        .boxed();
+    mix(valid, Just(json!({"word": WordId::from_u128(1)})).boxed())
+}
+
+fn transcript_set_speaker(p: &Pools) -> BoxedStrategy<Value> {
+    let words = if p.words.is_empty() {
+        vec(fresh::<WordId>(), 1..3).boxed()
+    } else {
+        vec(one_of(p.words.clone()), 1..4).boxed()
+    };
+    let speaker = if p.speakers.is_empty() {
+        Just(Value::Null).boxed()
+    } else {
+        prop_oneof![3 => one_of(p.speakers.clone()), 1 => Just(Value::Null)].boxed()
+    };
+    let valid = (words, speaker)
+        .prop_map(|(words, speaker)| json!({"words": words, "speaker": speaker}))
+        .boxed();
+    mix(valid, Just(json!({"words": []})).boxed())
+}
+
+fn transcript_rename_speaker(p: &Pools) -> BoxedStrategy<Value> {
+    let label = prop_oneof![
+        3 => "[A-Za-z]{1,8}".prop_map(String::from),
+        1 => Just("Speaker 1".to_owned()),
+        1 => Just("  ".to_owned()),
+    ];
+    let valid = (one_of(p.speakers.clone()), label)
+        .prop_map(|(speaker, label)| json!({"speaker": speaker, "label": label}))
+        .boxed();
+    mix(
+        valid,
+        Just(json!({"speaker": SpeakerId::from_u128(1)})).boxed(),
+    )
+}
+
+fn transcript_delete(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = one_of(p.transcripts.clone())
+        .prop_map(|t| json!({"transcript": t}))
+        .boxed();
+    mix(valid, Just(json!({})).boxed())
+}
+
+fn transcript_get(p: &Pools) -> BoxedStrategy<Value> {
+    let valid = (
+        one_of(p.transcripts.clone()),
+        option::of(select(vec![1_u32, 3, 1000])),
+        option::of(select(vec![
+            json!(["text", "start"]),
+            json!(["conf", "kind", "flags"]),
+            json!([]),
+        ])),
+        option::weighted(0.3, 0_i64..=3_000_000_000_i64),
+    )
+        .prop_map(|(id, limit, fields, from)| {
+            let mut v = json!({"id": id, "limit": limit, "fields": fields});
+            if let Some(from) = from {
+                v["range"] = json!({"start": from, "end": from + 2_000_000_000});
+            }
+            v
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"id": TranscriptId::from_u128(1), "limit": 0})),
+        Just(json!({})),
+    ]
+    .boxed();
+    mix(valid, invalid)
+}
+
+fn transcript_search(p: &Pools) -> BoxedStrategy<Value> {
+    let q = prop_oneof![
+        4 => "[A-Za-z]{1,3}".prop_map(String::from),
+        1 => Just("w1 w2".to_owned()),
+    ];
+    let valid = (
+        q,
+        any::<bool>(),
+        option::of(0_u32..=21),
+        option::of(Just(1_u32)),
+    )
+        .prop_map(|(q, regex, context, limit)| {
+            let q = if regex { format!("(?i){q}") } else { q };
+            json!({"q": q, "regex": regex, "context": context, "limit": limit})
+        })
+        .boxed();
+    let invalid = prop_oneof![
+        Just(json!({"q": "("})),
+        Just(json!({"q": "(", "regex": true})),
+        Just(json!({"q": ""})),
+        Just(json!({"q": "a", "transcript": TranscriptId::from_u128(1)})),
+    ]
+    .boxed();
+    let _ = p;
+    mix(valid, invalid)
 }
 
 // ----- text.* (WP-3A.01) -------------------------------------------------------------------------

@@ -24,8 +24,9 @@
 //!    priority (project, bundled, pack, system), then the face's place in the total order
 //!    (family, slant, weight, width, PostScript name, path, index).
 //! 4. No candidate: the **fallback**. The first family of [`FALLBACK_FAMILIES`] that exists
-//!    answers (with the same weight and italic matching), and if none exists, the first face
-//!    of the database in the total order. The result says it was a fallback
+//!    answers (with the same weight and italic matching): the bundled Inter, Noto Sans, then a
+//!    system sans-serif ([`SYSTEM_SANS`], #405). If none exists, the first face of the database
+//!    in the total order. The result says it was a fallback
 //!    ([`Resolution::fallback`]) so callers can warn ("font X is missing, using Y"). An empty
 //!    database resolves to `None`.
 //!
@@ -187,8 +188,34 @@ pub const BUNDLED_FAMILIES: &[(&str, Category)] = &[
     ("Noto Color Emoji", Category::Emoji),
 ];
 
-/// Families tried, in order, when a request names a family that does not exist.
-pub const FALLBACK_FAMILIES: &[&str] = &["Inter", "Noto Sans"];
+/// Families tried, in order, when a request names a family that does not exist: the bundled
+/// Inter and Noto Sans, then [`SYSTEM_SANS`].
+pub const FALLBACK_FAMILIES: &[&str] = &[
+    "Inter",
+    "Noto Sans",
+    "Segoe UI",
+    "Helvetica Neue",
+    "Helvetica",
+    "Arial",
+    "DejaVu Sans",
+    "Liberation Sans",
+];
+
+/// The plain sans-serif text faces the common systems install (Windows, macOS, Linux), tried
+/// after the bundled families when a family is missing (#405). Without them a machine that
+/// lacks the bundled set (a build whose fonts were never fetched, a binary copied on its own)
+/// fell back to the database's first face in the total order, which is whichever installed
+/// family sorts first by name: on Windows that was Aharoni Bold, a Hebrew face whose Latin
+/// digits stand at x-height and whose parentheses are short, so "CC BY 3.0" in a built-in style
+/// showed "3.0" smaller than the letters. Every family here has lining figures.
+pub const SYSTEM_SANS: &[&str] = &[
+    "Segoe UI",
+    "Helvetica Neue",
+    "Helvetica",
+    "Arial",
+    "DejaVu Sans",
+    "Liberation Sans",
+];
 
 /// The bundled family a CSS-style generic name stands for.
 #[must_use]
@@ -269,12 +296,31 @@ impl Script {
 
     /// The families tried for this script, in order (the documented fallback chain). The pack's
     /// own family comes first, then installed families that cover the script on common systems
-    /// (Windows, macOS, Linux), then the bundled `Noto Sans` as the last resort.
+    /// (Windows, macOS, Linux), then the bundled `Noto Sans` as the last resort. Latin, Cyrillic
+    /// and Greek try the bundled families first, then [`SYSTEM_SANS`].
     #[must_use]
     pub const fn families(self) -> &'static [&'static str] {
         match self {
-            Script::Latin => &["Inter", "Noto Sans"],
-            Script::Cyrillic | Script::Greek => &["Noto Sans", "Inter"],
+            Script::Latin => &[
+                "Inter",
+                "Noto Sans",
+                "Segoe UI",
+                "Helvetica Neue",
+                "Helvetica",
+                "Arial",
+                "DejaVu Sans",
+                "Liberation Sans",
+            ],
+            Script::Cyrillic | Script::Greek => &[
+                "Noto Sans",
+                "Inter",
+                "Segoe UI",
+                "Helvetica Neue",
+                "Helvetica",
+                "Arial",
+                "DejaVu Sans",
+                "Liberation Sans",
+            ],
             Script::Cjk => &[
                 "Noto Sans CJK SC",
                 "Noto Sans CJK JP",

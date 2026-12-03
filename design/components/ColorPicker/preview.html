@@ -1,0 +1,85 @@
+<!-- @dsCard group="Text" height=440 -->
+<div class="cw-demo" style="align-items:flex-start;gap:var(--space-4)">
+  <div class="cw-tinsp" style="width:calc(var(--field-width) + var(--space-12) * 2 + var(--space-4));gap:var(--space-2)">
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Color</span>
+      <span class="cw-colorfield"><button class="cw-colorwell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Fill color #FFFFFF"><span class="cw-colorwell__swatch" data-theme="dark" style="--swatch:var(--text-primary)"></span></button><input class="cw-field numeric" type="text" value="#FFFFFF" aria-label="Fill color hex"></span>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row" data-modified="true">
+      <span class="cw-row__label label">Color</span>
+      <span class="cw-colorfield"><button class="cw-colorwell" type="button" aria-haspopup="dialog" aria-expanded="true" aria-label="Shadow 1 color #000000, 60%"><span class="cw-colorwell__swatch" style="--swatch:var(--overlay-guide-shadow)"></span></button><span class="cw-field cw-field--unit"><input class="cw-field__input numeric" type="text" value="#000000" aria-label="Shadow 1 color hex" aria-describedby="cp-alpha"><span id="cp-alpha" class="cw-field__unit caption">60%</span></span></span>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Colors</span>
+      <span class="cw-colorfield"><button class="cw-colorwell cw-colorwell--gradient" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Fill colors, linear gradient, 3 stops"><span class="cw-colorwell__swatch" style="--swatch-image:linear-gradient(90deg,var(--label-orange),var(--label-pink),var(--label-purple))"></span></button></span>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label">Color</span>
+      <span class="cw-colorfield"><button class="cw-colorwell" type="button" data-mixed="true" aria-haspopup="dialog" aria-label="Fill color, mixed"><span class="cw-colorwell__swatch caption" aria-hidden="true">&#8212;</span></button><input class="cw-field numeric" type="text" value="" placeholder="Mixed" aria-label="Fill color hex, mixed"></span>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <div class="cw-row cw-sf-row">
+      <span class="cw-row__label label" style="color:var(--text-disabled)">Color</span>
+      <span class="cw-colorfield"><button class="cw-colorwell" type="button" disabled aria-label="Fill color #FFFFFF, track locked"><span class="cw-colorwell__swatch" data-theme="dark" style="--swatch:var(--text-primary)"></span></button><input class="cw-field numeric" type="text" value="#FFFFFF" disabled aria-label="Fill color hex"></span>
+      <span class="cw-sf-trail"></span>
+    </div>
+    <span class="cw-demo__cap">Wells: solid, translucent and open, gradient, mixed, locked</span>
+  </div>
+
+  <div class="cw-colorpicker" role="dialog" aria-label="Outline 1 color">
+    <div class="cw-colorpicker__area" data-theme="dark" style="--hue:var(--label-orange)" role="slider" tabindex="0" aria-label="Saturation and brightness" aria-valuetext="Saturation 75%, brightness 91%"><span class="cw-colorpicker__thumb" style="--x:75%;--y:9%"></span></div>
+    <div class="cw-colorpicker__bar cw-colorpicker__bar--hue" role="slider" tabindex="0" aria-label="Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="25" aria-valuetext="25°"><span class="cw-colorpicker__knob" style="--at:7%"></span></div>
+    <div class="cw-colorpicker__bar cw-colorpicker__bar--alpha" style="--swatch:var(--label-orange)" role="slider" tabindex="0" aria-label="Opacity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%"><span class="cw-colorpicker__knob" style="--at:100%"></span></div>
+    <div class="cw-colorpicker__fields">
+      <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Pick a color from the screen"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button>
+      <input class="cw-field numeric" type="text" value="#E8833A" aria-label="Hex">
+      <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Opacity" aria-valuenow="100"><span class="cw-num__value numeric">100%</span></div>
+    </div>
+    <div class="cw-colorpicker__group">
+      <p class="cw-colorpicker__label caption">Recent</p>
+      <ul class="cw-colorpicker__swatches" aria-label="Recent colors">
+        <li><button class="cw-colorpicker__swatch" type="button" data-theme="dark" style="--swatch:var(--text-primary)" aria-label="#FFFFFF"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" data-theme="dark" style="--swatch:var(--surface-0)" aria-label="#111111"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-orange)" aria-label="#E8833A"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-pink)" aria-label="#E06AA0"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-teal)" aria-label="#2AA7A0"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--overlay-guide-shadow)" aria-label="#000000, 60%"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-lime)" aria-label="#A3B83A"></button></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="cw-colorpicker" role="dialog" aria-label="Fill colors, linear gradient">
+    <div class="cw-colorpicker__stops">
+      <div class="cw-colorpicker__ramp" style="--ramp:linear-gradient(90deg,var(--label-orange),var(--label-pink) 50%,var(--label-purple))" role="group" aria-label="Gradient stops. Click to add a stop."></div>
+      <button class="cw-colorpicker__stop" type="button" style="--at:0%;--swatch:var(--label-orange)" aria-pressed="false" aria-label="Stop 1 of 3, 0%, #E8833A"></button>
+      <button class="cw-colorpicker__stop" type="button" style="--at:50%;--swatch:var(--label-pink)" aria-pressed="true" aria-label="Stop 2 of 3, 50%, #E06AA0"></button>
+      <button class="cw-colorpicker__stop" type="button" style="--at:100%;--swatch:var(--label-purple)" aria-pressed="false" aria-label="Stop 3 of 3, 100%, #9A6FE0"></button>
+    </div>
+    <div class="cw-colorpicker__stoprow">
+      <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Stop location" aria-valuenow="50"><span class="cw-num__label label">Location</span><span class="cw-num__value numeric">50%</span></div>
+      <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Reverse stops"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
+      <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Remove stop"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div class="cw-colorpicker__area" data-theme="dark" style="--hue:var(--label-pink)" role="slider" tabindex="0" aria-label="Saturation and brightness" aria-valuetext="Saturation 53%, brightness 88%"><span class="cw-colorpicker__thumb" style="--x:53%;--y:12%"></span></div>
+    <div class="cw-colorpicker__bar cw-colorpicker__bar--hue" role="slider" tabindex="0" aria-label="Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="331" aria-valuetext="331°"><span class="cw-colorpicker__knob" style="--at:88%"></span></div>
+    <div class="cw-colorpicker__bar cw-colorpicker__bar--alpha" style="--swatch:var(--label-pink)" role="slider" tabindex="0" aria-label="Opacity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%"><span class="cw-colorpicker__knob" style="--at:100%"></span></div>
+    <div class="cw-colorpicker__fields">
+      <button class="cw-iconbtn cw-iconbtn--sm" type="button" aria-label="Pick a color from the screen"><svg class="cw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button>
+      <input class="cw-field numeric" type="text" value="#E06AA0" aria-label="Hex of stop 2">
+      <div class="cw-num" role="spinbutton" tabindex="0" aria-label="Opacity of stop 2" aria-valuenow="100"><span class="cw-num__value numeric">100%</span></div>
+    </div>
+    <div class="cw-colorpicker__group">
+      <p class="cw-colorpicker__label caption">Recent</p>
+      <ul class="cw-colorpicker__swatches" aria-label="Recent colors">
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-purple)" aria-label="#9A6FE0"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-orange)" aria-label="#E8833A"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" data-theme="dark" style="--swatch:var(--text-primary)" aria-label="#FFFFFF"></button></li>
+        <li><button class="cw-colorpicker__swatch" type="button" style="--swatch:var(--label-teal)" aria-label="#2AA7A0"></button></li>
+      </ul>
+    </div>
+  </div>
+</div>

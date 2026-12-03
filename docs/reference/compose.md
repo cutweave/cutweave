@@ -2,7 +2,7 @@
 
 Compositions (lower thirds, titles, text animations, caption styles) are TypeScript/JSX modules written against `@cutweave/compose`. The engine transpiles them with oxc and runs them in QuickJS; each frame, `render(ctx)` returns a scene graph that the renderer draws ([arch §12](../01-architecture.md#12-programmable-compositions-cutweave-compose--remotion-inspired-original-implementation), [ADR-0012](../adr/0012-compositions-runtime.md)). Package `packages/compose-runtime`, licensed MIT OR Apache-2.0 ([ADR-0011](../adr/0011-licensing.md)); WP-3B.02.
 
-**Status: v1, for the owner's API review.** Everything in the WBS scope is here and nothing else; ideas beyond it are under [Suggestions](#suggestions-not-in-v1).
+**Status: v1, API approved by the product owner on 2026-12-03.** Everything in the WBS scope is here and nothing else; ideas beyond it are under [Suggestions](#suggestions-not-in-v1).
 
 ## Example (architecture §12)
 

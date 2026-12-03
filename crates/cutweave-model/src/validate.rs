@@ -11,10 +11,10 @@ use serde::{Deserialize, Serialize};
 use crate::{
     CURRENT_SCHEMA_VERSION, Clip, CollectionId, CollectionKind, Custom, Duration, EntityKind,
     FolderId, GroupId, Item, ItemId, MAX_COLLECTION_MEMBERS, MAX_COLLECTIONS, MAX_FOLDER_DEPTH,
-    MAX_FONT_ASSETS, MAX_SAFE_FLICKS, MediaId, MediaKind, MixSettings, Project, PropId, PropRef,
-    RATINGS, Sequence, SequenceFormat, SequenceId, Time, TrackId, TrackKind, collection_name_key,
-    collection_name_problem, folder_name_key, folder_name_problem, media_name_problem,
-    note_problem, tags_problem,
+    MAX_FONT_ASSETS, MAX_SAFE_FLICKS, MAX_TRANSCRIPTS, MediaId, MediaKind, MixSettings, Project,
+    PropId, PropRef, RATINGS, Sequence, SequenceFormat, SequenceId, Time, TrackId, TrackKind,
+    collection_name_key, collection_name_problem, folder_name_key, folder_name_problem,
+    media_name_problem, note_problem, tags_problem,
 };
 
 /// Largest canvas side accepted by validation.
@@ -338,6 +338,7 @@ impl Project {
         self.check_folders(&mut out);
         self.check_collections(&mut out);
         self.check_assets(&mut out);
+        self.check_transcripts(&mut out);
         let mut groups = BTreeMap::new();
         for (key, sequence) in &self.sequences {
             let path = format!("/sequences/{key}");
@@ -597,6 +598,57 @@ impl Project {
                 out.push(Invariant::InvalidValue {
                     path: format!("/assets/fonts/{key}"),
                     reason,
+                });
+            }
+        }
+    }
+
+    /// Transcripts (ADR-0061): the key is the id, there are at most `MAX_TRANSCRIPTS`, and each
+    /// passes [`Transcript::problems`](crate::Transcript::problems): ordered, non-overlapping
+    /// words, ids below the counters, existing speakers and ordered segments. At most
+    /// `MAX_REPORTED_PER_TRANSCRIPT` problems of one transcript are listed, so a mangled
+    /// 500,000-word document does not produce 500,000 violations. A source medium that is no
+    /// longer in the project is allowed.
+    fn check_transcripts(&self, out: &mut Vec<Invariant>) {
+        const MAX_REPORTED_PER_TRANSCRIPT: usize = 16;
+        if self.transcripts.len() > MAX_TRANSCRIPTS {
+            out.push(Invariant::InvalidValue {
+                path: "/transcripts".into(),
+                reason: format!("a project has at most {MAX_TRANSCRIPTS} transcripts"),
+            });
+        }
+        // Words and speakers are addressed by id alone, so an id names one in the whole project.
+        let mut words = std::collections::HashSet::new();
+        let mut speakers = std::collections::HashSet::new();
+        for (key, transcript) in &self.transcripts {
+            if *key != transcript.id {
+                out.push(Invariant::KeyMismatch {
+                    path: "/transcripts".into(),
+                    key: key.to_string(),
+                    id: transcript.id.to_string(),
+                });
+            }
+            for problem in transcript.problems(MAX_REPORTED_PER_TRANSCRIPT) {
+                out.push(Invariant::InvalidValue {
+                    path: format!("/transcripts/{key}{}", problem.path),
+                    reason: problem.msg,
+                });
+            }
+            let shared_word = transcript.words.iter().position(|w| !words.insert(w.id));
+            if let Some(i) = shared_word {
+                out.push(Invariant::InvalidValue {
+                    path: format!("/transcripts/{key}/words/{i}/id"),
+                    reason: "another transcript has a word with the same id".into(),
+                });
+            }
+            let shared_speaker = transcript
+                .speakers
+                .iter()
+                .position(|s| !speakers.insert(s.id));
+            if let Some(i) = shared_speaker {
+                out.push(Invariant::InvalidValue {
+                    path: format!("/transcripts/{key}/speakers/{i}/id"),
+                    reason: "another transcript has a speaker with the same id".into(),
                 });
             }
         }
