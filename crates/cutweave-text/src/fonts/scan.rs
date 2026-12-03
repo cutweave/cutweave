@@ -11,10 +11,10 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock};
 use std::thread::JoinHandle;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -309,10 +309,21 @@ pub fn bundled_dir() -> Option<PathBuf> {
 
 /// The fonts of the process: the bundled set, loaded at once, and the system fonts, scanned in
 /// the background. [`snapshot`](Self::snapshot) never blocks; it shows what is known so far.
+///
+/// **Waiting for the scan (#429).** Until the scan publishes, text that names a system family,
+/// or any text on a machine without the bundled set, is laid out with fewer fonts than it will
+/// be a moment later. A render that must not depend on that moment (an agent's frame, an
+/// export) waits for it with [`wait_scanned`](Self::wait_scanned); the preview never waits and
+/// watches [`generation`](Self::generation) to draw its frame again once the set grew.
 #[derive(Debug)]
 pub struct FontCatalog {
     db: RwLock<Arc<FontDb>>,
     scanning: AtomicBool,
+    /// Grows by one every time a scan publishes.
+    generation: AtomicU64,
+    /// Guards the change of `scanning` to `false`, so a waiter cannot miss it.
+    done: Mutex<()>,
+    finished: Condvar,
 }
 
 impl FontCatalog {
@@ -326,6 +337,9 @@ impl FontCatalog {
         Arc::new(FontCatalog {
             db: RwLock::new(Arc::new(db)),
             scanning: AtomicBool::new(false),
+            generation: AtomicU64::new(0),
+            done: Mutex::new(()),
+            finished: Condvar::new(),
         })
     }
 
@@ -341,6 +355,31 @@ impl FontCatalog {
         self.scanning.load(Ordering::Acquire)
     }
 
+    /// How many times a scan has published a new set: a change means
+    /// [`snapshot`](Self::snapshot) holds more fonts than before. One atomic load.
+    #[must_use]
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::Acquire)
+    }
+
+    /// Blocks until no scan is running, at most `timeout`; whether none is. Returns at once
+    /// when no scan was started.
+    pub fn wait_scanned(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        let mut guard = self.done.lock().unwrap_or_else(PoisonError::into_inner);
+        while self.is_scanning() {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return false;
+            }
+            guard = self
+                .finished
+                .wait_timeout(guard, left)
+                .map_or_else(|e| e.into_inner().0, |(g, _)| g);
+        }
+        true
+    }
+
     /// Scans `dirs` as system fonts on a new thread and publishes the result when done. A scan
     /// that is already running is not started twice (the handle then reports an empty scan).
     pub fn scan_async(
@@ -348,15 +387,33 @@ impl FontCatalog {
         dirs: Vec<PathBuf>,
         store: Option<Arc<dyn IndexStore>>,
     ) -> JoinHandle<ScanReport> {
+        self.scan_with(move |db| db.add_dirs(&dirs, FontSource::System, store.as_deref()))
+    }
+
+    /// Runs `scan` on a new thread over a copy of the fonts known now, then publishes what it
+    /// made of them: [`scan_async`](Self::scan_async) with the work given (tests use it to
+    /// hold a scan open). The scan is marked running before this returns. A scan that is
+    /// already running is not started twice (the handle then reports an empty scan).
+    pub fn scan_with(
+        self: &Arc<Self>,
+        scan: impl FnOnce(&mut FontDb) -> ScanReport + Send + 'static,
+    ) -> JoinHandle<ScanReport> {
         let this = Arc::clone(self);
         if this.scanning.swap(true, Ordering::AcqRel) {
             return std::thread::spawn(ScanReport::default);
         }
         std::thread::spawn(move || {
             let mut db = (*this.snapshot()).clone();
-            let report = db.add_dirs(&dirs, FontSource::System, store.as_deref());
+            // A panicking scan still ends: whoever waits for it must not wait in vain.
+            let report = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scan(&mut db)))
+                .unwrap_or_default();
             *this.db.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(db);
-            this.scanning.store(false, Ordering::Release);
+            this.generation.fetch_add(1, Ordering::AcqRel);
+            {
+                let _guard = this.done.lock().unwrap_or_else(PoisonError::into_inner);
+                this.scanning.store(false, Ordering::Release);
+            }
+            this.finished.notify_all();
             report
         })
     }

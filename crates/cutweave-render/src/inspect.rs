@@ -132,6 +132,14 @@ fn text_item(
     if let (Some(p), Some(input)) = (composite, input) {
         let PassOp::Composite(c) = &p.op else { return };
         let [x, y, w, h] = input.text_box.map(f64::from);
+        // The part of the box a crop leaves (#376); all of it when the crop cuts outside it.
+        let [c0, c1, c2, c3] = input.clip.map(f64::from);
+        let (x0, y0, x1, y1) = (x.max(c0), y.max(c1), (x + w).min(c2), (y + h).min(c3));
+        let (x, y, w, h) = if x0 < x1 && y0 < y1 {
+            (x0, y0, x1 - x0, y1 - y0)
+        } else {
+            (x, y, w, h)
+        };
         let [a, b, cc, d, tx, ty] = input.matrix.map(f64::from);
         let corners = [(x, y), (x + w, y), (x, y + h), (x + w, y + h)]
             .map(|(px, py)| (a * px + cc * py + tx, b * px + d * py + ty));

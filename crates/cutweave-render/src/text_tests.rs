@@ -316,3 +316,177 @@ fn the_item_transform_places_the_text_box() {
     assert_eq!(turned.hash, again.hash);
     assert_ne!(turned.hash, input.hash);
 }
+
+/// #429: a font set with no face in it (the system scan has not published yet, on a build
+/// without the bundled set) is no font set: the title is listed as unavailable, not as
+/// offscreen.
+#[test]
+fn an_empty_font_set_makes_a_title_unavailable_not_offscreen() {
+    let (f, item, _) = with_title();
+    let scene = evaluate(&f.project, f.seq, sec(2.0)).unwrap();
+    let source = Source {
+        pictures: &*f.source,
+        fonts: Some(Arc::new(FontDb::new())),
+    };
+    let graph = build(
+        &scene,
+        Target::rgba8(384, 216),
+        &source,
+        &GraphOptions::default(),
+    )
+    .unwrap();
+    assert!(graph.texts.is_empty());
+    let (_, hidden) = frame_items(&scene, &graph);
+    assert_eq!(
+        hidden
+            .iter()
+            .map(|h| (h.item, h.reason))
+            .collect::<Vec<_>>(),
+        vec![(item, HiddenReason::Unavailable)]
+    );
+}
+
+/// #376: a text item's crop and flip are evaluated like a clip's, keyframes included, by both
+/// evaluations.
+#[test]
+fn crop_and_flip_of_a_text_item_are_evaluated_and_animate() {
+    let (mut f, item, track) = with_title();
+    let seq = f.project.sequences.get_mut(&f.seq).unwrap();
+    let mut text = seq
+        .track(&track)
+        .unwrap()
+        .items
+        .get(&item)
+        .unwrap()
+        .as_text()
+        .unwrap()
+        .clone();
+    // The right edge wipes in over the first two seconds of the item; it is mirrored.
+    text.visual.crop.right = Animatable::Keyframes(
+        Keyframes::new(vec![
+            Keyframe::new(sec(0.0), 1.0, Interp::Linear),
+            Keyframe::new(sec(2.0), 0.0, Interp::Linear),
+        ])
+        .unwrap(),
+    );
+    text.visual.crop.top = Animatable::Static(0.25);
+    text.visual.flip.horizontal = Animatable::Static(true);
+    seq.track_mut(&track).unwrap().items.insert(text.into());
+    let index = TimelineIndex::new(&f.project, f.seq).unwrap();
+    for (t, right) in [(1.5, 0.75), (2.0, 0.5), (2.5, 0.25), (4.0, 0.0)] {
+        let scene = evaluate(&f.project, f.seq, sec(t)).unwrap();
+        let layer = &scene.texts[0];
+        assert!(
+            (layer.crop.right - right).abs() < 1e-9,
+            "at {t} s: {:?}",
+            layer.crop
+        );
+        assert!((layer.crop.top - 0.25).abs() < 1e-12);
+        assert_eq!((layer.crop.left, layer.crop.bottom), (0.0, 0.0));
+        assert!(layer.flip.horizontal && !layer.flip.vertical);
+        assert_eq!(index.evaluate(sec(t)), scene, "at {t} s");
+    }
+}
+
+/// #376: the flip mirrors the item about its text box's centre before placing it (so it stays
+/// where it is), and the crop is what it leaves of the picture: nothing cut by default, the
+/// cut fractions of everything drawn, nothing left when it meets itself.
+#[test]
+fn a_flip_mirrors_about_the_box_and_a_crop_cuts_fractions_of_the_picture() {
+    use crate::text::{NO_CLIP, resolve};
+    let (f, _, _) = with_title();
+    let scene = evaluate(&f.project, f.seq, sec(3.0)).unwrap();
+    let fonts = bebas();
+    let mut layer = scene.texts[0].clone();
+    let plain = resolve(&layer, (384, 216), (384, 216), &fonts).unwrap();
+    assert_eq!(plain.clip, [-NO_CLIP, -NO_CLIP, NO_CLIP, NO_CLIP]);
+    let to_out = |m: [f32; 6], p: (f32, f32)| {
+        (
+            m[0] * p.0 + m[2] * p.1 + m[4],
+            m[1] * p.0 + m[3] * p.1 + m[5],
+        )
+    };
+
+    layer.flip.horizontal = true;
+    let flipped = resolve(&layer, (384, 216), (384, 216), &fonts).unwrap();
+    let [x, y, w, h] = plain.text_box;
+    // The box's corners swap sides; its centre does not move.
+    let (l, r) = (
+        to_out(plain.matrix, (x, y)),
+        to_out(flipped.matrix, (x + w, y)),
+    );
+    assert!(
+        (l.0 - r.0).abs() < 1e-3 && (l.1 - r.1).abs() < 1e-3,
+        "{l:?} {r:?}"
+    );
+    let mid = (x + w / 2.0, y + h / 2.0);
+    let (a, b) = (to_out(plain.matrix, mid), to_out(flipped.matrix, mid));
+    assert!((a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3);
+    // A mirror: the determinant changes sign, the scale does not.
+    let det = |m: [f32; 6]| m[0] * m[3] - m[1] * m[2];
+    assert!(det(plain.matrix) > 0.0);
+    assert!((det(flipped.matrix) + det(plain.matrix)).abs() < 1e-4);
+    assert_ne!(flipped.hash, plain.hash);
+    layer.flip.vertical = true;
+    let both = resolve(&layer, (384, 216), (384, 216), &fonts).unwrap();
+    let c = to_out(both.matrix, (x + w, y + h));
+    assert!((c.0 - l.0).abs() < 1e-3 && (c.1 - l.1).abs() < 1e-3);
+    layer.flip = crate::scene::Flip::default();
+
+    // Half of the left cut: the clip's left edge is half way across the picture, which holds
+    // the text box; the other edges cut nothing.
+    layer.crop.left = 0.5;
+    let cropped = resolve(&layer, (384, 216), (384, 216), &fonts).unwrap();
+    let [x0, y0, x1, y1] = cropped.clip;
+    assert_eq!((y0, x1, y1), (-NO_CLIP, NO_CLIP, NO_CLIP));
+    assert!(x0 > x && x0 < x + w, "{x0} in {x}..{}", x + w);
+    // A crop that meets itself leaves nothing to draw.
+    layer.crop.right = 0.5;
+    assert!(resolve(&layer, (384, 216), (384, 216), &fonts).is_none());
+    // Out of range and non-finite edges are clamped, as a picture's are.
+    layer.crop = crate::scene::Crop {
+        left: -3.0,
+        top: f64::NAN,
+        right: 0.0,
+        bottom: 0.0,
+    };
+    assert_eq!(
+        resolve(&layer, (384, 216), (384, 216), &fonts)
+            .unwrap()
+            .clip,
+        plain.clip
+    );
+}
+
+/// #376: `render.frame` lists a cropped title with the part of its box the crop leaves.
+#[test]
+fn a_cropped_title_is_listed_with_what_the_crop_leaves() {
+    let (f, item, _) = with_title();
+    let mut scene = evaluate(&f.project, f.seq, sec(3.0)).unwrap();
+    let source = Source {
+        pictures: &*f.source,
+        fonts: Some(bebas()),
+    };
+    let rect = |scene: &crate::scene::SceneDescription| {
+        let graph = build(
+            scene,
+            Target::rgba8(384, 216),
+            &source,
+            &GraphOptions::default(),
+        )
+        .unwrap();
+        let (visible, _) = frame_items(scene, &graph);
+        visible.into_iter().find(|v| v.item == item).unwrap().rect
+    };
+    let whole = rect(&scene);
+    scene.texts[0].crop.right = 0.5;
+    let half = rect(&scene);
+    assert_eq!(
+        (half.x, half.y, half.height),
+        (whole.x, whole.y, whole.height)
+    );
+    assert!(
+        half.width < whole.width && half.width > 0,
+        "{half:?} of {whole:?}"
+    );
+}

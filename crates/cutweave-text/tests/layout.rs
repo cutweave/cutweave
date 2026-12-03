@@ -29,7 +29,7 @@ use cutweave_model::text::{
     AutoFit, CaseTransform, FontAxis, FontSpec, RichText, Run, RunStyle, TextAlign, TextStyle,
     VerticalAlign,
 };
-use cutweave_text::fonts::{FontDb, FontSource};
+use cutweave_text::fonts::{FontDb, FontId, FontSource};
 use cutweave_text::layout::{Fit, LayoutBox, LayoutStyle, TextLayout, layout};
 use insta::assert_json_snapshot;
 use proptest::prelude::*;
@@ -546,6 +546,103 @@ fn text_without_a_font_lays_out_to_nothing_rather_than_panicking() {
         1.0,
     );
     assert_eq!(out.glyphs.len(), 0);
+}
+
+// ----- #405: digits, punctuation and letters in one face and one size --------------------------
+
+/// The committed test font (OFL-1.1): capitals, lining digits and parentheses.
+const BEBAS: &[u8] = include_bytes!("fonts/BebasNeue-Regular.ttf");
+
+/// The top of a character's ink in `font`, in em (`None`: the face has no ink for it).
+fn ink_top(db: &FontDb, font: FontId, ch: char) -> Option<f64> {
+    let data = db.data(font)?;
+    let index = db.face(font)?.record.index;
+    let face = ttf_parser::Face::parse(&data, index).ok()?;
+    let glyph = face.glyph_index(ch)?;
+    let top = face.glyph_bounding_box(glyph)?.y_max;
+    Some(f64::from(top) / f64::from(face.units_per_em()))
+}
+
+/// "(c) CC BY 3.0", the credit line of the dogfood edit, laid out in every built-in style with
+/// `db`: one face and one size for every glyph, and a face whose digits stand as tall as its
+/// capitals and whose parentheses reach them (not the x-height digits and short parentheses
+/// of #405). Returns the family it landed on.
+fn credit_line_is_uniform(db: &FontDb) -> String {
+    const TEXT: &str = "(c) CC BY 3.0";
+    let mut families = Vec::new();
+    for named in cutweave_model::text::builtin_styles() {
+        let out = layout(
+            db,
+            &plain(TEXT),
+            &LayoutStyle::from_style(&named.style),
+            LayoutBox::unbounded(),
+            1.0,
+        );
+        let name = &named.name;
+        assert_eq!(out.glyphs.len(), TEXT.chars().count(), "{name}: {out:?}");
+        let font = out.glyphs[0].font;
+        assert!(
+            out.glyphs.iter().all(|g| g.font == font),
+            "{name}: the glyphs come from more than one face: {:?}",
+            out.fonts
+        );
+        // One size: every line of the layout is the face's own height at the style's size.
+        assert!(out.size > 0.0 && out.lines.len() == 1, "{name}: {out:?}");
+        let cap = ["C", "B", "Y"]
+            .iter()
+            .filter_map(|c| ink_top(db, font, c.chars().next().unwrap_or('C')))
+            .fold(0.0f64, f64::max);
+        for ch in ['3', '0'] {
+            let top = ink_top(db, font, ch).expect("a digit");
+            assert!(
+                (top - cap).abs() <= 0.05 * cap,
+                "{name}: '{ch}' stands {top:.3} em tall against capitals of {cap:.3} em"
+            );
+        }
+        for ch in ['(', ')'] {
+            let top = ink_top(db, font, ch).expect("a parenthesis");
+            assert!(
+                top >= 0.95 * cap,
+                "{name}: '{ch}' reaches {top:.3} em, short of capitals of {cap:.3} em"
+            );
+        }
+        families.push(db.face(font).expect("the face").record.family);
+    }
+    families.dedup();
+    assert_eq!(families.len(), 1, "{families:?}");
+    families.remove(0)
+}
+
+/// #405: digits, punctuation and letters get the same face and the same size in every built-in
+/// style. The cause was not shaping: on a machine without the bundled set the styles' family,
+/// Inter, fell back to whichever installed face sorts first, which on Windows is Aharoni Bold,
+/// whose digits stand at x-height. Three databases: the test font as the only system face
+/// beside one that sorts before it; the machine's own fonts alone, as the dogfood engine and
+/// the app's recordings ran (skipped where no family of `SYSTEM_SANS` is installed); and the
+/// bundled set when it is fetched.
+#[test]
+fn digits_punctuation_and_letters_share_one_face_and_size_in_every_builtin_style() {
+    let mut db = FontDb::new();
+    db.add_data(BEBAS.to_vec(), FontSource::System)
+        .expect("a font");
+    assert_eq!(credit_line_is_uniform(&db), "Bebas Neue");
+
+    let mut system = FontDb::new();
+    system.add_system(None);
+    let installed = cutweave_text::fonts::SYSTEM_SANS
+        .iter()
+        .any(|f| system.best_in_family(f, 400, false).is_some());
+    if installed {
+        let family = credit_line_is_uniform(&system);
+        assert!(
+            cutweave_text::fonts::SYSTEM_SANS.contains(&family.as_str()),
+            "{family}"
+        );
+    } else {
+        eprintln!("no system sans-serif of SYSTEM_SANS installed: skipping the machine's fonts");
+    }
+
+    with_fonts(|db| assert_eq!(credit_line_is_uniform(db), "Inter"));
 }
 
 proptest! {
