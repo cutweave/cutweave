@@ -18,7 +18,7 @@ use serde_json::json;
 fn hashes(source: &str, props: &serde_json::Value, frames: &[i64]) -> Vec<(i64, SceneHash)> {
     let limits = Limits {
         frame_cache: 0,
-        ..Limits::default()
+        ..common::test_limits()
     };
     let mut rt = runtime_with(source, limits);
     let mut out: Vec<_> = frames
@@ -62,7 +62,7 @@ fn the_json_form_is_byte_identical_too() {
     let props = json!({});
     let limits = Limits {
         frame_cache: 0,
-        ..Limits::default()
+        ..common::test_limits()
     };
     let mut a = runtime_with(ANIMATED_200, limits);
     let mut b = runtime_with(ANIMATED_200, limits);

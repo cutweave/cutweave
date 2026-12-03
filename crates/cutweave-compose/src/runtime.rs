@@ -11,6 +11,7 @@
 
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
+use std::fmt::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -198,13 +199,39 @@ struct FrameKey {
 /// `Arc` in both frames.
 #[derive(Default)]
 struct SubtreeCache {
-    current: HashMap<SceneHash, Arc<Node>>,
-    previous: HashMap<SceneHash, Arc<Node>>,
+    current: HashMap<SceneHash, Arc<Node>, HashPrefix>,
+    previous: HashMap<SceneHash, Arc<Node>, HashPrefix>,
+}
+
+/// Hashes a [`SceneHash`] by its first 8 bytes: it is a BLAKE3 digest, uniform already.
+#[derive(Clone, Copy, Default)]
+struct HashPrefix;
+
+impl std::hash::BuildHasher for HashPrefix {
+    type Hasher = PrefixHasher;
+    fn build_hasher(&self) -> PrefixHasher {
+        PrefixHasher(0)
+    }
+}
+
+struct PrefixHasher(u64);
+
+impl std::hash::Hasher for PrefixHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        let mut first = [0u8; 8];
+        let n = bytes.len().min(8);
+        first[..n].copy_from_slice(&bytes[..n]);
+        self.0 ^= u64::from_le_bytes(first);
+    }
 }
 
 impl SubtreeCache {
     fn next_frame(&mut self) {
-        self.previous = std::mem::take(&mut self.current);
+        std::mem::swap(&mut self.current, &mut self.previous);
+        self.current.clear();
     }
 
     fn intern(&mut self, node: Node) -> Arc<Node> {
@@ -245,6 +272,7 @@ pub struct QuickJsRuntime {
 impl QuickJsRuntime {
     /// Creates a sandbox, loads `@cutweave/compose` and the composition, and reads its
     /// description.
+    #[allow(clippy::too_many_lines)] // One load sequence, read top to bottom.
     ///
     /// # Errors
     /// A [`LoadError`] when a module throws while loading (`CW0301`), runs out of time or memory,
@@ -622,7 +650,7 @@ impl QuickJsRuntime {
                 } else {
                     let more = errors.len();
                     let mut d = first;
-                    d.message.push_str(&format!(" (and {more} more)"));
+                    let _ = write!(d.message, " (and {more} more)");
                     d
                 }
             })?;
@@ -750,7 +778,7 @@ impl Parts<'_> {
         g.deadline.set(Some(start + limit));
         let result = self
             .ctx
-            .with(|ctx| f(&ctx).map_err(|e| self.classify(&ctx, e, limit)));
+            .with(|ctx| f(&ctx).map_err(|e| self.classify(&ctx, &e, limit)));
         g.deadline.set(None);
         g.fuel_end.set(None);
         let result = match result {
@@ -794,14 +822,14 @@ impl Parts<'_> {
         d.with_help("render must be a quick pure function of ctx: look for an endless loop or very large data")
     }
 
-    fn classify(&self, ctx: &Ctx<'_>, err: rquickjs::Error, limit: Duration) -> Diagnostic {
+    fn classify(&self, ctx: &Ctx<'_>, err: &rquickjs::Error, limit: Duration) -> Diagnostic {
         match err {
             rquickjs::Error::Exception => {
                 let t = thrown(ctx);
                 if self.guard.fired.get() {
                     return self.timeout(limit, false);
                 }
-                self.exception(t)
+                self.exception(&t)
             }
             rquickjs::Error::Allocation => Diagnostic::error(
                 codes::OUT_OF_MEMORY,
@@ -856,7 +884,7 @@ impl Parts<'_> {
         (frames, first)
     }
 
-    fn exception(&self, t: Thrown) -> Diagnostic {
+    fn exception(&self, t: &Thrown) -> Diagnostic {
         let (stack, at) = t
             .stack
             .as_deref()
@@ -938,7 +966,7 @@ impl<'js> Source for QjsSource<'js, '_> {
     type Abort = rquickjs::Error;
 
     fn view(&mut self, v: Value<'js>) -> rquickjs::Result<View<Value<'js>>> {
-        self.view_js(v)
+        self.view_js(&v)
     }
 
     fn intern(&mut self, node: Node) -> Arc<Node> {
@@ -947,7 +975,7 @@ impl<'js> Source for QjsSource<'js, '_> {
 }
 
 impl<'js> QjsSource<'js, '_> {
-    fn view_js(&mut self, v: Value<'js>) -> rquickjs::Result<View<Value<'js>>> {
+    fn view_js(&mut self, v: &Value<'js>) -> rquickjs::Result<View<Value<'js>>> {
         Ok(match v.type_of() {
             Type::Uninitialized | Type::Undefined => View::Undefined,
             Type::Null => View::Null,
@@ -971,8 +999,9 @@ impl<'js> QjsSource<'js, '_> {
                 let Some(o) = v.as_object() else {
                     return Ok(View::Other("an object"));
                 };
-                let mut entries = Vec::new();
-                for prop in o.props::<Atom, Value>() {
+                let props = o.props::<Atom, Value>();
+                let mut entries = Vec::with_capacity(props.size_hint().0.min(MAX_ITEMS));
+                for prop in props {
                     let (atom, value) = prop?;
                     if value.is_undefined() {
                         continue;

@@ -11,7 +11,7 @@ use proptest::prelude::*;
 
 fn check(name: &str, text: &str) {
     if let Err(e) = compile(&Sources::single(name, text)) {
-        assert!(!e.diagnostics.is_empty());
+        assert_ne!(e.diagnostics.len(), 0, "an error has diagnostics");
         let lines = u32::try_from(text.lines().count().max(1)).unwrap_or(u32::MAX);
         for d in &e.diagnostics {
             assert!(codes::ALL.contains(&d.code), "unknown code {}", d.code);

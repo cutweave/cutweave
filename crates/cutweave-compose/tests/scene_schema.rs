@@ -52,8 +52,7 @@ fn sample(root: &Value, prop: &Value) -> Value {
             let required: Vec<&str> = s
                 .get("required")
                 .and_then(Value::as_array)
-                .map(|r| r.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
+                .map_or_else(Vec::new, |r| r.iter().filter_map(Value::as_str).collect());
             if let Some(props) = s.get("properties").and_then(Value::as_object) {
                 for (k, v) in props {
                     if required.contains(&k.as_str()) {

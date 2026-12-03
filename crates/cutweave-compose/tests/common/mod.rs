@@ -47,8 +47,19 @@ pub fn compiled(source: &str) -> Compiled {
     }
 }
 
+/// A runtime for `source` with the default limits, except a hard frame time of 5 s: these tests
+/// check what frames contain, and a debug build on a machine busy with other builds can take
+/// longer than 50 ms for a 200-node frame. Fuel still bounds every frame. The sandbox tests of
+/// the time limits use [`Limits::default`].
 pub fn runtime(source: &str) -> QuickJsRuntime {
-    runtime_with(source, Limits::default())
+    runtime_with(source, test_limits())
+}
+
+pub fn test_limits() -> Limits {
+    Limits {
+        hard_time: std::time::Duration::from_secs(5),
+        ..Limits::default()
+    }
 }
 
 pub fn runtime_with(source: &str, limits: Limits) -> QuickJsRuntime {

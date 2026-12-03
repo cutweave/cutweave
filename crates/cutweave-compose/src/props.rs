@@ -140,7 +140,7 @@ impl PropsSchema {
             return;
         };
         if depth > MAX_DEPTH {
-            fail(path, "nested too deep".into(), errors);
+            fail(path, "nested too deep", errors);
             return;
         }
         if let Some(t) = s.get("type") {
@@ -157,14 +157,14 @@ impl PropsSchema {
                     Value::String(t) => t.clone(),
                     other => other.to_string(),
                 };
-                fail(path, format!("expected {want}, got {}", kind(v)), errors);
+                fail(path, &format!("expected {want}, got {}", kind(v)), errors);
                 return;
             }
         }
         if let Some(c) = s.get("const")
             && c != v
         {
-            fail(path, format!("must be {c}"), errors);
+            fail(path, &format!("must be {c}"), errors);
         }
         if let Some(Value::Array(options)) = s.get("enum")
             && !options.contains(v)
@@ -172,7 +172,7 @@ impl PropsSchema {
             let list: Vec<String> = options.iter().map(Value::to_string).collect();
             fail(
                 path,
-                format!("{v} is not one of {}", list.join(", ")),
+                &format!("{v} is not one of {}", list.join(", ")),
                 errors,
             );
         }
@@ -184,7 +184,7 @@ impl PropsSchema {
                 {
                     fail(
                         path,
-                        format!("must be at least {min} characters long"),
+                        &format!("must be at least {min} characters long"),
                         errors,
                     );
                 }
@@ -193,7 +193,7 @@ impl PropsSchema {
                 {
                     fail(
                         path,
-                        format!("must be at most {max} characters long"),
+                        &format!("must be at most {max} characters long"),
                         errors,
                     );
                 }
@@ -201,7 +201,7 @@ impl PropsSchema {
                     && let Some(re) = self.patterns.get(p)
                     && !re.is_match(text)
                 {
-                    fail(path, format!("{v} does not match the pattern {p}"), errors);
+                    fail(path, &format!("{v} does not match the pattern {p}"), errors);
                 }
             }
             Value::Number(n) => {
@@ -210,22 +210,22 @@ impl PropsSchema {
                 if let Some(min) = bound("minimum")
                     && n < min
                 {
-                    fail(path, format!("{n} is below the minimum {min}"), errors);
+                    fail(path, &format!("{n} is below the minimum {min}"), errors);
                 }
                 if let Some(max) = bound("maximum")
                     && n > max
                 {
-                    fail(path, format!("{n} is above the maximum {max}"), errors);
+                    fail(path, &format!("{n} is above the maximum {max}"), errors);
                 }
                 if let Some(min) = bound("exclusiveMinimum")
                     && n <= min
                 {
-                    fail(path, format!("{n} must be above {min}"), errors);
+                    fail(path, &format!("{n} must be above {min}"), errors);
                 }
                 if let Some(max) = bound("exclusiveMaximum")
                     && n >= max
                 {
-                    fail(path, format!("{n} must be below {max}"), errors);
+                    fail(path, &format!("{n} must be below {max}"), errors);
                 }
             }
             Value::Array(items) => {
@@ -233,12 +233,12 @@ impl PropsSchema {
                 if let Some(min) = s.get("minItems").and_then(Value::as_u64)
                     && len < min
                 {
-                    fail(path, format!("must have at least {min} items"), errors);
+                    fail(path, &format!("must have at least {min} items"), errors);
                 }
                 if let Some(max) = s.get("maxItems").and_then(Value::as_u64)
                     && len > max
                 {
-                    fail(path, format!("must have at most {max} items"), errors);
+                    fail(path, &format!("must have at most {max} items"), errors);
                 }
                 if let Some(item) = s.get("items") {
                     for (i, x) in items.iter().enumerate() {
@@ -255,7 +255,7 @@ impl PropsSchema {
                 if let Some(Value::Array(required)) = s.get("required") {
                     for key in required.iter().filter_map(Value::as_str) {
                         if !o.contains_key(key) {
-                            fail(path, format!("\"{key}\" is required"), errors);
+                            fail(path, &format!("\"{key}\" is required"), errors);
                         }
                     }
                 }
@@ -268,7 +268,7 @@ impl PropsSchema {
                         None => match s.get("additionalProperties") {
                             Some(Value::Bool(false)) => {
                                 path.truncate(before);
-                                fail(path, format!("unknown prop \"{key}\""), errors);
+                                fail(path, &format!("unknown prop \"{key}\""), errors);
                                 continue;
                             }
                             Some(sub @ Value::Object(_)) => {
@@ -292,17 +292,16 @@ fn fill(s: &Value, v: Option<&Value>, required: bool, depth: usize) -> Option<Va
         return v.cloned();
     }
     let is_object = s.get("type").and_then(Value::as_str) == Some("object");
-    let value = match v {
-        Some(v) => v.clone(),
-        None => {
-            if let Some(d) = s.get("default") {
-                return Some(d.clone());
-            }
-            if !(is_object && required) {
-                return None;
-            }
-            Value::Object(serde_json::Map::new())
+    let value = if let Some(v) = v {
+        v.clone()
+    } else {
+        if let Some(d) = s.get("default") {
+            return Some(d.clone());
         }
+        if !(is_object && required) {
+            return None;
+        }
+        Value::Object(serde_json::Map::new())
     };
     match value {
         Value::Object(mut o) => {
@@ -312,8 +311,7 @@ fn fill(s: &Value, v: Option<&Value>, required: bool, depth: usize) -> Option<Va
             let required: Vec<&str> = s
                 .get("required")
                 .and_then(Value::as_array)
-                .map(|r| r.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
+                .map_or_else(Vec::new, |r| r.iter().filter_map(Value::as_str).collect());
             for (key, sub) in properties {
                 if let Some(x) = fill(sub, o.get(key), required.contains(&key.as_str()), depth + 1)
                 {
@@ -335,7 +333,7 @@ fn fill(s: &Value, v: Option<&Value>, required: bool, depth: usize) -> Option<Va
     }
 }
 
-fn fail(path: &str, message: String, errors: &mut Vec<Diagnostic>) {
+fn fail(path: &str, message: &str, errors: &mut Vec<Diagnostic>) {
     if errors.len() < MAX_ERRORS {
         let at = if path.is_empty() { "/" } else { path };
         errors
@@ -389,9 +387,9 @@ mod tests {
         .expect("schema")
     }
 
-    fn paths(props: serde_json::Value) -> Vec<String> {
+    fn paths(props: &serde_json::Value) -> Vec<String> {
         schema()
-            .validate(&props)
+            .validate(props)
             .expect_err("invalid")
             .into_iter()
             .map(|d| d.path.unwrap_or_default())
@@ -412,27 +410,30 @@ mod tests {
 
     #[test]
     fn each_problem_has_a_json_pointer() {
-        assert_eq!(paths(json!({})), ["/"]);
-        assert_eq!(paths(json!({ "name": 1 })), ["/name"]);
-        assert_eq!(paths(json!({ "name": "a", "accent": "red" })), ["/accent"]);
-        assert_eq!(paths(json!({ "name": "a", "speed": 9 })), ["/speed"]);
-        assert_eq!(paths(json!({ "name": "a", "mode": "sideways" })), ["/mode"]);
-        assert_eq!(paths(json!({ "name": "a", "font": "" })), ["/font"]);
+        assert_eq!(paths(&json!({})), ["/"]);
+        assert_eq!(paths(&json!({ "name": 1 })), ["/name"]);
+        assert_eq!(paths(&json!({ "name": "a", "accent": "red" })), ["/accent"]);
+        assert_eq!(paths(&json!({ "name": "a", "speed": 9 })), ["/speed"]);
         assert_eq!(
-            paths(json!({ "name": "a", "lines": ["ok", 2] })),
+            paths(&json!({ "name": "a", "mode": "sideways" })),
+            ["/mode"]
+        );
+        assert_eq!(paths(&json!({ "name": "a", "font": "" })), ["/font"]);
+        assert_eq!(
+            paths(&json!({ "name": "a", "lines": ["ok", 2] })),
             ["/lines/1"]
         );
-        assert_eq!(paths(json!({ "name": "a", "box": {} })), ["/box"]);
+        assert_eq!(paths(&json!({ "name": "a", "box": {} })), ["/box"]);
         assert_eq!(
-            paths(json!({ "name": "a", "box": { "on": 1 } })),
+            paths(&json!({ "name": "a", "box": { "on": 1 } })),
             ["/box/on"]
         );
         assert_eq!(
-            paths(json!({ "name": "a", "box": { "on": true, "x": 1 } })),
+            paths(&json!({ "name": "a", "box": { "on": true, "x": 1 } })),
             ["/box"]
         );
-        assert_eq!(paths(json!({ "name": "a", "a/b": 1 })), ["/"]);
-        assert_eq!(paths(json!([1])), ["/"]);
+        assert_eq!(paths(&json!({ "name": "a", "a/b": 1 })), ["/"]);
+        assert_eq!(paths(&json!([1])), ["/"]);
     }
 
     #[test]

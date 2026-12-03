@@ -327,7 +327,7 @@ fn a_slow_frame_is_a_warning() {
     };
     let mut rt = common::runtime_with(
         &render_body(
-            "let s = 0; for (let i = 0; i < 3e5; i++) s += Math.sqrt(i); return <Rect w={1} h={s > 0 ? 1 : 2} />;",
+            "let s = 0; for (let i = 0; i < 1e5; i++) s += Math.sqrt(i); return <Rect w={1} h={s > 0 ? 1 : 2} />;",
         ),
         limits,
     );

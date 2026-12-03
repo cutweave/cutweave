@@ -210,9 +210,9 @@ pub fn placeholder(size: SceneSize, error: &Diagnostic) -> SceneGraph {
         SceneSize::for_canvas(1920, 1080)
     };
     let margin = 48.0;
-    let w = (size.w - 2.0 * margin).max(1.0);
-    let h = (size.h * 0.4).clamp(1.0, (size.h - 2.0 * margin).max(1.0));
-    let y = (size.h - h) / 2.0;
+    let width = (size.w - 2.0 * margin).max(1.0);
+    let height = (size.h * 0.4).clamp(1.0, (size.h - 2.0 * margin).max(1.0));
+    let top = (size.h - height) / 2.0;
     let mut message: String = error.message.chars().take(400).collect();
     if error.message.chars().count() > 400 {
         message.push_str("...");
@@ -225,10 +225,17 @@ pub fn placeholder(size: SceneSize, error: &Diagnostic) -> SceneGraph {
     let title = format!("Composition error {}", error.code);
     SceneGraph::new(vec![
         rect(0.0, 0.0, size.w, size.h, 0.0, SCRIM, None),
-        rect(margin, y, w, h, 16.0, PANEL, Some(ACCENT)),
-        text(margin + 32.0, y + 28.0, w - 64.0, 40.0, 700, title),
-        text(margin + 32.0, y + 92.0, w - 64.0, 30.0, 400, message),
-        text(margin + 32.0, y + h - 60.0, w - 64.0, 26.0, 400, place),
+        rect(margin, top, width, height, 16.0, PANEL, Some(ACCENT)),
+        text(margin + 32.0, top + 28.0, width - 64.0, 40.0, 700, title),
+        text(margin + 32.0, top + 92.0, width - 64.0, 30.0, 400, message),
+        text(
+            margin + 32.0,
+            top + height - 60.0,
+            width - 64.0,
+            26.0,
+            400,
+            place,
+        ),
     ])
 }
 

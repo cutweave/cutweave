@@ -599,8 +599,13 @@ impl Node {
     /// A node; computes its subtree hash.
     #[must_use]
     pub fn new(common: Common, kind: NodeKind) -> Node {
-        let mut h = Encoder::new();
-        h.node(&common, &kind);
+        let hash = ENCODE_BUFFER.with(|b| {
+            let mut b = b.borrow_mut();
+            b.clear();
+            let mut e = Encoder(&mut b);
+            e.node(&common, &kind);
+            SceneHash(*blake3::hash(&b).as_bytes())
+        });
         let count = 1 + kind
             .child_lists()
             .iter()
@@ -610,7 +615,7 @@ impl Node {
         Node {
             common,
             kind,
-            hash: h.finish(),
+            hash,
             count,
         }
     }
@@ -653,28 +658,27 @@ pub(crate) fn canonical(v: f64) -> f64 {
 
 /// The binary encoding (version 1) a subtree's hash is taken over. Each node: its tag, its
 /// common properties, its kind's properties in schema order, then its children's hashes.
-struct Encoder(blake3::Hasher);
+/// It is written into a per-thread buffer and hashed in one call: a BLAKE3 update per field
+/// costs more than the compression itself.
+struct Encoder<'b>(&'b mut Vec<u8>);
 
-impl Encoder {
-    fn new() -> Encoder {
-        Encoder(blake3::Hasher::new())
-    }
+thread_local! {
+    static ENCODE_BUFFER: std::cell::RefCell<Vec<u8>> = std::cell::RefCell::new(Vec::with_capacity(512));
+}
 
-    fn finish(&self) -> SceneHash {
-        SceneHash(*self.0.finalize().as_bytes())
-    }
-
+impl Encoder<'_> {
     fn f(&mut self, v: f64) {
-        self.0.update(&canonical(v).to_bits().to_le_bytes());
+        self.0
+            .extend_from_slice(&canonical(v).to_bits().to_le_bytes());
     }
 
     fn u(&mut self, v: u64) {
-        self.0.update(&v.to_le_bytes());
+        self.0.extend_from_slice(&v.to_le_bytes());
     }
 
     fn s(&mut self, v: &str) {
         self.u(v.len() as u64);
-        self.0.update(v.as_bytes());
+        self.0.extend_from_slice(v.as_bytes());
     }
 
     fn opt(&mut self, v: Option<f64>) {
@@ -693,7 +697,7 @@ impl Encoder {
     }
 
     fn color(&mut self, c: Color) {
-        self.0.update(&[c.r, c.g, c.b, c.a]);
+        self.0.extend_from_slice(&[c.r, c.g, c.b, c.a]);
     }
 
     fn stops(&mut self, stops: &[GradientStop]) {
@@ -729,15 +733,15 @@ impl Encoder {
         }
     }
 
-    fn json(&mut self, v: &serde_json::Value) {
+    fn json(&mut self, v: &serde_json::Map<String, serde_json::Value>) {
         // Canonical JSON text of the parameters (keys in insertion order, as read).
-        self.s(&v.to_string());
+        self.s(&serde_json::to_string(v).unwrap_or_default());
     }
 
     fn children(&mut self, nodes: &[Arc<Node>]) {
         self.u(nodes.len() as u64);
         for n in nodes {
-            self.0.update(&n.hash.0);
+            self.0.extend_from_slice(&n.hash.0);
         }
     }
 
@@ -821,7 +825,7 @@ impl Encoder {
             }
             NodeKind::Effect(e) => {
                 self.s(&e.effect.to_string());
-                self.json(&serde_json::Value::Object(e.params.clone()));
+                self.json(&e.params);
                 self.children(&e.children);
             }
             NodeKind::Mask(m) => {

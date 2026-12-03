@@ -591,7 +591,7 @@ fn transpile_module(
 
     // 1. Parse.
     let parsed = Parser::new(&allocator, source, source_type).parse();
-    for d in parsed.diagnostics.iter() {
+    for d in &parsed.diagnostics {
         push(convert(d, codes::SYNTAX, name, &idx), &mut errors);
     }
     if !errors.is_empty() {
@@ -694,7 +694,7 @@ fn transpile_module(
     let semantic = SemanticBuilder::new()
         .with_check_syntax_error(true)
         .build(&program);
-    for d in semantic.diagnostics.iter() {
+    for d in &semantic.diagnostics {
         push(convert(d, codes::SEMANTIC, name, &idx), &mut errors);
     }
     let semantic = semantic.semantic;
@@ -729,7 +729,7 @@ fn transpile_module(
     };
     let transformed =
         Transformer::new(&allocator, path, &options).build_with_scoping(scoping, &mut program);
-    for d in transformed.diagnostics.iter() {
+    for d in &transformed.diagnostics {
         push(convert(d, codes::TRANSFORM, name, &idx), &mut errors);
     }
     if !errors.is_empty() {
@@ -995,10 +995,7 @@ export default defineComposition({
     fn sandbox_globals_are_rejected_in_values_not_in_types() {
         let src = "let d: Date | undefined;\ntype P = typeof process;\n\
                    export default () => [fetch, Date.now(), Math.random(), globalThis.setTimeout, performance];\n";
-        let got: Vec<_> = errors(src)
-            .into_iter()
-            .map(|(c, l, col)| (c, l, col))
-            .collect();
+        let got = errors(src);
         assert_eq!(
             got,
             [

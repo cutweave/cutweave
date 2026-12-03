@@ -18,6 +18,10 @@
 //! between frames (see [`Node::hash`]). [`SceneWorker`] runs a runtime on its own thread with
 //! a watchdog.
 
+// A failure is a `Diagnostic` (about 170 bytes), returned at most once per frame or per load:
+// boxing it would add an allocation to the failure path to save a copy.
+#![allow(clippy::result_large_err)]
+
 pub mod diagnostic;
 mod frame;
 mod prelude;

@@ -408,10 +408,18 @@ fn a_microtask_flood() {
 
 #[test]
 fn a_scene_bomb() {
-    contained(
+    // About the node cap, not time: a debug build on a busy machine needs more than 50 ms to
+    // build and read 5,000 nodes.
+    let limits = Limits {
+        hard_time: Duration::from_secs(5),
+        fuel: None,
+        ..Limits::default()
+    };
+    contained_with(
         "return <Group>{Array.from({ length: 6000 }, () => <Rect w={1} h={1} />)}</Group>;",
         codes::SCENE_TOO_LARGE,
         None,
+        limits,
     );
 }
 

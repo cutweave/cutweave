@@ -434,7 +434,7 @@ impl<S: Source> Reader<'_, S> {
                 Key::Known(Field::W) => clip.w = self.at("w", |r| r.number(value))?,
                 Key::Known(Field::H) => clip.h = self.at("h", |r| r.number(value))?,
                 Key::Known(Field::Radius) => {
-                    clip.radius = self.at("radius", |r| r.number(value))?
+                    clip.radius = self.at("radius", |r| r.number(value))?;
                 }
                 other => return self.unknown(&other, "a clip rectangle"),
             }
@@ -536,7 +536,8 @@ impl<S: Source> Reader<'_, S> {
         node
     }
 
-    #[allow(clippy::too_many_lines)]
+    // `w`, `h` and `d` are the schema's own property names.
+    #[allow(clippy::too_many_lines, clippy::many_single_char_names)]
     fn node_of(
         &mut self,
         kind: &'static str,
@@ -894,10 +895,12 @@ mod tests {
 
     use super::*;
 
+    #[allow(clippy::needless_pass_by_value)] // Called with json!(...) literals.
     fn scene(nodes: serde_json::Value) -> Result<SceneGraph, SceneError> {
         SceneGraph::from_json(&json!({ "version": 1, "nodes": nodes }))
     }
 
+    #[allow(clippy::needless_pass_by_value)] // Called with json!(...) literals.
     fn invalid(nodes: serde_json::Value) -> (String, String) {
         match scene(nodes) {
             Err(SceneError::Invalid { path, message }) => (path, message),
