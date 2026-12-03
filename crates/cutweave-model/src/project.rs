@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     CURRENT_SCHEMA_VERSION, Collection, CollectionId, Custom, Extra, FolderId, Item, ItemId,
     MediaAsset, MediaFolder, MediaId, PluginPin, Sequence, SequenceFormat, SequenceId, Track,
+    Transcript, TranscriptId,
 };
 
 /// Document metadata.
@@ -151,6 +152,12 @@ pub struct Project {
     /// out of the file while empty, so documents written before it read the same.
     #[serde(default, skip_serializing_if = "Assets::is_empty")]
     pub assets: Assets,
+    /// Transcripts, keyed by ID (ADR-0061, schema v4). Left out of the file while empty. A
+    /// build that reads an older schema refuses a document that has them.
+    #[serde(default, skip_serializing_if = "OrdMap::is_empty")]
+    #[schemars(with = "BTreeMap<TranscriptId, Transcript>")]
+    #[specta(type = BTreeMap<TranscriptId, Transcript>)]
+    pub transcripts: OrdMap<TranscriptId, Transcript>,
     /// Sequences, keyed by ID.
     #[schemars(with = "BTreeMap<SequenceId, Sequence>")]
     #[specta(type = BTreeMap<SequenceId, Sequence>)]
@@ -199,6 +206,7 @@ impl Project {
             folders: OrdMap::new(),
             collections: OrdMap::new(),
             assets: Assets::default(),
+            transcripts: OrdMap::new(),
             sequences: OrdMap::new(),
             plugins: OrdMap::new(),
             custom: Custom::new(),

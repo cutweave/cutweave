@@ -30,6 +30,7 @@
 mod v0_to_v1;
 mod v1_to_v2;
 mod v2_to_v3;
+mod v3_to_v4;
 
 use std::fmt;
 
@@ -38,14 +39,18 @@ use serde_json::{Map, Value};
 use crate::Project;
 
 /// The schema version this build reads, edits and writes.
-pub const CURRENT_SCHEMA_VERSION: u32 = 3;
+pub const CURRENT_SCHEMA_VERSION: u32 = 4;
 
 /// The oldest schema version that can still be migrated (v0 is the pre-release draft format).
 pub const OLDEST_SCHEMA_VERSION: u32 = 0;
 
 /// The migration chain, ordered: entry `i` reads version `OLDEST_SCHEMA_VERSION + i`.
-pub static MIGRATIONS: &[&dyn Migration] =
-    &[&v0_to_v1::V0ToV1, &v1_to_v2::V1ToV2, &v2_to_v3::V2ToV3];
+pub static MIGRATIONS: &[&dyn Migration] = &[
+    &v0_to_v1::V0ToV1,
+    &v1_to_v2::V1ToV2,
+    &v2_to_v3::V2ToV3,
+    &v3_to_v4::V3ToV4,
+];
 
 /// One step of the chain: rewrites a raw JSON document from [`Migration::source_version`] to the
 /// next version.

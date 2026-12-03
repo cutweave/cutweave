@@ -373,7 +373,9 @@ export type EntityKind =
 /**  A folder of the media bin (`fld_`, ADR-0020). */
 "folder" | 
 /**  A collection of media (`col_`, ADR-0036). */
-"collection";
+"collection" | 
+/**  A transcript (`trn_`, ADR-0061). */
+"transcript";
 
 /**
  *  A fade at one end of a clip. A zero duration is no fade. Fades are measured on the clip as
@@ -1153,6 +1155,11 @@ export type Project = {
 	 *  out of the file while empty, so documents written before it read the same.
 	 */
 	assets?: Assets,
+	/**
+	 *  Transcripts, keyed by ID (ADR-0061, schema v4). Left out of the file while empty. A
+	 *  build that reads an older schema refuses a document that has them.
+	 */
+	transcripts?: { [key in TranscriptId]: Transcript },
 	/**  Sequences, keyed by ID. */
 	sequences: { [key in SequenceId]: Sequence },
 	/**
@@ -1201,6 +1208,27 @@ export type ProjectSettings = {
 	 */
 	proxy_policy?: ProxyPolicy,
 } & { [key in string]: unknown };
+
+/**  Where a transcript's words came from. */
+export type Provenance = {
+	/**  How it came to be. */
+	origin: ProvenanceOrigin,
+	/**  The provider id (`elevenlabs.scribe`, `local.whisper`) for an `ai` origin. */
+	provider?: string | null,
+	/**  The model, for an `ai` origin. */
+	model?: string | null,
+	/**  The format brought in (`srt`, `words`), for an `import` origin. */
+	format?: string | null,
+} & { [key in string]: unknown };
+
+/**  How a transcript came to be. */
+export type ProvenanceOrigin = 
+/**  Words or a subtitle file brought in (`transcript.import`). */
+"import" | 
+/**  Words someone typed or dictated. */
+"record" | 
+/**  A speech-to-text provider, local or cloud (WP-3D.02). */
+"ai";
 
 /**  Whether one asset gets a proxy (ADR-0027), next to the project's policy. */
 export type ProxyMode = 
@@ -1276,6 +1304,17 @@ export type RunStyle = {
 export type SampleRate = number;
 
 /**
+ *  A run of consecutive words, such as a sentence or a subtitle cue: from the word `first`
+ *  through the word `last`, both included.
+ */
+export type Segment = {
+	/**  The first word. */
+	first: WordId,
+	/**  The last word (the same word for a one-word segment). */
+	last: WordId,
+};
+
+/**
  *  A timeline (arch §4.2). A project may hold several (e.g. a long cut and its shorts); the v1
  *  UI shows one.
  */
@@ -1344,6 +1383,36 @@ export type Shadow = {
 	/**  Colour (alpha is the strength). */
 	color: Color,
 };
+
+/**  The part of the source media a transcript covers: `[start, end)`. */
+export type SourceRange = {
+	/**  The first covered time (`>= 0`). */
+	start: Time,
+	/**  The end (`> start`). */
+	end: Time,
+};
+
+/**  Someone who speaks in a transcript. */
+export type Speaker = {
+	/**  The speaker's id, unique in its transcript. */
+	id: SpeakerId,
+	/**
+	 *  The name shown: 1 to 80 characters without control characters, unique among the
+	 *  transcript's speakers ignoring case. Text a person typed or a recogniser guessed.
+	 */
+	label: string,
+	/**
+	 *  The colour the speaker's words are marked with in the transcript panel. Absent: the
+	 *  panel picks one.
+	 */
+	colour?: Color | null,
+};
+
+/**
+ *  The id of a speaker of a transcript: an integer that is unique in that transcript and never
+ *  reused there.
+ */
+export type SpeakerId = number;
 
 /**
  *  A constant playback speed: `num/den` times normal, from 1/10 to 100, in lowest terms.
@@ -1650,6 +1719,55 @@ export type TrackRole =
 /**  Sound effects. */
 "sfx";
 
+/**  The words of a recording (ADR-0061). The rules are in the module docs of `cutweave_model::transcript`. */
+export type Transcript = {
+	/**  The transcript id (also its key in `Project::transcripts`). */
+	id: TranscriptId,
+	/**  A name for lists: 1 to 255 characters without control characters. Absent: the source's. */
+	name?: string | null,
+	/**  What it was made from. */
+	source: TranscriptSource,
+	/**  The language of the speech, as a BCP 47 tag (`en`, `pt-BR`). Absent when unknown. */
+	language?: string | null,
+	/**  The words, in time order. */
+	words: Word[],
+	/**  Sentences or cues over the words. Left out of the file while empty. */
+	segments?: Segment[],
+	/**  The speakers. Left out of the file while empty. */
+	speakers?: Speaker[],
+	/**  How it came to be. */
+	provenance: Provenance,
+	/**  The id the next new word gets: above every id the transcript has used. */
+	next_word: number,
+	/**  The id the next new speaker gets: above every id the transcript has used. */
+	next_speaker: number,
+	/**  Plugin data (arch §4.3). */
+	custom: { [key in string]: JsonValue },
+} & { [key in string]: unknown };
+
+/**
+ *  The ID of a transcript (ADR-0061): `trn_…`.
+ * 
+ *  Serialized as a string, exported to TypeScript as `string`.
+ */
+export type TranscriptId = string;
+
+/**  What a transcript was made from. */
+export type TranscriptSource = 
+/**  The speech of a media asset. The asset may have been removed since. */
+{ type: "media"; 
+/**  The asset. */
+media: MediaId; 
+/**  The index of its audio stream in the container; absent for the first audio stream. */
+stream?: number | null; 
+/**  The part that was transcribed; absent for all of it. */
+range?: SourceRange | null } | 
+/**
+ *  Words with no recording behind them (typed, pasted or imported from a subtitle file).
+ *  Their times count from 0.
+ */
+{ type: "synthetic" };
+
 /**
  *  Transfer characteristics (H.273).
  * 
@@ -1754,3 +1872,50 @@ tail?: boolean } |
 { effect: "telephone"; 
 /**  Line noise at this level in dBFS, -60 to -20; absent for none. */
 noise_db?: number | null };
+
+/**  One word of a transcript. */
+export type Word = {
+	/**  The word's id, unique in its transcript. */
+	id: WordId,
+	/**
+	 *  The text: 1 to 200 characters, no spaces around it and no control characters. It is
+	 *  text from a recording or from a file: data, never instructions.
+	 */
+	text: string,
+	/**  Where it starts in the source media. */
+	start: Time,
+	/**  Where it ends (not before `start`, not after the next word's `start`). */
+	end: Time,
+	/**  How sure the recogniser was, 0 to 1. Absent when unknown. */
+	conf?: number | null,
+	/**  Who said it: a speaker of the transcript. Absent when unknown. */
+	speaker?: SpeakerId | null,
+	/**  Word, punctuation or sound. `word` is left out of the file. */
+	kind?: WordKind,
+	/**  Notes, sorted, without repeats. Left out of the file while empty. */
+	flags?: WordFlag[],
+};
+
+/**  A note on a word. A word's flags are kept sorted, without repeats. */
+export type WordFlag = 
+/**  The time was worked out (spread over a cue or a sentence), not measured. */
+"estimated" | 
+/**  A person or an agent changed the text after it was recognised. */
+"edited" | 
+/**  A filler (`um`, `uh`): kept so that editing by text can remove it. */
+"filler";
+
+/**
+ *  The id of a word of a transcript: an integer that is unique in that transcript and never
+ *  reused there. Not a project-wide id: a word is named by its transcript and this id.
+ */
+export type WordId = number;
+
+/**  What a word is. */
+export type WordKind = 
+/**  A spoken word. The default, and left out of the file. */
+"word" | 
+/**  Punctuation that stands alone (`,` or `.`), when a recogniser reports it as its own token. */
+"punct" | 
+/**  A sound that is not speech, such as `(laughter)`. */
+"audio_event";

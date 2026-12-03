@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! WP-1A.03, WP-2A.02, WP-2F.07 and WP-2F.05c acceptance: golden fixtures per schema version,
-//! the v0 → v1, v1 → v2 and v2 → v3 migrations, read-only newer documents and lossless round
-//! trips.
+//! WP-1A.03, WP-2A.02, WP-2F.07, WP-2F.05c and WP-3D.01 acceptance: golden fixtures per schema
+//! version, the v0 → v1, v1 → v2, v2 → v3 and v3 → v4 migrations, read-only newer documents
+//! and lossless round trips.
 //!
-//! The current-version (v3) fixtures are exactly what `to_document_string` writes for the
+//! The current-version (v4) fixtures are exactly what `to_document_string` writes for the
 //! projects built below. The v1 and v2 fixtures are the frozen files of the same projects; they
 //! must migrate to them (the migration of legacy shapes is covered by `v1/legacy-needs-fixes`).
 //! `folders` holds what v1 cannot express (nested media folders and renamed assets,
 //! ADR-0020), and `animated` keyed values, crop, flip, blend mode and pan (WP-2C.03,
 //! ADR-0024); neither has a v1 counterpart. `v3/image-sequence` holds what v2 cannot express
-//! (ADR-0035) and has no older counterpart.
-//! After an intended format change, regenerate the v3 fixtures with
+//! (ADR-0035) and has no older counterpart, and `v4/transcripts` what v3 cannot express
+//! (ADR-0061). The v3 files are frozen like the older ones: they must migrate to the v4 ones.
+//! After an intended format change, regenerate the current fixtures with
 //! `CUTWEAVE_BLESS_FIXTURES=1 cargo nextest run -p cutweave-model -E 'binary(migrations)'`.
 //! Fixtures of older versions are frozen: they must keep loading (through migrations) as the
 //! same projects forever.
@@ -630,6 +631,104 @@ fn expected_text() -> Project {
     project
 }
 
+/// `v4/transcripts.cutweave` (WP-3D.01, ADR-0061): a recognised transcript of a video with two
+/// speakers, every word kind and flag, segments and a transcribed range, and a synthetic one
+/// imported from subtitles.
+fn expected_transcripts() -> Project {
+    use cutweave_model::{
+        Provenance, ProvenanceOrigin, Segment, SourceRange, Speaker, SpeakerId, Transcript,
+        TranscriptId, TranscriptSource, Word, WordFlag, WordId, WordKind,
+    };
+    let mut ids = SeededGen::new(7);
+    let mut project = Project::new("Transcripts");
+    stamp(&mut project);
+    let media = MediaAsset::file(
+        ids.mint(),
+        MediaKind::Video,
+        "/media/interview.mp4",
+        video_probe(10),
+    );
+    let at = |ms: i64| Time::from_flicks(ms * 705_600).unwrap();
+
+    let mut spoken = Transcript::new(
+        ids.mint::<TranscriptId>(),
+        TranscriptSource::Media {
+            media: media.id,
+            stream: Some(1),
+            range: Some(SourceRange {
+                start: Time::ZERO,
+                end: secs(8),
+            }),
+        },
+    );
+    spoken.name = Some("Interview".into());
+    spoken.language = Some("en".into());
+    spoken.provenance = Provenance {
+        origin: ProvenanceOrigin::Ai,
+        provider: Some("local.whisper".into()),
+        model: Some("base".into()),
+        ..Provenance::default()
+    };
+    spoken.speakers = vec![
+        Speaker {
+            id: SpeakerId(0),
+            label: "Ana".into(),
+            colour: Some("#e8a317".parse().unwrap()),
+        },
+        Speaker {
+            id: SpeakerId(1),
+            label: "Ben".into(),
+            colour: None,
+        },
+    ];
+    spoken.next_speaker = 2;
+    let mut words = vec![
+        Word::new(WordId(0), "Hello", at(120), at(480)),
+        Word::new(WordId(1), ",", at(480), at(480)),
+        Word::new(WordId(2), "um", at(700), at(900)),
+        Word::new(WordId(3), "world", at(900), at(1500)),
+        Word::new(WordId(4), "(laughter)", at(2000), at(2600)),
+        Word::new(WordId(5), "Caf\u{e9}", at(3000), at(3400)),
+    ];
+    words[0].conf = Some(0.98);
+    words[0].speaker = Some(SpeakerId(0));
+    words[1].kind = WordKind::Punct;
+    words[1].speaker = Some(SpeakerId(0));
+    words[2].flags = vec![WordFlag::Filler];
+    words[3].conf = Some(0.41);
+    words[3].flags = vec![WordFlag::Estimated, WordFlag::Edited];
+    words[4].kind = WordKind::AudioEvent;
+    words[5].speaker = Some(SpeakerId(1));
+    spoken.words = words;
+    spoken.next_word = 6;
+    spoken.segments = vec![
+        Segment {
+            first: WordId(0),
+            last: WordId(3),
+        },
+        Segment {
+            first: WordId(5),
+            last: WordId(5),
+        },
+    ];
+
+    let mut typed = Transcript::new(ids.mint::<TranscriptId>(), TranscriptSource::Synthetic);
+    typed.provenance.format = Some("srt".into());
+    typed.words = vec![
+        Word::new(WordId(0), "Only", Time::ZERO, at(500)),
+        Word::new(WordId(1), "text", at(500), at(1000)),
+    ];
+    for w in &mut typed.words {
+        w.flags = vec![WordFlag::Estimated];
+    }
+    typed.next_word = 2;
+
+    project.media.insert(media.id, media);
+    project.transcripts.insert(spoken.id, spoken);
+    project.transcripts.insert(typed.id, typed);
+    project
+}
+
 /// The current fixtures that are the migrated form of a frozen v1 file.
 fn migrated_fixtures() -> [(&'static str, Project); 3] {
     [
@@ -645,6 +744,7 @@ fn current_fixtures() -> Vec<(&'static str, Project)> {
     all.push(("animated", expected_animated()));
     all.push(("image-sequence", expected_image_sequence()));
     all.push(("text", expected_text()));
+    all.push(("transcripts", expected_transcripts()));
     all
 }
 
@@ -653,6 +753,15 @@ fn migrated_from_v2() -> Vec<(&'static str, Project)> {
     let mut all: Vec<_> = migrated_fixtures().into();
     all.push(("folders", expected_folders()));
     all.push(("animated", expected_animated()));
+    all
+}
+
+/// The current fixtures that are the migrated form of a frozen v3 file: all but the one that
+/// holds what v3 cannot express.
+fn migrated_from_v3() -> Vec<(&'static str, Project)> {
+    let mut all = migrated_from_v2();
+    all.push(("image-sequence", expected_image_sequence()));
+    all.push(("text", expected_text()));
     all
 }
 
@@ -744,8 +853,8 @@ fn the_v0_fixture_migrates_to_the_current_three_clip_project() {
     let text = read(&fixtures().join("v0/three-clips.cutweave"));
     let (project, report) = editable(open_str(&text).unwrap());
     assert_eq!(project, expected_three_clips());
-    assert_eq!((report.from_version, report.to_version), (0, 3));
-    assert_eq!(report.steps.len(), 3);
+    assert_eq!((report.from_version, report.to_version), (0, 4));
+    assert_eq!(report.steps.len(), 4);
     assert!(report.steps[0].description.contains("pre-release"));
     let (migrated, _) = migrate_value(serde_json::from_str(&text).unwrap()).unwrap();
     insta::assert_snapshot!("v0_three_clips_migrated", canonical_json_pretty(&migrated));
@@ -758,10 +867,10 @@ fn the_v1_fixtures_migrate_to_the_current_projects() {
         let text = read(&fixtures().join(format!("v1/{name}.cutweave")));
         let (project, report) = editable(open_str(&text).unwrap());
         assert_eq!(project, expected, "{name}");
-        assert_eq!((report.from_version, report.to_version), (1, 3), "{name}");
-        assert_eq!(report.steps.len(), 2, "{name}");
-        // The migrated document is what the engine saves: the v3 fixture, byte for byte.
-        let v2 = read(&fixtures().join(format!("v3/{name}.cutweave")));
+        assert_eq!((report.from_version, report.to_version), (1, 4), "{name}");
+        assert_eq!(report.steps.len(), 3, "{name}");
+        // The migrated document is what the engine saves: the v4 fixture, byte for byte.
+        let v2 = read(&fixtures().join(format!("v{CURRENT_SCHEMA_VERSION}/{name}.cutweave")));
         assert_eq!(to_document_string(&project).unwrap(), v2, "{name}");
         // Saving the migrated document and migrating it again changes nothing (ADR-0020).
         let (again, again_report) = editable(open_str(&v2).unwrap());
@@ -793,7 +902,7 @@ fn the_v1_migration_puts_every_asset_at_the_top_level() {
 
 #[test]
 fn the_folders_fixture_keeps_its_tree() {
-    let text = read(&fixtures().join("v3/folders.cutweave"));
+    let text = read(&fixtures().join(format!("v{CURRENT_SCHEMA_VERSION}/folders.cutweave")));
     let (project, _) = editable(open_str(&text).unwrap());
     let paths: Vec<String> = project
         .folders
@@ -825,7 +934,7 @@ fn the_folders_fixture_keeps_its_tree() {
 fn the_v1_migration_repairs_legacy_shapes() {
     let text = read(&fixtures().join("v1/legacy-needs-fixes.cutweave"));
     let (migrated, report) = migrate_value(serde_json::from_str(&text).unwrap()).unwrap();
-    assert_eq!((report.from_version, report.to_version), (1, 3));
+    assert_eq!((report.from_version, report.to_version), (1, 4));
     assert_eq!(report.steps[1].notes, Vec::<String>::new());
     let notes = &report.steps[0].notes;
     assert_eq!(
@@ -858,36 +967,115 @@ fn the_v1_migration_repairs_legacy_shapes() {
 #[test]
 fn migrating_is_idempotent_on_current_documents() {
     for (name, _) in current_fixtures() {
-        let v3: Value =
-            serde_json::from_str(&read(&fixtures().join(format!("v3/{name}.cutweave")))).unwrap();
-        let (again, report) = migrate_value(v3.clone()).unwrap();
-        assert_eq!(again, v3, "{name}");
+        let current: Value = serde_json::from_str(&read(
+            &fixtures().join(format!("v{CURRENT_SCHEMA_VERSION}/{name}.cutweave")),
+        ))
+        .unwrap();
+        let (again, report) = migrate_value(current.clone()).unwrap();
+        assert_eq!(again, current, "{name}");
         assert!(!report.migrated(), "{name}");
     }
 }
 
-/// ADR-0035, the migration golden: v2 → v3 rewrites nothing. Every frozen v2 file opens as the
-/// project its v3 fixture holds, and the migrated JSON is the v2 JSON with the version number
-/// changed and nothing else.
+/// ADR-0035, the migration golden: v2 → v3 rewrites nothing. Every frozen v2 file migrates (with
+/// the chain as it ended at v3) to the JSON of its frozen v3 file, which is the v2 JSON with the
+/// version number changed and nothing else.
 #[test]
 fn the_v2_fixtures_migrate_to_v3_changing_only_the_version() {
-    for (name, expected) in migrated_from_v2() {
+    let chain = Migrator::new(&MIGRATIONS[..3], 3).unwrap();
+    for (name, _) in migrated_from_v2() {
         let text = read(&fixtures().join(format!("v2/{name}.cutweave")));
-        let (project, report) = editable(open_str(&text).unwrap());
-        assert_eq!(project, expected, "{name}");
+        let before: Value = serde_json::from_str(&text).unwrap();
+        let (after, report) = chain.migrate(before.clone()).unwrap();
         assert_eq!((report.from_version, report.to_version), (2, 3), "{name}");
         assert_eq!(report.steps.len(), 1, "{name}");
         assert!(report.steps[0].notes.is_empty(), "{name}");
         assert!(report.steps[0].description.contains("image sequences"));
-        let v3 = read(&fixtures().join(format!("v3/{name}.cutweave")));
-        assert_eq!(to_document_string(&project).unwrap(), v3, "{name}");
-
-        let before: Value = serde_json::from_str(&text).unwrap();
-        let (after, _) = migrate_value(before.clone()).unwrap();
+        let frozen: Value =
+            serde_json::from_str(&read(&fixtures().join(format!("v3/{name}.cutweave")))).unwrap();
+        assert_eq!(after, frozen, "{name}");
         let mut expected_json = before;
         expected_json["meta"]["schema_version"] = json!(3);
         assert_eq!(after, expected_json, "{name}");
     }
+}
+
+/// ADR-0061, the migration golden: v3 → v4 rewrites nothing. Every frozen v3 file opens as the
+/// project its v4 fixture holds, and the migrated JSON is the v3 JSON with the version number
+/// changed and nothing else.
+#[test]
+fn the_v3_fixtures_migrate_to_v4_changing_only_the_version() {
+    for (name, expected) in migrated_from_v3() {
+        let text = read(&fixtures().join(format!("v3/{name}.cutweave")));
+        let (project, report) = editable(open_str(&text).unwrap());
+        assert_eq!(project, expected, "{name}");
+        assert_eq!((report.from_version, report.to_version), (3, 4), "{name}");
+        assert_eq!(report.steps.len(), 1, "{name}");
+        assert!(report.steps[0].notes.is_empty(), "{name}");
+        assert!(report.steps[0].description.contains("transcripts"));
+        let v4 = read(&fixtures().join(format!("v4/{name}.cutweave")));
+        assert_eq!(to_document_string(&project).unwrap(), v4, "{name}");
+
+        let before: Value = serde_json::from_str(&text).unwrap();
+        let (after, _) = migrate_value(before.clone()).unwrap();
+        let mut expected_json = before;
+        expected_json["meta"]["schema_version"] = json!(4);
+        assert_eq!(after, expected_json, "{name}");
+    }
+}
+
+/// ADR-0061: a build with the older schema version refuses a document with transcripts, with the
+/// usual "newer version" message, instead of keeping them in `extra` or dropping them.
+#[test]
+fn a_document_with_transcripts_is_refused_by_the_older_schema_version() {
+    let text = read(&fixtures().join("v4/transcripts.cutweave"));
+    let doc: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(schema_version_of(&doc), Ok(4));
+    assert_eq!(doc["transcripts"].as_object().unwrap().len(), 2);
+    // The build before this one: the chain that ends at v3.
+    let older = Migrator::new(&MIGRATIONS[..3], 3).unwrap();
+    let err = older.migrate(doc).unwrap_err();
+    assert_eq!(
+        err,
+        MigrationError::NewerVersion {
+            found: 4,
+            supported: 3
+        }
+    );
+    assert_eq!(
+        err.to_string(),
+        "schema version 4 is newer than this version of Cutweave supports (3)"
+    );
+}
+
+/// The transcripts fixture keeps every field through a round trip and validates, also when the
+/// medium a transcript was made from is gone (ADR-0061).
+#[test]
+fn the_transcripts_fixture_keeps_every_field() {
+    use cutweave_model::{WordFlag, WordKind};
+    let text = read(&fixtures().join("v4/transcripts.cutweave"));
+    let (project, report) = editable(open_str(&text).unwrap());
+    assert!(!report.migrated());
+    assert_eq!(project.violations(), vec![]);
+    let spoken = project
+        .transcripts
+        .values()
+        .find(|t| t.source.media().is_some())
+        .unwrap();
+    assert_eq!(spoken.words.len(), 6);
+    assert_eq!(spoken.words[1].kind, WordKind::Punct);
+    assert!(spoken.words[3].has_flag(WordFlag::Edited));
+    assert_eq!(spoken.speakers[0].label, "Ana");
+    // A bare word has no optional member in the file.
+    let doc: Value = serde_json::from_str(&text).unwrap();
+    let word = &doc["transcripts"][spoken.id.to_string()]["words"][5];
+    assert_eq!(word["speaker"], 1);
+    assert!(word.get("conf").is_none() && word.get("kind").is_none());
+    assert_eq!(to_document_string(&project).unwrap(), text);
+
+    let mut orphan = project.clone();
+    orphan.media.clear();
+    assert_eq!(orphan.violations(), vec![]);
 }
 
 /// ADR-0035: a build with the older schema version refuses a document with an image sequence,
@@ -925,9 +1113,9 @@ fn a_document_with_an_image_sequence_is_refused_by_the_older_schema_version() {
 #[test]
 fn the_text_fixture_round_trips_with_every_field() {
     use cutweave_model::text::TextStyleRef;
-    let text = read(&fixtures().join("v3/text.cutweave"));
+    let text = read(&fixtures().join(format!("v{CURRENT_SCHEMA_VERSION}/text.cutweave")));
     let doc: Value = serde_json::from_str(&text).unwrap();
-    assert_eq!(schema_version_of(&doc), Ok(3));
+    assert_eq!(schema_version_of(&doc), Ok(CURRENT_SCHEMA_VERSION));
     let (project, report) = editable(open_str(&text).unwrap());
     assert!(!report.migrated());
     assert_eq!(project.violations(), vec![]);
@@ -1013,7 +1201,7 @@ fn text_items_belong_on_text_tracks() {
 
 #[test]
 fn the_image_sequence_fixture_keeps_its_run() {
-    let text = read(&fixtures().join("v3/image-sequence.cutweave"));
+    let text = read(&fixtures().join(format!("v{CURRENT_SCHEMA_VERSION}/image-sequence.cutweave")));
     let (project, report) = editable(open_str(&text).unwrap());
     assert!(!report.migrated());
     let asset = project
@@ -1054,7 +1242,7 @@ fn a_newer_document_opens_read_only_and_keeps_unknown_fields() {
     assert_eq!(found_version, 999);
     assert!(reason.contains("newer version"), "{reason}");
     assert_eq!(project.meta.schema_version, 999);
-    assert!(project.extra.get("transcripts").is_some());
+    assert!(project.extra.get("reviews").is_some());
     // Nothing is dropped: the read-only view re-serializes to the same JSON.
     let original: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(serde_json::to_value(&project).unwrap(), original);

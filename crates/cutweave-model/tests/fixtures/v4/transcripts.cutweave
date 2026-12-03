@@ -1,0 +1,212 @@
+{
+  "meta": {
+    "schema_version": 4,
+    "name": "Transcripts",
+    "created": "2026-11-22T09:30:00Z",
+    "app_version": "0.1.0"
+  },
+  "settings": {
+    "default_format": {
+      "width": 1920,
+      "height": 1080,
+      "frame_rate": {
+        "num": 30,
+        "den": 1
+      },
+      "sample_rate": 48000,
+      "color_space": "rec709",
+      "background": "#000000"
+    }
+  },
+  "media": {
+    "med_0000000000017ec7abff08b0ec995ddc": {
+      "id": "med_0000000000017ec7abff08b0ec995ddc",
+      "kind": "video",
+      "name": null,
+      "folder": null,
+      "path_abs": "/media/interview.mp4",
+      "path_rel": null,
+      "content_hash": null,
+      "sequence": null,
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "kind": "video",
+            "codec": "h264",
+            "profile": "High",
+            "width": 1920,
+            "height": 1080,
+            "pixel_format": "yuv420p",
+            "sample_rate": null,
+            "channels": null,
+            "language": null
+          },
+          {
+            "index": 1,
+            "kind": "audio",
+            "codec": "aac",
+            "profile": "LC",
+            "width": null,
+            "height": null,
+            "pixel_format": null,
+            "sample_rate": 48000,
+            "channels": 2,
+            "language": "eng"
+          }
+        ],
+        "duration": 7056000000,
+        "fps": {
+          "num": 30,
+          "den": 1
+        },
+        "vfr": false,
+        "rotation": 0,
+        "color": {
+          "primaries": "bt709",
+          "transfer": "bt709",
+          "matrix": "bt709",
+          "range": "limited"
+        },
+        "audio": {
+          "rate": 48000,
+          "channels": 2
+        }
+      },
+      "custom": {}
+    }
+  },
+  "folders": {},
+  "transcripts": {
+    "trn_00000000000279ce9f1ee4e0f9627211": {
+      "id": "trn_00000000000279ce9f1ee4e0f9627211",
+      "name": "Interview",
+      "source": {
+        "type": "media",
+        "media": "med_0000000000017ec7abff08b0ec995ddc",
+        "stream": 1,
+        "range": {
+          "start": 0,
+          "end": 5644800000
+        }
+      },
+      "language": "en",
+      "words": [
+        {
+          "id": 0,
+          "text": "Hello",
+          "start": 84672000,
+          "end": 338688000,
+          "conf": 0.98,
+          "speaker": 0
+        },
+        {
+          "id": 1,
+          "text": ",",
+          "start": 338688000,
+          "end": 338688000,
+          "speaker": 0,
+          "kind": "punct"
+        },
+        {
+          "id": 2,
+          "text": "um",
+          "start": 493920000,
+          "end": 635040000,
+          "flags": [
+            "filler"
+          ]
+        },
+        {
+          "id": 3,
+          "text": "world",
+          "start": 635040000,
+          "end": 1058400000,
+          "conf": 0.41,
+          "flags": [
+            "estimated",
+            "edited"
+          ]
+        },
+        {
+          "id": 4,
+          "text": "(laughter)",
+          "start": 1411200000,
+          "end": 1834560000,
+          "kind": "audio_event"
+        },
+        {
+          "id": 5,
+          "text": "Café",
+          "start": 2116800000,
+          "end": 2399040000,
+          "speaker": 1
+        }
+      ],
+      "segments": [
+        {
+          "first": 0,
+          "last": 3
+        },
+        {
+          "first": 5,
+          "last": 5
+        }
+      ],
+      "speakers": [
+        {
+          "id": 0,
+          "label": "Ana",
+          "colour": "#e8a317"
+        },
+        {
+          "id": 1,
+          "label": "Ben"
+        }
+      ],
+      "provenance": {
+        "origin": "ai",
+        "provider": "local.whisper",
+        "model": "base"
+      },
+      "next_word": 6,
+      "next_speaker": 2,
+      "custom": {}
+    },
+    "trn_000000000003728c9cfea2f565ac683c": {
+      "id": "trn_000000000003728c9cfea2f565ac683c",
+      "source": {
+        "type": "synthetic"
+      },
+      "words": [
+        {
+          "id": 0,
+          "text": "Only",
+          "start": 0,
+          "end": 352800000,
+          "flags": [
+            "estimated"
+          ]
+        },
+        {
+          "id": 1,
+          "text": "text",
+          "start": 352800000,
+          "end": 705600000,
+          "flags": [
+            "estimated"
+          ]
+        }
+      ],
+      "provenance": {
+        "origin": "import",
+        "format": "srt"
+      },
+      "next_word": 2,
+      "next_speaker": 0,
+      "custom": {}
+    }
+  },
+  "sequences": {},
+  "custom": {}
+}
