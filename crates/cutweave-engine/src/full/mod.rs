@@ -65,6 +65,8 @@ mod preview_alloc;
 pub mod proxy;
 #[cfg(all(test, feature = "ffmpeg"))]
 mod reverse_ffmpeg;
+#[cfg(test)]
+mod text_paused;
 mod voicefx;
 mod watch;
 
@@ -127,6 +129,8 @@ pub const CACHE_DIR_ENV: &str = "CUTWEAVE_CACHE_DIR";
 pub const HEADLESS_PREVIEW: (u32, u32) = (640, 360);
 /// Default largest preview the ring's slots hold before it moves to a bigger ring.
 pub const RING_SIZE: (u32, u32) = (1920, 1080);
+/// How long a GUI engine waits for the system font scan to draw the preview again (#429).
+const FONT_SCAN_REFRESH_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// How [`FullSubsystems`] runs.
 pub struct FullConfig {
@@ -300,6 +304,10 @@ struct Inner {
     per_doc: Mutex<Option<PerDoc>>,
     ring: Arc<Mutex<Option<Announced>>>,
     degraded: Mutex<Vec<(String, String)>>,
+    /// The last frame a `Gui` engine's preview delivered (tests read it; the ring itself is
+    /// read by the app).
+    #[cfg(test)]
+    tap: Arc<Mutex<Option<text_paused::Tapped>>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -394,6 +402,12 @@ impl FullHandle {
         lock(&self.inner.degraded).clone()
     }
 
+    /// The last frame a `Gui` engine's preview delivered to its ring (tests).
+    #[cfg(test)]
+    pub(crate) fn last_preview(&self) -> Option<text_paused::Tapped> {
+        lock(&self.inner.tap).clone()
+    }
+
     /// The preview ring's name (`Gui` mode).
     #[must_use]
     pub fn ring_name(&self) -> Option<String> {
@@ -472,6 +486,8 @@ impl FullSubsystems {
                 per_doc: Mutex::new(None),
                 ring: Arc::new(Mutex::new(None)),
                 degraded: Mutex::new(Vec::new()),
+                #[cfg(test)]
+                tap: Arc::default(),
             }),
         }
     }
@@ -612,6 +628,8 @@ impl FullSubsystems {
             *lock(&ring) = Some(Announced::of(moved));
             link.preview_ring_changed();
         }));
+        #[cfg(test)]
+        let sink = text_paused::Tap::new(sink, Arc::clone(&self.inner.tap));
         Some((Box::new(sink), writer))
     }
 
@@ -748,6 +766,38 @@ impl FullSubsystems {
                 started.frames.clear();
             }
             None => drop(playback.shutdown()),
+        }
+    }
+
+    /// A GUI engine starts the scan of the system fonts as it starts, so the scan has usually
+    /// published before a title is first drawn, and draws the frame on screen again when it
+    /// publishes: a preview frame laid out before then had fewer fonts, and none at all on a
+    /// build without the bundled set, so a paused frame lacked its title until something else
+    /// drew it again (#429; `doc_fonts` module docs). The thread is not joined: it ends with
+    /// the scan (a second or two, once per process) and holds the engine only weakly.
+    fn warm_fonts(&self) {
+        let inner = Arc::downgrade(&self.inner);
+        let spawned = std::thread::Builder::new()
+            .name("cw-fonts".into())
+            .spawn(move || {
+                let catalog = cutweave_ops::font::catalog();
+                let began = std::time::Instant::now();
+                let scanned = catalog.wait_scanned(FONT_SCAN_REFRESH_WAIT);
+                tracing::info!(
+                    scanned,
+                    faces = catalog.snapshot().len(),
+                    elapsed_ms = crate::startup::ms(began.elapsed()),
+                    "system fonts scanned"
+                );
+                if scanned
+                    && let Some(inner) = inner.upgrade()
+                    && let Some(per_doc) = lock(&inner.per_doc).as_ref()
+                {
+                    per_doc.transport.refresh();
+                }
+            });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "cannot scan the system fonts early");
         }
     }
 
@@ -1091,6 +1141,10 @@ impl Subsystems for FullSubsystems {
         let warm = host.mode != EngineMode::Oneshot;
         let mut phases = Phases::new();
         let gpu = self.spawn_gpu(host, warm)?;
+        // Only the preview needs the fonts early; an agent's frame waits for them (#429).
+        if host.mode == EngineMode::Gui {
+            self.warm_fonts();
+        }
         phases.mark("gpu_spawn");
         let (caches, audio, ring) = match self.start_devices(host, &mut phases) {
             Ok(devices) => devices,

@@ -554,7 +554,10 @@ fn convert(
 }
 
 impl FrameSource for MediaFrames {
+    /// `render.frame` and `/media/frame` lay text out with the system fonts too, whenever they
+    /// are asked: they wait for the background scan (#429, [`crate::doc_fonts`]).
     fn fonts(&self) -> Option<Arc<cutweave_text::fonts::FontDb>> {
+        crate::doc_fonts::wait_for_system_fonts();
         self.doc.snapshot().map(|s| self.fonts.get(&s.doc))
     }
 
