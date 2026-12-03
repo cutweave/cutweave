@@ -12,7 +12,11 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { createDocStore, docSink } from "./docStore.ts";
 import { createJobStore, isActive, selectActiveJobs } from "./jobStore.ts";
-import { createPlaybackStore, parsePlaybackState } from "./playbackStore.ts";
+import {
+  createPlaybackStore,
+  EVENT_TASK_PATIENCE_MS,
+  parsePlaybackState,
+} from "./playbackStore.ts";
 
 const project = (name: string): Project =>
   ({ meta: { name }, settings: {}, media: {}, sequences: {}, custom: {} }) as unknown as Project;
@@ -121,6 +125,26 @@ describe("playbackStore", () => {
     expect(tasks).toHaveLength(1);
     tasks.shift()?.();
     expect(store.getState().playhead).toBe(6);
+  });
+
+  it("asks for another task when the one asked for has not come (issue #271)", () => {
+    let now = 0;
+    const tasks: (() => void)[] = [];
+    const store = createPlaybackStore(
+      () => now,
+      (run) => tasks.push(run),
+    );
+    store.getState().applyEvent({ state: "playing", t: 1 });
+    now = EVENT_TASK_PATIENCE_MS - 1;
+    store.getState().applyEvent({ state: "playing", t: 2 });
+    expect(tasks).toHaveLength(1);
+    // The first task is lost: the playback state must not stay frozen on it.
+    tasks.length = 0;
+    now = EVENT_TASK_PATIENCE_MS;
+    store.getState().applyEvent({ state: "playing", t: 3 });
+    expect(tasks).toHaveLength(1);
+    tasks.shift()?.();
+    expect(store.getState().playhead).toBe(3);
   });
 
   it("applies an event on a later task by default", async () => {

@@ -184,6 +184,14 @@ export function parsePlaybackState(payload: unknown): Parsed {
 export type NextTask = (run: () => void) => void;
 
 /**
+ * The channel {@link nextTask} posts through, made on first use and kept: a port nobody holds
+ * may be collected with its message still on the way, and that task would never run.
+ */
+let channel: MessageChannel | null = null;
+/** What the channel's next messages run, oldest first (one message each). */
+const queued: (() => void)[] = [];
+
+/**
  * The next task through a message port rather than a timer or an animation frame: Chromium
  * throttles timers in a hidden window and stops its animation frames, and the main window may
  * be minimized while a detached Preview plays (WP-2H.15).
@@ -193,13 +201,21 @@ export const nextTask: NextTask = (run) => {
     globalThis.setTimeout(run, 0);
     return;
   }
-  const channel = new MessageChannel();
-  channel.port1.onmessage = () => {
-    channel.port1.close();
-    run();
-  };
+  if (channel === null) {
+    channel = new MessageChannel();
+    channel.port1.onmessage = () => queued.shift()?.();
+    // Node (the tests) keeps a process alive while a port listens; browsers have no `unref`.
+    (channel.port1 as { unref?: () => void }).unref?.();
+  }
+  queued.push(run);
   channel.port2.postMessage(null);
 };
+
+/**
+ * How long an event may wait for its task before the next event asks for another: a task that
+ * never comes must not leave the playback state frozen.
+ */
+export const EVENT_TASK_PATIENCE_MS = 250;
 
 /**
  * `now` stamps each playhead sample (the page's monotonic clock; tests pass a fake); `later`
@@ -211,15 +227,16 @@ export function createPlaybackStore(
 ) {
   /** The newest event not applied yet; `undefined` when there is none. */
   let pending: unknown;
-  let scheduled = false;
+  /** When the task that applies `pending` was asked for; `null` when none is due. */
+  let askedAt: number | null = null;
   return createStore<PlaybackStore>()((set, get) => ({
     ...initialPlaybackState,
     applyEvent: (payload) => {
       pending = payload;
-      if (scheduled) return;
-      scheduled = true;
+      if (askedAt !== null && now() - askedAt < EVENT_TASK_PATIENCE_MS) return;
+      askedAt = now();
       later(() => {
-        scheduled = false;
+        askedAt = null;
         const newest = pending;
         if (newest !== undefined) get().applyState(newest);
       });
