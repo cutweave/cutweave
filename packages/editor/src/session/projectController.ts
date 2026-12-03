@@ -24,6 +24,7 @@ import { preferences } from "../prefs/prefsStore.ts";
 import { parseFormatPreference } from "../project/newSequenceFormat.ts";
 import { activeDocument } from "../shell/windows.ts";
 import type { DocStore } from "../state/docStore.ts";
+import { endGestures } from "../state/openGestures.ts";
 import type { ToastStore } from "../state/toastStore.ts";
 import type { Translate } from "../timeline/errors.ts";
 import { applyNewProjectWorkspace } from "../workspace/newProject.ts";
@@ -312,6 +313,7 @@ export class ProjectController {
    */
   #askEngineStopped(): Promise<EngineStoppedChoice> {
     const { ui } = this.#deps;
+    endGestures();
     return new Promise<EngineStoppedChoice>((resolve) => {
       ui.getState().setEngineStopped({
         project: this.projectName(),
@@ -323,9 +325,14 @@ export class ProjectController {
     });
   }
 
-  /** Asks Save / Discard / Cancel ("Save changes to <name>?"). */
+  /**
+   * Asks Save / Discard / Cancel ("Save changes to <name>?"). A drag in progress ends first,
+   * rolled back: it holds the pointer, so the click meant for an answer went to the timeline and
+   * the prompt took it for Cancel, which left a quit cancelled and the window open (issue #409).
+   */
   #askUnsaved(): Promise<UnsavedChoice> {
     const { ui } = this.#deps;
+    endGestures();
     return new Promise<UnsavedChoice>((resolve) => {
       ui.getState().setUnsaved({
         project: this.projectName(),

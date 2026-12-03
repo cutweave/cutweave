@@ -7,19 +7,22 @@
 // owned by its connection, and `cutweave exec` closes its connection after each call) holds the
 // clip in an open proposal: the clip shows an "In use by cli" mark, the person's drag of it is
 // refused with an agent-blue toast that names the agent and the machine code, and after the
-// proposal is accepted the mark is gone and the person's drag works again.
+// proposal is accepted the mark is gone and the person's drag works again. The second test
+// (#409) quits with a drag still held: the drag is rolled back before the unsaved-changes
+// question, so Discard is clicked rather than taken for Cancel, and the app quits.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { ElectronApplication, Page } from "@playwright/test";
-import { expect, test } from "../fixtures.ts";
+import { expect, test, unsavedPrompt } from "../fixtures.ts";
 import {
   cliBin,
   clickClip,
   clipAt,
   createProject,
+  dirtyDot,
   dropCard,
   editorCaughtUp,
   freeMainTrack,
@@ -270,6 +273,61 @@ test.describe("F46 soft locks", () => {
       await expect(undo).toHaveAccessibleName("Undo Move clip");
     } finally {
       copilot?.close();
+      await close();
+      work.remove();
+    }
+  });
+
+  test("quitting with the drag still held rolls the drag back, and Discard quits (#409)", async () => {
+    const work = workspace();
+    const { app, page, close } = await launchFlowApp(work);
+    try {
+      await freeMainTrack(app, page);
+      await createProject(app, page, "Held", work.dir);
+      await importWithButton(app, page, [work.file("interview.mp4")]);
+      await dropCard(page, "interview.mp4", "V1", 1);
+      await expect.poll(() => clips(page)).toEqual([[1, 10]]);
+      await editorCaughtUp(page);
+      await clickClip(page, (await sequence(page)).tracks[0]?.items[0]?.id ?? "");
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press("-");
+      await expect.poll(async () => (await timelineGeometry(page)).pxPerSec).toBeCloseTo(51.2, 6);
+      const g = await timelineGeometry(page);
+      const px = (s: number) => s * g.pxPerSec;
+      const v1 = laneY(g, "V1");
+
+      // The person grabs the clip, drags it 1 s right and keeps the button down. The drop is
+      // not saved yet, so quitting asks about it.
+      const grab = { x: xAt(g, clipAt(g, "V1", 1).start) + px(3), y: v1 };
+      await page.mouse.move(grab.x, grab.y);
+      await page.mouse.down();
+      await page.mouse.move(grab.x + 4, grab.y, { steps: 2 });
+      await page.mouse.move(grab.x + px(1), grab.y, { steps: 12 });
+      await expect.poll(() => clips(page)).toEqual([[2, 10]]);
+      await expect(dirtyDot(page)).toBeVisible();
+
+      // File > Exit from the keyboard, the button still down.
+      await page.keyboard.press("Alt+F");
+      await page.keyboard.press("End");
+      await expect(page.getByRole("menuitem", { name: "Exit" })).toBeFocused();
+      const child = app.process();
+      await page.keyboard.press("Enter");
+
+      // The editor ends the drag before it asks, rolled back as when the window is lost: the
+      // clip is where it was before the drag.
+      const prompt = unsavedPrompt(page);
+      await expect(prompt.dialog).toBeVisible();
+      await expect.poll(() => clips(page)).toEqual([[1, 10]]);
+      await snapshot(page, test.info(), "the drag rolled back under the prompt");
+
+      // Discard, clicked while the button is still down, as when the pointer-up never reaches
+      // the window (a stuck renderer; how #409 was found). The drag held the pointer, so this
+      // click went to the timeline and the prompt took it for Cancel: the quit was cancelled and
+      // the window stayed. Now it reaches Discard and the app quits.
+      await prompt.discard.click();
+      await expect
+        .poll(() => child.exitCode !== null || child.signalCode !== null, { timeout: 30_000 })
+        .toBe(true);
+    } finally {
       await close();
       work.remove();
     }
