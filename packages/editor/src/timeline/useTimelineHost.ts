@@ -289,12 +289,13 @@ export function useTimelineHost(): TimelineBinding {
       if (e.type === "down") (e.original.target as HTMLElement | null)?.focus?.();
       // The element, by its shape: in a detached panel's window it is another window's Element.
       const target = e.original.target as Element | null;
+      const pointerId = (e.original as Partial<PointerEvent>).pointerId;
       if (
         e.type === "down" &&
-        "pointerId" in e.original &&
+        typeof pointerId === "number" &&
         typeof target?.hasPointerCapture === "function"
       ) {
-        pressed.current = { target, pointerId: e.original.pointerId };
+        pressed.current = { target, pointerId };
       }
       // A double-click on a marker opens its Edit… dialog (issue #222).
       if (e.type === "dblclick" && onRuler(e)) {
