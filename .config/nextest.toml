@@ -11,9 +11,10 @@ fail-fast = false
 # time window, and the engine cold-start, export-cancel and media disconnect tests take the best of a few
 # attempts inside the test: none of those needs a retry.) A real regression fails
 # every attempt, and nextest reports retried tests as flaky. Budgets proper are enforced on the
-# reference machines (docs/reference-machines.md).
+# reference machines (docs/reference-machines.md). The bench playback smoke test needs more than 30 frames from
+# the debug software renderer, which composites three layers since #311 and delivers 24-40 under load.
 [[profile.default.overrides]]
-filter = 'test(/under_a_second|within_500_ms|within_timeout_plus_100_ms|syncs_within_the_window|round_trip_p95|reverse_p95|takes_under_|plays_its_sound|interrupted_proxy_resumes|restarts_on_device_removal|plays_the_mix_in_real_time|soak_120_s_with_the_limiter_active|soak_120_s_with_ducking_on_2_tracks|a_precise_wait_wakes_close_to_its_deadline/) | (package(cutweave-render) & test(/^gpu::/)) | binary_id(cutweave-engine::launch)'
+filter = 'test(/under_a_second|within_500_ms|within_timeout_plus_100_ms|syncs_within_the_window|round_trip_p95|reverse_p95|takes_under_|plays_its_sound|interrupted_proxy_resumes|restarts_on_device_removal|plays_the_mix_in_real_time|soak_120_s_with_the_limiter_active|soak_120_s_with_ducking_on_2_tracks|a_precise_wait_wakes_close_to_its_deadline|the_playback_probe_counts_frames_and_reports_the_budget_row/) | (package(cutweave-render) & test(/^gpu::/)) | binary_id(cutweave-engine::launch)'
 retries = 2
 
 # Wall-clock budget tests also run alone within the run (no other test on the other threads), so
