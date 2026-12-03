@@ -66,8 +66,20 @@ export interface PlaybackState {
 }
 
 export interface PlaybackActions {
-  /** Takes a `playback.state` payload (unknown shape: unusable fields are ignored). */
+  /**
+   * Takes a `playback.state` payload (unknown shape: unusable fields are ignored) at once: the
+   * answer of a transport command. A `playback.state` event still waiting in
+   * {@link applyEvent} is older than the answer and is dropped.
+   */
   applyState(payload: unknown): void;
+  /**
+   * Takes a `playback.state` event on the next task, together with every event that arrived
+   * before it: only the newest is applied (issue #271). Each one the editor applies re-renders
+   * what follows the playhead; applying every one of 30 a second on a page that takes longer
+   * than that to render them queued them up, so a pause reached the timecode and the buttons
+   * hundreds of milliseconds after the engine had stopped.
+   */
+  applyEvent(payload: unknown): void;
   /** Moves the playhead ahead of the engine's answer (a seek the user just made). */
   setPlayhead(flicks: number): void;
   /** Moves the source's playhead ahead of the engine's answer (a seek in the Source view). */
@@ -168,11 +180,51 @@ export function parsePlaybackState(payload: unknown): Parsed {
   return out;
 }
 
-/** `now` stamps each playhead sample (the page's monotonic clock; tests pass a fake). */
-export function createPlaybackStore(now: () => number = () => performance.now()) {
+/** Runs `run` on a later task. */
+export type NextTask = (run: () => void) => void;
+
+/**
+ * The next task through a message port: not a timer, so a hidden window (a detached Preview
+ * playing while the main window is minimized) does not throttle it to once a second.
+ */
+export const nextTask: NextTask = (run) => {
+  if (typeof MessageChannel === "undefined") {
+    globalThis.setTimeout(run, 0);
+    return;
+  }
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    channel.port1.close();
+    run();
+  };
+  channel.port2.postMessage(null);
+};
+
+/**
+ * `now` stamps each playhead sample (the page's monotonic clock; tests pass a fake); `later`
+ * is where {@link PlaybackActions.applyEvent} applies the newest event.
+ */
+export function createPlaybackStore(
+  now: () => number = () => performance.now(),
+  later: NextTask = nextTask,
+) {
+  /** The newest event not applied yet; `undefined` when there is none. */
+  let pending: unknown;
+  let scheduled = false;
   return createStore<PlaybackStore>()((set, get) => ({
     ...initialPlaybackState,
+    applyEvent: (payload) => {
+      pending = payload;
+      if (scheduled) return;
+      scheduled = true;
+      later(() => {
+        scheduled = false;
+        const newest = pending;
+        if (newest !== undefined) get().applyState(newest);
+      });
+    },
     applyState: (payload) => {
+      pending = undefined;
       const { playhead, ...rest } = parsePlaybackState(payload);
       // A payload without `source` describes what already plays.
       const source = rest.source !== undefined ? rest.source : get().source;
