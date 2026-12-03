@@ -1,0 +1,953 @@
+{
+  "$defs": {
+    "BlendMode": {
+      "description": "How a node combines with what is below it: the engine's blend modes (arch §8).",
+      "enum": [
+        "normal",
+        "multiply",
+        "screen",
+        "overlay",
+        "darken",
+        "lighten",
+        "add",
+        "soft_light"
+      ],
+      "type": "string"
+    },
+    "ClipRect": {
+      "additionalProperties": false,
+      "description": "A rectangle in the group's space that its children are clipped to.",
+      "properties": {
+        "h": {
+          "description": "Height in scene pixels.",
+          "type": "number"
+        },
+        "radius": {
+          "default": 0,
+          "description": "Corner radius in scene pixels.",
+          "type": "number"
+        },
+        "w": {
+          "description": "Width in scene pixels.",
+          "type": "number"
+        },
+        "x": {
+          "default": 0,
+          "description": "Left edge in scene pixels.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Top edge in scene pixels.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "w",
+        "h"
+      ],
+      "type": "object"
+    },
+    "Color": {
+      "description": "An sRGB colour, #rrggbb or #rrggbbaa (alpha last).",
+      "pattern": "^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+      "type": "string"
+    },
+    "EffectRef": {
+      "additionalProperties": false,
+      "description": "Applies a plugin effect to its children, drawn as one layer. Until effects exist (Phase 4) the children show unchanged.",
+      "properties": {
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "children": {
+          "default": [],
+          "description": "The children, drawn in order (later on top).",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "effect": {
+          "description": "The effect: a contribution reference such as \"cutweave.fx.gaussian-blur@1\".",
+          "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+(@[1-9][0-9]*)?$",
+          "type": "string"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "params": {
+          "default": {},
+          "description": "The effect's parameters, checked by the effect's own schema.",
+          "type": "object"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "type": {
+          "const": "effect",
+          "description": "The node kind."
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "effect"
+      ],
+      "type": "object"
+    },
+    "Ellipse": {
+      "additionalProperties": false,
+      "description": "An ellipse filling its box, (0, 0) to (w, h).",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Vec2",
+          "default": {
+            "x": 0,
+            "y": 0
+          },
+          "description": "The point of the node's box that x and y place and that rotation and scale turn around, in box units: {x: 0, y: 0} is the top-left corner, {x: 0.5, y: 0.5} the centre."
+        },
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "fill": {
+          "$ref": "#/$defs/Paint",
+          "default": "#ffffff",
+          "description": "How the inside is painted."
+        },
+        "h": {
+          "description": "Height in scene pixels.",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "stroke": {
+          "$ref": "#/$defs/Paint",
+          "default": "none",
+          "description": "How the outline is painted, centred on the edge."
+        },
+        "strokeWidth": {
+          "default": 1,
+          "description": "Outline width in scene pixels.",
+          "type": "number"
+        },
+        "type": {
+          "const": "ellipse",
+          "description": "The node kind."
+        },
+        "w": {
+          "description": "Width in scene pixels.",
+          "type": "number"
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "w",
+        "h"
+      ],
+      "type": "object"
+    },
+    "GradientStop": {
+      "additionalProperties": false,
+      "description": "One stop of a gradient.",
+      "properties": {
+        "at": {
+          "description": "Position along the gradient, 0 to 1.",
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "description": "The colour there."
+        }
+      },
+      "required": [
+        "at",
+        "color"
+      ],
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "description": "A container: places, turns, scales, fades and blends its children as one, around its local origin.",
+      "properties": {
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "children": {
+          "default": [],
+          "description": "The children, drawn in order (later on top).",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "clip": {
+          "$ref": "#/$defs/ClipRect",
+          "description": "Clips the children to this rectangle."
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "type": {
+          "const": "group",
+          "description": "The node kind."
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "description": "A still picture.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Vec2",
+          "default": {
+            "x": 0,
+            "y": 0
+          },
+          "description": "The point of the node's box that x and y place and that rotation and scale turn around, in box units: {x: 0, y: 0} is the top-left corner, {x: 0.5, y: 0.5} the centre."
+        },
+        "asset": {
+          "description": "Asset id, resolved by the host: a project media item or a pack asset. A composition cannot read files.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "fit": {
+          "default": "contain",
+          "description": "With both w and h: contain shows all of it, cover fills the box and crops, fill stretches.",
+          "enum": [
+            "contain",
+            "cover",
+            "fill"
+          ],
+          "type": "string"
+        },
+        "h": {
+          "description": "Height in scene pixels.",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "type": {
+          "const": "image",
+          "description": "The node kind."
+        },
+        "w": {
+          "description": "Width in scene pixels. Without w and h the picture keeps its own pixel size; with one of them, its aspect ratio.",
+          "type": "number"
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "asset"
+      ],
+      "type": "object"
+    },
+    "LinearGradient": {
+      "additionalProperties": false,
+      "description": "A straight gradient across the node's box (a path's: its bounds).",
+      "properties": {
+        "angle": {
+          "description": "Direction in degrees, clockwise from left to right (0).",
+          "type": "number"
+        },
+        "kind": {
+          "const": "linear",
+          "description": "A straight gradient."
+        },
+        "stops": {
+          "description": "Two to sixteen stops, ascending by `at`.",
+          "items": {
+            "$ref": "#/$defs/GradientStop"
+          },
+          "maxItems": 16,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "angle",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "Mask": {
+      "additionalProperties": false,
+      "description": "Shows its children only where the mask nodes are opaque (or bright).",
+      "properties": {
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "children": {
+          "default": [],
+          "description": "The children, drawn in order (later on top).",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "invert": {
+          "default": false,
+          "description": "Show the children where the mask is clear instead.",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "The mask, drawn in the mask node's space.",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "default": "alpha",
+          "description": "What of the mask counts: its alpha or its brightness.",
+          "enum": [
+            "alpha",
+            "luminance"
+          ],
+          "type": "string"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "type": {
+          "const": "mask",
+          "description": "The node kind."
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "mask"
+      ],
+      "type": "object"
+    },
+    "Node": {
+      "description": "A scene node, told apart by `type`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Group"
+        },
+        {
+          "$ref": "#/$defs/Rect"
+        },
+        {
+          "$ref": "#/$defs/Ellipse"
+        },
+        {
+          "$ref": "#/$defs/Path"
+        },
+        {
+          "$ref": "#/$defs/Text"
+        },
+        {
+          "$ref": "#/$defs/Image"
+        },
+        {
+          "$ref": "#/$defs/Video"
+        },
+        {
+          "$ref": "#/$defs/EffectRef"
+        },
+        {
+          "$ref": "#/$defs/Mask"
+        }
+      ]
+    },
+    "Paint": {
+      "description": "How an area is painted: a colour, \"none\", or a gradient.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Color"
+        },
+        {
+          "const": "none"
+        },
+        {
+          "$ref": "#/$defs/LinearGradient"
+        },
+        {
+          "$ref": "#/$defs/RadialGradient"
+        }
+      ]
+    },
+    "Path": {
+      "additionalProperties": false,
+      "description": "A vector outline in the node's own space; it turns and scales around its local origin.",
+      "properties": {
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "cap": {
+          "default": "butt",
+          "description": "The ends of open lines and dashes.",
+          "enum": [
+            "butt",
+            "round",
+            "square"
+          ],
+          "type": "string"
+        },
+        "d": {
+          "description": "The outline in SVG path syntax (M, L, H, V, C, S, Q, T, A, Z and relative forms).",
+          "type": "string"
+        },
+        "dash": {
+          "default": [],
+          "description": "Dash pattern: dash and gap lengths in scene pixels, repeated; empty is solid.",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "dashOffset": {
+          "default": 0,
+          "description": "How far into the dash pattern the line starts, in scene pixels.",
+          "type": "number"
+        },
+        "fill": {
+          "$ref": "#/$defs/Paint",
+          "default": "#ffffff",
+          "description": "How the inside is painted."
+        },
+        "fillRule": {
+          "default": "nonzero",
+          "description": "Which areas of a self-crossing outline are inside.",
+          "enum": [
+            "nonzero",
+            "evenodd"
+          ],
+          "type": "string"
+        },
+        "join": {
+          "default": "miter",
+          "description": "The corners of the outline.",
+          "enum": [
+            "miter",
+            "round",
+            "bevel"
+          ],
+          "type": "string"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "stroke": {
+          "$ref": "#/$defs/Paint",
+          "default": "none",
+          "description": "How the outline is painted, centred on the edge."
+        },
+        "strokeWidth": {
+          "default": 1,
+          "description": "Outline width in scene pixels.",
+          "type": "number"
+        },
+        "type": {
+          "const": "path",
+          "description": "The node kind."
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "d"
+      ],
+      "type": "object"
+    },
+    "RadialGradient": {
+      "additionalProperties": false,
+      "description": "A circular gradient in the node's box (a path's: its bounds).",
+      "properties": {
+        "center": {
+          "$ref": "#/$defs/Vec2",
+          "description": "Centre in box units: {x: 0.5, y: 0.5} is the middle."
+        },
+        "kind": {
+          "const": "radial",
+          "description": "A circular gradient."
+        },
+        "radius": {
+          "description": "Radius as a fraction of the box's larger side.",
+          "type": "number"
+        },
+        "stops": {
+          "description": "Two to sixteen stops, ascending by `at`.",
+          "items": {
+            "$ref": "#/$defs/GradientStop"
+          },
+          "maxItems": 16,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "center",
+        "radius",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "Rect": {
+      "additionalProperties": false,
+      "description": "A rectangle with optional rounded corners; its box is (0, 0) to (w, h).",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Vec2",
+          "default": {
+            "x": 0,
+            "y": 0
+          },
+          "description": "The point of the node's box that x and y place and that rotation and scale turn around, in box units: {x: 0, y: 0} is the top-left corner, {x: 0.5, y: 0.5} the centre."
+        },
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "fill": {
+          "$ref": "#/$defs/Paint",
+          "default": "#ffffff",
+          "description": "How the inside is painted."
+        },
+        "h": {
+          "description": "Height in scene pixels.",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "radius": {
+          "default": 0,
+          "description": "Corner radius in scene pixels, at most half the shorter side.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "stroke": {
+          "$ref": "#/$defs/Paint",
+          "default": "none",
+          "description": "How the outline is painted, centred on the edge."
+        },
+        "strokeWidth": {
+          "default": 1,
+          "description": "Outline width in scene pixels.",
+          "type": "number"
+        },
+        "type": {
+          "const": "rect",
+          "description": "The node kind."
+        },
+        "w": {
+          "description": "Width in scene pixels.",
+          "type": "number"
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "w",
+        "h"
+      ],
+      "type": "object"
+    },
+    "Scale": {
+      "description": "A size multiplier: one number for both axes, or {x, y}.",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/Vec2"
+        }
+      ]
+    },
+    "Text": {
+      "additionalProperties": false,
+      "description": "Text laid out by the engine. Its box is `width` wide (or as wide as its longest line) and one line height per line tall; its top is the top of the first line.",
+      "properties": {
+        "align": {
+          "default": "left",
+          "description": "How lines align in the box.",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ],
+          "type": "string"
+        },
+        "anchor": {
+          "$ref": "#/$defs/Vec2",
+          "default": {
+            "x": 0,
+            "y": 0
+          },
+          "description": "The point of the node's box that x and y place and that rotation and scale turn around, in box units: {x: 0, y: 0} is the top-left corner, {x: 0.5, y: 0.5} the centre."
+        },
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "fill": {
+          "$ref": "#/$defs/Paint",
+          "default": "#ffffff",
+          "description": "How the glyphs are painted."
+        },
+        "font": {
+          "default": "Inter",
+          "description": "Family, then optionally a weight (1 to 1000, default 400) and \"italic\": \"Inter\", \"Inter 700\", \"Noto Sans JP 700 italic\".",
+          "minLength": 1,
+          "type": "string"
+        },
+        "letterSpacing": {
+          "default": 0,
+          "description": "Extra space between letters, in em.",
+          "type": "number"
+        },
+        "lineHeight": {
+          "default": 1.2,
+          "description": "Line height as a multiple of the size.",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "size": {
+          "default": 48,
+          "description": "Font size in scene pixels.",
+          "type": "number"
+        },
+        "text": {
+          "description": "The text (the children of <Text>, joined).",
+          "type": "string"
+        },
+        "type": {
+          "const": "text",
+          "description": "The node kind."
+        },
+        "width": {
+          "description": "Width of the box in scene pixels; lines wrap to it. Without it, lines never wrap.",
+          "type": "number"
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "type": "object"
+    },
+    "Vec2": {
+      "additionalProperties": false,
+      "description": "A point or a pair of factors.",
+      "properties": {
+        "x": {
+          "description": "Horizontal component.",
+          "type": "number"
+        },
+        "y": {
+          "description": "Vertical component (down is positive).",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "Video": {
+      "additionalProperties": false,
+      "description": "A video frame.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Vec2",
+          "default": {
+            "x": 0,
+            "y": 0
+          },
+          "description": "The point of the node's box that x and y place and that rotation and scale turn around, in box units: {x: 0, y: 0} is the top-left corner, {x: 0.5, y: 0.5} the centre."
+        },
+        "asset": {
+          "description": "Asset id, resolved by the host: a project media item or a pack asset. A composition cannot read files.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "normal",
+          "description": "How the node combines with what is below it."
+        },
+        "fit": {
+          "default": "contain",
+          "description": "With both w and h: contain shows all of it, cover fills the box and crops, fill stretches.",
+          "enum": [
+            "contain",
+            "cover",
+            "fill"
+          ],
+          "type": "string"
+        },
+        "h": {
+          "description": "Height in scene pixels.",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1,
+          "description": "0 (transparent) to 1 (opaque); other values are clamped. A container fades its children as one layer.",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "description": "Clockwise rotation in degrees around the anchor (a container: its local origin).",
+          "type": "number"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale",
+          "default": 1,
+          "description": "Size multiplier around the anchor (a container: its origin)."
+        },
+        "time": {
+          "description": "Source time in seconds to show (usually ctx.time); past the end, the last frame shows.",
+          "type": "number"
+        },
+        "type": {
+          "const": "video",
+          "description": "The node kind."
+        },
+        "w": {
+          "description": "Width in scene pixels. Without w and h the picture keeps its own pixel size; with one of them, its aspect ratio.",
+          "type": "number"
+        },
+        "x": {
+          "default": 0,
+          "description": "Horizontal position in the parent's space, in scene pixels; +x is right.",
+          "type": "number"
+        },
+        "y": {
+          "default": 0,
+          "description": "Vertical position in the parent's space, in scene pixels; +y is down.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "asset",
+        "time"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What one frame of a composition draws (WP-3B.02; docs/reference/compose.md). Generated from packages/compose-runtime/src/scene-defs.ts; never edit by hand. Coordinates are scene pixels (the canvas is ctx.size), +y down, angles in degrees clockwise. Numbers are finite. Defaults apply to absent properties.",
+  "properties": {
+    "nodes": {
+      "description": "The nodes, drawn in order (later on top).",
+      "items": {
+        "$ref": "#/$defs/Node"
+      },
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "description": "The scene-graph format version."
+    }
+  },
+  "required": [
+    "version",
+    "nodes"
+  ],
+  "title": "Cutweave scene graph, version 1",
+  "type": "object"
+}

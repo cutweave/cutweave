@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": "//",
+  "files": { "includes": ["**", "!**/dist", "!**/node_modules", "!fixtures/math.json"] },
+  "plugins": ["./lint/no-unseeded-random.grit"],
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "Date": "Compositions have no clock: use ctx.time or ctx.frame (WP-3B.02).",
+              "performance": "Compositions have no clock: use ctx.time or ctx.frame (WP-3B.02)."
+            }
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["examples/lower-third.tsx"],
+      "formatter": { "enabled": false },
+      "assist": { "enabled": false }
+    }
+  ]
+}

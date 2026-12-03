@@ -651,7 +651,7 @@ import { defineComposition, p, interpolate, spring, Text, Rect, Group } from "@c
 export default defineComposition({
   id: "acme.lower-third",
   props: p.object({ name: p.string(), title: p.string(), accent: p.color().default("#7c5cff") }),
-  durationInFrames: 120,
+  duration: 4,
   render: ({ frame, fps, props, size }) => {
     const x = spring({ frame, fps, from: -400, to: 80 });
     const o = interpolate(frame, [100, 120], [1, 0], { clamp: true });

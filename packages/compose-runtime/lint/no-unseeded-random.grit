@@ -1,0 +1,26 @@
+or {
+  `Math.random`,
+  `Math[$key]` where {
+    $key <: or {
+      `"random"`,
+      `'random'`,
+      `\`random\``
+    }
+  },
+  `globalThis.$name` where {
+    $name <: or {
+      `Date`,
+      `performance`
+    }
+  },
+  `globalThis[$key]` where {
+    $key <: or {
+      `"Date"`,
+      `'Date'`,
+      `"performance"`,
+      `'performance'`
+    }
+  }
+} as $found where {
+  register_diagnostic(span=$found, message="Compositions have no clock and no unseeded random: use ctx.time, ctx.frame and ctx.random(seed), so every frame renders the same on every machine (WP-3B.02).")
+}

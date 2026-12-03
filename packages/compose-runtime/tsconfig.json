@@ -2,7 +2,16 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "rootDir": "src"
+    "lib": ["ES2023"],
+    "types": [],
+    "jsx": "react-jsx",
+    "jsxImportSource": "@cutweave/compose",
+    "paths": {
+      "@cutweave/compose": ["./src/index.ts"],
+      "@cutweave/compose/jsx-runtime": ["./src/jsx-runtime.ts"],
+      "@cutweave/compose/host": ["./src/host.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "examples"],
+  "exclude": ["src/**/*.test.ts", "src/test-support"]
 }
