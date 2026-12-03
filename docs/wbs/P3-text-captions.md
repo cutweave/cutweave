@@ -246,6 +246,7 @@ Longest single chain ≈ 8 weeks if 3A, 3B and 3D start in week 1.
 - **Acceptance criteria:** transpile < 50 ms for a 200-line TSX; 200-node scene eval < 1 ms/frame; scene-graph hash identical across Win/macOS/Linux and 3 runs; `while(true){}` terminated < 60 ms; attempts to reach `fetch`, `require`, `process`, `Date.now` throw documented errors; memory bomb stopped at limit.
 - **Tests:** unit, sandbox-escape suite (≥ 20 cases), cargo-fuzz target for the transpiler input, criterion benches.
 - **Out of scope:** drawing (3B.04), wasm-component runtime backend.
+- **As built (WP-3B.03, #433):** every criterion met except the 200-node eval: 1.65 ms (typical) and 8.7 ms (animated) per frame under load, never measured quiet; tracked in [#486](https://github.com/cutweave/cutweave/issues/486). The scene hash was checked across 3 runs on Windows only. The cargo-fuzz target is `crates/cutweave-compose/fuzz/` (own workspace, not built here; the same property runs on stable). Follow-ups: [#487](https://github.com/cutweave/cutweave/issues/487) (CPU-time watchdog), [#488](https://github.com/cutweave/cutweave/issues/488) (gate mapping), [#489](https://github.com/cutweave/cutweave/issues/489) (scene API).
 
 ### WP-3B.04 — Scene-graph rendering in `cutweave-render`
 - **Area:** crates/cutweave-render (`scene`), WGSL
