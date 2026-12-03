@@ -1,8 +1,8 @@
 # ADR-0061: Transcripts join the project document, in the current schema version
 
-- **Status:** Proposed
+- **Status:** Accepted (product owner, 2026-12-03)
 - **Date:** 2026-12-03
-- **Deciders:** Product owner (to accept); drafted under WP-3D.01 (#443)
+- **Deciders:** Product owner (accepted 2026-12-03); drafted under WP-3D.01 (#443)
 - **Supersedes:** none
 - **Architecture refs:** `docs/01-architecture.md` §4.2, §11, §14, §17; [ADR-0006](0006-project-format.md), [ADR-0058](0058-a-project-document-is-untrusted-input.md); resolution R37 in [05-work-breakdown.md](../05-work-breakdown.md)
 
@@ -19,6 +19,8 @@ WP-3D.01 adds the `Transcript`: the words of a recording with times in source-me
 3. **Sidecar files.** Rejected: the journal, undo history, checkpoints and diff all work over one document.
 
 ## Decision
+
+Confirmed by the product owner on 2026-12-03: transcripts live in the project document as an additive field of schema v3 (no bump, no migration), are checked on open, and the commands and parameters below are accepted as listed.
 
 We will add `Project.transcripts: OrdMap<TranscriptId, Transcript>` (ids `trn_…`) to schema v3, with no version change and no migration.
 
