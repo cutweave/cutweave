@@ -149,6 +149,18 @@ opt-level = 3
 # profile's optimization level, which at 0 is far too slow for real-time work in tests.
 [profile.dev.package.signalsmith-stretch]
 opt-level = 3
+# QuickJS-ng (C, built by `cc` at this profile's level), which runs every composition (WP-3B.03): at
+# 0 the runtime's tests measure an unoptimised interpreter against the 50 ms frame limit.
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
+# The host side of a frame: reading up to 5,000 nodes from the QuickJS heap and hashing every
+# subtree, inside the same 50 ms limit.
+[profile.dev.package.cutweave-compose]
+opt-level = 2
+[profile.dev.package.rquickjs-core]
+opt-level = 2
+[profile.dev.package.blake3]
+opt-level = 3
 
 # The UI's shared math module (WP-2C.06, `just wasm`): `cutweave-wasm` built for
 # wasm32-unknown-unknown, smallest code, whole-program optimized (budget: 150 KB gzipped). A
