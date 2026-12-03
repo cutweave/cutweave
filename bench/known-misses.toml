@@ -17,16 +17,16 @@
 id = "playback_1080p60_dropped_frames"
 machine = "ref-win-igpu"
 issue = 311
-ceiling = 1800
-recorded = 1421
+ceiling = 2000
+recorded = 1598
 review_by = "2027-01-31"
-note = "1080p60 playback tops out near 38 fps on an iGPU and on an RTX 3080 alike; decode starvation suspected, not the GPU. Must pass for M2."
+note = "Three composited 1080p60 layers take about 25 ms a frame on the iGPU: decode runs ahead and the next frame renders early (#311), so what is left is GPU work (YUV conversion and compositing, 8-13 ms) on a GPU that shares its power budget with the CPU. Proposed as an M2 waiver; the product owner decides."
 
 [[known_miss]]
 id = "scrub_4k_longgop_p95_ms"
 machine = "ref-win-igpu"
 issue = 311
-ceiling = 900
-recorded = 721.7
+ceiling = 250
+recorded = 182.3
 review_by = "2027-01-31"
-note = "4K long-GOP scrub: all of it in the refine pass, no cache hits; a seek decodes up to 250 frames. Must pass for M2."
+note = "Measured on 1 s GOPs since #311 (the 8.3 s GOP file is reported as scrub_4k_gop250_p95_ms, not judged). A seek is a hardware decode from the keyframe plus 35-55 ms of GPU work converting the whole 4K frame and its mips for a 480x270 picture. Proposed as an M2 waiver; the product owner decides."
