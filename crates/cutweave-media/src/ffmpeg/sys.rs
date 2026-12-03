@@ -1154,23 +1154,6 @@ pub(super) fn avc_nal_length_size(par: &Parameters) -> Option<usize> {
 
 // ===== end of WP-1D.04 section ==============================================================
 
-#[cfg(test)]
-pub(super) mod test_support {
-    //! Test-only access to `av_log` (C-variadic, so it cannot be wrapped safely in general).
-    use super::{c_int, ffi};
-    use std::ffi::CString;
-
-    /// Logs `message` through `av_log` at `level` with no context, as a library would.
-    pub(crate) fn av_log(level: c_int, message: &str) {
-        let Ok(text) = CString::new(message) else {
-            return;
-        };
-        // SAFETY: "%s" consumes exactly the one `const char *` argument passed, which is a valid
-        // NUL-terminated string kept alive by `text` for the call.
-        unsafe { ffi::av_log(std::ptr::null_mut(), level, c"%s".as_ptr(), text.as_ptr()) };
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // WP-2G.02: the codec tag of an output stream (HEVC in MP4/MOV is written as `hvc1`, which Apple's
 // players read; the muxers' own default is `hev1`).
@@ -1191,5 +1174,22 @@ pub(super) fn set_stream_codec_tag(
         if !par.is_null() {
             (*par).codec_tag = u32::from_le_bytes(tag);
         }
+    }
+}
+
+#[cfg(test)]
+pub(super) mod test_support {
+    //! Test-only access to `av_log` (C-variadic, so it cannot be wrapped safely in general).
+    use super::{c_int, ffi};
+    use std::ffi::CString;
+
+    /// Logs `message` through `av_log` at `level` with no context, as a library would.
+    pub(crate) fn av_log(level: c_int, message: &str) {
+        let Ok(text) = CString::new(message) else {
+            return;
+        };
+        // SAFETY: "%s" consumes exactly the one `const char *` argument passed, which is a valid
+        // NUL-terminated string kept alive by `text` for the call.
+        unsafe { ffi::av_log(std::ptr::null_mut(), level, c"%s".as_ptr(), text.as_ptr()) };
     }
 }
